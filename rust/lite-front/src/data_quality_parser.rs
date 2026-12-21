@@ -28,6 +28,7 @@ use TokenType as T;
 
 /// `DataQualityValidationSectionGrammar.parseOne` and `qualifiedNameOf`.
 pub fn parse_element<'s>(c: &mut impl Cursor<'s>) -> R<(Element, Vec<u16>)> {
+    crate::stack::check();
     let kind = c.safe_text();
     let qn = crate::protocol::qualified_name;
     if eq(&kind, "DataQualityValidation") {
@@ -51,6 +52,7 @@ pub fn parse_element<'s>(c: &mut impl Cursor<'s>) -> R<(Element, Vec<u16>)> {
 /// `parseValidation`: `'''doc''' DataQualityValidation <<..>> qn { context: kind(qn, second); validationTree: $[...]$;
 /// filter: expr; }`, each key once but the filter (its first kept).
 fn parse_validation<'s>(c: &mut impl Cursor<'s>) -> R<PDataQualityValidation> {
+    crate::stack::check();
     let h = head(c, "DataQualityValidation", true)?;
     c.expect(T::BRACE_OPEN)?;
     let mut ctx_kind = None;
@@ -125,6 +127,7 @@ fn parse_validation<'s>(c: &mut impl Cursor<'s>) -> R<PDataQualityValidation> {
 
 /// `parseTreeIsland`: `$[ Class<c1, 'c2'>{ prop, sub<c>{...} } ]$`.
 fn parse_tree_island<'s>(c: &mut impl Cursor<'s>) -> R<PDqTreeNode> {
+    crate::stack::check();
     c.expect(T::DOLLAR)?;
     c.expect(T::BRACKET_OPEN)?;
     let root = parse_tree_node(c, true)?;
@@ -136,6 +139,7 @@ fn parse_tree_island<'s>(c: &mut impl Cursor<'s>) -> R<PDqTreeNode> {
 /// `parseTreeNode`: a class (the root) or a property, its constraints, a `->subType(@qn)`, its sub-trees; the span the
 /// name's alone.
 fn parse_tree_node<'s>(c: &mut impl Cursor<'s>, root: bool) -> R<PDqTreeNode> {
+    crate::stack::check();
     let s = c.pos();
     let qn = unquote_path_iae(&c.parse_qualified_name()?)?;
     let span = c.span(s, c.pos() - 1);
@@ -196,6 +200,7 @@ fn parse_tree_node<'s>(c: &mut impl Cursor<'s>, root: bool) -> R<PDqTreeNode> {
 /// `parseRelationValidation`: `'''doc''' DataQualityRelationValidation <<..>> qn { query: expr; validations: [...];
 /// testSuites: [...] }`, each key once, `validations` and the query required.
 fn parse_relation_validation<'s>(c: &mut impl Cursor<'s>) -> R<PDataQualityRelationValidation> {
+    crate::stack::check();
     let h = head(c, "DataQualityRelationValidation", true)?;
     c.expect(T::BRACE_OPEN)?;
     let mut query = None;
@@ -248,6 +253,7 @@ fn parse_relation_validation<'s>(c: &mut impl Cursor<'s>) -> R<PDataQualityRelat
 /// `parseTestSuites`: `[ id: { data: [ store: EmbeddedData, ... ] tests: [ id: { asserts: [ id: Assertion, ... ] },
 /// ... ] }, ... ]` -- each suite's, test's and data entry's span its whole rule, `tests` and `asserts` required.
 fn parse_test_suites<'s>(c: &mut impl Cursor<'s>) -> R<Vec<Box<PDqTestSuite>>> {
+    crate::stack::check();
     let mut out = Vec::new();
     c.expect(T::BRACKET_OPEN)?;
     while !c.at_end() && c.peek() != T::BRACKET_CLOSE {
@@ -355,6 +361,7 @@ fn parse_test_suites<'s>(c: &mut impl Cursor<'s>) -> R<Vec<Box<PDqTestSuite>>> {
 /// `parseChecks`: `[ { name: '..'; description: '..'; assertion: expr; type: ROW_LEVEL; }, ... ]`, a name and an
 /// assertion required (at the element).
 fn parse_checks<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PDqRelationCheck>>, element_anchor: usize) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while c.peek() != T::BRACKET_CLOSE {
         c.expect(T::BRACE_OPEN)?;
@@ -407,6 +414,7 @@ fn parse_checks<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PDqRelationCheck>
 /// strategy: S {...}; columnsToCompare: [...]; expectedMatch: n; testSuites: [...] }` (no documentation), each key once;
 /// the source, target and strategy required.
 fn parse_relation_comparison<'s>(c: &mut impl Cursor<'s>) -> R<PDataQualityRelationComparison> {
+    crate::stack::check();
     let h = head(c, "DataQualityRelationComparison", false)?;
     c.expect(T::BRACE_OPEN)?;
     let mut source = None;
@@ -472,6 +480,7 @@ fn parse_relation_comparison<'s>(c: &mut impl Cursor<'s>) -> R<PDataQualityRelat
 
 /// `[ id, ... ]`.
 fn identifier_list<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<JStr>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while c.peek() != T::BRACKET_CLOSE {
         out.push(JStr(c.parse_identifier()?));
@@ -485,6 +494,7 @@ fn identifier_list<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<JStr>) -> R<()> {
 /// `parseReconStrategy`: `MD5Hash ( { sourceHashColumn: x; targetHashColumn: y; aggregatedHash: true; } )?`, the empty
 /// block refused at its `}`, each key once (at itself).
 fn parse_recon_strategy<'s>(c: &mut impl Cursor<'s>) -> R<PReconStrategy> {
+    crate::stack::check();
     let kind_at = c.pos();
     let kind = c.parse_identifier()?;
     // the engine's grammar names one strategy; main's parser reads any and its emitter refuses the rest, placed here by

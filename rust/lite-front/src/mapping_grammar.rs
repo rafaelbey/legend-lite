@@ -191,6 +191,7 @@ fn clean_sheet_realization(
 
 /// `withSpanStart(op, startTok)`'s arithmetic: the op's span from `start`'s start to its own end.
 fn span_from(start: &SourceInfo, op: &PRelOp) -> SourceInfo {
+    crate::stack::check();
     let end = rel_op_span(op);
     SourceInfo {
         source_id: JStr::default(),
@@ -214,6 +215,7 @@ struct ElementHead<'h> {
 impl MappingCursor<'_, '_> {
     /// `parseMapping`: `Mapping qn ( includes* elements* MappingTests? testSuites? )`, each section in its order.
     fn parse_mapping(&mut self) -> R<PMapping> {
+        crate::stack::check();
         let decl_start = self.pos;
         self.expect(T::MAPPING)?;
         let qn = unquote_path_iae(&self.parse_qualified_name()?)?;
@@ -281,6 +283,7 @@ impl MappingCursor<'_, '_> {
         enums: &mut Vec<Box<PEnumerationMapping>>,
         includes: &mut Vec<Box<PMappingInclude>>,
     ) -> R<()> {
+        crate::stack::check();
         if self.peek() == T::INCLUDE {
             let s = self.pos;
             self.advance()?;
@@ -444,6 +447,7 @@ impl MappingCursor<'_, '_> {
         enums: &mut Vec<Box<PEnumerationMapping>>,
         head: ElementHead<'_>,
     ) -> R<()> {
+        crate::stack::check();
         let ElementHead {
             target,
             target_span,
@@ -581,6 +585,7 @@ impl MappingCursor<'_, '_> {
         id: Option<JStr>,
         root: bool,
     ) -> R<PServiceStoreClassMapping> {
+        crate::stack::check();
         self.expect(T::BRACE_OPEN)?;
         let mut local_props = Vec::new();
         let mut services = Vec::new();
@@ -802,6 +807,7 @@ impl MappingCursor<'_, '_> {
         request: Option<PRequestBuildInfo>,
         svc_start: usize,
     ) -> R<PServiceMapping> {
+        crate::stack::check();
         let mut legacy = Vec::new();
         if self.peek() == T::TILDE && eq(self.peek_text(1), "paramMapping") {
             self.advance()?;
@@ -905,6 +911,7 @@ impl MappingCursor<'_, '_> {
 
     /// `parseTransformExpr`: one expression up to the next top-level `,` or `)`, parsed on a slice of the shared stream.
     fn parse_transform_expr(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let bs = self.pos;
         let mut d = 0i64;
         while !self.at_end() {
@@ -932,6 +939,7 @@ impl MappingCursor<'_, '_> {
         id: Option<JStr>,
         root: bool,
     ) -> R<PClassMappingMongoDb> {
+        crate::stack::check();
         self.expect(T::BRACE_OPEN)?;
         let mut store = None;
         let mut coll = None;
@@ -977,6 +985,7 @@ impl MappingCursor<'_, '_> {
 
     /// `mongoName`: a collection or filter name -- an identifier, or a `~`-spelled keyword kept with its tilde.
     fn mongo_name(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
         if self.peek() == T::TILDE {
             self.advance()?;
             let mut n = u("~");
@@ -993,6 +1002,7 @@ impl MappingCursor<'_, '_> {
 
     /// `cleanSheetAheadAt(ahead)`: [`Self::clean_sheet_ahead`] with the kind keyword `ahead` tokens back.
     fn clean_sheet_ahead_at(&mut self, ahead: usize) -> R<bool> {
+        crate::stack::check();
         let save = self.pos;
         for _ in 0..ahead {
             self.advance()?;
@@ -1004,6 +1014,7 @@ impl MappingCursor<'_, '_> {
 
     /// `cleanSheetAhead`: the body at the brace is the clean-sheet function form (never at the engine's dialect).
     fn clean_sheet_ahead(&mut self) -> R<bool> {
+        crate::stack::check();
         if self.dialect.refuses_lite_extensions() {
             return Ok(false);
         }
@@ -1019,6 +1030,7 @@ impl MappingCursor<'_, '_> {
 
     /// The braced body of a clean-sheet binding, read as a code block: its statements and the closing brace's token.
     fn clean_sheet_body(&mut self) -> R<(Vec<ValueSpecification>, usize)> {
+        crate::stack::check();
         self.expect(T::BRACE_OPEN)?;
         let body_start = self.pos;
         let mut depth = 1i64;
@@ -1046,6 +1058,7 @@ impl MappingCursor<'_, '_> {
         member_start: usize,
         target_span: &SourceInfo,
     ) -> R<PFunctionAssociationMapping> {
+        crate::stack::check();
         let (body, close) = self.clean_sheet_body()?;
         if body.is_empty() {
             return Err(self.error(jcat!(
@@ -1075,6 +1088,7 @@ impl MappingCursor<'_, '_> {
         root: bool,
         kind: &str,
     ) -> R<PClassMappingFunction> {
+        crate::stack::check();
         let (body, close) = self.clean_sheet_body()?;
         if body.is_empty() {
             return Err(self.error(jcat!(
@@ -1099,6 +1113,7 @@ impl MappingCursor<'_, '_> {
 
     /// `bindingTransformerId`: `Binding qualifiedName :` before a property mapping's operation, or none.
     fn binding_transformer_id(&mut self) -> R<Option<JStr>> {
+        crate::stack::check();
         if self.peek() == T::VALID_STRING && eq(self.text(), "Binding") && is_identifier_token(self.peek_at(1)) {
             self.advance()?;
             let fqn = unquote_path_iae(&self.parse_qualified_name()?)?;
@@ -1111,6 +1126,7 @@ impl MappingCursor<'_, '_> {
     /// `enumerationMappingId`: `EnumerationMapping <id>:` before a property mapping's right-hand side, or none; the id
     /// is required once the keyword is written.
     fn enumeration_mapping_id(&mut self) -> R<Option<JStr>> {
+        crate::stack::check();
         if self.peek() != T::ENUMERATION_MAPPING {
             return Ok(None);
         }
@@ -1129,6 +1145,7 @@ impl MappingCursor<'_, '_> {
     /// `relationBinding(stop)`: a Relation binding's right-hand side up to `stop` (or a `,`) at depth 0 -- a bare or
     /// quoted column name, else a row expression.
     fn relation_binding(&mut self, stop: TokenType) -> R<RelationBinding> {
+        crate::stack::check();
         let expr_start = self.pos;
         let mut depth = 0i64;
         while !self.at_end() {
@@ -1173,6 +1190,7 @@ impl MappingCursor<'_, '_> {
 
     /// `bodySection(seen, rank, what)`: one mapping-body section admitted, or its swap or repeat refused.
     fn body_section(&self, seen: i32, rank: i32, what: &str) -> R<i32> {
+        crate::stack::check();
         if rank < seen {
             return Err(self.error(jcat!(
                 what,
@@ -1188,6 +1206,7 @@ impl MappingCursor<'_, '_> {
 
     /// `clause(seen, rank, name)`: one `~clause` admitted, or its repeat or swap refused.
     fn clause(&self, seen: &mut i32, rank: i32, name: &str) -> R<()> {
+        crate::stack::check();
         if rank <= *seen {
             return Err(self.error(jcat!(
                 name,
@@ -1209,6 +1228,7 @@ impl MappingCursor<'_, '_> {
         root: bool,
         extends_id: Option<JStr>,
     ) -> R<PClassMappingRel> {
+        crate::stack::check();
         self.expect(T::BRACE_OPEN)?;
         let mut filter = None;
         let mut main_table = None;
@@ -1318,6 +1338,7 @@ impl MappingCursor<'_, '_> {
         root: bool,
         extends_id: Option<JStr>,
     ) -> R<PClassMappingPure> {
+        crate::stack::check();
         self.expect(T::BRACE_OPEN)?;
         let mut src_class = None;
         let mut src_span = None;
@@ -1495,6 +1516,7 @@ impl MappingCursor<'_, '_> {
         target_span: &SourceInfo,
         id: Option<JStr>,
     ) -> R<PRelAssociationMapping> {
+        crate::stack::check();
         self.expect(T::BRACE_OPEN)?;
         self.expect(T::ASSOCIATION_MAPPING)?;
         self.expect(T::PAREN_OPEN)?;
@@ -1568,6 +1590,7 @@ impl MappingCursor<'_, '_> {
         target_span: &SourceInfo,
         id: Option<JStr>,
     ) -> R<PXStoreAssociationMapping> {
+        crate::stack::check();
         self.expect(T::BRACE_OPEN)?;
         let mut props = Vec::new();
         while !self.at_end() && self.peek() != T::BRACE_CLOSE {
@@ -1651,6 +1674,7 @@ impl MappingCursor<'_, '_> {
         extends_id: Option<JStr>,
         root: bool,
     ) -> R<PClassMapping> {
+        crate::stack::check();
         self.expect(T::BRACE_OPEN)?;
         let fqn_tok = self.pos;
         let fqn = unquote_path_iae(&self.parse_qualified_name()?)?;
@@ -1748,6 +1772,7 @@ impl MappingCursor<'_, '_> {
 
     /// `parseMappingWord`: the engine's `word: identifier | BOOLEAN | INTEGER`.
     fn parse_mapping_word(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
         let t = self.peek();
         if matches!(t, T::INTEGER | T::BOOLEAN | T::TRUE | T::FALSE) {
             let w = self.text().to_vec();
@@ -1760,6 +1785,7 @@ impl MappingCursor<'_, '_> {
     /// `parseFilterMapping`: `~filter [db] NAME` or `~filter [db] (TYPE)? @J (> (TYPE)? [db]? @K)* | [db2] NAME`, its
     /// span the `~filter` through the name.
     fn parse_filter_mapping(&mut self) -> R<PFilterMapping> {
+        crate::stack::check();
         let f_s = self.pos;
         self.advance()?;
         if self.peek() != T::BRACKET_OPEN {
@@ -1838,6 +1864,7 @@ impl MappingCursor<'_, '_> {
         scope_db: Option<&[u16]>,
         scope: Option<&ScopeCtx>,
     ) -> R<()> {
+        crate::stack::check();
         let owner = || target.map(|t| JStr(t.to_vec()));
         let mut p_s = self.pos;
         let mut local_prop = None;
@@ -2010,6 +2037,7 @@ impl MappingCursor<'_, '_> {
         target: Option<&[u16]>,
         id: Option<&JStr>,
     ) -> R<()> {
+        crate::stack::check();
         self.advance()?;
         self.expect(T::PAREN_OPEN)?;
         self.expect(T::BRACKET_OPEN)?;
@@ -2063,6 +2091,7 @@ impl MappingCursor<'_, '_> {
         target_span: &SourceInfo,
         id: Option<JStr>,
     ) -> R<PModelJoinAssociationMapping> {
+        crate::stack::check();
         self.expect(T::BRACE_OPEN)?;
         let l_s = self.pos;
         let mut depth = 0i64;
@@ -2110,6 +2139,7 @@ impl MappingCursor<'_, '_> {
         extends_id: Option<JStr>,
         root: bool,
     ) -> R<PClassMappingRelation> {
+        crate::stack::check();
         let brace_tok = self.pos;
         self.expect(T::BRACE_OPEN)?;
         let brace_line = self.tokens.start_line(brace_tok) as i64;
@@ -2215,6 +2245,7 @@ impl MappingCursor<'_, '_> {
         desc: Option<JStr>,
         fn_span: Option<SourceInfo>,
     ) -> R<PClassMappingRelation> {
+        crate::stack::check();
         let mut pk = Vec::new();
         if self.peek() == T::PRIMARY_KEY_CMD {
             self.advance()?;
@@ -2379,6 +2410,7 @@ impl MappingCursor<'_, '_> {
         root: bool,
         extends_id: Option<JStr>,
     ) -> R<PClassMappingAggregationAware> {
+        crate::stack::check();
         if self.section_start_line < 0 {
             return Err(self.error_str("AggregationAware needs the section start line (span-shift emulation)"));
         }
@@ -2577,6 +2609,7 @@ impl MappingCursor<'_, '_> {
         shifted_member: &SourceInfo,
         extends_id: Option<JStr>,
     ) -> R<PClassMapping> {
+        crate::stack::check();
         if signed_body_tok < 0 {
             let body_tok = (-signed_body_tok) as usize;
             let mut p = MappingCursor::at(self.tokens, body_tok, self.dialect);
@@ -2619,6 +2652,7 @@ impl MappingCursor<'_, '_> {
     /// `parseAggLambda`: one aggregate lambda up to a top-level `,` or `)`, re-lexed padded to its line less the
     /// current `~modelOperation` shift and to its column.
     fn parse_agg_lambda(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let e_s = self.pos;
         let mut depth = 0i64;
         while !self.at_end() {
@@ -2662,6 +2696,7 @@ impl MappingCursor<'_, '_> {
 
     /// `parseMaybeQuotedIdentifier`: a `"quoted"` table spelling keeps its quotes.
     fn parse_maybe_quoted_identifier(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
         if self.peek() == T::QUOTED_STRING {
             let raw = self.text().to_vec();
             self.advance()?;
@@ -2672,6 +2707,7 @@ impl MappingCursor<'_, '_> {
 
     /// `skipBraceBlock`: a brace-balanced block from its `{`.
     fn skip_brace_block(&mut self) -> R<()> {
+        crate::stack::check();
         self.expect(T::BRACE_OPEN)?;
         let mut depth = 0i64;
         while !self.at_end() {
@@ -2692,6 +2728,7 @@ impl MappingCursor<'_, '_> {
 
     /// `parseOpInCtx`: one embedded operation under the active scope -- its table, else its database, else bare.
     fn parse_op_in_ctx(&mut self, scope_db: Option<&[u16]>, scope: Option<&ScopeCtx>) -> R<PRelOp> {
+        crate::stack::check();
         let (op, pos) = if let Some(scope) = scope {
             scoped_operation_at(self.tokens, self.pos, scope, self.dialect)?
         } else if let Some(db) = scope_db {
@@ -2712,6 +2749,7 @@ impl MappingCursor<'_, '_> {
 
     /// `entryComma(closers)`: a comma promises another entry -- a closer right after one refused.
     fn entry_comma(&mut self, closers: &[TokenType]) -> R<()> {
+        crate::stack::check();
         if !self.match_tok(T::COMMA)? {
             return Ok(());
         }
@@ -2729,6 +2767,7 @@ impl MappingCursor<'_, '_> {
         target_start: usize,
         target_span: &SourceInfo,
     ) -> R<PEnumerationMapping> {
+        crate::stack::check();
         let id = if self.peek() == T::BRACE_OPEN {
             None
         } else {
@@ -2775,6 +2814,7 @@ impl MappingCursor<'_, '_> {
 
     /// `parseLongMultBounds`: a local property's `[m]` bounds as the engine's longs, stopping before the `]`.
     fn parse_long_mult_bounds(&mut self) -> R<(i64, Option<i64>)> {
+        crate::stack::check();
         self.expect(T::BRACKET_OPEN)?;
         let (lower, mut upper) = if self.peek() == T::STAR {
             self.advance()?;
@@ -2797,6 +2837,7 @@ impl MappingCursor<'_, '_> {
 
     /// `parseSourceValue`: an enumeration mapping's source -- a string, an integer, or an enum value `path.V`.
     fn parse_source_value(&mut self) -> R<PEnumSourceValue> {
+        crate::stack::check();
         if self.peek() == T::STRING {
             let v = self.unquote_and_unescape(self.text())?;
             self.advance()?;

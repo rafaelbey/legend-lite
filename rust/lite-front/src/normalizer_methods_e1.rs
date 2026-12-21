@@ -115,6 +115,7 @@ fn strings<'a>(w: &mut Writer, xs: impl IntoIterator<Item = &'a JStr>) {
 }
 
 fn vs(w: &mut Writer, v: &ValueSpecification) {
+    crate::stack::check();
     match v {
         V::AppliedFunction(af) => applied(w, af),
         V::AppliedProperty(ap) => node(w, "AppliedProperty", |w| {
@@ -242,6 +243,7 @@ fn lambda(w: &mut Writer, l: &LambdaFunction) {
 
 /// `Variable.equals`: name, type, multiplicity.
 fn variable(w: &mut Writer, v: &Variable) {
+    crate::stack::check();
     node(w, "Variable", |w| {
         string(w, &v.name);
         sub(w, |w| match &v.r#type {
@@ -285,6 +287,7 @@ fn col_spec(w: &mut Writer, c: &ColSpec) {
 
 /// `GraphFetchLiteral.Node.equals`: property, parameters, alias, subType, subTrees.
 fn graph_node(w: &mut Writer, n: &GraphFetchLiteralNode) {
+    crate::stack::check();
     node(w, "Node", |w| {
         string(w, &n.property);
         list(w, n.parameters.iter(), vs);
@@ -305,6 +308,7 @@ fn graph_sub_type_node(w: &mut Writer, n: &GraphFetchLiteralSubTypeNode) {
 /// `TypeExpression`'s equality: `NameRef` by name, `Generic` by name, arguments and multiplicity arguments, the rest
 /// by every component (a column without its position).
 fn type_expression(w: &mut Writer, t: &TypeExpression) {
+    crate::stack::check();
     match t {
         TypeExpression::TypeExpressionNameRef(n) => node(w, "NameRef", |w| string(w, &n.name)),
         TypeExpression::TypeExpressionGeneric(g) => node(w, "Generic", |w| {
@@ -343,6 +347,7 @@ fn typed_parameter(w: &mut Writer, p: &TypeExpressionTypedParameter) {
 /// `TypeAnnotation`'s equality: `Named` by its type, `RelationShape` by its columns (a column without its position),
 /// `MultiplicityRef` by its default record equality (its position included), `Wildcard` all one.
 fn type_annotation(w: &mut Writer, t: &TypeAnnotation) {
+    crate::stack::check();
     match t {
         TypeAnnotation::TypeAnnotationNamed(n) => node(w, "Named", |w| sub(w, |w| type_expression(w, &n.r#type))),
         TypeAnnotation::TypeAnnotationRelationShape(r) => node(w, "RelationShape", |w| {

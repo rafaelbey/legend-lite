@@ -154,6 +154,7 @@ pub fn mentions_return(c: &ConstraintDefinition) -> bool {
 
 /// Whether `v` or a node under it (`ValueSpecification.children`, transitively) is the variable `return`.
 fn reads_return(v: &ValueSpecification) -> bool {
+    crate::stack::check();
     match v {
         VS::Variable(var) => var.name == "return",
         VS::PathLiteral(pl) => pl.desugared.body.iter().any(reads_return),
@@ -206,6 +207,7 @@ fn nodes_read_return(nodes: &[Box<GraphFetchLiteralNode>]) -> bool {
 /// The first part of a graph-fetch argument legend-engine's grammar has no rule for, refused where the engine refuses
 /// it; `None` for a literal, an enumeration value, a variable or a collection of them.
 pub(crate) fn graph_fetch_argument_refused(p: &ValueSpecification, first_argument: (i32, i32)) -> Option<JavaError> {
+    crate::stack::check();
     match p {
         VS::CDate(_)
         | VS::EnumValue(_)
@@ -229,6 +231,7 @@ const GRAPH_FETCH_ARGUMENT: &str =
 /// decimal its walker fails on, so its section catch-all answers; a prefix form at its first token; anything else at
 /// the first token that cannot continue the literal, name or variable it starts with.
 pub(crate) fn graph_fetch_argument_refusal(v: &ValueSpecification, first_argument: (i32, i32)) -> JavaError {
+    crate::stack::check();
     use ValueSpecification as V;
     let message = JStr::from(GRAPH_FETCH_ARGUMENT);
     let start = node_span(v).map_or(first_argument, |at| {
@@ -255,6 +258,7 @@ pub(crate) fn graph_fetch_argument_refusal(v: &ValueSpecification, first_argumen
 
 /// Where the first primary of an expression ends: a left operand's, a receiver's, a call's name.
 fn first_primary_end(v: &ValueSpecification) -> Option<(i32, i32)> {
+    crate::stack::check();
     use ValueSpecification as V;
     match v {
         V::AppliedFunction(f) => {

@@ -510,6 +510,7 @@ fn vendor_datasource_spec(b: &mut Buf, d: &PDatasourceSpec) -> Em {
 
 /// `AuthSpecEmitter.awsCredentials`: awsDefault spanless; awsStatic and awsSTSAssumeRole spanning their block.
 fn aws_credentials(b: &mut Buf, creds: &PAwsCredentials) {
+    crate::stack::check();
     match creds {
         PAwsCredentials::PAwsDefault(_) => b.a("{\"_type\":\"awsDefault\"}"),
         PAwsCredentials::PAwsStatic(st) => {

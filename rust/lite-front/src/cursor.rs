@@ -107,6 +107,7 @@ pub fn is_fqn_segment_token(t: TokenType) -> bool {
 /// that stops short of the input's end, at the end of its last token; unplaced on an empty stream. Lines and columns
 /// 1-based, the column in code points (`TokenStream.columnOf`).
 pub fn throw_at(tokens: &TokenStream<'_>, token_pos: usize, message: JStr) -> JavaError {
+    crate::stack::check();
     let n = tokens.count();
     let char_pos = if token_pos < n {
         tokens.start(token_pos)
@@ -148,6 +149,7 @@ pub fn refused_at(tokens: &TokenStream<'_>, token_pos: usize, message: JStr) -> 
 /// A number token whose exponent has no digits (`1.5ed`, `1.5e+`): the engine's lexer ends the number before its
 /// exponent, so its parser refuses at the exponent's letter (PARITY row 8).
 pub fn refused_exponent(tokens: &TokenStream<'_>, token_pos: usize) -> JavaError {
+    crate::stack::check();
     let text = tokens.text(token_pos);
     let e = text
         .iter()
@@ -264,6 +266,7 @@ pub fn malformed_escape(what: &str, m: &str) -> JavaError {
 /// row 86); a short unicode escape is PARITY row 9's refusal, in a literal of one line (no text block to the engine)
 /// also at that third quote.
 pub fn doc_string_value(raw: &[u16], at: (i32, i32)) -> R<Vec<u16>> {
+    crate::stack::check();
     let third_quote = |message: JStr| JavaError::parse(message, at.0, at.1 + 2).as_refusal();
     let layout = text_block_layout(raw).map_err(|_| third_quote(JStr::from("unterminated ''' literal")))?;
     unescape_java_like(&layout).map_err(|m| {
@@ -462,6 +465,7 @@ pub trait Cursor<'s> {
 
     /// `expect(type)`: the generic `expected X but found Y ('text')` refusal.
     fn expect(&mut self, t: TokenType) -> R<()> {
+        crate::stack::check();
         if self.peek() != t {
             self.reject_invalid()?;
             return Err(self.missing(
@@ -483,6 +487,7 @@ pub trait Cursor<'s> {
     /// The refusal of a token that is not there: [`Cursor::error`], but for a closer missing at the end of the input,
     /// one column less where the engine's parser reports it so ([`missing_closer_a_column_early`]).
     fn missing(&self, t: TokenType, message: JStr) -> JavaError {
+        crate::stack::check();
         let e = self.error(message);
         let at_the_end = self.at_end() && self.tokens().input_end().is_some();
         if at_the_end && missing_closer_a_column_early(self.tokens(), t, self.reads_an_expression()) {
@@ -509,6 +514,7 @@ pub trait Cursor<'s> {
 
     /// `consumeBoundedInt(what)`: `consumeLong` narrowed to `int`, a positioned refusal above it.
     fn consume_bounded_int(&mut self, what: &str) -> R<i32> {
+        crate::stack::check();
         let mark = self.pos();
         let v = self.consume_long()?;
         if v > i64::from(i32::MAX) {
@@ -519,6 +525,7 @@ pub trait Cursor<'s> {
 
     /// `consumeLong`: an INTEGER's value, a positioned refusal on any other token or an overflow.
     fn consume_long(&mut self) -> R<i64> {
+        crate::stack::check();
         if self.peek() != T::INTEGER {
             self.reject_invalid()?;
             return Err(self.error(jcat!(
@@ -543,6 +550,7 @@ pub trait Cursor<'s> {
 
     /// `consume(type)`: the token's text, advanced past.
     fn consume(&mut self, t: TokenType) -> R<&'s [u16]> {
+        crate::stack::check();
         if self.peek() != t {
             self.reject_invalid()?;
             return Err(self.error(jcat!(
@@ -594,6 +602,7 @@ pub trait Cursor<'s> {
 
     /// `parseQualifiedName`: `Foo` or `my::pkg::Foo`; a quoted or digit-leading first segment admitted.
     fn parse_qualified_name(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
         if !is_fqn_segment_token(self.peek())
             && self.peek() != T::STRING
             && !(self.peek() == T::INTEGER && self.int_leads_identifier())
@@ -618,6 +627,7 @@ pub trait Cursor<'s> {
 
     /// `fqnSegmentText`: one segment -- an identifier, a quoted name kept raw, or a digit-leading run glued back.
     fn fqn_segment_text(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
         if self.peek() == T::STRING {
             let seg = self.text().to_vec();
             self.advance()?;
@@ -669,6 +679,7 @@ pub trait Cursor<'s> {
     /// THE escape table (`unescapeBody(body, what, at)`): a backslash escaping the body's end a located error, a short
     /// unicode escape another.
     fn unescape_body(&self, body: &[u16], what: &str) -> R<Vec<u16>> {
+        crate::stack::check();
         let bs = u16::from(b'\\');
         if !body.contains(&bs) {
             return Ok(body.to_vec());
@@ -687,6 +698,7 @@ pub trait Cursor<'s> {
 
     /// `parseType`: a function type, a relation type, or a name with its unit, type-variable values and arguments.
     fn parse_type(&mut self) -> R<TypeExpression> {
+        crate::stack::check();
         if self.peek() == T::BRACE_OPEN {
             return self.parse_function_type();
         }
@@ -761,6 +773,7 @@ pub trait Cursor<'s> {
     /// `parseTypeVariableValues`: `(200)`, `(10, 2)`, `('ok')` -- integers and strings. An integer past a long is the
     /// uncaught `NumberFormatException` of Java's `Long.parseLong`.
     fn parse_type_variable_values(&mut self) -> R<Vec<ValueSpecification>> {
+        crate::stack::check();
         self.advance()?; // past '('
         let mut tvv = Vec::new();
         while !self.at_end() && self.peek() != T::PAREN_CLOSE {
@@ -794,6 +807,7 @@ pub trait Cursor<'s> {
 
     /// `parseTypeArgument`: a type with the schema-algebra operators (`=`, then `+`/`-` chained, then `⊆`).
     fn parse_type_argument(&mut self) -> R<TypeExpression> {
+        crate::stack::check();
         let mut result = self.parse_type()?;
         if self.match_tok(T::EQUAL)? {
             let right = self.parse_type()?;
@@ -818,6 +832,7 @@ pub trait Cursor<'s> {
 
     /// `parseMultiplicityArgumentText`: an unbracketed multiplicity argument, kept as text.
     fn parse_multiplicity_argument_text(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
         let t = self.peek();
         if t == T::STAR {
             self.advance()?;
@@ -859,6 +874,7 @@ pub trait Cursor<'s> {
 
     /// `parseMultiplicity`: `[N]`, `[N..M]`, `[N..*]`, `[*]` or `[m]`.
     fn parse_multiplicity(&mut self) -> R<Multiplicity> {
+        crate::stack::check();
         self.expect(T::BRACKET_OPEN)?;
         let t = self.peek();
         let result = if t == T::STAR {
@@ -901,6 +917,7 @@ pub trait Cursor<'s> {
 
     /// `{Type[mult], ... -> Type[mult]}`: a declared lite extension the engine's dialect refuses in its own words.
     fn parse_function_type(&mut self) -> R<TypeExpression> {
+        crate::stack::check();
         let start = self.pos();
         self.expect(T::BRACE_OPEN)?;
         let mut params = Vec::new();
@@ -934,6 +951,7 @@ pub trait Cursor<'s> {
 
     /// `(col:Type[mult], ...)`.
     fn parse_relation_type(&mut self) -> R<TypeExpression> {
+        crate::stack::check();
         self.expect(T::PAREN_OPEN)?;
         let mut columns = Vec::new();
         if self.peek() != T::PAREN_CLOSE {
@@ -951,6 +969,7 @@ pub trait Cursor<'s> {
     /// One relation-type column (`TokenStreamCursor.parseRelationColumn`): its name or `?`, its type or `?`, its
     /// multiplicity (`[0..1]` undeclared), spanning name through the type and a declared multiplicity.
     fn parse_type_relation_column(&mut self) -> R<TypeExpressionColumn> {
+        crate::stack::check();
         let name_tok = self.pos();
         let col_name = if self.match_tok(T::QUESTION)? {
             crate::ustr::u("?")
@@ -980,6 +999,7 @@ pub trait Cursor<'s> {
 
     /// `Type[mult]` in a function-type signature.
     fn parse_typed_parameter(&mut self) -> R<TypeExpressionTypedParameter> {
+        crate::stack::check();
         let t = self.parse_type()?;
         let multiplicity = self.parse_multiplicity()?;
         Ok(TypeExpressionTypedParameter {
@@ -1009,6 +1029,7 @@ pub trait Cursor<'s> {
 
     /// `skipBalancedBlock`: one balanced `{...}`, `(...)` or `[...]` block, every bracket kind balanced.
     fn skip_balanced_block(&mut self) -> R<()> {
+        crate::stack::check();
         let mut depth = 0i64;
         let mut started = false;
         while !self.at_end() {
@@ -1029,6 +1050,7 @@ pub trait Cursor<'s> {
 
     /// `consumeStringLiteral(what)`: a STRING's decoded body, decoded before the cursor moves past it.
     fn consume_string_literal(&mut self, what: &str) -> R<Vec<u16>> {
+        crate::stack::check();
         if self.at_end() || self.peek() != T::STRING {
             self.reject_invalid()?;
             return Err(self.error(jcat!("expected a string literal for ", what, ", got ", self.peek())));
@@ -1050,6 +1072,7 @@ pub trait Cursor<'s> {
     /// `documentationSpan(tok, raw)`: a documentation literal's span over the whole literal, from its text -- its
     /// end column the last line's length (the literal's whole length when it has one line).
     fn documentation_span(&self, tok: usize, raw: &[u16]) -> SourceInfo {
+        crate::stack::check();
         let ts = self.tokens();
         let nl = u16::from(b'\n');
         let new_lines = raw.iter().filter(|&&c| c == nl).count() as i32;
@@ -1066,6 +1089,7 @@ pub trait Cursor<'s> {
     /// `parseDocumentation`: a `'''` literal at declaration position, consumed whatever its shape; a plain quoted
     /// string before a declaration keyword the engine's refusal.
     fn parse_documentation(&mut self) -> R<Option<Documentation>> {
+        crate::stack::check();
         if self.peek() == T::STRING && self.pos() + 1 < self.tokens().count() && is_declaration_head(self.peek_at(1)) {
             return Err(self.error_str(DOC_MULTI_LINE));
         }
@@ -1090,6 +1114,7 @@ pub trait Cursor<'s> {
         doc: Option<Documentation>,
         tagged_values: Vec<Box<PTaggedValue>>,
     ) -> R<Vec<Box<PTaggedValue>>> {
+        crate::stack::check();
         let Some(doc) = doc else {
             return Ok(tagged_values);
         };
@@ -1128,6 +1153,7 @@ pub trait Cursor<'s> {
     /// `parseDecorations`: `<<p::P.v, ...>>` and/or `{p::P.t = 'v', ...}` before a name -- value-only spans, a
     /// comma required between entries.
     fn parse_decorations(&mut self) -> R<Decorations> {
+        crate::stack::check();
         let mut stereotypes = Vec::new();
         let mut tagged_values = Vec::new();
         if self.peek() == T::LESS_THAN {
@@ -1216,6 +1242,7 @@ pub trait Cursor<'s> {
 
     /// `withDocumentation(doc, dec)`: the decorations with the documentation folded into their tagged values.
     fn with_documentation(&self, doc: Option<Documentation>, dec: Decorations) -> R<Decorations> {
+        crate::stack::check();
         if doc.is_none() {
             return Ok(dec);
         }
@@ -1230,6 +1257,7 @@ pub trait Cursor<'s> {
 
     /// `docStringSpan`: a `'''` token's single-line column arithmetic over its raw length.
     fn doc_string_span(&self, tok: usize) -> SourceInfo {
+        crate::stack::check();
         let ts = self.tokens();
         let raw_len = (ts.end(tok) - ts.start(tok)) as i32;
         let (line, col) = (ts.start_line(tok) as i32, ts.start_column(tok) as i32);
@@ -1292,6 +1320,7 @@ pub trait Cursor<'s> {
     /// `parseFunctionDescriptor`: a function pointer's extent -- `fqn`, an optional balanced `(args)`, an optional
     /// `:Type<...>[m]` signature suffix; `name_end` and `end` exclusive.
     fn parse_function_descriptor(&mut self) -> R<FunctionDescriptor> {
+        crate::stack::check();
         let start = self.pos();
         self.parse_qualified_name()?;
         let name_end = self.pos();
@@ -1322,6 +1351,7 @@ pub trait Cursor<'s> {
 
     /// `skipTypeArgsAndMultiplicity`: `<...>` type arguments and a `[..]` multiplicity, if present.
     fn skip_type_args_and_multiplicity(&mut self) -> R<()> {
+        crate::stack::check();
         if self.peek() == T::LESS_THAN {
             let mut depth = 0i64;
             while !self.at_end() {
@@ -1357,6 +1387,7 @@ pub trait Cursor<'s> {
 
 /// `TokenStreamCursor.spanOf`'s own body (Java's `TokenStreamCursor.super.spanOf(fromTok, toTok)`).
 pub fn base_span_of<'s, C: Cursor<'s> + ?Sized>(c: &C, from: usize, to: usize) -> SourceInfo {
+    crate::stack::check();
     let ts = c.tokens();
     if ts.ty(to) == T::PATH_LITERAL {
         return SourceInfo {
@@ -1436,6 +1467,7 @@ impl<'s> Cursor<'s> for IslandCursor<'_, 's> {
 /// `TokenStreamCursor.parseIdentifier`'s own body (Java's `TokenStreamCursor.super.parseIdentifier()`): a single
 /// identifier, a quoted one unquoted and unescaped.
 pub fn base_parse_identifier<'s, C: Cursor<'s> + ?Sized>(c: &mut C) -> R<Vec<u16>> {
+    crate::stack::check();
     if c.peek() == T::INTEGER && c.int_leads_identifier() {
         return c.fqn_segment_text();
     }
@@ -1533,6 +1565,7 @@ impl<'t, 's> ElementCursor<'t, 's> {
 
     /// `ElementParser.parseStereotypes`: `<<profile.stereotype, ...>>`, empty when absent.
     pub fn parse_stereotypes(&mut self) -> R<Vec<Box<PStereotype>>> {
+        crate::stack::check();
         if self.peek() != T::LESS_THAN || self.peek_at(1) != T::LESS_THAN {
             return Ok(Vec::new());
         }
@@ -1548,6 +1581,7 @@ impl<'t, 's> ElementCursor<'t, 's> {
     }
 
     fn parse_stereotype(&mut self) -> R<PStereotype> {
+        crate::stack::check();
         let prof_start = self.pos;
         let profile = self.unquoted_path()?;
         let prof_end = self.pos - 1;
@@ -1570,6 +1604,7 @@ impl<'t, 's> ElementCursor<'t, 's> {
 
     /// `ElementParser.parseTaggedValues`: `{ profile.tag = 'value', ... }`, empty when the brace opens none.
     pub fn parse_tagged_values(&mut self) -> R<Vec<Box<PTaggedValue>>> {
+        crate::stack::check();
         if self.peek() != T::BRACE_OPEN {
             return Ok(Vec::new());
         }
@@ -1586,6 +1621,7 @@ impl<'t, 's> ElementCursor<'t, 's> {
     }
 
     fn parse_tagged_value(&mut self) -> R<PTaggedValue> {
+        crate::stack::check();
         let start = self.pos;
         let prof_start = self.pos;
         let profile = JStr(self.unquoted_path()?);
@@ -1745,6 +1781,7 @@ pub fn once_at(
     tokens: &TokenStream<'_>,
     anchor_tok: usize,
 ) -> R<()> {
+    crate::stack::check();
     if !seen.insert(key.to_vec()) {
         return Err(throw_at(
             tokens,

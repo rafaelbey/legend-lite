@@ -379,6 +379,7 @@ pub fn emit_lambda(lam: &LambdaFunction) -> Result<Vec<u16>, JavaError> {
 
 /// Exhaustive over [`Element`]: `ProtocolEmitter.element`.
 pub(crate) fn element(b: &mut Buf, e: &Element) -> Em {
+    crate::stack::check();
     match e {
         Element::PClass(c) => pclass(b, c),
         Element::PMeasure(m) => measure(b, m),
@@ -1027,6 +1028,7 @@ pub(crate) fn open(b: &mut Buf, typed: bool, tag: &str) {
 
 /// `ProtocolEmitter.relOp(b, op, typed)`.
 pub fn rel_op(b: &mut Buf, op: &PRelOp, typed: bool) {
+    crate::stack::check();
     match op {
         PRelOp::PRelLambda(l) => {
             open(b, typed, "relationalLambda");
@@ -1623,6 +1625,7 @@ pub(crate) fn tds_literal(b: &mut Buf, tl: &TdsLiteral, span: Option<&SourceInfo
 
 /// `_type:"function"`: the wire name signature-mangled, typed var parameters, the body the bare statement list.
 pub(crate) fn function(b: &mut Buf, f: &PFunction) -> Em {
+    crate::stack::check();
     require(
         f.type_params.is_empty() && f.mult_params.is_empty(),
         "function type/multiplicity parameters",
@@ -1674,6 +1677,7 @@ pub(crate) fn function(b: &mut Buf, f: &PFunction) -> Em {
 
 /// One `functionTestSuite`.
 pub(crate) fn test_suite(b: &mut Buf, s: &PTestSuite) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"functionTestSuite\",\"id\":");
     match &s.id {
         Some(id) => str(b, id),
@@ -1746,6 +1750,7 @@ pub(crate) fn test_suite(b: &mut Buf, s: &PTestSuite) -> Em {
 
 /// The three assertion spellings; the assertion id is always `default`.
 pub(crate) fn assertion(b: &mut Buf, a: &PAssertion) -> Em {
+    crate::stack::check();
     match a {
         PAssertion::PAssertionEqualTo(eq) => {
             b.a("{\"_type\":\"equalTo\",\"expected\":");
@@ -1879,6 +1884,7 @@ pub(crate) fn relation_element(b: &mut Buf, el: &PTestPayloadRelationElement) {
 // ---------------------------------------------------------------------------------------------------------------------
 
 pub(crate) fn association(b: &mut Buf, a: &PAssociation) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"association\",\"name\":");
     str(b, &a.name);
     b.a(",\"originalMilestonedProperties\":[");
@@ -1959,6 +1965,7 @@ pub(crate) fn enumeration(b: &mut Buf, e: &PEnumeration) {
 }
 
 pub(crate) fn pclass(b: &mut Buf, c: &PClass) -> Em {
+    crate::stack::check();
     require(
         c.type_params.is_empty() && c.multiplicity_params.is_empty(),
         "class type parameters",
@@ -2018,6 +2025,7 @@ pub(crate) fn super_type(b: &mut Buf, st: &PSuperType) -> Em {
 }
 
 pub(crate) fn property(b: &mut Buf, p: &PProperty) -> Em {
+    crate::stack::check();
     b.ch(b'{');
     if let Some(agg) = &p.aggregation {
         b.a("\"aggregation\":");
@@ -2110,6 +2118,7 @@ pub fn tagged_values(b: &mut Buf, ts: &[Box<PTaggedValue>]) {
 
 /// The wire's `genericType`.
 pub(crate) fn generic_type(b: &mut Buf, t: &TypeExpression) -> Em {
+    crate::stack::check();
     match t {
         TypeExpression::TypeExpressionNameRef(n) => generic_type_of(b, &n.name, &[], &[], &[], n.pos.as_deref()),
         TypeExpression::TypeExpressionGeneric(g) => {
@@ -2260,6 +2269,7 @@ pub fn parse_mult_arg(text: &[u16], where_: &[u16]) -> Result<Multiplicity, Java
 /// A function's conditions: each predicate a lambda over the function's parameters (a post-condition's over `return`
 /// too); a message's lambda over none.
 pub(crate) fn function_constraints(b: &mut Buf, f: &PFunction, post: bool, cs: &[Box<ConstraintDefinition>]) -> Em {
+    crate::stack::check();
     let mut params = Buf::new();
     for p in &f.parameters {
         condition_parameter(&mut params, &p.name, &p.r#type, &p.multiplicity)?;
@@ -2282,6 +2292,7 @@ pub(crate) fn function_constraints(b: &mut Buf, f: &PFunction, post: bool, cs: &
 }
 
 pub(crate) fn condition_parameter(b: &mut Buf, name: &JStr, ty: &TypeExpression, m: &Multiplicity) -> Em {
+    crate::stack::check();
     if !b.is_empty() {
         b.ch(b',');
     }
@@ -2331,6 +2342,7 @@ pub(crate) fn constraint(b: &mut Buf, c: &ConstraintDefinition, condition_parame
 
 /// One qualified (derived) property: the body the bare statement list, the declared parameters typed vars.
 pub(crate) fn qualified_property(b: &mut Buf, d: &DerivedPropertyDefinition) -> Em {
+    crate::stack::check();
     let qbody = realization_body(&d.realization, &jcat!("qualified property ", d.name).0)?;
     b.a("{\"body\":[");
     comma_each(b, &qbody, value_spec)?;
@@ -2470,6 +2482,7 @@ pub(crate) fn c_float(b: &mut Buf, value: f64, pos: Option<&SourceInfo>) {
 }
 
 pub(crate) fn variable(b: &mut Buf, var: &Variable, pos: Option<&SourceInfo>) -> Em {
+    crate::stack::check();
     require(
         var.r#type.is_none() == var.multiplicity.is_none(),
         "variable reference with a type or a multiplicity alone",
@@ -2494,6 +2507,7 @@ pub(crate) fn variable(b: &mut Buf, var: &Variable, pos: Option<&SourceInfo>) ->
 }
 
 pub(crate) fn applied_property(b: &mut Buf, p: &AppliedProperty, pos: Option<&SourceInfo>) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"property\"");
     written_detail(b, "class", p.owner_class.as_ref());
     b.a(",\"parameters\":[");
@@ -2576,6 +2590,7 @@ pub(crate) fn c_date(b: &mut Buf, d: &CDate, pos: Option<&SourceInfo>) -> Em {
 }
 
 pub(crate) fn type_annotation_named(b: &mut Buf, named: &TypeAnnotationNamed, pos: Option<&SourceInfo>) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"genericTypeInstance\",\"genericType\":");
     match &named.r#type {
         TypeExpression::TypeExpressionNameRef(un) if un.name.0.contains(&u16::from(b'~')) => {
@@ -2596,6 +2611,7 @@ pub(crate) fn type_annotation_named(b: &mut Buf, named: &TypeAnnotationNamed, po
 }
 
 pub(crate) fn relation_shape(b: &mut Buf, rs: &TypeAnnotationRelationShape) -> Em {
+    crate::stack::check();
     let bare = rs.spelled_name.is_none();
     b.a("{\"_type\":\"genericTypeInstance\",\"genericType\":{\"multiplicityArguments\":[],");
     match &rs.spelled_name {
@@ -2639,6 +2655,7 @@ pub(crate) fn relation_shape(b: &mut Buf, rs: &TypeAnnotationRelationShape) -> E
 
 /// `ProtocolEmitter.valueSpec`: the wire's value-specification encoding.
 pub fn value_spec(b: &mut Buf, v: &ValueSpecification) -> Em {
+    crate::stack::check();
     use ValueSpecification as V;
     match v {
         V::CBoolean(c) => literal(b, "boolean", c.pos.as_deref(), |b| b.boolean(c.value)),
@@ -2698,6 +2715,7 @@ pub fn lambda(b: &mut Buf, lam: &LambdaFunction) -> Em {
 }
 
 pub(crate) fn lambda_at(b: &mut Buf, lam: &LambdaFunction, pos: Option<&SourceInfo>) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"lambda\",\"body\":[");
     comma_each(b, &lam.body, value_spec)?;
     b.a("],\"parameters\":[");
@@ -2747,6 +2765,7 @@ pub(crate) fn lambda_at(b: &mut Buf, lam: &LambdaFunction, pos: Option<&SourceIn
 
 /// `ProtocolEmitter.valueSpecWithSpan`: a node with its top-level span replaced (the let-value rule).
 pub(crate) fn value_spec_with_span(b: &mut Buf, v: &ValueSpecification, span: Option<&SourceInfo>) -> Em {
+    crate::stack::check();
     use ValueSpecification as V;
     match v {
         V::CBoolean(c) => literal(b, "boolean", span, |b| b.boolean(c.value)),
@@ -2791,6 +2810,7 @@ pub(crate) fn value_spec_with_span(b: &mut Buf, v: &ValueSpecification, span: Op
 // ---------------------------------------------------------------------------------------------------------------------
 
 pub(crate) fn measure(b: &mut Buf, m: &PMeasure) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"measure\"");
     if let Some(u) = &m.canonical_unit {
         b.a(",\"canonicalUnit\":");
@@ -2809,6 +2829,7 @@ pub(crate) fn measure(b: &mut Buf, m: &PMeasure) -> Em {
 }
 
 pub(crate) fn unit(b: &mut Buf, u: &PUnit) -> Em {
+    crate::stack::check();
     b.ch(b'{');
     if let Some(body) = &u.body {
         b.a("\"conversionFunction\":{\"_type\":\"lambda\",\"body\":[");
@@ -2836,6 +2857,7 @@ pub(crate) fn unit(b: &mut Buf, u: &PUnit) -> Em {
 
 /// `ProtocolEmitter.appliedFunction`: a call, a property call, a let, a `new`, a table-reference island.
 pub(crate) fn applied_function(b: &mut Buf, f: &AppliedFunction, top_span_override: Option<&SourceInfo>) -> Em {
+    crate::stack::check();
     use ValueSpecification as V;
     if f.property_call {
         let milestoned = f.parameters.iter().skip(1).any(|p| matches!(p, V::CLatestDate(_)));
@@ -2953,6 +2975,7 @@ pub(crate) fn written_detail(b: &mut Buf, key: &str, value: Option<&JStr>) {
 /// `^X(k=v,…)` on the wire: `func "new"` with its `Class<X>` instance, an empty name and the key expressions; the
 /// caret specials (`^Pair`, `^BasicColumnSpecification`, `^TdsOlapRank`) as their calls.
 pub(crate) fn new_instance(b: &mut Buf, ni: &NewInstance, span: Option<&SourceInfo>, f_control: Option<&JStr>) -> Em {
+    crate::stack::check();
     require(
         !ni.class_name.is_empty(),
         "new-instance on a variable receiver",
@@ -3106,6 +3129,7 @@ pub fn path_value(b: &mut Buf, pl: &PathLiteral) -> Em {
 
 /// Dated-segment arguments under the shifted-span rules; collections recurse.
 pub(crate) fn path_args(b: &mut Buf, args: &[PathLiteralPathArg], pl: &PathLiteral) {
+    crate::stack::check();
     for (a, arg) in args.iter().enumerate() {
         if a > 0 {
             b.ch(b',');
@@ -3164,6 +3188,7 @@ pub(crate) fn path_args(b: &mut Buf, args: &[PathLiteralPathArg], pl: &PathLiter
 /// `#{Root {a, k {b}}}#`: a classInstance of type `rootGraphFetchTree`, the `_type` key doubled as the engine writes
 /// it; the outer span the let's when one overrides it.
 pub(crate) fn graph_fetch(b: &mut Buf, gf: &GraphFetchLiteral, outer_span: Option<&SourceInfo>) -> Em {
+    crate::stack::check();
     let pos = gf.pos.as_deref();
     b.a("{\"_type\":\"classInstance\",\"sourceInformation\":");
     src_info(b, outer_span.or(pos));
@@ -3180,6 +3205,7 @@ pub(crate) fn graph_fetch(b: &mut Buf, gf: &GraphFetchLiteral, outer_span: Optio
 }
 
 pub(crate) fn graph_sub_types(b: &mut Buf, sts: &[Box<GraphFetchLiteralSubTypeNode>]) -> Em {
+    crate::stack::check();
     for (i, st) in sts.iter().enumerate() {
         if i > 0 {
             b.ch(b',');
@@ -3196,6 +3222,7 @@ pub(crate) fn graph_sub_types(b: &mut Buf, sts: &[Box<GraphFetchLiteralSubTypeNo
 }
 
 pub(crate) fn graph_nodes(b: &mut Buf, nodes: &[Box<GraphFetchLiteralNode>]) -> Em {
+    crate::stack::check();
     for (i, n) in nodes.iter().enumerate() {
         if i > 0 {
             b.ch(b',');
@@ -3230,6 +3257,7 @@ pub(crate) fn graph_nodes(b: &mut Buf, nodes: &[Box<GraphFetchLiteralNode>]) -> 
 
 /// A graph-fetch property argument in its graph-position wire spelling.
 pub(crate) fn gft_param(b: &mut Buf, p: &ValueSpecification, first_argument: (i32, i32)) -> Em {
+    crate::stack::check();
     use ValueSpecification as V;
     match p {
         V::CDate(d) => {
@@ -3310,6 +3338,7 @@ pub(crate) fn quoted_written(written: Option<&JStr>, what: &str) -> Result<Buf, 
 
 /// `~name` on the wire: a classInstance of type `colSpec`; the outer span the let's when one overrides it.
 pub(crate) fn col_spec(b: &mut Buf, cs: &ColSpec, outer_override: Option<&SourceInfo>) -> Em {
+    crate::stack::check();
     require(
         cs.alias.is_none() && cs.args.is_empty() && !cs.qualified,
         "colSpec with alias/args",
@@ -3325,6 +3354,7 @@ pub(crate) fn col_spec(b: &mut Buf, cs: &ColSpec, outer_override: Option<&Source
 }
 
 pub(crate) fn col_spec_value(b: &mut Buf, cs: &ColSpec, pos: Option<&SourceInfo>) -> Em {
+    crate::stack::check();
     b.ch(b'{');
     if let Some(f1) = &cs.function1 {
         b.a("\"function1\":");
@@ -3364,6 +3394,7 @@ pub(crate) fn col_spec_value(b: &mut Buf, cs: &ColSpec, pos: Option<&SourceInfo>
 
 /// `~[a, b]`: a classInstance of type `colSpecArray`.
 pub(crate) fn col_spec_array(b: &mut Buf, ca: &ColSpecArray, pos: Option<&SourceInfo>) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"classInstance\",\"sourceInformation\":");
     src_info(b, pos);
     b.a(",\"type\":\"colSpecArray\",\"value\":{\"colSpecs\":[");

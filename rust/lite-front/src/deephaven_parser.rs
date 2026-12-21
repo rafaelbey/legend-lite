@@ -35,6 +35,7 @@ fn column_type(t: &[u16]) -> Option<&'static str> {
 
 /// `DeephavenSectionGrammar.parseOne` and `qualifiedNameOf`.
 pub fn parse_element<'s>(c: &mut impl Cursor<'s>) -> R<(Element, Vec<u16>)> {
+    crate::stack::check();
     let kind = c.safe_text();
     if eq(&kind, "Deephaven") {
         let d = parse_store(c)?;
@@ -54,6 +55,7 @@ pub fn parse_element<'s>(c: &mut impl Cursor<'s>) -> R<(Element, Vec<u16>)> {
 
 /// `parseStore`: `Deephaven qn ( Table name ( col: TYPE, ... ) ... )`.
 fn parse_store<'s>(c: &mut impl Cursor<'s>) -> R<PDeephavenDatabase> {
+    crate::stack::check();
     let h = head(c, "Deephaven", false)?;
     c.expect(T::PAREN_OPEN)?;
     let mut tables = Vec::new();
@@ -75,6 +77,7 @@ fn parse_store<'s>(c: &mut impl Cursor<'s>) -> R<PDeephavenDatabase> {
 
 /// `parseTable`: `name ( col: TYPE, col: DECIMAL(p, s), ... )`, precision and scale narrowed to `int` by Java's cast.
 fn parse_table<'s>(c: &mut impl Cursor<'s>) -> R<PDeephavenDatabasePDeephavenTable> {
+    crate::stack::check();
     let table_name = c.parse_identifier()?;
     c.expect(T::PAREN_OPEN)?;
     let mut cols = Vec::new();

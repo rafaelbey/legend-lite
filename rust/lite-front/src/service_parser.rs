@@ -70,6 +70,7 @@ fn slice_spec<'s>(c: &impl Cursor<'s>, from: usize, to: usize) -> R<ValueSpecifi
 /// `ServiceSectionGrammar.parseOne` / `parseElement`: a `Service` or an `ExecutionEnvironment`, and the path the
 /// section index lists it under.
 pub fn parse_element(c: &mut ElementCursor<'_, '_>) -> R<(Element, Vec<u16>)> {
+    crate::stack::check();
     if c.peek() == T::SERVICE {
         let s = parse_service(c)?;
         let path = qualified_name(&s.pkg.0, &s.name.0);
@@ -98,6 +99,7 @@ fn is_plain_identifier(s: &[u16]) -> bool {
 /// `parseService`: `Service <<...>> {...} qn { key: value; ... }` -- `execution`, `pattern` and `documentation`
 /// required, each key once (refused at the element).
 fn parse_service<'s>(c: &mut impl Cursor<'s>) -> R<PService> {
+    crate::stack::check();
     let decl_start = c.pos();
     c.expect(T::SERVICE)?;
     let dec = c.parse_decorations()?;
@@ -258,6 +260,7 @@ fn parse_service<'s>(c: &mut impl Cursor<'s>) -> R<PService> {
 /// `byteArrayParam`: `name = toBytes('...')`, the byte-array literal (its string's UTF-8 in Base64) spanning the call;
 /// `None` when the value is no `toBytes` literal.
 fn byte_array_param<'s>(c: &mut impl Cursor<'s>, name: &[u16]) -> R<Option<PServiceTestSuitePSuiteParam>> {
+    crate::stack::check();
     if !(c.peek() == T::VALID_STRING && eq(&c.safe_text(), "toBytes")) {
         return Ok(None);
     }
@@ -282,6 +285,7 @@ fn byte_array_param<'s>(c: &mut impl Cursor<'s>, name: &[u16]) -> R<Option<PServ
 /// primitive-value grammar -- `-NUMBER` a negative literal, `path.ident` an enum value node, `list(...)` the list
 /// call spanning the whole call; anything else the expression, its signed literals folded.
 fn legacy_param_value<'s>(c: &impl Cursor<'s>, from: usize) -> R<ValueSpecification> {
+    crate::stack::check();
     let ts = c.tokens();
     let pos = c.pos();
     let n = pos - from;
@@ -394,6 +398,7 @@ fn fold_applied(af: &Arc<AppliedFunction>) -> R<(Arc<AppliedFunction>, bool)> {
 /// Folds a lambda child (its own `withChildren`: a changed body drops the span); the lambda itself when nothing
 /// changed.
 fn fold_lambda(lf: &Arc<LambdaFunction>) -> R<(Arc<LambdaFunction>, bool)> {
+    crate::stack::check();
     let (body, changed) = fold_list(&lf.body)?;
     if !changed {
         return Ok((Arc::clone(lf), false));
@@ -412,6 +417,7 @@ fn fold_lambda(lf: &Arc<LambdaFunction>) -> R<(Arc<LambdaFunction>, bool)> {
 /// the original back). No list is made until a value changes (2026-11-11, the flip's cost won back): an unchanged
 /// value folds to itself, so the values before the first change are the list's own.
 fn fold_each(values: &[ValueSpecification]) -> R<Option<Vec<ValueSpecification>>> {
+    crate::stack::check();
     let mut folded: Option<Vec<ValueSpecification>> = None;
     for (i, v) in values.iter().enumerate() {
         let (f, changed) = fold_signed_literals(v)?;
@@ -440,6 +446,7 @@ fn fold_list(values: &Arc<[ValueSpecification]>) -> R<(Arc<[ValueSpecification]>
 /// A graph-fetch tree's nodes folded (each node's parameters, then its subtrees): `None` when none changed; else every
 /// node again, a changed one with its folded children.
 fn fold_nodes(nodes: &[Box<GraphFetchLiteralNode>]) -> R<Option<Vec<Box<GraphFetchLiteralNode>>>> {
+    crate::stack::check();
     let mut folded = Vec::with_capacity(nodes.len());
     for n in nodes {
         folded.push((fold_each(&n.parameters)?, fold_nodes(&n.sub_trees)?));
@@ -468,6 +475,7 @@ fn fold_nodes(nodes: &[Box<GraphFetchLiteralNode>]) -> R<Option<Vec<Box<GraphFet
 /// A column spec rebuilt by `withChildren` (its nine-argument constructor: the decorations dropped); the spec itself
 /// when nothing changed.
 fn fold_col_spec(cs: &Arc<ColSpec>) -> R<(Arc<ColSpec>, bool)> {
+    crate::stack::check();
     let mut changed = false;
     let mut function = |f: &Option<Arc<LambdaFunction>>| -> R<Option<Arc<LambdaFunction>>> {
         Ok(match f {
@@ -504,6 +512,7 @@ fn fold_col_spec(cs: &Arc<ColSpec>) -> R<(Arc<ColSpec>, bool)> {
 /// mirrors per variant, its losses included), every other node kept -- the same node, so an unchanged tree is handed
 /// back whole. The flag: whether anything changed.
 fn fold_signed_literals(v: &ValueSpecification) -> R<(ValueSpecification, bool)> {
+    crate::stack::check();
     Ok(match v {
         VS::AppliedFunction(af) => {
             if eq(&af.function.0, "minus") && af.parameters.len() == 1 {
@@ -745,6 +754,7 @@ fn fold_signed_literals(v: &ValueSpecification) -> R<(ValueSpecification, bool)>
 /// A depth-aware value scan's end (the parameter lists'): the first `,` or `]` (`stop_close`) at depth 0, the opening
 /// and closing brackets counted after the test.
 fn scan_param<'s>(c: &mut impl Cursor<'s>, stops: &[TokenType]) -> R<()> {
+    crate::stack::check();
     let mut d = 0i64;
     while !c.at_end() {
         let tk = c.peek();
@@ -764,6 +774,7 @@ fn scan_param<'s>(c: &mut impl Cursor<'s>, stops: &[TokenType]) -> R<()> {
 /// `parsePostValidation`: `{ description: '..'; params: [..]; assertions: [ id: <lambda>; ... ]; }`, all three
 /// required; an assertion's span (and its lambda's end) through its `;`.
 fn parse_post_validation<'s>(c: &mut impl Cursor<'s>) -> R<PPostValidation> {
+    crate::stack::check();
     let e_s = c.pos();
     c.expect(T::BRACE_OPEN)?;
     let mut description = None;
@@ -858,6 +869,7 @@ fn parse_legacy_body<'s>(
     asserts: &mut Vec<Box<PLegacyServiceTestPLegacyAssert>>,
     entry_anchor: usize,
 ) -> R<Option<JStr>> {
+    crate::stack::check();
     let mut data = None;
     let mut seen: HashSet<Vec<u16>> = HashSet::new();
     while !c.at_end() && c.peek() != T::BRACE_CLOSE {
@@ -924,6 +936,7 @@ fn parse_legacy_body<'s>(
 
 /// `parseTestSuites`: `[ id: { data?; tests }, ... ]` or 4.138's compact `id 'doc'? ( ... )`.
 fn parse_test_suites<'s>(c: &mut impl Cursor<'s>) -> R<Vec<Box<PServiceTestSuite>>> {
+    crate::stack::check();
     let mut out = Vec::new();
     c.expect(T::BRACKET_OPEN)?;
     while !c.at_end() && c.peek() != T::BRACKET_CLOSE {
@@ -975,6 +988,7 @@ fn parse_test_suites<'s>(c: &mut impl Cursor<'s>) -> R<Vec<Box<PServiceTestSuite
 
 /// `MappingProtocolParser.parseEmbeddedValueAt(host)`: one embedded-data value at the host's position.
 pub(crate) fn embedded_value_at<'s>(host: &mut impl Cursor<'s>) -> R<PEmbeddedDataValue> {
+    crate::stack::check();
     let (v, end) = {
         let mut p = MappingCursor::at(host.tokens(), host.pos(), host.dialect());
         (p.parse_embedded_value()?, p.pos)
@@ -985,6 +999,7 @@ pub(crate) fn embedded_value_at<'s>(host: &mut impl Cursor<'s>) -> R<PEmbeddedDa
 
 /// `MappingProtocolParser.parseTestAssertionAt(host)`: `id: <assertion>` at the host's position.
 pub(crate) fn test_assertion_at<'s>(host: &mut impl Cursor<'s>) -> R<PTestAssertion> {
+    crate::stack::check();
     let (v, end) = {
         let mut p = MappingCursor::at(host.tokens(), host.pos(), host.dialect());
         (p.parse_test_assertion()?, p.pos)
@@ -995,6 +1010,7 @@ pub(crate) fn test_assertion_at<'s>(host: &mut impl Cursor<'s>) -> R<PTestAssert
 
 /// `MappingProtocolParser.parseDefaultAssertionAt(host)`: a compact assertion value, its id `default`.
 fn default_assertion_at<'s>(host: &mut impl Cursor<'s>) -> R<PTestAssertion> {
+    crate::stack::check();
     let (v, end) = {
         let mut p = MappingCursor::at(host.tokens(), host.pos(), host.dialect());
         (p.assertion_value(u("default"))?, p.pos)
@@ -1006,6 +1022,7 @@ fn default_assertion_at<'s>(host: &mut impl Cursor<'s>) -> R<PTestAssertion> {
 /// A suite parameter list's values: `name = toBytes('..')` or an expression to the next `,` (depth at most 0) or the
 /// list's own close (`close`, depth below 0).
 fn suite_params<'s>(c: &mut impl Cursor<'s>, close: TokenType) -> R<Vec<Box<PServiceTestSuitePSuiteParam>>> {
+    crate::stack::check();
     let mut parameters = Vec::new();
     while c.peek() != close {
         let pn = c.parse_identifier()?;
@@ -1040,6 +1057,7 @@ fn suite_params<'s>(c: &mut impl Cursor<'s>, close: TokenType) -> R<Vec<Box<PSer
 /// <expected>;)* )` -- a `path;` a reference resolver, `path: ...` a base one, each test one `default` assertion; the
 /// suite data's span from the suite's doc string.
 fn parse_compact_suite<'s>(c: &mut impl Cursor<'s>, ss: usize, id: Vec<u16>) -> R<PServiceTestSuite> {
+    crate::stack::check();
     let mut doc = None;
     let doc_tok = c.pos();
     if c.peek() == T::STRING {
@@ -1135,6 +1153,7 @@ fn parse_compact_suite<'s>(c: &mut impl Cursor<'s>, ss: usize, id: Vec<u16>) -> 
 
 /// `parseSuiteData`: `[ connections: [ id: <embedded value>, ... ] ]`, its span the `data` key through the close.
 fn parse_suite_data<'s>(c: &mut impl Cursor<'s>, key_start: usize) -> R<PServiceTestSuitePSuiteData> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     let mut conns = Vec::new();
     let mut connections_spelled = false;
@@ -1178,6 +1197,7 @@ fn parse_suite_data<'s>(c: &mut impl Cursor<'s>, key_start: usize) -> R<PService
 /// `parseSuiteTests`: `[ id: { serializationFormat?; keys?; parameters?; asserts: [...] }, ... ]`, `asserts`
 /// required.
 fn parse_suite_tests<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PServiceTestSuitePSuiteTest>>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while !c.at_end() && c.peek() != T::BRACKET_CLOSE {
         let ts = c.pos();
@@ -1254,6 +1274,7 @@ fn parse_suite_tests<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PServiceTest
 
 /// `parseLegacyTest`: `test: Single { data; asserts }` or `test: Multi { tests['KEY']: { data; asserts }, ... }`.
 fn parse_legacy_test<'s>(c: &mut impl Cursor<'s>) -> R<PLegacyServiceTest> {
+    crate::stack::check();
     let start = c.pos();
     let kind = c.parse_identifier()?;
     if eq(&kind, "Multi") {
@@ -1323,6 +1344,7 @@ fn parse_legacy_test<'s>(c: &mut impl Cursor<'s>) -> R<PLegacyServiceTest> {
 type RuntimeValue = (Option<JStr>, Span, Option<Box<PEmbeddedRuntime>>);
 
 fn runtime_value<'s>(c: &mut impl Cursor<'s>) -> R<RuntimeValue> {
+    crate::stack::check();
     if c.peek() == T::ISLAND_OPEN {
         return Ok((None, None, Some(Box::new(parse_embedded_runtime(c)?))));
     }
@@ -1334,6 +1356,7 @@ fn runtime_value<'s>(c: &mut impl Cursor<'s>) -> R<RuntimeValue> {
 /// `parseExecution`: `Single { query; mapping?; runtime?; }` (mapping and runtime together or not at all) or `Multi {
 /// query; key?; executions['K']: {...}, ... }`, each key once (refused at the execution).
 fn parse_execution<'s>(c: &mut impl Cursor<'s>, qn: &[u16]) -> R<PServiceExecution> {
+    crate::stack::check();
     let exec_start = c.pos();
     let kind = c.parse_identifier()?;
     if eq(&kind, "Single") {
@@ -1473,6 +1496,7 @@ fn parse_keyed_body<'s>(
     start: usize,
     require_runtime: bool,
 ) -> R<PKeyedExecution> {
+    crate::stack::check();
     if key_value.contains(&u16::from(b' ')) {
         return Err(throw_at(
             c.tokens(),
@@ -1539,6 +1563,7 @@ fn parse_keyed_body<'s>(
 /// `runtimeComponents: { class; binding; runtime; }` -- spans the key through the `;`; each required (refused at the
 /// cursor, after the close).
 fn parse_runtime_components<'s>(c: &mut impl Cursor<'s>) -> R<PRuntimeComponents> {
+    crate::stack::check();
     c.expect(T::BRACE_OPEN)?;
     let (mut clazz, mut binding, mut rc_runtime) = (None, None, None);
     while !c.at_end() && c.peek() != T::BRACE_CLOSE {
@@ -1583,6 +1608,7 @@ fn parse_runtime_components<'s>(c: &mut impl Cursor<'s>) -> R<PRuntimeComponents
 /// `parseEmbeddedRuntime`: an anonymous runtime island read by the Runtime grammar's body loop, re-lexed; an island
 /// open at the end of the input refused there (PARITY row 35).
 fn parse_embedded_runtime<'s>(c: &mut impl Cursor<'s>) -> R<PEmbeddedRuntime> {
+    crate::stack::check();
     let (emb_start, end) = scan_island(c)?;
     let emb = c.reconstruct_text(emb_start, end);
     if emb_start >= c.tokens().count() {
@@ -1601,6 +1627,7 @@ fn parse_embedded_runtime<'s>(c: &mut impl Cursor<'s>) -> R<PEmbeddedRuntime> {
 /// `parseQuery`: the expression to the next top-level `;` (every bracket kind counted), its leading `|` kept, as a
 /// lambda; an empty one refused.
 fn parse_query<'s>(c: &mut impl Cursor<'s>, qn: &[u16]) -> R<ValueSpecification> {
+    crate::stack::check();
     let bs = c.pos();
     let mut d = 0i64;
     while !c.at_end() {
@@ -1626,6 +1653,7 @@ fn parse_query<'s>(c: &mut impl Cursor<'s>, qn: &[u16]) -> R<ValueSpecification>
 /// `parseExecutionEnvironment`: `ExecutionEnvironment qn { executions: [ KEY: {...}, KEY: [ sub: {...}, ...], ...]; }`
 /// (`###HostedService`'s `ExecutionEnvironment` too, through `activator_parser`).
 pub fn parse_execution_environment<'s>(c: &mut impl Cursor<'s>) -> R<PExecutionEnvironment> {
+    crate::stack::check();
     let decl_start = c.pos();
     c.advance()?;
     let qn = unquote_path_iae(&c.parse_qualified_name()?)?;

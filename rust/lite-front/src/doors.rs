@@ -165,6 +165,7 @@ impl JavaError {
     /// A `ParseException(message, line, column)` (Java's three-argument constructor) over a message's UTF-16 units:
     /// the `[line:col] ` prefix when `line > 0`, the bare message otherwise.
     pub fn parse(message: JStr, line: i32, column: i32) -> JavaError {
+        crate::stack::check();
         let text = if line > 0 {
             let mut t: Vec<u16> = format!("[{line}:{column}] ").encode_utf16().collect();
             t.extend_from_slice(message.units());
@@ -238,6 +239,7 @@ impl JavaError {
     /// This refusal one column to the left, its `[line:col] ` prefix with it (a line's column 0 where the end of the input
     /// is an empty last line, as `ParserErrorListener` computes it).
     pub fn a_column_before(self) -> JavaError {
+        crate::stack::check();
         let Some((line, column)) = self.position else {
             return self;
         };
@@ -343,6 +345,7 @@ impl JavaError {
 
     /// What a door answers: a refusal in flight as the `ParseException` it is; every other error as it stands.
     pub fn placed(self) -> JavaError {
+        crate::stack::check();
         if self.class == REFUSED {
             return JavaError {
                 class: PARSE_EXCEPTION.to_owned(),
@@ -367,26 +370,23 @@ pub type Answer<T> = Result<T, JavaError>;
 /// "Recursion depth"). The doors parse on the caller's thread -- the shim's calls run on the calling thread's
 /// long-lived worker in `lite-ffi` (since `5e5d7e118`), whose stack is at least this size (`WORKER_STACK_BYTES`, the
 /// deeper of this and the dialect calls' `DIALECT_STACK_BYTES`) -- and [`answer_form`] on one of this size.
-pub const PARSE_STACK: usize = 512 << 20;
+pub const PARSE_STACK: usize = crate::stack::BUDGET + crate::stack::RESERVE;
 
 /// `work` on a thread of its own with [`PARSE_STACK`] of stack, joined before this returns; a panic re-raised here.
+/// The thread's floor (`crate::stack`) is set from its size.
 pub fn on_parse_stack<T: Send>(work: impl FnOnce() -> T + Send) -> T {
-    std::thread::scope(|scope| {
-        let handle = std::thread::Builder::new()
-            .name("lite-front-parse".to_owned())
-            .stack_size(PARSE_STACK)
-            .spawn_scoped(scope, work)
-            .expect("the parse thread starts");
-        match handle.join() {
-            Ok(v) => v,
-            Err(panic) => std::panic::resume_unwind(panic),
-        }
-    })
+    crate::stack::on_stack(crate::stack::BUDGET, crate::stack::RESERVE, work)
+}
+
+/// A door's work behind the stack's floor (`crate::stack`): a text nested deeper than the stack holds is refused.
+fn guarded<T>(work: impl FnOnce() -> Answer<T>) -> Answer<T> {
+    crate::stack::guarded(work, Err)
 }
 
 /// An expression door's reading at `level`: a refusal of the engine's walk behind a later syntax error of the text
 /// ([`JavaError::syntax_first`]), a refusal in flight as a door answers it.
 fn read_expression<T>(text: &[u16], level: Dialect, parse: impl Fn(Dialect) -> Answer<T>) -> Answer<T> {
+    crate::stack::check();
     parse(level).map_err(|e| {
         let tokens = crate::lexer::tokenize(text);
         e.end_of_input_first(level, crate::cursor::eof_place(&tokens), || {
@@ -400,7 +400,7 @@ fn read_expression<T>(text: &[u16], level: Dialect, parse: impl Fn(Dialect) -> A
 /// `SpecParser.parse(text, dialect)`: one expression. On the caller's thread, which needs a big stack
 /// ([`PARSE_STACK`]).
 pub fn spec(text: &[u16], dialect: Dialect) -> Answer<ValueSpecification> {
-    read_expression(text, dialect, |level| spec_parser::parse(text, level))
+    guarded(|| read_expression(text, dialect, |level| spec_parser::parse(text, level)))
 }
 
 /// `SpecParser.parseLambda(text)`: a lambda at the engine's dialect, a non-lambda wrapped as a parameterless one (the
@@ -414,12 +414,12 @@ pub fn lambda(text: &[u16]) -> Answer<LambdaFunction> {
 /// one grammar, `LEGEND_LITE`. At the engine's dialect, [`lambda`]. On the caller's thread, which needs a big stack
 /// ([`PARSE_STACK`]).
 pub fn lambda_at(text: &[u16], dialect: Dialect) -> Answer<LambdaFunction> {
-    read_expression(text, dialect, |level| spec_parser::parse_lambda(text, level))
+    guarded(|| read_expression(text, dialect, |level| spec_parser::parse_lambda(text, level)))
 }
 
 /// `SpecParser.parseCodeBlock(text, dialect)`: a `;`-separated block.
 pub fn block(text: &[u16], dialect: Dialect) -> Answer<Vec<ValueSpecification>> {
-    read_expression(text, dialect, |level| spec_parser::parse_code_block(text, level))
+    guarded(|| read_expression(text, dialect, |level| spec_parser::parse_code_block(text, level)))
 }
 
 /// `PmcdParser.parse(text, dialect)`: a model text's records -- every element in section order, the section index,
@@ -428,7 +428,13 @@ pub fn block(text: &[u16], dialect: Dialect) -> Answer<Vec<ValueSpecification>> 
 pub fn pmcd(text: &[u16], dialect: Dialect, overlays: &[OverlayGrammar<'_>]) -> PmcdAnswer {
     // the record door refuses no text main's parser accepts: ruling 18's refusal of what the JSON door places is undone
     // (stage J, rulings 59-62)
-    records(text, dialect, overlays)
+    crate::stack::guarded(
+        || records(text, dialect, overlays),
+        |refused| PmcdAnswer {
+            parsed: Err(refused),
+            overlays: Vec::new(),
+        },
+    )
 }
 
 /// [`pmcd`]'s answer and, when it refuses, the errors the text holds after that refusal, sorted by place (the user's
@@ -441,12 +447,23 @@ pub fn pmcd_with_errors(
     dialect: Dialect,
     overlays: &[OverlayGrammar<'_>],
 ) -> (PmcdAnswer, Vec<JavaError>) {
-    let answer = pmcd(text, dialect, overlays);
-    let rest = match &answer.parsed {
-        Err(first) => crate::model_parser::further_errors(text, dialect, overlays, first),
-        Ok(_) => Vec::new(),
-    };
-    (answer, rest)
+    crate::stack::guarded(
+        || {
+            let answer = pmcd(text, dialect, overlays);
+            let rest = match &answer.parsed {
+                Err(first) => crate::model_parser::further_errors(text, dialect, overlays, first),
+                Ok(_) => Vec::new(),
+            };
+            (answer, rest)
+        },
+        |refused| {
+            let answer = PmcdAnswer {
+                parsed: Err(refused),
+                overlays: Vec::new(),
+            };
+            (answer, Vec::new())
+        },
+    )
 }
 
 /// [`pmcd`]'s reading at `level`, before anything judges the records.
@@ -518,15 +535,22 @@ pub fn document(text: &[u16], spans: bool) -> Answer<Vec<u16>> {
 /// spliced records). At the engine's dialect the walk never meets one (an unknown section is refused there, PARITY
 /// row 17), so no text takes it; it is there by construction.
 pub fn document_with_overlays(text: &[u16], spans: bool, overlays: &[OverlayGrammar<'_>]) -> Option<Answer<Vec<u16>>> {
-    let answer = records(text, Dialect::LegendEngine, overlays);
-    if !answer.overlays.is_empty() {
-        return None;
-    }
-    Some(answer.parsed.and_then(|parsed| {
-        let json = crate::emitter::emit(&parsed.model)
-            .map_err(|e| emitter_refusal(e, || records(text, Dialect::LegendEngineJson, &[]).parsed.map(|_| ())))?;
-        if spans { Ok(json) } else { stripped(&json) }
-    }))
+    crate::stack::check();
+    crate::stack::guarded(
+        || {
+            let answer = records(text, Dialect::LegendEngine, overlays);
+            if !answer.overlays.is_empty() {
+                return None;
+            }
+            Some(answer.parsed.and_then(|parsed| {
+                let json = crate::emitter::emit(&parsed.model).map_err(|e| {
+                    emitter_refusal(e, || records(text, Dialect::LegendEngineJson, &[]).parsed.map(|_| ()))
+                })?;
+                if spans { Ok(json) } else { stripped(&json) }
+            }))
+        },
+        |refused| Some(Err(refused)),
+    )
 }
 
 /// `SourceInformation.stripAll(json)` as a door answers it: the JSON without any span, or `Json.parse`'s refusal
@@ -541,6 +565,7 @@ fn stripped(json: &[u16]) -> Answer<Vec<u16>> {
 /// [`Dialect::LegendEngineJson`], where the parser has the tokens the records do not keep: what it answers is the door's
 /// answer. A text that reading accepts keeps the emitter's own refusal: the rulings left it (rows 68, 69's `let`).
 fn emitter_refusal(e: JavaError, read_again: impl FnOnce() -> Answer<()>) -> JavaError {
+    crate::stack::check();
     if e.class.starts_with("java.")
         && let Err(placed) = read_again()
     {
@@ -554,15 +579,17 @@ fn emitter_refusal(e: JavaError, read_again: impl FnOnce() -> Answer<()>) -> Jav
 /// (`SourceInformation.stripAll`, main's J35). On the
 /// caller's thread, which needs a big stack ([`PARSE_STACK`]).
 pub fn lambda_json(text: &[u16], spans: bool) -> Answer<Vec<u16>> {
-    let lam = lambda(text)?;
-    let json = crate::emitter::emit_lambda(&lam).map_err(|e| {
-        emitter_refusal(e, || {
-            spec_parser::parse_lambda(text, Dialect::LegendEngineJson)
-                .map(|_| ())
-                .map_err(JavaError::placed)
-        })
-    })?;
-    if spans { Ok(json) } else { stripped(&json) }
+    guarded(|| {
+        let lam = lambda(text)?;
+        let json = crate::emitter::emit_lambda(&lam).map_err(|e| {
+            emitter_refusal(e, || {
+                spec_parser::parse_lambda(text, Dialect::LegendEngineJson)
+                    .map(|_| ())
+                    .map_err(JavaError::placed)
+            })
+        })?;
+        if spans { Ok(json) } else { stripped(&json) }
+    })
 }
 
 /// An engine door's two canonical forms, as the front oracle asks them of the doors (`FrontEngineAnswers.shimForms`):

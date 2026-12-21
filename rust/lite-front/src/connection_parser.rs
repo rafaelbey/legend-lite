@@ -100,6 +100,7 @@ fn si(start_line: i32, start_column: i32, end_line: i32, end_column: i32) -> Sou
 
 /// `ConnectionSectionGrammar.parseElement`: `<Flavor> qn { body }` -- the envelope and its value share one span.
 pub fn parse_connection<'s>(c: &mut impl Cursor<'s>) -> R<PConnection> {
+    crate::stack::check();
     let decl_start = c.pos();
     let flavor = c.safe_text();
     c.advance()?;
@@ -122,6 +123,7 @@ pub fn parse_island_value(
     base_column: i32,
     dialect: Dialect,
 ) -> R<PConnectionValue> {
+    crate::stack::check();
     let ts = tokenize(island_text);
     let mut c = IslandCursor {
         tokens: &ts,
@@ -145,6 +147,7 @@ pub fn parse_value<'s>(
     decl_start: usize,
     standalone: bool,
 ) -> R<PConnectionValue> {
+    crate::stack::check();
     let element = || standalone.then(|| JStr::from("ModelStore"));
     Ok(match key_name(flavor).as_str() {
         f @ ("JsonModelConnection" | "XmlModelConnection") => {
@@ -213,6 +216,7 @@ fn string<'s>(c: &mut impl Cursor<'s>) -> R<JStr> {
 
 /// `parseModelConnectionBody`: `{ class: qn; url: '...'; }`, both required.
 fn parse_model_connection_body<'s>(c: &mut impl Cursor<'s>, decl_start: usize) -> R<(JStr, SourceInfo, JStr)> {
+    crate::stack::check();
     c.expect(T::BRACE_OPEN)?;
     let mut cls = None;
     let mut url = None;
@@ -249,6 +253,7 @@ fn parse_model_chain_body<'s>(
     decl_start: usize,
     standalone: bool,
 ) -> R<PModelChainConnection> {
+    crate::stack::check();
     c.expect(T::BRACE_OPEN)?;
     let mut mappings = Vec::new();
     let mut map_span: Option<SourceInfo> = None;
@@ -294,6 +299,7 @@ fn parse_model_chain_body<'s>(
 
 /// `parseServiceStoreConnectionBody`: `{ store: qn; baseUrl: 'url'; }`.
 fn parse_service_store_connection_body<'s>(c: &mut impl Cursor<'s>, decl_start: usize) -> R<PServiceStoreConnection> {
+    crate::stack::check();
     c.expect(T::BRACE_OPEN)?;
     let mut element = None;
     let mut element_span = None;
@@ -365,6 +371,7 @@ impl Relexed {
 
 /// `reLexIsland`: the island at the cursor consumed through its `}#`.
 fn re_lex_island<'s>(c: &mut impl Cursor<'s>) -> R<Relexed> {
+    crate::stack::check();
     let (emb_start, end) = scan_island(c)?;
     let text = c.reconstruct_text(emb_start, end);
     let end_tok = c.pos();
@@ -382,6 +389,7 @@ fn re_lex_island<'s>(c: &mut impl Cursor<'s>) -> R<Relexed> {
 /// server url takes no `;`; the value's span the first body token through the close, its end column the close's
 /// own (unshifted) plus 4.
 fn parse_deephaven_connection_body<'s>(c: &mut impl Cursor<'s>) -> R<PDeephavenConnection> {
+    crate::stack::check();
     c.expect(T::BRACE_OPEN)?;
     let body_start = c.pos();
     let mut element = None;
@@ -457,6 +465,7 @@ fn parse_deephaven_connection_body<'s>(c: &mut impl Cursor<'s>) -> R<PDeephavenC
 /// `parseMongoConnectionBody`: `{ database: id; store: qn; serverURLs: [host:port, ...]; authentication: # Kind
 /// {...}#; }`, every field `;`-terminated, the urls required.
 fn parse_mongo_connection_body<'s>(c: &mut impl Cursor<'s>, decl_start: usize) -> R<PMongoDbConnection> {
+    crate::stack::check();
     c.expect(T::BRACE_OPEN)?;
     let mut database = None;
     let mut element: Option<Vec<u16>> = None;
@@ -552,6 +561,7 @@ fn parse_relational_connection_body<'s>(
     c: &mut impl Cursor<'s>,
     decl_start: usize,
 ) -> R<PRelationalDatabaseConnection> {
+    crate::stack::check();
     c.expect(T::BRACE_OPEN)?;
     let mut b = RelationalBody::default();
     let mut seen: HashSet<Vec<u16>> = HashSet::new();
@@ -627,6 +637,7 @@ fn parse_relational_connection_body<'s>(
 
 /// One `key: value` of a relational database connection's body.
 fn relational_key<'s>(c: &mut impl Cursor<'s>, key: &[u16], k_s: usize, b: &mut RelationalBody) -> R<()> {
+    crate::stack::check();
     match key_name(key).as_str() {
         "store" => {
             let e_s = c.pos();
@@ -709,6 +720,7 @@ fn relational_key<'s>(c: &mut impl Cursor<'s>, key: &[u16], k_s: usize, b: &mut 
 
 /// One `GenerationFeaturesConfig { enabled: ['..']; disabled: ['..']; }`, a duplicate refused at its kind.
 fn parse_generation_features_config<'s>(c: &mut impl Cursor<'s>) -> R<PGenerationFeaturesConfig> {
+    crate::stack::check();
     let g_s = c.pos();
     let g_kind = c.parse_identifier()?;
     if !eq(&g_kind, "GenerationFeaturesConfig") {
@@ -754,6 +766,7 @@ fn parse_generation_features_config<'s>(c: &mut impl Cursor<'s>) -> R<PGeneratio
 
 /// `stringOrInt`: an unquoted integer's text, or a string's body (`proxyPort`).
 fn string_or_int<'s>(c: &mut impl Cursor<'s>) -> R<JStr> {
+    crate::stack::check();
     if c.peek() == T::INTEGER {
         let v = JStr::from(c.text());
         c.advance()?;
@@ -765,6 +778,7 @@ fn string_or_int<'s>(c: &mut impl Cursor<'s>) -> R<JStr> {
 /// `parseMapperPostProcessors`: `[ mapper { mappers: [ table {...}, schema {...} ]; }, relationalMapper { qn, ... },
 /// ExtractSubQueriesAsCTEsPostProcessor, ... ];`.
 fn parse_mapper_post_processors<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<PPostProcessor>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while c.peek() != T::BRACKET_CLOSE && !c.at_end() {
         let kind_tok = c.pos();
@@ -843,6 +857,7 @@ fn parse_mapper_post_processors<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<PPost
 /// `parseOneMapper`: `table { from; to; schemaFrom; schemaTo; }` or `schema { from; to; }` -- an unknown key refused
 /// in the order Java's `HashMap` iterates the keys, after the whole body is read.
 fn parse_one_mapper<'s>(c: &mut impl Cursor<'s>) -> R<PMapper> {
+    crate::stack::check();
     let flavor = c.parse_identifier()?;
     c.expect(T::BRACE_OPEN)?;
     let mut keys: Vec<Vec<u16>> = Vec::new();
@@ -895,6 +910,7 @@ fn parse_one_mapper<'s>(c: &mut impl Cursor<'s>) -> R<PMapper> {
 /// `parseDatasourceSpec(c, keywordTok)`: the kind and its body; a spec's span the `specification` keyword through the
 /// body's `;`.
 fn parse_datasource_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let kind = c.parse_identifier()?;
     Ok(match key_name(&kind).as_str() {
         "LocalH2" => {
@@ -972,6 +988,7 @@ fn parse_datasource_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<P
 
 /// `DuckDB { (path: '...';)* };` and lite's `SQLite`, the same shape: the duplicate refused at the cursor.
 fn parse_path_spec<'s>(c: &mut impl Cursor<'s>, kind: &str) -> R<Option<JStr>> {
+    crate::stack::check();
     c.expect(T::BRACE_OPEN)?;
     let mut path = None;
     let mut seen: HashSet<Vec<u16>> = HashSet::new();
@@ -997,6 +1014,7 @@ fn spec_body<'s, C: Cursor<'s>>(
     anchor: Option<usize>,
     mut value: impl FnMut(&mut C, &str, &[u16]) -> R<()>,
 ) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACE_OPEN)?;
     let mut seen: HashSet<Vec<u16>> = HashSet::new();
     while !c.at_end() && c.peek() != T::BRACE_CLOSE {
@@ -1016,6 +1034,7 @@ fn spec_body<'s, C: Cursor<'s>>(
 /// `parseStaticSpec`: `Static { name; host; port; };` -- `name` the database's name; the missing port refused at the
 /// keyword.
 fn parse_static_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let (mut name, mut host, mut port) = (None, None, None);
     spec_body(c, None, |c, k, key| {
         match k {
@@ -1046,6 +1065,7 @@ fn parse_static_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PData
 
 /// `parseSnowflakeSpec`: `Snowflake { name; account; warehouse; region; ... };`.
 fn parse_snowflake_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let mut s = PSnowflakeSpec {
         account_name: JStr::default(),
         account_type: None,
@@ -1100,6 +1120,7 @@ fn parse_snowflake_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PD
 
 /// `parseRedshiftSpec`: `Redshift { name; host; port; clusterID; region; endpointURL?; };` -- no span on the wire.
 fn parse_redshift_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let (mut name, mut host, mut port, mut cluster_id, mut region, mut endpoint_url) =
         (None, None, None, None, None, None);
     spec_body(c, Some(keyword_tok), |c, k, key| {
@@ -1132,6 +1153,7 @@ fn parse_redshift_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDa
 
 /// `parseAthenaSpec`: `Athena { region; database?; workGroup?; outputLocation?; catalog?; athenaEndpoint?; };`.
 fn parse_athena_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let mut a = PAthenaSpec {
         athena_endpoint: None,
         catalog: None,
@@ -1164,6 +1186,7 @@ fn parse_athena_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PData
 
 /// `parseAuroraSpec`: `Aurora { host; port; name; clusterInstanceHostPattern?; };`.
 fn parse_aurora_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let (mut host, mut port, mut name, mut pattern) = (None, None, None, None);
     spec_body(c, Some(keyword_tok), |c, k, key| {
         match k {
@@ -1190,6 +1213,7 @@ fn parse_aurora_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PData
 /// `parseGlobalAuroraSpec`: `GlobalAurora { host; port; name; region; globalClusterInstanceHostPatterns: [...]; };`,
 /// all five required.
 fn parse_global_aurora_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let (mut host, mut port, mut name, mut region, mut patterns) = (None, None, None, None, None);
     spec_body(c, Some(keyword_tok), |c, k, key| {
         match k {
@@ -1235,6 +1259,7 @@ fn java_boolean_value_of(s: &[u16]) -> bool {
 /// `parseMemSqlSpec`: `MemSql { host; port: '3306'; databaseName?; useSsl: 'true'?; };` -- port and useSsl strings,
 /// converted as the engine's extension converts them (`Long.valueOf`, `Boolean.valueOf`, each stripped).
 fn parse_mem_sql_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let (mut host, mut port, mut database_name, mut use_ssl) = (None, None, None, None);
     spec_body(c, Some(keyword_tok), |c, k, key| {
         match k {
@@ -1273,6 +1298,7 @@ fn parse_mem_sql_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDat
 
 /// `parseOracleSpec`: `Oracle { host; port; serviceName?; };`.
 fn parse_oracle_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let (mut host, mut port, mut service_name) = (None, None, None);
     spec_body(c, Some(keyword_tok), |c, k, key| {
         match k {
@@ -1296,6 +1322,7 @@ fn parse_oracle_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PData
 
 /// `parseTrinoSpec`: `Trino { host; port; catalog?; schema?; clientTags?; sslSpecification: {...}?; };`.
 fn parse_trino_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let (mut host, mut port, mut catalog, mut schema, mut client_tags, mut ssl) = (None, None, None, None, None, None);
     spec_body(c, Some(keyword_tok), |c, k, key| {
         match k {
@@ -1350,6 +1377,7 @@ fn parse_trino_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatas
 
 /// `Spanner { projectId; instanceId; databaseId; proxyHost?; proxyPort?; };`.
 fn parse_spanner_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let (mut project_id, mut instance_id, mut database_id, mut proxy_host, mut proxy_port) =
         (None, None, None, None, None);
     spec_body(c, None, |c, k, key| {
@@ -1378,6 +1406,7 @@ fn parse_spanner_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDat
 
 /// `Databricks { hostname; port; protocol; httpPath; };`, the port a string.
 fn parse_databricks_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let (mut hostname, mut port, mut protocol, mut http_path) = (None, None, None, None);
     spec_body(c, None, |c, k, key| {
         match k {
@@ -1403,6 +1432,7 @@ fn parse_databricks_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<P
 
 /// `BigQuery { projectId; defaultDataset; proxyHost?; proxyPort?; };`.
 fn parse_big_query_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let (mut project_id, mut default_dataset, mut proxy_host, mut proxy_port) = (None, None, None, None);
     spec_body(c, None, |c, k, key| {
         match k {
@@ -1428,6 +1458,7 @@ fn parse_big_query_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PD
 
 /// `EmbeddedH2 { name; directory; autoServerMode; };`.
 fn parse_embedded_h2_spec<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PDatasourceSpec> {
+    crate::stack::check();
     let (mut name, mut directory, mut auto_server) = (None, None, None);
     spec_body(c, None, |c, k, key| {
         match k {
@@ -1462,6 +1493,7 @@ fn empty_body<'s>(c: &mut impl Cursor<'s>) -> R<()> {
 
 /// `parseAuthStrategy(c, keywordTok)`: the kind and its body; the span the `auth` keyword through the body's `;`.
 fn parse_auth_strategy<'s>(c: &mut impl Cursor<'s>, keyword_tok: usize) -> R<PAuthStrategy> {
+    crate::stack::check();
     let kind = c.parse_identifier()?;
     Ok(match key_name(&kind).as_str() {
         "DefaultH2" => {
@@ -1687,6 +1719,7 @@ fn parse_user_password_auth_island<'s>(c: &mut impl Cursor<'s>, key_tok: usize) 
 /// `authSpan`: the auth island's content span -- its first content token through the island's close `+3` (the
 /// re-parse overshoot); an empty island anchors at its own `}#`.
 fn auth_span<'s>(c: &impl Cursor<'s>, key_tok: usize, ip: &Relexed, ic: &IslandCursor<'_, '_>) -> Span {
+    crate::stack::check();
     let a = c.span_of(key_tok, ip.end_tok);
     let (start_line, start_column) = if ic.tokens.count() == 0 {
         let ts = c.tokens();
@@ -1706,6 +1739,7 @@ fn auth_span<'s>(c: &impl Cursor<'s>, key_tok: usize, ip: &Relexed, ic: &IslandC
 
 /// `parseUserPasswordBody`: `# UserPassword { username: '...'; password: <secret>; }#`.
 fn parse_user_password_body<'s>(c: &mut impl Cursor<'s>, key_tok: usize) -> R<PAuthSpecValue> {
+    crate::stack::check();
     let ip = re_lex_island(c)?;
     let its = tokenize(&ip.text);
     let mut ic = ip.cursor(&its, c.dialect());
@@ -1738,6 +1772,7 @@ fn parse_user_password_body<'s>(c: &mut impl Cursor<'s>, key_tok: usize) -> R<PA
 /// field `;`-terminated and required, a duplicate refused at the first key; the value's span the first key through
 /// the close, its end overshooting by 4.
 fn parse_elasticsearch_body<'s>(c: &mut impl Cursor<'s>) -> R<PElasticsearchConnection> {
+    crate::stack::check();
     c.expect(T::BRACE_OPEN)?;
     let first_key_tok = c.pos();
     let mut element = None;
@@ -1828,6 +1863,7 @@ fn parse_elasticsearch_body<'s>(c: &mut impl Cursor<'s>) -> R<PElasticsearchConn
 /// Default {} | Static {...}; }` or a single-field kind (`PropertiesFileSecret`, `SystemPropertiesSecret`,
 /// `EnvironmentSecret`), each `;`-terminated.
 fn parse_vault_secret(ic: &mut IslandCursor<'_, '_>) -> R<PVaultSecret> {
+    crate::stack::check();
     let v_s = ic.pos;
     let sk = ic.parse_identifier()?;
     if eq(&sk, "AWSSecretsManagerSecret") {
@@ -1926,6 +1962,7 @@ fn parse_vault_secret(ic: &mut IslandCursor<'_, '_>) -> R<PVaultSecret> {
 /// `parseAwsCredentials`: `Default {}` (spanless), `Static { accessKeyId; secretAccessKey; }` or `STSAssumeRole {
 /// roleArn; roleSessionName; awsCredentials; }`, recursive; a span the kind through the close.
 fn parse_aws_credentials(ic: &mut IslandCursor<'_, '_>) -> R<PAwsCredentials> {
+    crate::stack::check();
     let k_s = ic.pos;
     let ck = ic.parse_identifier()?;
     match key_name(&ck).as_str() {
@@ -2000,6 +2037,7 @@ fn parse_aws_credentials(ic: &mut IslandCursor<'_, '_>) -> R<PAwsCredentials> {
 /// `parseEsAuthIsland`: the general authentication island -- any registered kind (UserPassword, Kerberos, ApiKey,
 /// GCPWIFWithAWSIdP, PSK, EncryptedPrivateKey).
 fn parse_es_auth_island<'s>(c: &mut impl Cursor<'s>, key_tok: usize) -> R<PAuthSpecValue> {
+    crate::stack::check();
     if c.peek() != T::ISLAND_OPEN {
         return Err(c.error_str("authentication must be a # <Kind> {...}# island"));
     }
@@ -2110,6 +2148,7 @@ fn parse_es_auth_island<'s>(c: &mut impl Cursor<'s>, key_tok: usize) -> R<PAuthS
 /// The `GCPWIFWithAWSIdP` island: `serviceAccountEmail; idP: AWSIdP { accountId; region; role; awsCredentials; }
 /// workload: GCPWorkload { projectNumber; providerId; poolId; }`, all required.
 fn parse_gcp_wif_island<'s>(c: &mut impl Cursor<'s>, key_tok: usize) -> R<PAuthSpecValue> {
+    crate::stack::check();
     let ip = re_lex_island(c)?;
     let its = tokenize(&ip.text);
     let mut ic = ip.cursor(&its, c.dialect());

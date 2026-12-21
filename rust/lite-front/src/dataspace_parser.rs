@@ -53,6 +53,7 @@ fn list_text(list: &[&str]) -> String {
 
 /// `DataSpaceSectionGrammar.parseElement`: `'''doc''' DataSpace <<...>> {...} qn { body }`.
 pub fn parse_data_space<'s>(c: &mut impl Cursor<'s>) -> R<PDataSpace> {
+    crate::stack::check();
     let decl_start = c.pos();
     let doc = c.parse_documentation()?;
     if !is_identifier_token(c.peek()) || !eq(&c.safe_text(), "DataSpace") {
@@ -196,6 +197,7 @@ pub fn parse_data_space<'s>(c: &mut impl Cursor<'s>) -> R<PDataSpace> {
 
 /// `parseOperationalMetadata`: `{ coverageRegions: [A, B]; updateFrequency: F; };`, its span the key through the `;`.
 fn parse_operational_metadata<'s>(c: &mut impl Cursor<'s>, key_start: usize) -> R<PDataSpaceOperationalMetadata> {
+    crate::stack::check();
     c.expect(T::BRACE_OPEN)?;
     let mut regions = Vec::new();
     let mut frequency = None;
@@ -256,6 +258,7 @@ fn parse_operational_metadata<'s>(c: &mut impl Cursor<'s>, key_start: usize) -> 
 /// `parseSupportInfo`: `Email { address: '...'; }`, `Combined { ...; emails: [..]; }` or the keyword-less full form
 /// `{ documentation: {..}; ... }`; the span the value's alone. The kind is judged after its body is read.
 fn parse_support_info<'s>(c: &mut impl Cursor<'s>) -> R<PDataSpaceSupport> {
+    crate::stack::check();
     let start = c.pos();
     if c.peek() == T::BRACE_OPEN {
         return parse_support_full(c);
@@ -327,6 +330,7 @@ fn parse_support_info<'s>(c: &mut impl Cursor<'s>) -> R<PDataSpaceSupport> {
 /// `parseSupportFull`: `{ documentation: {label; url}; website: {..}; faqUrl: {..}; supportUrl: {..}; emails:
 /// [{title; address}]; expertise: [{description; expertIds: [..]}]; }`.
 fn parse_support_full<'s>(c: &mut impl Cursor<'s>) -> R<PDataSpaceSupport> {
+    crate::stack::check();
     let start = c.pos();
     c.expect(T::BRACE_OPEN)?;
     let mut documentation = None;
@@ -389,6 +393,7 @@ fn parse_support_full<'s>(c: &mut impl Cursor<'s>) -> R<PDataSpaceSupport> {
 
 /// `parseLink`: `{ label: '..'; url: '..'; }`, the url required.
 fn parse_link<'s>(c: &mut impl Cursor<'s>) -> R<PDataSpaceLink> {
+    crate::stack::check();
     let start = c.pos();
     c.expect(T::BRACE_OPEN)?;
     let mut label = None;
@@ -420,6 +425,7 @@ fn parse_link<'s>(c: &mut impl Cursor<'s>) -> R<PDataSpaceLink> {
 
 /// `parseEmail`: `{ title: '..'; address: '..'; }`, both required.
 fn parse_email<'s>(c: &mut impl Cursor<'s>) -> R<PDataSpaceEmail> {
+    crate::stack::check();
     let start = c.pos();
     c.expect(T::BRACE_OPEN)?;
     let mut title = None;
@@ -454,6 +460,7 @@ fn parse_email<'s>(c: &mut impl Cursor<'s>) -> R<PDataSpaceEmail> {
 
 /// `parseExpertise`: `{ description: '..'; expertIds: ['..', '..']; }`, both optional.
 fn parse_expertise<'s>(c: &mut impl Cursor<'s>) -> R<PDataSpaceExpertise> {
+    crate::stack::check();
     let start = c.pos();
     c.expect(T::BRACE_OPEN)?;
     let mut description = None;
@@ -492,6 +499,7 @@ fn parse_expertise<'s>(c: &mut impl Cursor<'s>) -> R<PDataSpaceExpertise> {
 /// `parseContexts`: `[ { name; title?; description?; mapping | mappingProvider; defaultRuntime?; testData?; }, ... ];`
 /// -- a pointer's span the whole `key: value;` statement.
 fn parse_contexts<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PDataSpaceContext>>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while c.peek() != T::BRACKET_CLOSE && !c.at_end() {
         let ctx_start = c.pos();
@@ -602,6 +610,7 @@ fn parse_contexts<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PDataSpaceConte
 /// `parseExecutables`: `[ { id; title; description?; executable | query; executionContextKey?; sampleValues?; }, ...
 /// ];` -- an id's raw token texts glued (a digit-led `2Id` lexes as two tokens), a pointer's span its statement's.
 fn parse_executables<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PDataSpaceExecutable>>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while c.peek() != T::BRACKET_CLOSE && !c.at_end() {
         let entry_start = c.pos();
@@ -679,6 +688,7 @@ fn parse_executables<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PDataSpaceEx
 
 /// `parseDiagrams`: `[ { title; description?; diagram; }, ... ];` -- the duplicate-key refusal at the cursor.
 fn parse_diagrams<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PDataSpaceDiagram>>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while c.peek() != T::BRACKET_CLOSE && !c.at_end() {
         let entry_start = c.pos();
@@ -730,6 +740,7 @@ fn parse_diagrams<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PDataSpaceDiagr
 
 /// `rawToSemicolon`: the raw source up to (not consuming) the next top-level `;`, every bracket kind counted.
 fn raw_to_semicolon<'s>(c: &mut impl Cursor<'s>) -> R<Vec<u16>> {
+    crate::stack::check();
     let bs = c.pos();
     let mut d = 0i64;
     while !c.at_end() {
@@ -759,6 +770,7 @@ fn raw_island<'s>(c: &mut impl Cursor<'s>) -> R<Vec<u16>> {
 /// read by the Data grammar's relation reader at the host's position; its span from just past the `#{` to the rows'
 /// terminating `;` one line earlier than it stands (the engine's inner walker).
 pub fn parse_standalone_relation_at<'s>(host: &mut impl Cursor<'s>) -> R<PRelationElement> {
+    crate::stack::check();
     let (re, brace_tok, end) = {
         let mut p = MappingCursor::at(host.tokens(), host.pos(), host.dialect());
         let kind_tok = p.pos;

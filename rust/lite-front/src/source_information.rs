@@ -121,6 +121,7 @@ impl Parser<'_> {
     }
 
     fn value(&mut self) -> Result<Value, String> {
+        crate::stack::check();
         self.skip_ws();
         if self.pos >= self.src.len() {
             return Err(self.error("Unexpected end of input"));
@@ -150,6 +151,7 @@ impl Parser<'_> {
     }
 
     fn object(&mut self) -> Result<Value, String> {
+        crate::stack::check();
         self.expect('{')?;
         self.enter()?;
         let mut members: Vec<(Vec<u16>, Value)> = Vec::new();
@@ -185,6 +187,7 @@ impl Parser<'_> {
     }
 
     fn array(&mut self) -> Result<Value, String> {
+        crate::stack::check();
         self.expect('[')?;
         self.enter()?;
         let mut items = Vec::new();
@@ -350,6 +353,7 @@ fn hex_unit(hex: &[u16]) -> Result<u16, String> {
 
 /// `Json.toCompact`'s writer over a stripped value.
 fn write(value: &Value, out: &mut Vec<u16>) {
+    crate::stack::check();
     match value {
         Value::Object(members) => {
             out.push(unit('{'));

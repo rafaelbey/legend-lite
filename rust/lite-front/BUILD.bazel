@@ -173,6 +173,37 @@ rust_test(
     deps = [":lite_front"],
 )
 
+# THE PARSER'S SEEDED MUTATION TEST (stage G, G5: the parser gate's item 4, "0 panics"; docs/rust-port/PARSER_FUZZ.md):
+# the front oracle's texts mutated under a fixed seed, and fixed empty, blank, huge and deeply nested texts, at every
+# door the three differentials hold to Java; it fails on any panic, abort (a stack overflow) or hang. The lane size;
+# LITE_FUZZ_SIZE=full is the record's run (docs/rust-port/PARSER_FUZZ.md has the command). Its children are this
+# binary run again, eight at a time. --nocapture: the run's numbers are in the test's log.
+rust_test(
+    name = "front_fuzz_test",
+    size = "large",
+    srcs = [
+        "tests/front_fuzz.rs",
+        "tests/support/fuzz.rs",
+    ],
+    args = [
+        "--ignored",
+        "--nocapture",
+    ],
+    crate_root = "tests/front_fuzz.rs",
+    data = ["//rust/oracles:front_questions"],
+    edition = "2024",
+    env = {"LITE_FRONT_QUESTIONS": "$(rootpath //rust/oracles:front_questions)"},
+    tags = ["cpu:8"],
+    visibility = ["//gates:__pkg__"],
+    deps = [":lite_front"],
+)
+
+# the mutation test's engine, for the same test at the C boundary (//rust/lite-ffi:ffi_fuzz_test)
+exports_files(
+    ["tests/support/fuzz.rs"],
+    visibility = ["//rust/lite-ffi:__pkg__"],
+)
+
 # the crate's sources and manifest, for //rust/lite-guards' source and crate-graph guards (2026-11-11,
 # docs/rust-port/PHASE3_CRATES.md §3; lite-front's exemption from them lifted that day, docs/rust-port/PHASE3.md step 1)
 filegroup(

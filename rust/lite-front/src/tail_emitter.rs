@@ -215,6 +215,7 @@ pub fn deephaven_store(b: &mut Buf, d: &PDeephavenDatabase) -> Em {
 
 /// One typed property value (`"<key>":{...}`): the engine serializer doubles `_pure_protocol_type`.
 fn es_property_body(b: &mut Buf, prop: &PElasticsearch7ClusterPEsProperty) {
+    crate::stack::check();
     b.ch(b'"');
     b.units(&prop.wire_key.0);
     b.a("\":{\"_pure_protocol_type\":\"");
@@ -231,6 +232,7 @@ fn es_property_body(b: &mut Buf, prop: &PElasticsearch7ClusterPEsProperty) {
 
 /// A property's children, sorted by name (the engine's `ORDER_MAP_ENTRIES_BY_KEYS`; `String.compareTo`, stable).
 fn es_child_map(b: &mut Buf, label: &str, children: Option<&[Box<PElasticsearch7ClusterPEsProperty>]>) {
+    crate::stack::check();
     let Some(children) = children else {
         return;
     };
@@ -311,6 +313,7 @@ pub fn mongo_database(b: &mut Buf, m: &PMongoDatabase) -> Em {
 /// The BSON schema wire: object nodes carry additionalPropertiesAllowed/properties/required; scalar nodes only their
 /// facets. Slots alphabetical, arrays always present.
 fn bson_schema(b: &mut Buf, s: &PBsonSchema) {
+    crate::stack::check();
     b.a("{\"_type\":\"");
     b.units(&s.wire_type.0);
     b.a("\",\"_enum\":[]");
@@ -731,6 +734,7 @@ fn diagram_ends(
 // ---------------------------------------------------------------------------------------------------------------------
 
 pub fn data_space(b: &mut Buf, d: &PDataSpace) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"dataSpace\"");
     if let Some(c) = &d.default_execution_context {
         b.a(",\"defaultExecutionContext\":");
@@ -894,6 +898,7 @@ fn data_space_context(b: &mut Buf, ctx: &PDataSpaceContext) -> Em {
 }
 
 fn data_space_executable(b: &mut Buf, e: &PDataSpaceExecutable) -> Em {
+    crate::stack::check();
     let template = e.query.is_some();
     b.a("{\"_type\":\"");
     b.a(if template {
@@ -1183,6 +1188,7 @@ fn persistence_type(slot: &[u16], kind: &JStr, gf: bool, tgt: bool) -> Result<&'
 }
 
 pub fn persistence(b: &mut Buf, p: &PPersistence) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"persistence\"");
     if let Some(doc) = &p.doc {
         b.a(",\"documentation\":");
@@ -1335,6 +1341,7 @@ fn unknown_persistence_kind(
     n: &PPersistenceNode,
     outer: Option<&SourceInfo>,
 ) -> JavaError {
+    crate::stack::check();
     match n.source_information.as_deref().or(outer) {
         Some(at) if !eq(slot, "platform") => {
             JavaError::parse(jcat!("Unexpected token '", n.kind, "'"), at.start_line, at.start_column).as_refusal()
@@ -1358,6 +1365,7 @@ fn persistence_node_in(
     tgt: bool,
     outer: Option<&SourceInfo>,
 ) -> Em {
+    crate::stack::check();
     let part = n.kind == "__part__";
     let path_head = n.kind == "#path";
     let gf = gf || path_head;
@@ -1495,6 +1503,7 @@ fn persistence_node_in(
 }
 
 pub fn persistence_context(b: &mut Buf, pc: &PPersistenceContext) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"persistenceContext\",\"name\":");
     str(b, &pc.name);
     b.a(",\"package\":");
@@ -1583,6 +1592,7 @@ fn char_to_lower_case(c: u16) -> u16 {
 }
 
 fn persistence_test(b: &mut Buf, t: &PPersistenceTest) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"test\"");
     if let Some(gfp) = &t.graph_fetch_path {
         b.a(",\"graphFetchPath\":");
@@ -1609,6 +1619,7 @@ fn persistence_test(b: &mut Buf, t: &PPersistenceTest) -> Em {
 
 /// Each batch: its assertions, test data and the data's connection only when it has them.
 fn persistence_test_batches(b: &mut Buf, batches: &[Box<PPersistenceTestBatch>]) -> Em {
+    crate::stack::check();
     for (i, tb) in batches.iter().enumerate() {
         if i > 0 {
             b.ch(b',');
@@ -1645,6 +1656,7 @@ fn persistence_test_batches(b: &mut Buf, batches: &[Box<PPersistenceTestBatch>])
 }
 
 fn persistence_asserts(b: &mut Buf, asserts: &[Box<PPersistenceAssert>]) -> Em {
+    crate::stack::check();
     for (a, as_) in asserts.iter().enumerate() {
         if a > 0 {
             b.ch(b',');
@@ -1702,6 +1714,7 @@ fn persistence_asserts(b: &mut Buf, asserts: &[Box<PPersistenceAssert>]) -> Em {
 /// One legacy assert entry: the assert lambda and its parameter values; a `list([...])` value wired as a
 /// `listInstance`.
 fn legacy_assert(b: &mut Buf, a: &PLegacyServiceTestPLegacyAssert) -> Em {
+    crate::stack::check();
     b.a("{\"assert\":");
     value_spec(b, &a.assertion)?;
     b.a(",\"parametersValues\":[");
@@ -1741,6 +1754,7 @@ fn legacy_assert(b: &mut Buf, a: &PLegacyServiceTestPLegacyAssert) -> Em {
 // ---------------------------------------------------------------------------------------------------------------------
 
 pub fn service(b: &mut Buf, sv: &PService) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"service\"");
     b.a(",\"autoActivateUpdates\":");
     b.boolean(sv.auto_activate_updates);
@@ -1934,6 +1948,7 @@ fn single_execution_parameters(b: &mut Buf, k: &PKeyedExecution) -> Em {
 }
 
 fn test_assertion_expected(b: &mut Buf, expected: &PAssertionValue) -> Em {
+    crate::stack::check();
     match expected {
         PAssertionValue::PExternalFormatData(ef) => {
             b.a("{\"_type\":\"equalToJson\",\"expected\":");
@@ -1953,6 +1968,7 @@ fn test_assertion_expected(b: &mut Buf, expected: &PAssertionValue) -> Em {
 }
 
 fn service_test_suite(b: &mut Buf, st: &PServiceTestSuite) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"serviceTestSuite\"");
     if let Some(doc) = &st.doc {
         b.a(",\"doc\":");
@@ -2066,6 +2082,7 @@ fn service_test_suite(b: &mut Buf, st: &PServiceTestSuite) -> Em {
 }
 
 fn service_execution(b: &mut Buf, e: &PServiceExecution) -> Em {
+    crate::stack::check();
     match e {
         PServiceExecution::PSingleExecution(se) => {
             b.a("{\"_type\":\"pureSingleExecution\",\"func\":");
@@ -2136,6 +2153,7 @@ fn service_execution(b: &mut Buf, e: &PServiceExecution) -> Em {
 /// Test-parameter values: a real `enumValue` node (span the whole dotted text) where expression position uses the
 /// property form; a collection holding one rewritten one level deep.
 fn param_value(b: &mut Buf, v: &ValueSpecification) -> Em {
+    crate::stack::check();
     if let ValueSpecification::EnumValue(e) = v {
         let (ep, vp) = (e.enumeration_pos.as_deref(), e.pos.as_deref());
         b.a("{\"_type\":\"enumValue\",\"fullPath\":");
@@ -2209,6 +2227,7 @@ fn service_runtime(
 // ---------------------------------------------------------------------------------------------------------------------
 
 pub fn data_quality_validation(b: &mut Buf, v: &PDataQualityValidation) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"dataQualityValidation\",\"context\":");
     dq_context(b, v)?;
     b.a(",\"dataQualityRootGraphFetchTree\":");
@@ -2232,6 +2251,7 @@ pub fn data_quality_validation(b: &mut Buf, v: &PDataQualityValidation) -> Em {
 }
 
 fn dq_context(b: &mut Buf, v: &PDataQualityValidation) -> Em {
+    crate::stack::check();
     if v.context_kind == "fromMappingAndRuntime" {
         b.a("{\"_type\":\"mappingAndRuntimeDataQualityExecutionContext\",\"_type\":\"mappingAndRuntimeDataQualityExecutionContext\",\"mapping\":");
         pointer(b, &v.context_path, v.context_path_span.as_deref(), "MAPPING");
@@ -2285,6 +2305,7 @@ fn pointer(b: &mut Buf, path: &JStr, span: Option<&SourceInfo>, ty: &str) {
 }
 
 fn dq_tree(b: &mut Buf, n: &PDqTreeNode, root: bool) -> Em {
+    crate::stack::check();
     let t = if root {
         "dataQualityRootGraphFetchTree"
     } else {
@@ -2332,6 +2353,7 @@ fn dq_tree(b: &mut Buf, n: &PDqTreeNode, root: bool) -> Em {
 }
 
 pub fn data_quality_relation_validation(b: &mut Buf, v: &PDataQualityRelationValidation) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"dataqualityRelationValidation\",\"name\":");
     str(b, &v.name);
     b.a(",\"package\":");
@@ -2372,6 +2394,7 @@ pub fn data_quality_relation_validation(b: &mut Buf, v: &PDataQualityRelationVal
 }
 
 pub fn data_quality_relation_comparison(b: &mut Buf, v: &PDataQualityRelationComparison) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"dataQualityRelationComparison\",\"columnsToCompare\":[");
     strs_each(b, &v.columns_to_compare);
     b.ch(b']');
@@ -2419,6 +2442,7 @@ pub fn data_quality_relation_comparison(b: &mut Buf, v: &PDataQualityRelationCom
 
 /// The Testable block of a relation-level DataQuality element: suites and tests carry the owner's type name prefix.
 fn dq_test_suites(b: &mut Buf, suites: &[Box<PDqTestSuite>], owner: &str) -> Em {
+    crate::stack::check();
     b.ch(b'[');
     for (i, s) in suites.iter().enumerate() {
         if i > 0 {
@@ -2478,6 +2502,7 @@ fn dq_test_suites(b: &mut Buf, suites: &[Box<PDqTestSuite>], owner: &str) -> Em 
 
 /// One named test assertion: the three expected-value spellings, keyed by the assertion's own id.
 fn test_assertion(b: &mut Buf, a: &PTestAssertion) -> Em {
+    crate::stack::check();
     test_assertion_expected(b, &a.expected)?;
     b.a(",\"id\":");
     str(b, &a.id);

@@ -72,6 +72,7 @@ impl<'s> Cursor<'s> for DbCursor<'_, 's> {
 
     /// `parseIdentifier`: relational identifiers admit `"quoted"` spellings, which keep their quotes.
     fn parse_identifier(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
         if self.peek() == T::QUOTED_STRING {
             let raw = self.text().to_vec();
             self.advance()?;
@@ -117,6 +118,7 @@ pub fn scoped_operation_at(
 
 /// `PRelOp.sourceInformation()`.
 pub fn rel_op_span(op: &PRelOp) -> &SourceInfo {
+    crate::stack::check();
     let s = match op {
         PRelOp::PDynaFunc(f) => &f.source_information,
         PRelOp::PColumnRef(c) => &c.source_information,
@@ -263,6 +265,7 @@ impl<'t, 's> DbCursor<'t, 's> {
 
     /// `parseDatabase`: `documentation? Database <<st>> {tags} qn ( body )`, the body read by a cursor under `qn`.
     fn parse_database(&mut self) -> R<PDatabase> {
+        crate::stack::check();
         let decl_start = self.pos;
         let doc = self.parse_documentation()?;
         self.expect(T::DATABASE)?;
@@ -289,6 +292,7 @@ impl<'t, 's> DbCursor<'t, 's> {
         db_stereotypes: Vec<Box<PStereotype>>,
         db_tagged_values: Vec<Box<PTaggedValue>>,
     ) -> R<PDatabase> {
+        crate::stack::check();
         self.expect(T::PAREN_OPEN)?;
         let mut includes = Vec::new();
         let mut default_tables = Vec::new();
@@ -402,6 +406,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// `parseSchema`: `documentation? Schema <<st>> {tags} name ( tables, views, tabular functions )` -- a quoted
     /// name kept raw; its name token the current schema's declaration span.
     fn parse_schema(&mut self) -> R<PDbSchema> {
+        crate::stack::check();
         let s = self.pos;
         let doc = self.parse_documentation()?;
         self.expect(T::SCHEMA)?;
@@ -450,6 +455,7 @@ impl<'t, 's> DbCursor<'t, 's> {
 
     /// `parseTabularFunction`: `TabularFunction TF ( cols )` -- columns, a name and a span.
     fn parse_tabular_function(&mut self) -> R<PDbTable> {
+        crate::stack::check();
         let s = self.pos;
         self.advance()?;
         let name = self.parse_identifier()?;
@@ -491,6 +497,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// `parseTable`: `documentation? Table <<st>> {tags} name ( columns, milestoning? )` -- each column
     /// `documentation? name <<st>> {tags} TYPE (PRIMARY KEY | NOT NULL)?`, a comma between them.
     fn parse_table(&mut self) -> R<PDbTable> {
+        crate::stack::check();
         let s = self.pos;
         let doc = self.parse_documentation()?;
         self.expect(T::TABLE)?;
@@ -551,6 +558,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// `parseDbType`: a datatype spelling to its wire kind -- sized, precision/scale and plain kinds; the sized and
     /// precise ones require their parameters; an unknown kind refused at its token.
     fn parse_db_type(&mut self, col_name: &[u16]) -> R<PDbType> {
+        crate::stack::check();
         let type_start = self.pos;
         let kind_word = to_upper_root(&self.parse_identifier()?);
         let kind = match String::from_utf16_lossy(&kind_word).as_str() {
@@ -625,6 +633,7 @@ impl<'t, 's> DbCursor<'t, 's> {
         sized: bool,
         type_start: usize,
     ) -> crate::doors::JavaError {
+        crate::stack::check();
         let mut decl = col_name.to_vec();
         for i in type_start..self.pos {
             decl.extend_from_slice(self.tokens.text(i));
@@ -650,6 +659,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// the engine's order; a business or snapshot dimension spans its arguments, a processing one itself, both with
     /// the reparse's `+1` columns.
     fn parse_milestoning(&mut self, out: &mut Vec<PMilestoning>) -> R<()> {
+        crate::stack::check();
         self.expect(T::PAREN_OPEN)?;
         while !self.at_end() && self.peek() != T::PAREN_CLOSE {
             let s = self.pos;
@@ -735,6 +745,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// `validateMilestoningKeys`: the engine's ordered key grammar -- `FROM, THRU (, IS_INCLUSIVE)? (, INFINITY_DATE)?`
     /// or `SNAPSHOT_DATE` alone; an unknown, repeated or misplaced key refused with the alternatives that may open.
     fn validate_milestoning_keys(&self, kind: &[u16], keys: &[Vec<u16>]) -> R<()> {
+        crate::stack::check();
         let business = eq(kind, "business");
         let from = if business { "BUS_FROM" } else { "PROCESSING_IN" };
         let thru = if business { "BUS_THRU" } else { "PROCESSING_OUT" };
@@ -809,6 +820,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// `parseView(schemaCtx)`: `documentation? View <<st>> {tags} name ( ~distinct? ~filter? ~groupBy(...)? col: op
     /// PRIMARY KEY?, ... )`, its operations under `schema_ctx`.
     fn parse_view(&mut self, schema_ctx: &[u16]) -> R<PDbView> {
+        crate::stack::check();
         let s = self.pos;
         let doc = self.parse_documentation()?;
         self.expect(T::VIEW)?;
@@ -926,6 +938,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// of the same operator flattened n-ary under the first one's span, a different one on the right wrapped in
     /// `group`; each node spans its operator token through the right operand.
     pub fn parse_operation(&mut self, schema_ctx: &[u16]) -> R<PRelOp> {
+        crate::stack::check();
         let left = self.parse_comparison(schema_ctx)?;
         let Some(op) = self.bool_op_here() else {
             return Ok(left);
@@ -968,6 +981,7 @@ impl<'t, 's> DbCursor<'t, 's> {
 
     /// `boolOpHere`: `and` or `or` (their keyword tokens, or the plain words).
     fn bool_op_here(&self) -> Option<&'static str> {
+        crate::stack::check();
         if self.peek() == T::RELATIONAL_AND || (self.peek() == T::VALID_STRING && eq(self.text(), "and")) {
             return Some("and");
         }
@@ -981,6 +995,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// right-recursively -- the left operand's span stretched to the comparison's end, the node spanning the operator
     /// through the right operand.
     fn parse_comparison(&mut self, schema_ctx: &[u16]) -> R<PRelOp> {
+        crate::stack::check();
         let mut left = self.parse_atom(schema_ctx)?;
         while self.peek() == T::IS_NULL || self.peek() == T::IS_NOT_NULL {
             let nf = if self.peek() == T::IS_NULL {
@@ -1036,6 +1051,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// `under(db, schemaCtx, whole)`: in place when `db` is this cursor's and no schema stretch applies, else by a
     /// cursor under `db` that inherits the scope and the current schema's declaration, its stretch anchor that one.
     fn under(&mut self, db: &[u16], schema_ctx: &[u16], whole: bool) -> R<PRelOp> {
+        crate::stack::check();
         let stretch = if eq(schema_ctx, "default") {
             None
         } else {
@@ -1085,6 +1101,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// its `@` through its name, a type riding the next pointer, the terminal a whole operation under the last
     /// pointer's database.
     fn parse_join_nav(&mut self, db: &[u16], schema_ctx: &[u16], s: usize, first_type: Option<Vec<u16>>) -> R<PRelOp> {
+        crate::stack::check();
         let mut join_ptrs = Vec::new();
         let mut cur_db = db.to_vec();
         let mut pending_type = first_type;
@@ -1153,6 +1170,7 @@ impl<'t, 's> DbCursor<'t, 's> {
 
     /// `parseFunctionArgument`: an operation, or a lambda (`x | op`, `(x, y | op)`) spanning its whole rule.
     fn parse_function_argument(&mut self, schema_ctx: &[u16]) -> R<PRelOp> {
+        crate::stack::check();
         let s = self.pos;
         if is_identifier_token(self.peek()) && self.peek_at(1) == T::PIPE {
             let param = self.parse_identifier()?;
@@ -1209,6 +1227,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// bracket-qualified navigation or reference or dynaFunc, an argument array, a navigation, a dynaFunc, or a
     /// dotted column reference -- the scope header's table where one is active.
     fn parse_atom(&mut self, schema_ctx: &[u16]) -> R<PRelOp> {
+        crate::stack::check();
         let s = self.pos;
         if self.peek() == T::PAREN_OPEN {
             let g_s = self.pos;

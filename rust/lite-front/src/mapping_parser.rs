@@ -109,6 +109,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
 
     /// `parseDataElement`: `Data <<st>> {tags} qn { value? resolvers* }`, its documentation first.
     fn parse_data_element(&mut self) -> R<PDataElement> {
+        crate::stack::check();
         let decl_start = self.pos;
         let doc = self.parse_documentation()?;
         self.expect_text("Data")?;
@@ -179,6 +180,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
 
     /// `parseDataResolver`: `store::S: <value>;`, its span the store path through the value's (raw) close.
     fn parse_data_resolver(&mut self) -> R<PDataResolver> {
+        crate::stack::check();
         let p_s = self.pos;
         let store = unquote_path_iae(&self.parse_qualified_name()?)?;
         let store_span = self.span_of(p_s, self.pos - 1);
@@ -205,6 +207,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
     /// `parseEmbeddedValue`: one embedded-data value -- `Relational`, `ExternalFormat`, `Reference` /
     /// `DataspaceTestData`, `Relation`, `ModelStore` or `ServiceStore`, each `Kind #{...}#`.
     pub fn parse_embedded_value(&mut self) -> R<PEmbeddedDataValue> {
+        crate::stack::check();
         if self.peek() == T::RELATIONAL {
             return Ok(PEmbeddedDataValue::PRelationalCsvData(Box::new(
                 self.parse_relational_csv()?,
@@ -310,6 +313,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
     /// `parseRelationalCsv`: `Relational #{ schema.table: 'csv' + 'csv'; ... }#`, each table's span its schema token
     /// through its `;`.
     fn parse_relational_csv(&mut self) -> R<PRelationalCsvData> {
+        crate::stack::check();
         let kw_tok = self.pos;
         self.expect(T::RELATIONAL)?;
         let island = self.read_island()?;
@@ -353,6 +357,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
     /// `parseModelEntry`: one `path: <value>` of a ModelStore island -- an embedded value, or a `[ ^X(...) ]`
     /// instance collection read as legend-engine's model-data walker reads it (its outer collection unspanned).
     pub(crate) fn parse_model_entry(&mut self) -> R<PModelData> {
+        crate::stack::check();
         let m_s = self.pos;
         let model = unquote_path_iae(&self.parse_qualified_name()?)?;
         self.expect(T::COLON)?;
@@ -400,6 +405,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
 
     /// `skipBracketBlock`: a bracket-balanced block from its `[`.
     fn skip_bracket_block(&mut self) -> R<()> {
+        crate::stack::check();
         self.expect(T::BRACKET_OPEN)?;
         let mut depth = 0i64;
         while !self.at_end() {
@@ -423,6 +429,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
     /// `parseExternalFormat`: `ExternalFormat #{ contentType: '...'; data: '...'; }#`, its span the keyword through
     /// the `}#`.
     pub(crate) fn parse_external_format(&mut self) -> R<PExternalFormatData> {
+        crate::stack::check();
         let ef_tok = self.pos;
         self.advance()?; // ExternalFormat
         let island = self.read_island()?;
@@ -465,6 +472,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
 
     /// `readIsland`: past `#{` to its own `}#` (nested pairs balanced), the content lexed in place.
     pub fn read_island(&mut self) -> R<IslandBlock<'s>> {
+        crate::stack::check();
         self.expect(T::ISLAND_OPEN)?;
         let ts = self.tokens;
         let slack_start = |i: usize| if i < ts.count() { ts.start(i) } else { 0 };
@@ -501,6 +509,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
     /// `parseRelationElements(island, withPaths)`: a Relation island's `[path:]` / header / rows `;` groups, read from
     /// the document's characters; cells strip both sides.
     pub fn parse_relation_elements(&self, island: &IslandBlock<'_>, with_paths: bool) -> R<Vec<Box<PRelationElement>>> {
+        crate::stack::check();
         let ts = self.tokens;
         let src = ts.source();
         let mut p = island.content_start;
@@ -581,6 +590,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
     /// `ServiceStubDataParser.parseServiceStub`: `{ request: {...}; response: { body: ...; }; }`, validated in the
     /// engine's order.
     fn parse_service_stub(&mut self) -> R<PServiceStub> {
+        crate::stack::check();
         let s_tok = self.pos;
         self.expect(T::BRACE_OPEN)?;
         let mut method: Option<Vec<u16>> = None;
@@ -741,6 +751,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
 
     /// `parseStubParams`: `{ name: <pattern>, 'quoted': <pattern> }`, a repeated name refused at its entry.
     fn parse_stub_params(&mut self, flavor: &str) -> R<Vec<Box<PStubParam>>> {
+        crate::stack::check();
         self.expect(T::BRACE_OPEN)?;
         let mut out = Vec::new();
         let mut names: HashSet<Vec<u16>> = HashSet::new();
@@ -774,6 +785,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
 
     /// `parseContentPattern`: `EqualTo #{ expected: '...'; }#` or `EqualToJson #{...}#`.
     fn parse_content_pattern(&mut self) -> R<PStringValuePattern> {
+        crate::stack::check();
         let kind_tok = self.pos;
         let kind = self.parse_identifier()?;
         let r#type = if eq(&kind, "EqualTo") {
@@ -805,6 +817,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
 
 /// `requireUniqueModelType`: one ModelStore entry per type, a duplicate refused at its own span.
 pub(crate) fn require_unique_model_type(seen: &[PModelData], entry: &PModelData) -> R<()> {
+    crate::stack::check();
     let (model, span) = match entry {
         PModelData::PModelEmbeddedData(d) => (&d.model, &d.source_information),
         PModelData::PModelInstanceData(d) => (&d.model, &d.source_information),
@@ -828,6 +841,7 @@ pub(crate) fn require_unique_model_type(seen: &[PModelData], entry: &PModelData)
 
 /// `embeddedSpan`: the span an embedded value gives its entry -- a relation accessor's own end less the walker's 3.
 pub(crate) fn embedded_span(v: &PEmbeddedDataValue) -> SourceInfo {
+    crate::stack::check();
     let s = match v {
         PEmbeddedDataValue::PExternalFormatData(e) => &e.source_information,
         PEmbeddedDataValue::PDataReference(r) => &r.source_information,

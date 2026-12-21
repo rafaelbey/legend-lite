@@ -24,6 +24,7 @@ type Property = PElasticsearch7ClusterPEsProperty;
 
 /// `ElasticsearchSectionGrammar.parseOne`: one cluster, `indices` required (at the declaration).
 pub fn parse_cluster<'s>(c: &mut impl Cursor<'s>) -> R<PElasticsearch7Cluster> {
+    crate::stack::check();
     let h = head(c, "Elasticsearch7Cluster", false)?;
     c.expect(T::BRACE_OPEN)?;
     let mut indices: Option<Vec<Box<PElasticsearch7ClusterPEsIndex>>> = None;
@@ -86,6 +87,7 @@ fn triple(kind: &[u16]) -> Option<[&'static str; 3]> {
 /// `parseProperty`: `name: Type`, a scalar's optional `{ fields: [...]; }`, a complex type's (`Object`, `Nested`)
 /// required `{ properties: [...]; }`; a nested list's duplicate name refused (the walker's `Collectors.toMap`).
 fn parse_property<'s>(c: &mut impl Cursor<'s>) -> R<Property> {
+    crate::stack::check();
     let prop_name = name_or_string(c)?;
     c.expect(T::COLON)?;
     let kind_tok = c.pos();
@@ -167,6 +169,7 @@ fn name_or_string<'s>(c: &mut impl Cursor<'s>) -> R<Vec<u16>> {
 
 /// `parseIndex`: `name: { properties: [...]; }`, `properties` required (at the name) and once.
 fn parse_index<'s>(c: &mut impl Cursor<'s>) -> R<PElasticsearch7ClusterPEsIndex> {
+    crate::stack::check();
     let name_tok = c.pos();
     let index_name = name_or_string(c)?;
     c.expect(T::COLON)?;

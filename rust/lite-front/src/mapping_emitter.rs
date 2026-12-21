@@ -18,6 +18,7 @@ use crate::records::*;
 
 /// `MappingEmitter.mapping`: `_type:"mapping"`.
 pub fn mapping(b: &mut Buf, m: &PMapping) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"mapping\",\"associationMappings\":[");
     comma_each(b, &m.association_mappings, association_mapping)?;
     b.a("],\"classMappings\":[");
@@ -140,6 +141,7 @@ pub fn mapping(b: &mut Buf, m: &PMapping) -> Em {
 
 /// The `relation` class mapping (a Relation function's, or the `~src` row-source form).
 fn relation_class_mapping(b: &mut Buf, rf: &PClassMappingRelation) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"relation\",\"class\":");
     str(b, &rf.class_name);
     if let Some(e) = &rf.extends_class_mapping_id {
@@ -370,6 +372,7 @@ fn extends_id(b: &mut Buf, extends_class_mapping_id: Option<&JStr>) {
 /// `_type:"serviceStore"` class mapping: dotted service pointers nest parent group objects; transforms wrap as
 /// parameterless lambdas spanning their expression.
 fn service_store_class_mapping(b: &mut Buf, ss: &PServiceStoreClassMapping) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"serviceStore\",\"class\":");
     str(b, &ss.class_name);
     b.a(",\"classSourceInformation\":");
@@ -502,6 +505,7 @@ fn service_ptr(b: &mut Buf, ptr: &PServicePtr) {
 }
 
 fn group_ptr(b: &mut Buf, ptr: &PServicePtr, idx: usize) {
+    crate::stack::check();
     b.ch(b'{');
     if idx > 0 {
         b.a("\"parent\":");
@@ -519,6 +523,7 @@ fn group_ptr(b: &mut Buf, ptr: &PServicePtr, idx: usize) {
 
 /// A transform expression as a parameterless lambda spanning the expression's own tokens.
 fn transform_lambda(b: &mut Buf, expr: &ValueSpecification, span: Option<&SourceInfo>) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"lambda\",\"body\":[");
     value_spec(b, expr)?;
     b.a("],\"parameters\":[],\"sourceInformation\":");
@@ -672,6 +677,7 @@ pub fn rel_class_mapping(b: &mut Buf, cm: &PClassMappingRel) -> Em {
 
 /// `_type:"functionInstance"`: the clean-sheet function form, `function` and `bodyLambda` exclusive.
 pub fn function_class_mapping(b: &mut Buf, cm: &PClassMappingFunction) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"functionInstance\"");
     if let Some(l) = &cm.body_lambda {
         b.a(",\"bodyLambda\":");
@@ -800,6 +806,7 @@ pub fn pure_class_mapping(b: &mut Buf, cm: &PClassMappingPure) -> Em {
 
 /// `_type:"aggregationAware"`.
 pub fn aggregation_aware(b: &mut Buf, aa: &PClassMappingAggregationAware) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"aggregationAware\",\"aggregateSetImplementations\":[");
     for (i, asi) in aa.aggregate_set_implementations.iter().enumerate() {
         if i > 0 {
@@ -902,6 +909,7 @@ pub fn lambda_envelope(b: &mut Buf, expr: &ValueSpecification) -> Em {
 
 /// `MappingEmitter.testSuite`: `_type:"mappingTestSuite"`.
 pub fn test_suite(b: &mut Buf, ts: &PMappingTestSuite) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"mappingTestSuite\"");
     if let Some(doc) = &ts.doc {
         b.a(",\"doc\":");
@@ -1035,6 +1043,7 @@ fn class_mapping_class(cm: &PClassMapping) -> &'static str {
 
 /// An aggregation-aware mapping's nested set implementation: relational, Pure or function.
 pub fn nested_class_mapping(b: &mut Buf, cm: &PClassMapping) -> Em {
+    crate::stack::check();
     match cm {
         PClassMapping::PClassMappingRel(r) => rel_class_mapping(b, r),
         PClassMapping::PClassMappingPure(pu) => pure_class_mapping(b, pu),
@@ -1048,6 +1057,7 @@ pub fn nested_class_mapping(b: &mut Buf, cm: &PClassMapping) -> Em {
 
 /// `prop ( street: COL, ... )` in a Relation mapping: embedded, its nested property mappings classless.
 pub fn relation_fn_embedded(b: &mut Buf, pm: &PRelationFnPropertyMapping) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"relationFunctionEmbeddedPropertyMapping\",\"property\":{\"class\":");
     let Some(owner) = &pm.owner_class else {
         return Err(npe(None));
@@ -1075,6 +1085,7 @@ pub fn relation_fn_embedded(b: &mut Buf, pm: &PRelationFnPropertyMapping) -> Em 
 
 /// One `relationFunctionPropertyMapping`, shared by the outer arm and the embedded one.
 pub fn relation_fn_pm(b: &mut Buf, pm: &PRelationFnPropertyMapping) -> Em {
+    crate::stack::check();
     b.a("{\"_type\":\"relationFunctionPropertyMapping\"");
     if let Some(t) = &pm.binding_transformer {
         b.a(",\"bindingTransformer\":{\"binding\":");

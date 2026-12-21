@@ -272,6 +272,7 @@ fn renamed<E>(
     nodes: &[Box<GraphFetchLiteralNode>],
     rename: &mut impl FnMut(&JStr) -> Result<JStr, E>,
 ) -> Result<Vec<Box<GraphFetchLiteralNode>>, E> {
+    crate::stack::check();
     let mut out = Vec::with_capacity(nodes.len());
     for n in nodes {
         let sub_type = match &n.sub_type {
@@ -303,6 +304,7 @@ fn replace(
     args: &[ValueSpecification],
     next: &mut usize,
 ) -> Vec<Box<GraphFetchLiteralNode>> {
+    crate::stack::check();
     let mut out = Vec::with_capacity(nodes.len());
     for n in nodes {
         let end = (*next + n.parameters.len()).min(args.len());

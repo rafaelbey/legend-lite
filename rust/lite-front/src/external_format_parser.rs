@@ -22,6 +22,7 @@ use TokenType as T;
 
 /// `ExternalFormatSectionGrammar.parseOne` and `qualifiedNameOf`.
 pub fn parse_element<'s>(c: &mut impl Cursor<'s>) -> R<(Element, Vec<u16>)> {
+    crate::stack::check();
     let kind = c.safe_text();
     if eq(&kind, "SchemaSet") {
         let s = parse_schema_set(c)?;
@@ -38,6 +39,7 @@ pub fn parse_element<'s>(c: &mut impl Cursor<'s>) -> R<(Element, Vec<u16>)> {
 
 /// `parseSchemaSet`: `SchemaSet qn { format: F; schemas: [...]; }`, the format checked after the body (at its key).
 fn parse_schema_set<'s>(c: &mut impl Cursor<'s>) -> R<PSchemaSet> {
+    crate::stack::check();
     let h = head(c, "SchemaSet", false)?;
     c.expect(T::BRACE_OPEN)?;
     let mut format: Option<Vec<u16>> = None;
@@ -81,6 +83,7 @@ fn parse_schema_set<'s>(c: &mut impl Cursor<'s>) -> R<PSchemaSet> {
 
 /// `parseSchemas`: `[ { id: x; location: '..'; content: '..'; }, ... ]`, at least one, each key once per schema.
 fn parse_schemas<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PSchema>>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     if c.peek() == T::BRACKET_CLOSE {
         return Err(c.error_str("Unexpected token ']'"));
@@ -133,6 +136,7 @@ fn parse_schemas<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PSchema>>) -> R<
 /// `parseBinding`: `Binding qn { schemaSet: qn; schemaId: x; contentType: '..'; modelIncludes: [...]; modelExcludes:
 /// [...]; }`, a content type and at least one include required.
 fn parse_binding<'s>(c: &mut impl Cursor<'s>) -> R<PBinding> {
+    crate::stack::check();
     let h = head(c, "Binding", false)?;
     c.expect(T::BRACE_OPEN)?;
     let mut schema_set = None;
@@ -185,6 +189,7 @@ fn parse_binding<'s>(c: &mut impl Cursor<'s>) -> R<PBinding> {
 
 /// `parsePaths`: `[ qn, ... ]`, each unquoted.
 fn parse_paths<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<JStr>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while c.peek() != T::BRACKET_CLOSE {
         out.push(JStr(unquote_path_iae(&c.parse_qualified_name()?)?));

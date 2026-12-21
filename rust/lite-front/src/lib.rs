@@ -70,6 +70,7 @@ pub mod sha256;
 pub mod source_information;
 pub mod spec_children;
 pub mod spec_parser;
+pub mod stack;
 pub mod tail_emitter;
 pub mod temporal;
 pub mod ustr;

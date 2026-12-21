@@ -26,6 +26,7 @@ use TokenType as T;
 /// `ServiceStoreSectionGrammar.parseOne`: `ServiceStore qn ( description: '..'; Service ... ServiceGroup ... )`, its
 /// elements' ids unique (the duplicates listed as Java's `List.toString` prints them).
 pub fn parse_service_store<'s>(c: &mut impl Cursor<'s>) -> R<PServiceStoreDefinition> {
+    crate::stack::check();
     let h = head(c, "ServiceStore", false)?;
     c.expect(T::PAREN_OPEN)?;
     let mut description = None;
@@ -91,6 +92,7 @@ pub fn parse_service_store<'s>(c: &mut impl Cursor<'s>) -> R<PServiceStoreDefini
 
 /// `parseGroup`: `ServiceGroup id ( path: '..'; Service ... ServiceGroup ... )`, a path required.
 fn parse_group<'s>(c: &mut impl Cursor<'s>) -> R<PSsServiceGroup> {
+    crate::stack::check();
     let start = c.pos();
     c.advance()?;
     let id = c.parse_identifier()?;
@@ -134,6 +136,7 @@ fn id_of(e: &PServiceStoreElement) -> &[u16] {
 /// `parseService`: `Service id ( path: '/..'; requestBody: T; method: GET; parameters: (...); response: T; security:
 /// [...]; )`, then the engine walker's cross-checks.
 fn parse_service<'s>(c: &mut impl Cursor<'s>) -> R<PSsService> {
+    crate::stack::check();
     let start = c.pos();
     c.advance()?;
     let id = c.parse_identifier()?;
@@ -251,6 +254,7 @@ fn parse_service<'s>(c: &mut impl Cursor<'s>) -> R<PSsService> {
 
 /// `parseParameters`: `( p: T (opts), ... )`.
 fn parse_parameters<'s>(c: &mut impl Cursor<'s>) -> R<Vec<Box<PSsParam>>> {
+    crate::stack::check();
     let mut out = Vec::new();
     c.expect(T::PAREN_OPEN)?;
     while c.peek() != T::PAREN_CLOSE {
@@ -265,6 +269,7 @@ fn parse_parameters<'s>(c: &mut impl Cursor<'s>) -> R<Vec<Box<PSsParam>>> {
 
 /// `bool`: `true` or `false`.
 fn bool_value<'s>(c: &mut impl Cursor<'s>) -> R<bool> {
+    crate::stack::check();
     if c.match_tok(T::TRUE)? {
         return Ok(true);
     }
@@ -278,6 +283,7 @@ fn bool_value<'s>(c: &mut impl Cursor<'s>) -> R<bool> {
 /// `"quoted"` name's first and last unit off; a location required, a list parameter's style and explode required and a
 /// scalar's refused.
 fn parse_parameter<'s>(c: &mut impl Cursor<'s>) -> R<PSsParam> {
+    crate::stack::check();
     let start = c.pos();
     let name = if c.peek() == T::QUOTED_STRING {
         let raw = c.text();
@@ -381,6 +387,7 @@ fn parse_parameter<'s>(c: &mut impl Cursor<'s>) -> R<PSsParam> {
 
 /// `parseTypeRef`: `String`, `[Integer]`, `Class <- binding`, `[Class <- binding]`.
 fn parse_type_ref<'s>(c: &mut impl Cursor<'s>) -> R<PSsTypeRef> {
+    crate::stack::check();
     let start = c.pos();
     let list = c.match_tok(T::BRACKET_OPEN)?;
     let head = unquote_path_iae(&c.parse_qualified_name()?)?;

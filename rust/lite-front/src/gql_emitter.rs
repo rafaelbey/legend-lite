@@ -207,6 +207,7 @@ fn input_values(b: &mut Buf, ivs: &[Box<GqlInputValueDef>]) {
 }
 
 fn selections(b: &mut Buf, sels: &[GqlSelection]) {
+    crate::stack::check();
     b.ch(b'[');
     for (i, s) in sels.iter().enumerate() {
         if i > 0 {
@@ -242,6 +243,7 @@ fn selections(b: &mut Buf, sels: &[GqlSelection]) {
 }
 
 fn arguments(b: &mut Buf, args: &[Box<GqlArgument>]) {
+    crate::stack::check();
     b.ch(b'[');
     for (i, a) in args.iter().enumerate() {
         if i > 0 {
@@ -286,6 +288,7 @@ fn variable_def(b: &mut Buf, v: &GqlVariableDef) {
 }
 
 fn type_ref(b: &mut Buf, t: &GqlTypeRef) {
+    crate::stack::check();
     match t {
         GqlTypeRef::GqlNamedType(n) => {
             b.a("{\"_type\":\"namedTypeReference\",\"name\":");
@@ -305,6 +308,7 @@ fn type_ref(b: &mut Buf, t: &GqlTypeRef) {
 }
 
 fn value(b: &mut Buf, v: &GqlValue) {
+    crate::stack::check();
     match v {
         GqlValue::GqlIntValue(i) => {
             b.a("{\"_type\":\"intValue\",\"value\":");

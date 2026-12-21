@@ -68,6 +68,7 @@ pub fn parse_tokens(tokens: &TokenStream<'_>, dialect: Dialect) -> Answer<ValueS
 /// 2026-11-17, merged 2026-11-30 at `8d6bc27c5`, stage B -- the product's lambda door reads lite's one grammar, the
 /// level-less door legend-engine's); a text that is not a lambda becomes a parameterless one spanning all its tokens.
 pub fn parse_lambda(text: &[u16], dialect: Dialect) -> Answer<LambdaFunction> {
+    crate::stack::check();
     let tokens = tokenize(text);
     let mut parser = SpecParser::new(&tokens, JStr::default(), dialect, false);
     parser.lambda_text = true;
@@ -82,6 +83,7 @@ pub fn parse_lambda(text: &[u16], dialect: Dialect) -> Answer<LambdaFunction> {
 /// the type a `path? identifier`, a segment a word with an optional balanced argument list): the offset into the literal, none
 /// when it reads to the closing `#` (the user's ruling 18 of 2026-11-09, docs/rust-port/PHASE2.md section 6).
 fn path_literal_stop(text: &[u16]) -> Option<usize> {
+    crate::stack::check();
     let end = text.len() - 1;
     let word = |c: u16| c < 128 && ((c as u8).is_ascii_alphanumeric() || c == ch(b'_') || c == ch(b'$'));
     let blank = |c: u16| c == ch(b' ') || c == ch(b'\t') || c == ch(b'\n') || c == ch(b'\r');
@@ -188,6 +190,7 @@ pub fn parse_instance_data(
 }
 
 fn code_block(mut parser: SpecParser<'_, '_>) -> Answer<Vec<ValueSpecification>> {
+    crate::stack::check();
     let stmts = parser.parse_code_block_until(None)?;
     if !parser.at_end() {
         return Err(parser.error(jcat!(
@@ -329,6 +332,7 @@ fn point_before_exponent(text: &[u16]) -> bool {
 
 impl<'t, 's> SpecParser<'t, 's> {
     fn new(tokens: &'t TokenStream<'s>, span_source_id: JStr, dialect: Dialect, instance_data: bool) -> Self {
+        crate::stack::check();
         SpecParser {
             tokens,
             pos: 0,
@@ -360,6 +364,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     fn whole_line(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let result = self.parse_program_line()?;
         if !self.at_end() {
             return Err(self.error(jcat!(
@@ -386,6 +391,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `let name = value` as `letFunction(CString(name), value)`, spanning the statement; a value that folds to a
     /// string constant recorded in the innermost scope.
     fn parse_let_expression(&mut self) -> R<AppliedFunction> {
+        crate::stack::check();
         let let_tok = self.pos;
         self.pos += 1;
         let var_name: Vec<u16> = if !self.at_end() && self.peek() == T::STRING {
@@ -420,6 +426,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `parseCodeBlockUntil(terminator)`: statements to the terminator (not consumed) or the end; a lone statement's
     /// `;` optional, a multi-statement body's every one required.
     fn parse_code_block_until(&mut self, terminator: Option<TokenType>) -> R<Vec<ValueSpecification>> {
+        crate::stack::check();
         let mut stmts = Vec::new();
         if self.at_terminator(terminator) {
             return Ok(stmts);
@@ -442,6 +449,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         stmts: &mut Vec<ValueSpecification>,
         last_terminated: &mut bool,
     ) -> R<()> {
+        crate::stack::check();
         stmts.push(self.parse_program_line()?);
         while !self.at_end() && self.peek() == T::SEMI_COLON {
             self.pos += 1;
@@ -474,6 +482,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// The combined expression's parts after its first expression: same-kind parts accumulate and flush when the
     /// other kind (or the end) arrives, each group folding over the OTHER kind's latest result.
     fn parse_combined_parts(&mut self, expr: ValueSpecification) -> R<ValueSpecification> {
+        crate::stack::check();
         let mut first = Some(expr);
         let mut arth: Vec<ArithPart> = Vec::new();
         let mut bools: Vec<BoolPart> = Vec::new();
@@ -512,6 +521,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// The postfix loop (`.`, `->`, `[`), then one `==`/`!=`/`<>`.
     fn parse_expression(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let mut expr = self.parse_unary_and_primary()?;
         while !self.at_end() {
             match self.peek() {
@@ -543,6 +553,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// One unary prefix (`!`, `-`, `+`) over a postfix-aware operand, or a primary.
     fn parse_unary_and_primary(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         if !self.at_end() {
             let t = self.peek();
             if t == T::NOT {
@@ -599,6 +610,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `combinedArithmeticOnly`: an `==`/`!=` right side, no boolean parts.
     fn parse_combined_arithmetic_only(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let expr = self.parse_expression()?;
         let mut parts = Vec::new();
         while !self.at_end() && is_arithmetic_op(self.peek()) {
@@ -612,6 +624,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     fn parse_arithmetic_part_context(&mut self) -> R<ArithPart> {
+        crate::stack::check();
         let op = self.peek();
         let first_op = self.pos;
         let function = match op {
@@ -654,6 +667,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     fn parse_boolean_part_context(&mut self) -> R<BoolPart> {
+        crate::stack::check();
         let function = if self.peek() == T::AND { "and" } else { "or" };
         let op_tok = self.pos;
         self.pos += 1;
@@ -668,6 +682,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     // -------------------------------------------------------------------- primaries
 
     fn parse_primary(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         if self.at_end() {
             return Err(self.error_str("expected expression, got end of input"));
         }
@@ -763,6 +778,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `NumberLiterals.integer`: a long when it fits, else a `BigInteger` -- a lite extension the engine's dialect
     /// refuses.
     fn parse_integer(&mut self) -> R<CInteger> {
+        crate::stack::check();
         let tok = self.pos;
         self.pos += 1;
         let text = self.tokens.text(tok);
@@ -802,6 +818,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `.` and a name). `1.e+` with nothing after its sign is one the engine refuses too, at the sign, which is the place
     /// at the engine's dialect.
     fn refused_number(&self, tok: usize) -> JavaError {
+        crate::stack::check();
         let text = self.tokens.text(tok);
         if self.dialect.refuses_lite_extensions()
             && point_before_exponent(text)
@@ -823,6 +840,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// exact digits a double loses; an infinite double too, as main reads it (ruling 11's refusal at those dialects undone
     /// by stage J, rulings 59-62).
     fn parse_float(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let tok = self.pos;
         self.pos += 1;
         let mut text = self.tokens.text(tok);
@@ -845,6 +863,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `NumberLiterals.decimal`: the `d`/`D` suffix dropped, the rest a `BigDecimal`.
     fn parse_decimal(&mut self) -> R<CDecimal> {
+        crate::stack::check();
         let tok = self.pos;
         self.pos += 1;
         let mut text = self.tokens.text(tok);
@@ -873,6 +892,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// A STRING token: quotes stripped, escapes resolved by THE escape table; the span includes the quotes.
     fn parse_string(&mut self) -> R<CString> {
+        crate::stack::check();
         let raw = self.text();
         if !is_quoted(raw) {
             return Err(self.error_str("malformed string literal: missing surrounding quotes"));
@@ -889,6 +909,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// A `'''...'''` literal in expression position: the text-block value, the single-line span, multi-line.
     fn parse_doc_string(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let tok = self.pos;
         let raw = self.text();
         self.pos += 1;
@@ -902,6 +923,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     fn consume_boolean(&mut self, value: bool) -> ValueSpecification {
+        crate::stack::check();
         let tok = self.pos;
         self.pos += 1;
         VS::CBoolean(Arc::new(CBoolean {
@@ -913,6 +935,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// A DATE token: `PureDateLiteral.parse`, validated but at the engine's dialect, which (like its lexer) also
     /// refuses a `Z` zone.
     fn parse_date_or_date_time(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let raw = self.text();
         if raw.is_empty() || raw[0] != ch(b'%') {
             return Err(self.error_str("malformed date literal: expected leading '%'"));
@@ -947,6 +970,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// A STRICTTIME token: an out-of-range time carries its raw text, unvalidated (the engine parses it).
     fn parse_strict_time(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let raw = self.text();
         if raw.is_empty() || raw[0] != ch(b'%') {
             return Err(self.error_str("malformed time literal: expected leading '%'"));
@@ -989,6 +1013,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `$name`, `$'quoted name'` decoded as `let 'quoted name'` binds it; the span covers the dollar.
     fn parse_variable(&mut self) -> R<Variable> {
+        crate::stack::check();
         let dollar_tok = self.pos;
         self.pos += 1;
         if !is_identifier_token(self.peek()) {
@@ -1019,6 +1044,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `[...]`: no trailing comma; the platform's range literals `[start:stop(:step)]` and `[:stop]` as `range(...)`;
     /// the stricter dialects reading each element as an `expression` (no top-level operator parts).
     fn parse_collection_body(&mut self, open: usize) -> R<ValueSpecification> {
+        crate::stack::check();
         let mut values = Vec::new();
         if !self.at_end() && self.peek() == T::BRACKET_CLOSE {
             self.pos += 1;
@@ -1079,6 +1105,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `(expr)`: no node -- a call inside is marked grouped (the wire's flatten boundary).
     fn parse_parenthesised(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         self.pos += 1;
         let inner = self.parse_combined_expression()?;
         self.expect_msg(T::PAREN_CLOSE, "expected ')' to close parenthesised expression")?;
@@ -1098,6 +1125,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `5 RomanLength~Pes`: a number followed by a unit path is `newUnit(RomanLength~Pes, 5)`, a legend-pure form
     /// the engine's dialect refuses.
     fn unit_literal(&mut self, number: ValueSpecification) -> R<ValueSpecification> {
+        crate::stack::check();
         if self.unit_path_end(self.pos).is_none() {
             return Ok(number);
         }
@@ -1115,6 +1143,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// An identifier-starting primary: a unit name, the `.all()` family, a call (with the quoted folds), or an
     /// element pointer.
     fn parse_qualified_name_start(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let fqn_start = self.pos;
         let mut fqn = self.parse_qualified_name()?;
         if !self.at_end()
@@ -1183,6 +1212,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `Class.all(...)`: milestoning literals as `getAll` spanning `.all(...)`; a non-literal first argument the
     /// engine's property-call form.
     fn parse_all_call(&mut self, fqn: Vec<u16>, dot_tok: usize, fqn_span: Span) -> R<AppliedFunction> {
+        crate::stack::check();
         let name_tok = self.pos - 1;
         self.expect_msg(T::PAREN_OPEN, "expected '(' after '.all'")?;
         let class = ptr(JStr(fqn), fqn_span);
@@ -1214,6 +1244,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         name_tok: usize,
         mut args: Vec<ValueSpecification>,
     ) -> R<AppliedFunction> {
+        crate::stack::check();
         while !self.at_end() && self.peek() != T::PAREN_CLOSE {
             args.push(self.parse_combined_expression()?);
             if !self.match_tok(T::COMMA)? {
@@ -1233,6 +1264,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     fn parse_all_versions_call(&mut self, fqn: Vec<u16>, dot_tok: usize, fqn_span: Span) -> R<AppliedFunction> {
+        crate::stack::check();
         self.expect_msg(T::PAREN_OPEN, "expected '(' after '.allVersions'")?;
         self.expect_msg(T::PAREN_CLOSE, "'.allVersions()' takes no arguments")?;
         Ok(applied(
@@ -1248,6 +1280,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         dot_tok: usize,
         fqn_span: Span,
     ) -> R<AppliedFunction> {
+        crate::stack::check();
         let name_tok = self.pos - 1;
         let args_start = self.pos;
         self.expect_msg(T::PAREN_OPEN, "expected '(' after '.allVersionsInRange'")?;
@@ -1277,6 +1310,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// A milestoning argument after a literal first one: `%latest`, a date or a variable.
     fn parse_milestoning_expression(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         if self.at_end() {
             return Err(self.error_str("expected milestoning expression (%date, %latest, or $variable)"));
         }
@@ -1300,6 +1334,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `.prop`, `.prop(args)` (a property call spanning the name; `$x.f()` IS `$x.f` but at the platform's
     /// dialect), `Enum.VALUE` on an element pointer.
     fn parse_dot_postfix(&mut self, receiver: ValueSpecification) -> R<ValueSpecification> {
+        crate::stack::check();
         self.pos += 1;
         if self.at_end() {
             return Err(self.error_str("expected property name after '.'"));
@@ -1341,6 +1376,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// A property name: a quoted string (decoded) or an identifier.
     fn read_property_name(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
         let t = self.peek();
         if t == T::STRING {
             let raw = self.text();
@@ -1361,6 +1397,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `receiver->fn(args)`: the receiver the first parameter, the span the name, the name unquoted.
     fn parse_arrow_postfix(&mut self, receiver: ValueSpecification) -> R<AppliedFunction> {
+        crate::stack::check();
         self.pos += 1;
         let fn_start = self.pos;
         let f = self.parse_qualified_name()?;
@@ -1383,6 +1420,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `(args)`: no trailing comma.
     fn parse_arg_list(&mut self) -> R<Vec<ValueSpecification>> {
+        crate::stack::check();
         self.pos += 1;
         let mut args = Vec::new();
         if !self.at_end() && self.peek() == T::PAREN_CLOSE {
@@ -1403,6 +1441,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `$x[0]` (`at`) and `$x['key']` (a property): the platform's m3 indexing.
     fn parse_bracket_postfix(&mut self, receiver: ValueSpecification) -> R<ValueSpecification> {
+        crate::stack::check();
         if self.dialect.refuses_platform_dialect() {
             return Err(self.error_str("Bracket operation is not supported"));
         }
@@ -1439,6 +1478,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `^Class<T>(k = v, ...)`, `^$x(...)`, `^Class($src)`: as `new(receiver, NewInstance)`; at the engine's and
     /// lite's dialects the caret specials' calls (`pair`, `col`, `tds::func`).
     fn parse_new_instance(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         self.pos += 1;
         let receiver;
         let class_name: Vec<u16>;
@@ -1577,6 +1617,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// A positional cast refused at the token `at` ([`Self::positional_cast_stop`]).
     fn refused_positional_cast(&self, at: usize, class_name: &[u16]) -> JavaError {
+        crate::stack::check();
         let message = jcat!(
             "a positional cast ^",
             class_name,
@@ -1592,6 +1633,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// door's text before the token the engine's wrapper writes on the line below it, an expression door's before the
     /// `;` the engine's reader writes after it.
     fn refused_past_the_slice(&self, message: JStr) -> JavaError {
+        crate::stack::check();
         let source = self.tokens.source();
         let mut i = self.tokens.end(self.tokens.count() - 1);
         while i < source.len() && is_whitespace(source[i]) {
@@ -1616,6 +1658,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         type_mult_args: Vec<JStr>,
         properties: Vec<Box<NewInstanceKeyBinding>>,
     ) -> R<ValueSpecification> {
+        crate::stack::check();
         let ni = NewInstance {
             class_name: JStr(class_name),
             type_arguments: type_args.into_list(),
@@ -1639,6 +1682,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// One `key (= | +=) value` binding, appended (duplicates kept). A quoted key keeps its raw spelling; a dotted
     /// key joins its segments. The engine's dialect keys by the first segment and reads `+=` as `=`.
     fn parse_and_put_key_expression(&mut self, properties: &mut Vec<Box<NewInstanceKeyBinding>>) -> R<()> {
+        crate::stack::check();
         if self.peek() == T::STRING && self.pos + 1 < self.tokens.count() && self.tokens.ty(self.pos + 1) == T::EQUAL {
             let key = self.text();
             self.pos += 2;
@@ -1720,6 +1764,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// A model store data binding's value at the engine's dialect: a literal, an instance, an enumeration value, or a
     /// list of them.
     fn require_data_value(&self, value: &ValueSpecification, value_tok: usize) -> R<()> {
+        crate::stack::check();
         let atoms: Vec<&ValueSpecification> = match value {
             VS::PureCollection(c) if self.tokens.ty(value_tok) == T::BRACKET_OPEN => c.values.iter().collect(),
             v => vec![v],
@@ -1755,6 +1800,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// A binding's value: the engine's walker keeps the first `expression` of the right side; lite's dialect what was
     /// written. The rest is parsed either way.
     fn parse_key_value(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let first = self.parse_expression()?;
         if self.dialect.refuses_lite_extensions() && !self.instance_data {
             let kept = first.clone();
@@ -1766,6 +1812,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `<T1, T2|m>` after a class name or an annotation's type: types, then multiplicity arguments.
     fn parse_type_arguments(&mut self, mult_args_out: &mut Vec<JStr>) -> R<Vec<TypeExpression>> {
+        crate::stack::check();
         self.pos += 1;
         let mut args = Vec::new();
         if !self.at_end() && self.peek() == T::GREATER_THAN {
@@ -1803,6 +1850,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `{p, q | body}`: a code block body in its own constant scope, the parameters shadowing; spanning pipe..body end.
     fn parse_lambda_function(&mut self) -> R<LambdaFunction> {
+        crate::stack::check();
         self.pos += 1;
         let mut params = Vec::new();
         if !self.at_end() && self.peek() != T::PIPE {
@@ -1828,6 +1876,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `name` (no span) or `name: Type[mult]` (spanning the declaration).
     fn parse_lambda_param(&mut self) -> R<Variable> {
+        crate::stack::check();
         if !is_fqn_segment_token(self.peek()) {
             return Err(self.error_str("expected lambda parameter name"));
         }
@@ -1850,6 +1899,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `x | body` / `x: T[m] | body`: a brace-less code block body (no constant scope of its own).
     fn parse_single_param_lambda(&mut self) -> R<LambdaFunction> {
+        crate::stack::check();
         let param = self.parse_lambda_param()?;
         let pipe_tok = self.pos;
         self.expect_msg(T::PIPE, "expected '|' after shorthand lambda parameter")?;
@@ -1867,6 +1917,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     fn typed_lambda_param_ahead(&mut self) -> R<bool> {
+        crate::stack::check();
         if !is_fqn_segment_token(self.peek()) {
             return Ok(false);
         }
@@ -1885,6 +1936,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     fn skip_type_for_lookahead(&mut self) -> bool {
+        crate::stack::check();
         if self.peek() == T::PAREN_OPEN {
             return self.skip_balanced_for_lookahead(T::PAREN_OPEN, T::PAREN_CLOSE);
         }
@@ -1923,6 +1975,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     fn skip_balanced_for_lookahead(&mut self, open: TokenType, close: TokenType) -> bool {
+        crate::stack::check();
         let mut depth = 1;
         self.pos += 1;
         while !self.at_end() && depth > 0 {
@@ -1939,6 +1992,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     fn skip_multiplicity_for_lookahead(&mut self) -> R<bool> {
+        crate::stack::check();
         if self.peek() != T::BRACKET_OPEN {
             return Ok(false);
         }
@@ -1955,6 +2009,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `| body`: a brace-less code block in its own (empty) constant scope.
     fn parse_lambda_pipe(&mut self) -> R<LambdaFunction> {
+        crate::stack::check();
         let pipe_tok = self.pos;
         self.pos += 1;
         let mut body = Vec::new();
@@ -1973,6 +2028,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// The rest of a brace-less lambda's body: a `;` after its first statement is the block's, with the statements
     /// after it, unless the enclosing statement sequence is owed it ([`Self::end_line_owed`]).
     fn read_brace_less_block(&mut self, body: &mut Vec<ValueSpecification>) -> R<()> {
+        crate::stack::check();
         if self.at_end() || self.peek() != T::SEMI_COLON || self.end_line_owed() {
             return Ok(());
         }
@@ -1984,6 +2040,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     fn brace_less_statements(&mut self, body: &mut Vec<ValueSpecification>) -> R<()> {
+        crate::stack::check();
         while !self.at_end() && !is_lambda_body_terminator(self.peek()) {
             self.owing_statement = Some(self.pos); // a later statement: its ';' is required
             body.push(self.parse_program_line()?);
@@ -2026,6 +2083,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     fn parse_column_builders(&mut self) -> R<ColumnInstance> {
+        crate::stack::check();
         self.pos += 1;
         if !self.at_end() && self.peek() == T::BRACKET_OPEN {
             return self
@@ -2038,6 +2096,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `~name`, `~'quoted'`, with leading `<<stereotypes>>`/`{tagged values}` read by the element grammar at this
     /// dialect, the span then starting at the first annotation.
     fn parse_one_col_spec(&mut self) -> R<ColSpec> {
+        crate::stack::check();
         if self.at_end() {
             return Err(self.error_str("expected column name after '~'"));
         }
@@ -2083,6 +2142,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         stereotypes: Vec<Box<PStereotype>>,
         tagged_values: Vec<Box<PTaggedValue>>,
     ) -> R<ColSpec> {
+        crate::stack::check();
         let mut function1: Option<LambdaFunction> = None;
         let mut function2: Option<LambdaFunction> = None;
         if !self.at_end() && self.peek() == T::COLON {
@@ -2195,6 +2255,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `tryTypedColSpec`: a type and an optional multiplicity followed by a terminator, or nothing (a
     /// `ParseException` on the way is nothing; the caller restores the cursor).
     fn try_typed_col_spec(&mut self) -> R<Option<(TypeExpression, Option<Multiplicity>)>> {
+        crate::stack::check();
         let attempt = (|| -> R<(TypeExpression, Option<Multiplicity>)> {
             let col_type = self.parse_type()?;
             let col_mult = if !self.at_end() && self.peek() == T::BRACKET_OPEN {
@@ -2223,6 +2284,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     fn parse_col_spec_array(&mut self) -> R<ColSpecArray> {
+        crate::stack::check();
         let open = self.pos;
         self.pos += 1;
         let mut specs = Vec::new();
@@ -2250,6 +2312,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// A lambda after a colspec's `:` -- the four lambda forms, else a general expression as a parameterless thunk.
     fn parse_column_lambda(&mut self) -> R<LambdaFunction> {
+        crate::stack::check();
         if self.at_end() {
             return Err(self.error_str("expected lambda after ':' in column spec"));
         }
@@ -2279,6 +2342,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `@Type`, `@Type<args>`, `@Varchar(200)`, `@Mass~Kilogram`, `@Relation<(...)>`, `@(...)`, the platform's `@[m]`.
     fn parse_type_annotation(&mut self) -> R<TypeAnnotation> {
+        crate::stack::check();
         let at_tok = self.pos;
         self.pos += 1;
         let platform = !self.dialect.refuses_platform_dialect();
@@ -2373,6 +2437,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// in the columns from token `from`: at its `?`, or at the `<` of a spelled `@Relation<(...)>`, which its grammar
     /// admits only for columns it can read.
     fn refuse_wildcard_columns(&self, from: usize, spelled_at: Option<usize>) -> R<()> {
+        crate::stack::check();
         if !self.dialect.holds_to_the_engines_walk() {
             return Ok(());
         }
@@ -2391,6 +2456,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `(col:Type, ...)` of a relation-shape annotation: the cursor on `(`, left past `)`.
     fn parse_relation_shape(&mut self) -> R<Vec<Box<TypeAnnotationRelationShapeColumn>>> {
+        crate::stack::check();
         self.pos += 1;
         let mut columns = Vec::new();
         if !self.at_end() && self.peek() != T::PAREN_CLOSE {
@@ -2410,6 +2476,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// One `(name | 'quoted' | ?) : (Type | ?) [mult]?` column (`SpecParser.parseRelationColumn`): `[0..1]`
     /// undeclared.
     fn parse_shape_column(&mut self) -> R<TypeAnnotationRelationShapeColumn> {
+        crate::stack::check();
         if self.at_end() {
             return Err(self.error_str("expected column name or '?' inside @Relation"));
         }
@@ -2458,6 +2525,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `#/Type/prop1/prop2(args)!alias#`: its segments with their offsets into the literal, the navigation lambda
     /// it means, a dated segment's arguments re-parsed as `|arg` expressions and scanned charwise for the wire.
     fn parse_path_literal(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let text = self.text();
         let lit_tok = self.pos;
         self.pos += 1;
@@ -2653,6 +2721,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         unsupported: &mut bool,
         in_collection: bool,
     ) -> R<()> {
+        crate::stack::check();
         let mut i = from;
         while i < to && i >= 0 {
             let c = raw_seg[i as usize];
@@ -2723,6 +2792,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `IslandScan.scanScalar`: THE one scalar reader for island argument text, this parser its error anchor.
     fn scan_scalar(&self, src: &[u16], i: isize, limit: isize) -> R<Scalar> {
+        crate::stack::check();
         let at = |k: isize| src[k as usize];
         let c = at(i);
         if c == ch(b'/') && i + 1 < limit && at(i + 1) == ch(b'/') {
@@ -2837,6 +2907,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `#TDS{...}#` (the engine's form) or the brace-less `#TDS ... #` (legend-pure's, refused at the engine's
     /// dialect): its untrimmed table as `meta::legend::lite::tds('TDS', table)`.
     fn parse_tds_literal(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let raw = self.text();
         let tok = self.pos;
         self.pos += 1;
@@ -2870,6 +2941,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// An island: legend-engine's section parse takes it whole, its walk reads it.
     fn parse_island(&mut self, read: fn(&mut Self) -> R<ValueSpecification>) -> R<ValueSpecification> {
+        crate::stack::check();
         let answer = read(self);
         let last = self.pos - 1;
         let closed = match self.tokens.ty(last) {
@@ -2887,6 +2959,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// [`IslandLanguage`]'s (`#SQL{...}#`, lite's `#IQ{...}#`, `#Cypher{...}#` and `#TS{...}#`), `#GQL{...}#`, the
     /// platform's legacy `#Class{...}#`: the content collected to the island's `}#` (nested islands kept inside).
     fn parse_dsl(&mut self) -> R<ValueSpecification> {
+        crate::stack::check();
         let island_start = self.pos;
         let island_open = self.text();
         self.pos += 1;
@@ -2967,6 +3040,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         text: Vec<u16>,
         island_start: usize,
     ) -> R<ValueSpecification> {
+        crate::stack::check();
         if language.lite_extension() && self.dialect.refuses_lite_extensions() {
             return Err(self.error(jcat!("unknown DSL island type: '#", dsl_type, "{'")));
         }
@@ -2987,6 +3061,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `#>{db::path.TABLE}#` as `tableReference(db, 'schema.TABLE')`, split at the first dot after the `::` path; a
     /// store alone legal. A damaged island's junk is the engine's `Unexpected token`.
     fn parse_table_reference(&self, content: &[u16], span: SourceInfo) -> R<AppliedFunction> {
+        crate::stack::check();
         if content.iter().any(|&c| u("()|;={}\n").contains(&c)) {
             return Err(JavaError::parse(
                 JStr::from("Unexpected token"),
@@ -3019,6 +3094,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// A graph-fetch tree: its source slice re-lexed in place (absolute spans) and read by a parser of its own.
     fn parse_graph_fetch_tree(&self, from: usize, to: usize, island_start: usize) -> R<GraphFetchLiteral> {
+        crate::stack::check();
         // `#{` as the last token: an empty tree, past the end (the raw `lexRange` refusal until 2026-11-09, ruling 4 of
         // docs/rust-port/PHASE2.md section 6; PARITY row 83)
         if from > to {
@@ -3067,6 +3143,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         &mut self,
         mut sub_types: Option<&mut Vec<Box<GraphFetchLiteralSubTypeNode>>>,
     ) -> R<Vec<Box<GraphFetchLiteralNode>>> {
+        crate::stack::check();
         self.expect_msg(T::BRACE_OPEN, "expected '{' to open graph-fetch body")?;
         let mut nodes = Vec::new();
         let mut any = false;
@@ -3096,6 +3173,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         nodes: &mut Vec<Box<GraphFetchLiteralNode>>,
         sub_types: Option<&mut Vec<Box<GraphFetchLiteralSubTypeNode>>>,
     ) -> R<()> {
+        crate::stack::check();
         if self.at_sub_type_arrow() {
             let Some(sub_types) = sub_types else {
                 return Err(JavaError::parse_unplaced(JStr::from(
@@ -3193,6 +3271,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `->subType(@X)`: the class as written, spanning the name without the `@`.
     fn parse_sub_type_view(&mut self) -> R<(JStr, Span)> {
+        crate::stack::check();
         self.pos += 2;
         self.expect_msg(T::PAREN_OPEN, "expected '(' after ->subType")?;
         self.expect_msg(T::AT, "expected '@' in ->subType(@Type)")?;
@@ -3208,6 +3287,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// `QuotedSpecParser.fold`: `compileLegendValueSpecification('<tree literal>')` (a literal, a `+` chain, or a
     /// let-bound constant in scope) parsed here, at this parse's dialect, into the two-faced `QuotedTreeCall`.
     fn fold_tree(&self, call: &Arc<AppliedFunction>) -> R<Option<ValueSpecification>> {
+        crate::stack::check();
         if !(call.function == "compileLegendValueSpecification"
             || call.function == "meta::legend::compileLegendValueSpecification")
             || call.parameters.len() != 1
@@ -3237,6 +3317,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// as its lambda (its declared parameters, its body). A payload the model parser refuses with a `ParseException`, or
     /// one declaring anything else, leaves the plain call.
     fn fold_grammar(&self, call: &Arc<AppliedFunction>) -> R<Option<ValueSpecification>> {
+        crate::stack::check();
         if !(call.function == "compileLegendGrammar" || call.function == "meta::legend::compileLegendGrammar")
             || call.parameters.len() != 1
         {
@@ -3287,6 +3368,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 /// `QuotedSpecParser.foldStringConcat`: a literal string, a variable the constants resolve, or a `plus` chain of
 /// them (its collection flattened one level); else none.
 fn fold_string_concat(v: &ValueSpecification, constants: &dyn Fn(&[u16]) -> Option<Vec<u16>>) -> Option<Vec<u16>> {
+    crate::stack::check();
     match v {
         VS::CString(cs) => Some(cs.value.0.clone()),
         VS::Variable(var) => constants(&var.name.0),
@@ -3310,6 +3392,7 @@ fn fold_string_concat(v: &ValueSpecification, constants: &dyn Fn(&[u16]) -> Opti
 /// `CaretSpecials.call`: the call the engine writes for `^Pair`, `^BasicColumnSpecification`, `^TdsOlapRank`, its
 /// keys in their order; a missing required key the `UnsupportedOperationException` message the parser rethrows.
 pub(crate) fn caret_special(ni: &NewInstance) -> Result<Option<AppliedFunction>, JStr> {
+    crate::stack::check();
     let spelled = &ni.class_name;
     let (function, keys, drop_missing): (&str, &[&str], bool) =
         if *spelled == "Pair" || *spelled == "meta::pure::functions::collection::Pair" {
@@ -3422,6 +3505,7 @@ fn is_date_body(s: &[u16]) -> bool {
 /// argument is a date, `%latest`, a string, a number signed or not, a float's suffix included, `name.value`, or at the
 /// top level a collection of those. Read from the engine's parser, argument by argument (PARITY row 81).
 fn path_args_refused(raw: &[u16], from: isize, to: isize, in_collection: bool) -> Option<isize> {
+    crate::stack::check();
     let skip = |mut k: isize| {
         while k < to && is_whitespace(raw[k as usize]) {
             k += 1;
