@@ -23,6 +23,11 @@ exports_files(
         # the one error catalog's compile kinds as Java holds them (error/MANIFEST.tsv; 2026-11-30, the merge of main at
         # 8d6bc27c5, ruling 48): lite-error's catalog differential reads them
         "error/catalog.tsv",
+        # THE LISTED DIFFERENCES (stage G, G4, 2026-12-21; ruling 64): since the lower stores hold MAIN'S Java's
+        # answers, the keys where a Rust crate answers otherwise on purpose and only in an error, each with Rust's hash,
+        # its class and cause (each file's header is the contract); the crate's differential reads its list and holds
+        # identical + listed == total (names' list is compressed: :names_listed)
+        "error/listed-differences.tsv",
     ],
     visibility = ["//rust:__subpackages__"],
 )

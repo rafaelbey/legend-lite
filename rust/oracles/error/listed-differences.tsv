@@ -1,0 +1,18 @@
+# THE LISTED DIFFERENCES of the error catalog (stage G, G4, 2026-12-21; the owner's ruling 64).
+# THE CONTRACT. catalog.tsv beside this file holds MAIN'S JAVA's CompileKind (27 kinds; the tree's Java == main's pin
+# 5947f98e7b, the flag //core_rust:swap unset). lite-error's CompileKind holds those 27, line for line and in order,
+# and after them THE PORT'S OWN KINDS below, which main's Java does not have: the sentences of refusals the port
+# raises where main crashes or refuses in other words (the port's error fixes live only in Rust since stage O; the
+# Java block is port-scratch/stageO/java-fixes/core__src__main__java__com__legend__error__CompileKind.java.patch).
+# //rust/lite-error:catalog_differential_test reads this file and is RED on (a) a Rust kind main lacks that is not
+# listed here, (b) a listed kind whose Rust line is not the line listed here, (c) a listed kind main's catalog holds
+# (a stale row), (d) a listed row no Rust kind meets; identical + listed == total.
+# CAUSE: register S1105 (the port's own kinds as one block; kept commit 18ee56744b) and each kind's own row or ruling
+# as CompileKind's javadoc names it (MEASURED: read from the patch's lines).
+# file	kind	class	cause	then the kind's line as lite-error writes it: name, code, COMPILING|RUNNING, arity, template, sample sentence
+catalog.tsv	MISSING_JOIN	port-only kind	S1105; S1376; kept 18ee56744b; java-fixes CompileKind.java	MISSING_JOIN	compile.MISSING_JOIN	COMPILING	2	"Can't find join '%1$s' in database '%2$s'"	"Can't find join '<1>' in database '<2>'"
+catalog.tsv	MISSING_PROPERTY_IN_CLASS	port-only kind	S1105; kept 18ee56744b; java-fixes CompileKind.java	MISSING_PROPERTY_IN_CLASS	compile.MISSING_PROPERTY_IN_CLASS	COMPILING	2	"Can't find property '%1$s' in class '%2$s'"	"Can't find property '<1>' in class '<2>'"
+catalog.tsv	MISSING_PROPERTY_IN_HIERARCHY	port-only kind	S1105; S1389; kept 18ee56744b; java-fixes CompileKind.java	MISSING_PROPERTY_IN_HIERARCHY	compile.MISSING_PROPERTY_IN_HIERARCHY	COMPILING	2	"Can't find property '%1$s' in [%2$s]"	"Can't find property '<1>' in [<2>]"
+catalog.tsv	MISSING_CLASS_MAPPING_ID	port-only kind	S1105; S1395; kept 18ee56744b; java-fixes CompileKind.java	MISSING_CLASS_MAPPING_ID	compile.MISSING_CLASS_MAPPING_ID	COMPILING	1	"Can't find class mapping '%1$s'"	"Can't find class mapping '<1>'"
+catalog.tsv	MISSING_ENUM_VALUE	port-only kind	S1105; ruling 30; kept 18ee56744b; java-fixes CompileKind.java	MISSING_ENUM_VALUE	compile.MISSING_ENUM_VALUE	COMPILING	2	"Can't find enum value '%1$s' in enumeration '%2$s'"	"Can't find enum value '<1>' in enumeration '<2>'"
+catalog.tsv	NO_MATCHING_FUNCTION	port-only kind	S1105; S1007; ruling 42; kept 18ee56744b; java-fixes CompileKind.java	NO_MATCHING_FUNCTION	compile.NO_MATCHING_FUNCTION	COMPILING	2	"Can't find a match for function '%1$s'.\n%2$s"	"Can't find a match for function '<1>'.\n<2>"

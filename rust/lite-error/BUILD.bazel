@@ -20,14 +20,22 @@ rust_test(
 )
 
 # every compile kind of the one error catalog as Java holds it, frozen in //rust/oracles:error/catalog.tsv by
-# rust/oracles/error/ErrorCatalog.java (the merge of main at 8d6bc27c5, ruling 48: main's 27 kinds and the port's own
-# block), held to this crate's CompileKind line for line (tests/catalog_differential.rs)
+# rust/oracles/error/ErrorCatalog.java (the merge of main at 8d6bc27c5, ruling 48), held to this crate's CompileKind
+# line for line (tests/catalog_differential.rs). Since stage G (2026-12-21, ruling 64) the oracle is MAIN'S catalog, its
+# 27 kinds, and the port's own six are the listed differences (//rust/oracles:error/listed-differences.tsv): identical
+# + listed == total; an unlisted kind, a listed line Rust does not write, a stale row or a row never met is red
 rust_test(
     name = "catalog_differential_test",
     srcs = ["tests/catalog_differential.rs"],
-    data = ["//rust/oracles:error/catalog.tsv"],
+    data = [
+        "//rust/oracles:error/catalog.tsv",
+        "//rust/oracles:error/listed-differences.tsv",
+    ],
     edition = "2024",
-    env = {"LITE_ERROR_CATALOG": "$(rootpath //rust/oracles:error/catalog.tsv)"},
+    env = {
+        "LITE_ERROR_CATALOG": "$(rootpath //rust/oracles:error/catalog.tsv)",
+        "LITE_ERROR_LISTED": "$(rootpath //rust/oracles:error/listed-differences.tsv)",
+    },
     visibility = ["//gates:__pkg__"],
     deps = [":lite_error"],
 )

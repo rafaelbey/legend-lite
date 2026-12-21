@@ -7,7 +7,7 @@
 # own //core:error jar at 8d6bc27c5) and the port's own block of 10 (the coordinator's condition 3, register row S1105).
 # Plain text, read by //rust/lite-error:catalog_differential_test. Regenerate only to re-freeze: Java's answers are the
 # oracle, never Rust's.
-catalog.tsv	33 compile kinds: name, ErrorCode.qualified, COMPILING|RUNNING, arity, template, sample sentence (37 before stage J's undo of 18ee56744b's four kinds)	bbaf083f438fa126ed1f9c2fdc355d3d9158398741fa5e95260791fbe5e27b16
+catalog.tsv	27 compile kinds, main's: name, ErrorCode.qualified, COMPILING|RUNNING, arity, template, sample sentence (33 before stage G's re-freeze from pristine main: the port's six kinds are in listed-differences.tsv)	e711af0781925bce428f0ddd37aaff6c255d4edca1efae1e17c51dc221693c5a
 # THE MERGE OF MAIN AT f9d7c7c530 (stage C). CONFIRMED 2026-12-07, unchanged, the owner's ruling 51 (ruling 52 its
 # answers), stage C, part C3 (the refreeze helper): ErrorCatalog re-run at the head 549fbde6af (core as the merge of main at f9d7c7c530, a2b202be20, and the C2 replays left it: main's,
 # ruling 14; the tool unchanged since stage B), on one jar snapshot of the head (port-scratch/mergeC/helpers/refreeze/
@@ -36,3 +36,13 @@ catalog.tsv	33 compile kinds: name, ErrorCode.qualified, COMPILING|RUNNING, arit
 # build's JDK, the Rust parser from //rust/lite-ffi at the same commit: two runs byte-identical, byte-identical to the E2
 # names helper's re-ask (port-scratch/mergeE/helpers/names/oracle/head/catalog) and to the committed catalog.tsv (34
 # lines; SHA-256 bbaf083f438fa126ed1f9c2fdc355d3d9158398741fa5e95260791fbe5e27b16, unchanged). Nothing moved; not rewritten.
+# ORACLES FROM PRISTINE MAIN (stage G, G4). RE-FROZEN 2026-12-21 (the owner's ruling 64; the lower helper of G4, from the
+# lead's run): ErrorCatalog on MAIN'S JAVA AS IT STANDS IN THE TREE at e4a93cf2cd (the flag //core_rust:swap unset;
+# 31 jars by cquery, port-scratch/stageG/jars-e4a93cf2cd.sha256; port-scratch/stageG/oracle/catalogA): 33 -> 27 kinds. Main's 27 lines are the committed
+# file's first 27, byte for byte and in order; the six lines gone are the port's own kinds (MISSING_JOIN,
+# MISSING_PROPERTY_IN_CLASS, MISSING_PROPERTY_IN_HIERARCHY, MISSING_CLASS_MAPPING_ID, MISSING_ENUM_VALUE,
+# NO_MATCHING_FUNCTION), which main's Java does not have and lite-error keeps: listed-differences.tsv names each with
+# its line and cause, and //rust/lite-error:catalog_differential_test holds it (identical 27 + listed 6 == 33; an
+# unlisted kind, a listed line Rust does not write, a stale row or a row never met is red).
+# Previous SHA-256: catalog.tsv bbaf083f438fa126ed1f9c2fdc355d3d9158398741fa5e95260791fbe5e27b16.
+listed-differences.tsv	stage G G4: the port's six compile kinds main's Java does not have: file, kind, class, cause, the kind's line as lite-error writes it; read by the catalog differential (plain text: its own SHA-256)	c9c2cf80f86d8807351337bc6ec9167b9513dafd95abcec428ff3f26a64944e9
