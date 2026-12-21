@@ -48,10 +48,10 @@ class MirJsonStatementsTest {
                 new SqlDdl.CreateSchema("s", true),
                 new SqlDdl.DropSchema("s", false));
         for (SqlDdl d : statements) {
-            String text = Json.toCompact(MirJson.ddl(d));
-            SqlDdl back = MirJson.readDdl((Json.Obj) Json.parse(text));
+            String text = Json.toCompact(SeamMirJson.ddl(d));
+            SqlDdl back = SeamMirJson.readDdl((Json.Obj) Json.parse(text));
             assertEquals(d, back, text);
-            assertEquals(text, Json.toCompact(MirJson.ddl(back)));
+            assertEquals(text, Json.toCompact(SeamMirJson.ddl(back)));
         }
     }
 
@@ -76,10 +76,10 @@ class MirJsonStatementsTest {
                 new SqlDml.Merge(null, "T", BARE, List.of("ID", "name"), Set.of("name"), List.of("ID"), ONE, "t",
                         "s"));
         for (SqlDml d : statements) {
-            String text = Json.toCompact(MirJson.dml(d));
-            SqlDml back = MirJson.readDml((Json.Obj) Json.parse(text));
+            String text = Json.toCompact(SeamMirJson.dml(d));
+            SqlDml back = SeamMirJson.readDml((Json.Obj) Json.parse(text));
             assertEquals(d, back, text);
-            assertEquals(text, Json.toCompact(MirJson.dml(back)));
+            assertEquals(text, Json.toCompact(SeamMirJson.dml(back)));
         }
     }
 }

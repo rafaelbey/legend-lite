@@ -21,7 +21,7 @@ import java.util.List;
  * quoted; every function decided by the dialect, a wall where Postgres has no spelling. The class keeps its name for
  * those who make one ({@code new Postgres()}).
  */
-public final class Postgres implements SqlDialect {
+public class Postgres extends AnsiSqlRenderer {
 
     private static final String NAME = "Postgres";
 

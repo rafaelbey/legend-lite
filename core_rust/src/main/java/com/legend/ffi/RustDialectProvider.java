@@ -4,6 +4,7 @@
 package com.legend.ffi;
 
 import com.legend.executionplan.MirJson;
+import com.legend.executionplan.SeamMirJson;
 import com.legend.json.Json;
 import com.legend.sql.SqlDdl;
 import com.legend.sql.dialect.CatalogType;
@@ -117,14 +118,14 @@ public final class RustDialectProvider implements RustDialects {
     @Override
     public com.legend.sql.SqlQuery sharedRelationsInPlace(com.legend.sql.SqlQuery query) {
         Map<String, Object> args = new LinkedHashMap<>();
-        args.put("query", MirJson.seamQuery(query));
+        args.put("query", SeamMirJson.query(query));
         String answer;
         try {
             answer = Lite.shared().dialect(spec("DuckDb"), "sharedRelationsInPlace", Json.toCompact(args));
         } catch (LiteRefusal refusal) {
             throw RustDialect.rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
         }
-        return MirJson.readSeamQuery((Json.Obj) Json.parse(answer, new Json.Config(
+        return SeamMirJson.readQuery((Json.Obj) Json.parse(answer, new Json.Config(
                 com.legend.executionplan.PlanJson.MAX_DEPTH)));
     }
 

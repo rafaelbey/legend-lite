@@ -19,7 +19,7 @@ import java.util.List;
  * 2.1.214 jar, register S141; merged into the port 2026-11-10), every spelling probed against the real jar, anything H2
  * cannot express a loud wall. The class keeps its name for those who make one ({@code new H2()}).
  */
-public class H2 implements SqlDialect {
+public class H2 extends AnsiSqlRenderer {
 
     /** THE PRODUCT'S H2 SETTINGS (the audit's J22, RULED by the user 2026-11-17): H2's own defaults, declared
      *  ({@code MODE=REGULAR}, {@code DEFAULT_NULL_ORDERING=LOW}: what a bare 2.5.252 database answers, measured). A

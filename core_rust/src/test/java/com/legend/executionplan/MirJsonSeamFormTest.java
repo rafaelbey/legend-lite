@@ -76,16 +76,16 @@ class MirJsonSeamFormTest {
         for (SqlExpr x : List.of(TAGGED, TAGGED_LIST, new SqlExpr.Call(com.legend.sql.SqlFn.EQUAL,
                 List.of(TAGGED, new SqlExpr.IntLit(1))))) {
             SqlQuery q = over(x);
-            String text = Json.toCompact(MirJson.seamQuery(q));
-            SqlQuery back = MirJson.readSeamQuery((Json.Obj) Json.parse(text));
+            String text = Json.toCompact(SeamMirJson.query(q));
+            SqlQuery back = SeamMirJson.readQuery((Json.Obj) Json.parse(text));
             assertEquals(q, back, text);
-            assertEquals(text, Json.toCompact(MirJson.seamQuery(back)));
+            assertEquals(text, Json.toCompact(SeamMirJson.query(back)));
         }
     }
 
     @Test
     void aPlansReaderRefusesTheSeamsTags() {
-        String text = Json.toCompact(MirJson.seamQuery(over(TAGGED)));
+        String text = Json.toCompact(SeamMirJson.query(over(TAGGED)));
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> MirJson.readQuery((Json.Obj) Json.parse(text)));
         assertEquals("unknown expression tag 'tagged'", e.getMessage());
@@ -94,6 +94,6 @@ class MirJsonSeamFormTest {
     @Test
     void everyOtherNodeIsWrittenAtTheSeamAsInAPlan() {
         SqlQuery q = over(new SqlExpr.Call(com.legend.sql.SqlFn.PLUS, List.of(column("n"), new SqlExpr.IntLit(1))));
-        assertEquals(Json.toCompact(MirJson.query(q)), Json.toCompact(MirJson.seamQuery(q)));
+        assertEquals(Json.toCompact(MirJson.query(q)), Json.toCompact(SeamMirJson.query(q)));
     }
 }

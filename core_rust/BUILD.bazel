@@ -74,6 +74,34 @@ _RUST_DIALECT = _RUST_DIALECT_FFI + [_MAIN + "sql/dialect/%s.java" % c for c in 
     "TaggedComparables",
 ]]
 
+# THE SEAM'S WRITER, GENERATED (the owner's decision, 2026-12-20: no copy of main's MirJson, no hook in it):
+# com.legend.executionplan.SeamMirJson is main's MirJson, read at build time, with the two tagged nodes in the seam's
+# form and the DDL/DML codec spliced in (SeamMirJsonGen says how; an anchor main moved fails the build by name).
+# (a genrule over a binary, not a java_run: a java_run carries the swap, and the swap's :sql layer is built from this)
+legend_java_library(
+    name = "seam_mir_json_gen_lib",
+    srcs = ["src/tools/java/com/legend/corerust/tools/SeamMirJsonGen.java"],
+)
+
+legend_java_binary(
+    name = "seam_mir_json_gen",
+    main_class = "com.legend.corerust.tools.SeamMirJsonGen",
+    runtime_deps = [":seam_mir_json_gen_lib"],
+)
+
+genrule(
+    name = "seam_mir_json",
+    srcs = [
+        "src/main/seam/SeamMirJson.members.java.txt",
+        "//core:main_srcs",
+    ],
+    outs = ["seam/com/legend/executionplan/SeamMirJson.java"],
+    # a source file's path in an action is its path in the workspace (one of //core:main_srcs)
+    cmd = "$(execpath :seam_mir_json_gen) core/src/main/java/com/legend/executionplan/MirJson.java" +
+          " $(execpath src/main/seam/SeamMirJson.members.java.txt) $@",
+    tools = [":seam_mir_json_gen"],
+)
+
 # ... and its SHADOWS: the classes with the names of main's twelve dialects
 _SQL_DOORS = glob(
     [_MAIN + "sql/dialect/*.java"],
@@ -89,12 +117,33 @@ _SQL_DOORS = glob(
 ) for name, srcs in {
     "ffi_srcs": _FFI,
     "parser_srcs": _PARSER_DOORS + [_MAIN + "parser/RustParsers.java"],
-    "rust_dialect_ffi_srcs": _RUST_DIALECT_FFI,
+    "rust_dialect_ffi_srcs": _RUST_DIALECT_FFI + [":seam_mir_json"],
     "rust_dialect_services": glob(["src/main/ffi/META-INF/**"]),
     "rust_parser_ffi_srcs": _RUST_PARSER_FFI,
     "rust_parser_services": glob(["src/main/ffi-parser/META-INF/**"]),
     "sql_dialect_srcs": _SQL_DOORS + _RUST_DIALECT[len(_RUST_DIALECT_FFI):],
 }.items()]
+
+# core's main sources and resources as files, for the crates that read main's own files at their paths
+# (//rust/lite-builtin includes builtin/engine-handlers.tsv and builtin/prelude.pure): main's build file is not asked
+# for a line per crate
+filegroup(
+    name = "core_main_files",
+    srcs = ["//core:main_srcs"],
+    visibility = ["//rust:__subpackages__"],
+)
+
+# the tool that writes a Java twin of one of main's classes (JavaTwinGen says why; used once main's Java is back)
+legend_java_library(
+    name = "java_twin_gen_lib",
+    srcs = ["src/tools/java/com/legend/corerust/tools/JavaTwinGen.java"],
+)
+
+legend_java_binary(
+    name = "java_twin_gen",
+    main_class = "com.legend.corerust.tools.JavaTwinGen",
+    runtime_deps = [":java_twin_gen_lib"],
+)
 
 # ── THE OVERLAY'S LIBRARIES ──────────────────────────────────────────────────────────────────────────────────────────
 # core, to COMPILE against and never to carry: whatever runs the overlay runs core already
@@ -143,7 +192,7 @@ legend_java_library(
 # one call through :ffi, the SQL tree as MirJson; com.legend.sql.dialect.RustDialects and its provider
 legend_java_library(
     name = "rust_dialect",
-    srcs = _RUST_DIALECT,
+    srcs = _RUST_DIALECT + [":seam_mir_json"],
     resource_strip_prefix = "core_rust/src/main/ffi",
     resources = glob(["src/main/ffi/META-INF/**"]),
     deps = [
@@ -643,6 +692,52 @@ java_run(
         ":tests_lib",
     ],
 )
+
+# the two generators that read main's Java as text: the seam writer's three differences on main's MirJson as it
+# stands, an anchor that moved failing by name, RustTables' refusals
+junit_test(
+    name = "generators_test",
+    size = "small",
+    srcs = ["src/tools-test/java/com/legend/corerust/tools/GeneratorsTest.java"],
+    data = ["//core:main_srcs"],
+    # a source file's runfiles path is its path in the workspace (one of //core:main_srcs)
+    jvm_flags = ["-Dcore.mir_json=core/src/main/java/com/legend/executionplan/MirJson.java"],
+    memory_mb = 512,
+    select = ["--select-class=com.legend.corerust.tools.GeneratorsTest"],
+    deps = [
+        ":java_twin_gen_lib",
+        ":rust_tables",
+        ":seam_mir_json_gen_lib",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+# THE RUST TABLES THAT MIRROR MAIN'S GENERATED JAVA (RustTables; spec's --rust generator modes until stage O): each
+# crate's update_generated writes its twin and its diff test holds it to the Java file beside it in the tree.
+legend_java_library(
+    name = "rust_tables",
+    srcs = ["src/tools/java/com/legend/corerust/tools/RustTables.java"],
+)
+
+[java_run(
+    name = name,
+    srcs = ["//core:main_srcs"],
+    outs = ["tables/" + out],
+    arguments = [
+        mode,
+        # a source file's path in an action is its path in the workspace (one of //core:main_srcs)
+        "core/src/main/java/com/legend/" + java,
+        "{OUT}",
+    ],
+    main_class = "com.legend.corerust.tools.RustTables",
+    mnemonic = "RustTables",
+    visibility = [visibility],
+    deps = [":rust_tables"],
+) for name, mode, java, out, visibility in [
+    ("core_imports_rs", "imports", "compiler/CoreImports.java", "core_imports.rs", "//rust/lite-names:__pkg__"),
+    ("dyna_fn_rs", "dynafn", "builtin/DynaFn.java", "dyna_fn.rs", "//rust/lite-builtin:__pkg__"),
+    ("natives_rs", "natives", "builtin/Pure.java", "natives.rs", "//rust/lite-builtin:__pkg__"),
+]]
 
 # The shim's reader, generated from the records (:front_records_java): its diff test is in //:generated; `bazel run
 # //:update_generated` rewrites it.

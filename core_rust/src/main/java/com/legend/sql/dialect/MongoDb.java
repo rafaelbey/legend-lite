@@ -18,7 +18,7 @@ import java.util.List;
  * (rust/oracles/mir/dialect-arms.jsonl.zst) -- exactly as this class's Java did. The class keeps its
  * name for those who make one ({@code new MongoDb()}), and their refusals name it.
  */
-public final class MongoDb implements SqlDialect {
+public class MongoDb extends AnsiSqlRenderer {
 
     private static final String NAME = "MongoDb";
 

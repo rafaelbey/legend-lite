@@ -18,7 +18,7 @@ import java.util.List;
  * (rust/oracles/mir/dialect-arms.jsonl.zst) -- exactly as this class's Java did. {@link MySql}, its subclass, is the MySQL profile of the same Rust dialect. The class keeps its
  * name for those who make one ({@code new MariaDb()}), and their refusals name it.
  */
-public class MariaDb implements SqlDialect {
+public class MariaDb extends AnsiSqlRenderer {
 
     private final SqlDialect rust;
 

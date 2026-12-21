@@ -18,7 +18,7 @@ import java.util.List;
  * Java (rust/oracles/mir/dialect-arms.jsonl.zst) -- exactly as this class's Java did. The class keeps its name for those
  * who make one ({@code new ClickHouse()}), and their refusals name it.
  */
-public final class ClickHouse implements SqlDialect {
+public class ClickHouse extends AnsiSqlRenderer {
 
     private static final String NAME = "ClickHouse";
 

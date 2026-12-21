@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import com.legend.executionplan.MirJson;
+import com.legend.executionplan.SeamMirJson;
 import com.legend.json.Json;
 import com.legend.sql.NameQuoting;
 import com.legend.sql.OutputCol;
@@ -497,9 +498,9 @@ public final class TaggedArms {
         String mir;
         SqlQuery back;
         try {
-            mir = Json.toCompact(MirJson.seamQuery(input));
-            back = MirJson.readSeamQuery((Json.Obj) Json.parse(mir, DEEP));
-            if (!Json.toCompact(MirJson.seamQuery(back)).equals(mir)) {
+            mir = Json.toCompact(SeamMirJson.query(input));
+            back = SeamMirJson.readQuery((Json.Obj) Json.parse(mir, DEEP));
+            if (!Json.toCompact(SeamMirJson.query(back)).equals(mir)) {
                 throw new IllegalStateException("MirJson does not write the read-back tree as it read it");
             }
         } catch (RuntimeException e) {
@@ -551,9 +552,9 @@ public final class TaggedArms {
         return switch (op) {
             case "query.render" -> quote(d.render(input));
             case "query.renderStatement" -> statement(d.renderStatement(input));
-            case "passed" -> quote(Json.toCompact(MirJson.seamQuery(com.legend.sql.dialect.PassedTrees.passed(d,
+            case "passed" -> quote(Json.toCompact(SeamMirJson.query(com.legend.sql.dialect.PassedTrees.passed(d,
                     input))));
-            case "sharedRelationsInPlace" -> quote(Json.toCompact(MirJson.seamQuery(
+            case "sharedRelationsInPlace" -> quote(Json.toCompact(SeamMirJson.query(
                     com.legend.sql.dialect.SharedRelationsInPlace.all().rewriteRoot(input))));
             default -> throw new IllegalStateException(op);
         };

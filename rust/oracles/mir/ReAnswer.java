@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import com.legend.executionplan.MirJson;
+import com.legend.executionplan.SeamMirJson;
 import com.legend.json.Json;
 import com.legend.sql.NameQuoting;
 import com.legend.sql.SqlDdl;
@@ -385,9 +386,9 @@ public final class ReAnswer {
             return Json.toCompact(writeQuery(query(mir)));
         }
         return switch (op) {
-            case "ddl.render" -> Json.toCompact(MirJson.ddl(MirJson.readDdl((Json.Obj) mir)));
+            case "ddl.render" -> Json.toCompact(SeamMirJson.ddl(SeamMirJson.readDdl((Json.Obj) mir)));
             case "dml.render", "dml.renderStatement", "csvLoad" -> Json.toCompact(SEAM
-                    ? MirJson.seamDml(MirJson.readDml((Json.Obj) mir)) : MirJson.dml(MirJson.readDml((Json.Obj) mir)));
+                    ? SeamMirJson.dml(SeamMirJson.readDml((Json.Obj) mir)) : SeamMirJson.dml(SeamMirJson.readDml((Json.Obj) mir)));
             case "deliver" -> payloadText(payload(mir));
             case "deliversOwn" -> {
                 Json.Obj a = (Json.Obj) mir;
@@ -413,8 +414,8 @@ public final class ReAnswer {
             return query(mir).getClass().getSimpleName();
         }
         return switch (op) {
-            case "ddl.render" -> MirJson.readDdl((Json.Obj) mir).getClass().getSimpleName();
-            case "dml.render", "dml.renderStatement", "csvLoad" -> MirJson.readDml((Json.Obj) mir).getClass().getSimpleName();
+            case "ddl.render" -> SeamMirJson.readDdl((Json.Obj) mir).getClass().getSimpleName();
+            case "dml.render", "dml.renderStatement", "csvLoad" -> SeamMirJson.readDml((Json.Obj) mir).getClass().getSimpleName();
             case "deliver" -> "Deliver";
             default -> "Args";
         };
@@ -459,11 +460,11 @@ public final class ReAnswer {
             case "query.render" -> quote(d.render(query(mir)));
             case "query.renderInline" -> quote(d.renderInline(query(mir)));
             case "query.renderStatement" -> statement(d.renderStatement(query(mir)));
-            case "ddl.render" -> quote(d.render(MirJson.readDdl((Json.Obj) mir)));
-            case "dml.render" -> quote(d.render(MirJson.readDml((Json.Obj) mir)));
-            case "dml.renderStatement" -> statement(d.renderStatement(MirJson.readDml((Json.Obj) mir)));
+            case "ddl.render" -> quote(d.render(SeamMirJson.readDdl((Json.Obj) mir)));
+            case "dml.render" -> quote(d.render(SeamMirJson.readDml((Json.Obj) mir)));
+            case "dml.renderStatement" -> statement(d.renderStatement(SeamMirJson.readDml((Json.Obj) mir)));
             case "deliver" -> quote(Json.toCompact(writeSource(d.deliver(payload(mir)))));
-            case "csvLoad" -> quote(String.valueOf(d.csvLoad((SqlDml.LoadCsv) MirJson.readDml((Json.Obj) mir))));
+            case "csvLoad" -> quote(String.valueOf(d.csvLoad((SqlDml.LoadCsv) SeamMirJson.readDml((Json.Obj) mir))));
             case "passed" -> quote(Json.toCompact(writeQuery(com.legend.sql.dialect.PassedTrees.passed(d, query(mir)))));
             case "facts" -> quote(factsText(d));
             // main's new member (2a35b99442): a fact of the dialect, no input (the suite's probe records each call)
@@ -625,7 +626,7 @@ public final class ReAnswer {
     /** deliver's input, the seam's payload ({@code {"source", "elements", "boundBefore", "runValues"}}). */
     static SqlDialect.DataPayload payload(Json.Node mir) {
         Json.Obj o = (Json.Obj) mir;
-        SqlSource s = SEAM ? MirJson.readSeamSource(o.getObj("source")) : MirJson.readSource(o.getObj("source"));
+        SqlSource s = SEAM ? SeamMirJson.readSource(o.getObj("source")) : MirJson.readSource(o.getObj("source"));
         if (!(s instanceof SqlSource.SourceUrl u)) {
             throw new IllegalArgumentException("deliver's payload source is a sourceUrl, not " + s.getClass().getSimpleName());
         }
@@ -642,15 +643,15 @@ public final class ReAnswer {
     }
 
     private static SqlQuery query(Json.Node mir) {
-        return SEAM ? MirJson.readSeamQuery((Json.Obj) mir) : MirJson.readQuery((Json.Obj) mir);
+        return SEAM ? SeamMirJson.readQuery((Json.Obj) mir) : MirJson.readQuery((Json.Obj) mir);
     }
 
     private static Map<String, Object> writeQuery(SqlQuery q) {
-        return SEAM ? MirJson.seamQuery(q) : MirJson.query(q);
+        return SEAM ? SeamMirJson.query(q) : MirJson.query(q);
     }
 
     private static Map<String, Object> writeSource(SqlSource s) {
-        return SEAM ? MirJson.seamSource(s) : MirJson.source(s);
+        return SEAM ? SeamMirJson.source(s) : MirJson.source(s);
     }
 
     static String statement(RenderedStatement s) {

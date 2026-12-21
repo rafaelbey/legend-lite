@@ -8,7 +8,7 @@ package com.legend.sql.dialect;
  * src/mariadb.rs, its MySQL profile): {@link MariaDb}'s with MySQL's own spellings, held to this class's Java on every
  * oracle input as MariaDB is. It extends MariaDb, as its Java did: the dialect a MySQL database is MariaDB's family.
  */
-public final class MySql extends MariaDb {
+public class MySql extends MariaDb {
 
     public MySql() {
         super("MySql");

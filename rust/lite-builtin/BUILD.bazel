@@ -11,17 +11,16 @@ write_source_files(
     name = "update_generated",
     diff_test_failure_message = "{{DEFAULT_MESSAGE}}\nThe platform's tables moved -- regenerate: bazel run //rust/lite-builtin:update_generated (and //:update_generated for the Java beside them)",
     files = {
-        "src/dyna_fn.rs": "//spec:gen_dynafn_rs",
-        "src/natives.rs": "//spec:gen_natives_rs",
+        "src/dyna_fn.rs": "//core_rust:dyna_fn_rs",
+        "src/natives.rs": "//core_rust:natives_rs",
     },
     visibility = ["//:__pkg__"],
 )
 
 # the platform's declarations and the text's door (src/lib.rs): the resources the Java reads, read by the same files
-_RESOURCES = [
-    "//core:src/main/resources/com/legend/builtin/engine-handlers.tsv",
-    "//core:src/main/resources/com/legend/builtin/prelude.pure",
-]
+# (core's main tree whole, through the overlay: main's build file names no single file for a crate, and the two the
+# crate includes -- builtin/engine-handlers.tsv, builtin/prelude.pure -- are read at their own paths)
+_RESOURCES = ["//core_rust:core_main_files"]
 
 rust_library(
     name = "lite_builtin",

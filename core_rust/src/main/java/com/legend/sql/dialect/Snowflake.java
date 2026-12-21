@@ -18,7 +18,7 @@ import java.util.List;
  * (rust/oracles/mir/dialect-arms.jsonl.zst) -- exactly as this class's Java did. A statement's fresh names start from 0 at each render (the user's ruling, 2026-11-03). The class keeps its
  * name for those who make one ({@code new Snowflake()}), and their refusals name it.
  */
-public final class Snowflake implements SqlDialect {
+public class Snowflake extends AnsiSqlRenderer {
 
     private static final String NAME = "Snowflake";
 

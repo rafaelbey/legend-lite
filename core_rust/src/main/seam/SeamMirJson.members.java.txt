@@ -1,0 +1,352 @@
+    // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+    // THE SEAM'S OWN MEMBERS (core_rust/src/main/seam/SeamMirJson.members.java.txt, the Rust port's; spliced in by
+    // //core_rust:seam_mir_json): the two tagged nodes in the dialect seam's form, and the statements a dialect
+    // renders beside its queries (SqlDdl, SqlDml), written and read. Everything above this line is main's MirJson.
+    // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+    // the dialect seam's own tags (the port's, 2026-11-30: the class doc), never an ExprTag: a plan never holds one
+    enum SeamTag { tagged, taggedList }
+
+    enum DdlTag { createTable, dropTable, createSchema, dropSchema }
+
+    // createTableAs: main's SqlDml.CreateTableAs (2026-11-12, merged into the port 2026-11-23 at 4dfbb5b76)
+    enum DmlTag { insertValues, insertFromTable, deleteAll, createTempTableAs, createTableAs, insertSelect, update,
+        deleteWhere, merge, loadCsv }
+
+    /** A tagged value in the dialect seam's form (the class doc): its tag, its comparable and each candidate's kind,
+     *  slot and value, in their order. */
+    private static void tagged(Map<String, Object> o, SqlExpr.Tagged t) {
+        o.put("_type", SeamTag.tagged.name());
+        o.put("type", fact(t.type()));
+        o.put("tag", expr(t.tag()));
+        o.put("comparable", expr(t.comparable()));
+        List<Object> candidates = new ArrayList<>();
+        for (SqlExpr.Tagged.Candidate c : t.candidates()) {
+            Map<String, Object> co = new LinkedHashMap<>();
+            co.put("kind", c.kind());
+            co.put("slot", type(c.slot()));
+            co.put("value", expr(c.value()));
+            candidates.add(co);
+        }
+        o.put("candidates", candidates);
+    }
+
+    /** A tagged list in the dialect seam's form (the class doc): its positions, tags and comparable, each channel's
+     *  kind, slot and values in their order, its rows (null where it has none) and its order. */
+    private static void taggedList(Map<String, Object> o, SqlExpr.TaggedList tl) {
+        o.put("_type", SeamTag.taggedList.name());
+        o.put("type", fact(tl.type()));
+        o.put("positions", expr(tl.positions()));
+        o.put("tags", expr(tl.tags()));
+        o.put("comparable", expr(tl.comparable()));
+        List<Object> channels = new ArrayList<>();
+        for (SqlExpr.TaggedList.Channel ch : tl.channels()) {
+            Map<String, Object> co = new LinkedHashMap<>();
+            co.put("kind", ch.kind());
+            co.put("slot", type(ch.slot()));
+            co.put("values", expr(ch.values()));
+            channels.add(co);
+        }
+        o.put("channels", channels);
+        o.put("rows", tl.rows() == null ? null : expr(tl.rows()));
+        o.put("order", tl.order().name());
+    }
+
+    public static Map<String, Object> ddl(SqlDdl d) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        switch (d) {
+            case SqlDdl.CreateTable t -> {
+                o.put("_type", DdlTag.createTable.name());
+                o.put("schema", t.schema());
+                o.put("table", t.table());
+                o.put("quoting", quoting(t.quoting()));
+                List<Object> columns = new ArrayList<>();
+                for (SqlDdl.Column c : t.columns()) {
+                    Map<String, Object> col = new LinkedHashMap<>();
+                    col.put("name", c.name());
+                    col.put("declaredQuoted", c.declaredQuoted());
+                    col.put("type", columnType(c.type()));
+                    col.put("notNull", c.notNull());
+                    col.put("primaryKey", c.primaryKey());
+                    columns.add(col);
+                }
+                o.put("columns", columns);
+                o.put("temporary", t.temporary());
+            }
+            case SqlDdl.DropTable t -> {
+                o.put("_type", DdlTag.dropTable.name());
+                o.put("schema", t.schema());
+                o.put("table", t.table());
+                o.put("quoting", quoting(t.quoting()));
+                if (t.temporary()) {
+                    // main's DropTable.temporary (b820ed841, merged 2026-11-23): written only when set, a frame's
+                    // `checked` as main writes it; the three-argument form's false otherwise
+                    o.put("temporary", true);
+                }
+            }
+            case SqlDdl.CreateSchema s -> {
+                o.put("_type", DdlTag.createSchema.name());
+                o.put("schema", s.schema());
+                o.put("quoted", s.quoted());
+                if (!s.ifNotExists()) {
+                    // main's CreateSchema.ifNotExists (94bae0851c, a test's raw SQL read, stage D): written only when
+                    // false, so the platform's own creation keeps its id
+                    o.put("ifNotExists", false);
+                }
+            }
+            case SqlDdl.DropSchema s -> {
+                o.put("_type", DdlTag.dropSchema.name());
+                o.put("schema", s.schema());
+                o.put("quoted", s.quoted());
+            }
+        }
+        return o;
+    }
+
+    public static Map<String, Object> dml(SqlDml d) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        switch (d) {
+            case SqlDml.InsertValues iv -> {
+                target(o, DmlTag.insertValues, iv.schema(), iv.table(), iv.quoting());
+                o.put("columns", iv.columns());
+                o.put("quotedColumns", List.copyOf(iv.quotedColumns()));
+                List<Object> rows = new ArrayList<>();
+                for (List<SqlExpr> row : iv.rows()) {
+                    rows.add(exprs(row));
+                }
+                o.put("rows", rows);
+            }
+            case SqlDml.InsertFromTable it -> {
+                target(o, DmlTag.insertFromTable, it.schema(), it.table(), it.quoting());
+                o.put("columns", it.columns());
+                o.put("quotedColumns", List.copyOf(it.quotedColumns()));
+                o.put("source", it.source());
+            }
+            case SqlDml.DeleteAll da -> target(o, DmlTag.deleteAll, da.schema(), da.table(), da.quoting());
+            case SqlDml.CreateTempTableAs ct -> {
+                o.put("_type", DmlTag.createTempTableAs.name());
+                o.put("table", ct.table());
+                o.put("query", query(ct.query()));
+                o.put("columns", ct.columns());
+                o.put("staged", ct.staged());
+            }
+            case SqlDml.CreateTableAs ca -> {
+                o.put("_type", DmlTag.createTableAs.name());
+                o.put("schema", ca.schema());
+                o.put("table", ca.table());
+                o.put("query", query(ca.query()));
+            }
+            case SqlDml.InsertSelect is -> {
+                target(o, DmlTag.insertSelect, is.schema(), is.table(), is.quoting());
+                o.put("columns", is.columns());
+                o.put("quotedColumns", List.copyOf(is.quotedColumns()));
+                o.put("query", query(is.query()));
+            }
+            case SqlDml.Update u -> {
+                target(o, DmlTag.update, u.schema(), u.table(), u.quoting());
+                o.put("alias", u.alias());
+                o.put("storedTypes", storedTypes(u.storedTypes()));
+                List<Object> assignments = new ArrayList<>();
+                for (SqlDml.Update.Assignment a : u.assignments()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("column", a.column());
+                    m.put("quoted", a.quoted());
+                    m.put("value", expr(a.value()));
+                    assignments.add(m);
+                }
+                o.put("assignments", assignments);
+                o.put("where", u.where() == null ? null : expr(u.where()));
+            }
+            case SqlDml.DeleteWhere dw -> {
+                target(o, DmlTag.deleteWhere, dw.schema(), dw.table(), dw.quoting());
+                o.put("alias", dw.alias());
+                o.put("storedTypes", storedTypes(dw.storedTypes()));
+                o.put("where", dw.where() == null ? null : expr(dw.where()));
+            }
+            case SqlDml.Merge m -> {
+                target(o, DmlTag.merge, m.schema(), m.table(), m.quoting());
+                o.put("columns", m.columns());
+                o.put("quotedColumns", List.copyOf(m.quotedColumns()));
+                o.put("keys", m.keys());
+                o.put("query", query(m.query()));
+                o.put("alias", m.alias());
+                o.put("sourceAlias", m.sourceAlias());
+            }
+            // main's CSV file load (2026-11-09; merged 2026-11-10): its table and columns, no file and no row
+            case SqlDml.LoadCsv lc -> {
+                target(o, DmlTag.loadCsv, lc.schema(), lc.table(), lc.quoting());
+                o.put("columns", lc.columns());
+                o.put("quotedColumns", List.copyOf(lc.quotedColumns()));
+                // main's declared types and format (merged 2026-11-23 at 4dfbb5b76): each column's type, the file's
+                // delimiter and quote, its size limit
+                List<Object> types = new ArrayList<>();
+                for (SqlDdl.ColumnType t : lc.types()) {
+                    types.add(columnType(t));
+                }
+                o.put("types", types);
+                o.put("delimiter", String.valueOf(lc.delimiter()));
+                o.put("quote", String.valueOf(lc.quote()));
+                o.put("sizeLimitMegabytes", lc.sizeLimitMegabytes());
+            }
+        }
+        return o;
+    }
+
+    /** A DML statement's tag and the table it writes. */
+    private static void target(Map<String, Object> o, DmlTag tag, @com.legend.base.Nullable String schema, String table,
+            NameQuoting quoting) {
+        o.put("_type", tag.name());
+        o.put("schema", schema);
+        o.put("table", table);
+        o.put("quoting", quoting(quoting));
+    }
+
+    private static Map<String, Object> storedTypes(Map<String, SqlDdl.ColumnType> types) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Map.Entry<String, SqlDdl.ColumnType> e : types.entrySet()) {
+            out.put(e.getKey(), columnType(e.getValue()));
+        }
+        return out;
+    }
+
+    /** The seam's tag {@code o} carries, or null: every other tag is an {@link ExprTag}, or refused by its name. */
+    private static @com.legend.base.Nullable SeamTag seamTag(Json.Obj o) {
+        String name = o.getString("_type");
+        for (SeamTag t : SeamTag.values()) {
+            if (t.name().equals(name)) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    /** A tagged value or list in the dialect seam's form (the class doc), made by its constructor: its type is the
+     *  one the constructor computes from its candidates or channels, as when it was written. */
+    private static SqlExpr readSeamForm(Json.Obj o, SeamTag t) {
+        return switch (t) {
+            case tagged -> {
+                List<SqlExpr.Tagged.Candidate> candidates = new ArrayList<>();
+                for (Json.Node n : o.getArr("candidates").items()) {
+                    Json.Obj c = (Json.Obj) n;
+                    candidates.add(new SqlExpr.Tagged.Candidate(c.getString("kind"), readType(c.getObj("slot")),
+                            readExpr(c.getObj("value"))));
+                }
+                yield new SqlExpr.Tagged(readExpr(o.getObj("tag")), readExpr(o.getObj("comparable")),
+                        candidates);
+            }
+            case taggedList -> {
+                List<SqlExpr.TaggedList.Channel> channels = new ArrayList<>();
+                for (Json.Node n : o.getArr("channels").items()) {
+                    Json.Obj c = (Json.Obj) n;
+                    channels.add(new SqlExpr.TaggedList.Channel(c.getString("kind"), readType(c.getObj("slot")),
+                            readExpr(c.getObj("values"))));
+                }
+                Json.Obj rows = objOrNull(o, "rows");
+                yield new SqlExpr.TaggedList(readExpr(o.getObj("positions")), readExpr(o.getObj("tags")),
+                        readExpr(o.getObj("comparable")), channels, rows == null ? null : readExpr(rows),
+                        named(SqlExpr.TaggedList.Order.class, o.getString("order"), "tagged list order"),
+                        com.legend.sql.SqlTyping.UNKNOWN);
+            }
+        };
+    }
+
+    public static SqlDdl readDdl(Json.Obj o) {
+        return switch (tagOf(DdlTag.class, o, "DDL statement")) {
+            case createTable -> {
+                List<SqlDdl.Column> columns = new ArrayList<>();
+                for (Json.Node n : o.getArr("columns").items()) {
+                    Json.Obj c = (Json.Obj) n;
+                    columns.add(new SqlDdl.Column(c.getString("name"), c.getBool("declaredQuoted"),
+                            readColumnType(c.getObj("type")), c.getBool("notNull"), c.getBool("primaryKey")));
+                }
+                yield new SqlDdl.CreateTable(o.getStringOr("schema", null), o.getString("table"),
+                        readQuoting(o.getObj("quoting")), columns, o.getBool("temporary"));
+            }
+            case dropTable -> new SqlDdl.DropTable(o.getStringOr("schema", null), o.getString("table"),
+                    readQuoting(o.getObj("quoting")), o.getBoolOr("temporary", false));
+            case createSchema -> new SqlDdl.CreateSchema(o.getString("schema"), o.getBool("quoted"),
+                    o.getBoolOr("ifNotExists", true));
+            case dropSchema -> new SqlDdl.DropSchema(o.getString("schema"), o.getBool("quoted"));
+        };
+    }
+
+    public static SqlDml readDml(Json.Obj o) {
+        return switch (tagOf(DmlTag.class, o, "DML statement")) {
+            case insertValues -> {
+                List<List<SqlExpr>> rows = new ArrayList<>();
+                for (Json.Node n : o.getArr("rows").items()) {
+                    rows.add(readExprs((Json.Arr) n));
+                }
+                yield new SqlDml.InsertValues(o.getStringOr("schema", null), o.getString("table"),
+                        readQuoting(o.getObj("quoting")), strings(o.getArr("columns")), quotedColumns(o), rows);
+            }
+            case insertFromTable -> new SqlDml.InsertFromTable(o.getStringOr("schema", null), o.getString("table"),
+                    readQuoting(o.getObj("quoting")), strings(o.getArr("columns")), quotedColumns(o),
+                    o.getString("source"));
+            case deleteAll -> new SqlDml.DeleteAll(o.getStringOr("schema", null), o.getString("table"),
+                    readQuoting(o.getObj("quoting")));
+            case createTempTableAs -> new SqlDml.CreateTempTableAs(o.getString("table"),
+                    readQuery(o.getObj("query")), strings(o.getArr("columns")), o.getBool("staged"));
+            case createTableAs -> new SqlDml.CreateTableAs(o.getStringOr("schema", null), o.getString("table"),
+                    readQuery(o.getObj("query")));
+            case insertSelect -> new SqlDml.InsertSelect(o.getStringOr("schema", null), o.getString("table"),
+                    readQuoting(o.getObj("quoting")), strings(o.getArr("columns")), quotedColumns(o),
+                    readQuery(o.getObj("query")));
+            case update -> {
+                List<SqlDml.Update.Assignment> assignments = new ArrayList<>();
+                for (Json.Node n : o.getArr("assignments").items()) {
+                    Json.Obj a = (Json.Obj) n;
+                    assignments.add(new SqlDml.Update.Assignment(a.getString("column"), a.getBool("quoted"),
+                            readExpr(a.getObj("value"))));
+                }
+                Json.Obj where = objOrNull(o, "where");
+                yield new SqlDml.Update(o.getStringOr("schema", null), o.getString("table"),
+                        readQuoting(o.getObj("quoting")), o.getString("alias"),
+                        readStoredTypes(o.getObj("storedTypes")), assignments,
+                        where == null ? null : readExpr(where));
+            }
+            case deleteWhere -> {
+                Json.Obj where = objOrNull(o, "where");
+                yield new SqlDml.DeleteWhere(o.getStringOr("schema", null), o.getString("table"),
+                        readQuoting(o.getObj("quoting")), o.getString("alias"),
+                        readStoredTypes(o.getObj("storedTypes")), where == null ? null : readExpr(where));
+            }
+            case merge -> new SqlDml.Merge(o.getStringOr("schema", null), o.getString("table"),
+                    readQuoting(o.getObj("quoting")), strings(o.getArr("columns")), quotedColumns(o),
+                    strings(o.getArr("keys")), readQuery(o.getObj("query")), o.getString("alias"),
+                    o.getString("sourceAlias"));
+            case loadCsv -> {
+                List<SqlDdl.ColumnType> types = new ArrayList<>();
+                for (Json.Node n : o.getArr("types").items()) {
+                    types.add(readColumnType((Json.Obj) n));
+                }
+                yield new SqlDml.LoadCsv(o.getStringOr("schema", null), o.getString("table"),
+                        readQuoting(o.getObj("quoting")), strings(o.getArr("columns")), quotedColumns(o), types,
+                        oneChar(o.getString("delimiter")), oneChar(o.getString("quote")), o.getInt("sizeLimitMegabytes"));
+            }
+        };
+    }
+
+    /** A format character written as a one-character string. */
+    private static char oneChar(String s) {
+        if (s.length() != 1) {
+            throw new IllegalArgumentException("not one character: '" + s + "'");
+        }
+        return s.charAt(0);
+    }
+
+    private static java.util.Set<String> quotedColumns(Json.Obj o) {
+        return new java.util.LinkedHashSet<>(strings(o.getArr("quotedColumns")));
+    }
+
+    private static NameQuoting readQuoting(Json.Obj q) {
+        return new NameQuoting(q.getBool("schema"), q.getBool("table"));
+    }
+
+    private static Map<String, SqlDdl.ColumnType> readStoredTypes(Json.Obj o) {
+        Map<String, SqlDdl.ColumnType> out = new LinkedHashMap<>();
+        for (Map.Entry<String, Json.Node> e : o.fields().entrySet()) {
+            out.put(e.getKey(), readColumnType((Json.Obj) e.getValue()));
+        }
+        return out;
+    }

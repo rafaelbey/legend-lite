@@ -19,7 +19,7 @@ import java.util.Map;
  * ({@code new DuckDb()}), and its tables -- {@link #LEXICON}, {@link #CATALOG_TYPES}, {@link #CATALOG_REFUSED} -- as the
  * library answers them.
  */
-public final class DuckDb implements SqlDialect {
+public class DuckDb extends AnsiSqlRenderer {
 
     private static final String NAME = "DuckDb";
 

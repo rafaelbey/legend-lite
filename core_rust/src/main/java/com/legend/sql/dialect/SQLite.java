@@ -18,7 +18,7 @@ import java.util.List;
  * (rust/oracles/mir/sqlite-arms.jsonl.zst), exactly as this class's Java did. A statement's fresh names start from 0 at
  * each render (the user's ruling, 2026-11-03). The class keeps its name for those who make one ({@code new SQLite()}).
  */
-public final class SQLite implements SqlDialect {
+public class SQLite extends AnsiSqlRenderer {
 
     private static final String NAME = "SQLite";
 
