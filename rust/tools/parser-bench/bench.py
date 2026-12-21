@@ -85,6 +85,7 @@ class Run:
         self.head = open(os.path.join(self.out, "head.txt"), "a", encoding="utf-8")
         self.threads = performance_cores()
         self.java = None
+        self.noted = set()
 
     def note(self, text):
         self.head.write(text.rstrip("\n") + "\n")
@@ -207,7 +208,9 @@ class Run:
         lines = []
         for line in p.stdout.splitlines():
             if line.startswith("#"):
-                self.note(line)
+                if (cmd[0], line) not in self.noted:
+                    self.noted.add((cmd[0], line))
+                    self.note(line)
             elif line.count("\t") == 4:
                 side, klass, door, metric, value = line.split("\t")
                 if not wrap_time:
