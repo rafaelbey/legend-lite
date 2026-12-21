@@ -1287,6 +1287,47 @@ Each with my recommendation first.
       overlay's `PmcdParser` lacks `parseSections` and its `SectionGrammarRegistry` the built-ins, so under the parser
       swap `//parser-equivalence:parser_parity` measures nothing of the Rust parser (items 1 and 3). The three guard
       cases have no ruling. The oracles are to be re-taken from pristine main.
+65. **Item 3's excluded tests (the owner, 2026-12-21), and the oracles re-taken from pristine main (stage G, step
+    G4)** (2026-12-21).
+    - **The owner's ruling on item 3.** Shown examples of the 59 cases that differ with every layer swapped
+      (`CarrierDifferentialTest`, 21 cases, builds its own Java renderer; `SelectMergeQueriedOperandsTest` reads the
+      Java constant `OPERANDS_IN_A_QUERY`; `HookRulingTest` plants a Java subclass), the owner ruled: main's tests
+      that reach inside the Java layer are excluded from a swapped run by a list, each with its measured reason, the
+      list as short as it can be; where an excluded test checks behaviour, a Rust test of the same check is required
+      before that layer's sign-off and is named beside the row; a test that only reads Java constants or structure is
+      listed with no twin. A test that fails only because a shadow lacks a public member main's callers link against
+      is not listed: the shadow is fixed. This replaces ruling 64's "the coordinator's call" on the same point. The
+      coordinator's own swapped run at `e4a93cf2cd` (`:every_layer`) equals the lead's list case for case (59 and 59);
+      it ran on cached results, so it shows repeatability and nothing more.
+    - **G4, what was done.** Every frozen store was re-asked of main's Java as it stands in the tree, flag unset (the
+      code source of the classes measured), two runs equal. Twelve commits, `e4a93cf2cd..384e72b141`, all under
+      `rust/`. Each Rust differential reads a list of differences and holds identical + listed = total with 0
+      unlisted; 14 negative checks go red. Typed, identity and plan have no Rust reader: the lead checked their moved
+      keys against their lists by hand.
+    - **G4, what moved (the lead's measurements).** Names models 74,334 of 74,366 keys, names stores 18; normalizer
+      1,093 (836 words or place, 257 where main crashes); element 1,126 (830 and 296); model 495 (492 and 3); typed
+      5,025 (4,152 and 867); the error catalog's 6 port kinds; identity 2 moved, 73 dropped, 2 added. Builtin,
+      platform, types, front (677 listed) and mir did not move. No key is an answer on valid input that differs.
+    - **Kept apart from error-only, for the owner at the compiler's gate.** The tolerant build: where main crashes on
+      the whole model, Rust walls the one element and answers the rest (normalizer 257, element 207, typed 624) --
+      more than a crash becoming an error. The deferred rows: 132 normalizer and 132 element where both sides answer
+      and only a wall's or poison's message differs. The ruled ones: `tdsLongRow`'s 6 typed keys, and S1163's key, now
+      in the store with main's answer.
+    - **The coordinator's calls on the lead's four.** (1) S1113: main answers 8 plan keys and 3 mir lines two ways,
+      main against main; the store holds one of the two and the keys are listed in a class of their own -- accepted.
+      (2) Identity: 73 keys and 24 query pairs dropped, 70 of them asked by no test on main's Java; no names or typed
+      pair is affected -- accepted. (3) The supplementary probe ran with the hand-off jars on the class path and no
+      shadowing class was found -- accepted as measured. (4) The phase-0 JVM receipt is refreshed; `errTypeMismatch`
+      goes OK to ERR between main `cf73e6ef7` and the pin, main against main, read by no test, the commit not bisected
+      -- accepted, open.
+    - **Open, for the compiler's gate.** The names store now holds Rust to main on 32 keys of 74,366: the cause of the
+      74,334 is to be stated and measured, and a comparison that survives it (the listed difference as a rule, not as
+      a key) found, or item 1 for names is not evidence. The lists carry Rust's hash, not main's. Causes are inferred
+      by patch file; no register row for normalizer 27, element 27, typed 345. Some typed crash lines depend on the
+      JIT. `engine-text-zones.tsv` cannot be re-asked.
+    - **Result.** The coordinator's verify at `384e72b141`, alone on AC, flag unset: build and test exit 0; baseline
+      718, now 768, moved 0, new 50, gone 0; 763 passed, 5 skipped; the ledger against `5947f98e7b`, 30 ok, all under
+      `core_rust`. No Java outside `rust/`, `core_rust/` and `docs/` differs from main.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
