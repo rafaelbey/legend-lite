@@ -8,22 +8,39 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * THE OVERLAY REGISTRY (GRAMMAR_EXTENSIBILITY.md / PARSER_DROP_IN_PLAN.md Phase M): the {@code ###} sections a
- * third-party grammar claims through the {@code com.legend.spi.SectionGrammar} SPI, found by {@code ServiceLoader} --
- * {@code ###Name} &rarr; the grammar that owns it. The built-in sections are the parser's own (the Rust library's,
- * {@link RustParsers#knownSections}); the model door is told which overlays are registered ({@link #overlays}), hands
- * back each overlay section it meets, and {@link PmcdParser#parse} calls the grammar this registry holds for it. An
- * unknown section is never skipped in silence: the engine's and lite's dialects refuse it by name, the platform's
- * records it ({@code PmcdParser.Parsed#unclaimed()}).
+ * THE SECTION REGISTRY, main's shape (GRAMMAR_EXTENSIBILITY.md / PARSER_DROP_IN_PLAN.md Phase M): {@code ###Name}
+ * &rarr; the grammar that owns it. Two halves, as in main, registered in main's order:
  *
- * <p>Until 2026-11-06 the registry held a built-in half too, a stand-in or a Java grammar for every section the Java
- * parser read; it went with that parser (docs/rust-port/PHASE2.md §4 step 6), and the Rust parser decides its own
- * sections. An overlay registered under a built-in section's name is the Rust walk's to route (the engine's own
- * shadowing rule).
+ * <ul>
+ * <li>THE BUILT-INS are the Rust parser's: every section its walk reads with a grammar of its own, asked of the
+ * library ({@link RustParsers#builtInSections}: the name and the grammar's {@code lexable()}, in main's registration
+ * order). Each is registered as a {@link BuiltIn} -- main's own stand-in for a section that "parses through the main
+ * pipeline, not the SPI" -- because here every built-in section does: the Rust walk reads it, and no Java grammar
+ * object exists to hand out. (Main registers its Java grammar objects for most of them; what main's callers ask of
+ * the registry is the names and {@code lexable()}.)</li>
+ * <li>THE OVERLAYS are the third-party grammars the {@code com.legend.spi.SectionGrammar} SPI registers, found by
+ * {@code ServiceLoader}, registered LAST so one claiming a built-in name wins (the engine's own shadowing rule). The
+ * model door is told which are registered ({@link #overlays}), hands back each overlay section it meets, and
+ * {@link PmcdParser#parse} calls the grammar this registry holds for it.</li>
+ * </ul>
+ *
+ * <p>An unknown section is never skipped in silence: the engine's and lite's dialects refuse it by name, the
+ * platform's records it ({@code PmcdParser.Parsed#unclaimed()}).
  */
 public final class SectionGrammarRegistry {
 
     private SectionGrammarRegistry() {
+    }
+
+    /** A built-in section: its content is read by the parser's own walk, so its
+     *  {@link com.legend.spi.SectionGrammar#parse} surface is never invoked -- calling it is a wiring bug and throws
+     *  (main's words). */
+    private record BuiltIn(String name, boolean lexable) implements com.legend.spi.SectionGrammar {
+        @Override
+        public void parse(com.legend.spi.SectionSource src, com.legend.spi.ElementSink out) {
+            throw new IllegalStateException("built-in section '" + name
+                    + "' parses through the main pipeline, not the SPI");
+        }
     }
 
     /** The ServiceLoader's grammars, loaded once, in order: before {@link #REGISTRY}, whose {@link #build} reads them. */
@@ -35,7 +52,12 @@ public final class SectionGrammarRegistry {
 
     private static Map<String, com.legend.spi.SectionGrammar> build() {
         Map<String, com.legend.spi.SectionGrammar> m = new LinkedHashMap<>();
-        // in the ServiceLoader's order: a later grammar of the same name wins
+        // the built-ins: the Rust parser's own sections, in main's registration order
+        for (RustParsers.BuiltInSection s : RustParsers.provider().builtInSections()) {
+            m.put(s.name(), new BuiltIn(s.name(), s.lexable()));
+        }
+        // the overlays LAST, in the ServiceLoader's order: one claiming a built-in name wins, a later one of the same
+        // name wins
         for (com.legend.spi.SectionGrammar g : LOADED) {
             m.put(g.name(), g);
         }
@@ -53,8 +75,13 @@ public final class SectionGrammarRegistry {
         return java.util.List.copyOf(out);
     }
 
-    /** The overlay grammar registered for {@code sectionName}, if any. */
+    /** The grammar registered for {@code sectionName}, if any. */
     public static Optional<com.legend.spi.SectionGrammar> lookup(String sectionName) {
         return Optional.ofNullable(REGISTRY.get(sectionName));
+    }
+
+    /** Every registered section name -- for the lexer-agreement guardrail. */
+    public static Map<String, com.legend.spi.SectionGrammar> all() {
+        return java.util.Collections.unmodifiableMap(REGISTRY);
     }
 }

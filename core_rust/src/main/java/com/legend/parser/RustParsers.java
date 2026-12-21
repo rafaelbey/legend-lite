@@ -83,6 +83,41 @@ public interface RustParsers {
      */
     List<DeclarationExtent> declarationExtents(String text, GrammarLevel dialect);
 
+    // WHAT MAIN'S CALLERS ASK OF THE SHADOWS BEYOND THE DOORS (stage G, step G5; rust/lite-front/src/probes.rs): under
+    // --//core_rust:swap=//core_rust:parser main's bytecode links against main's class shapes, and each member is
+    // answered here.
+
+    /**
+     * {@link PmcdParser#parseSections(String)}'s answer: the model door's records at {@code dialect} with no overlay
+     * grammar registered, and for each section of their section index, in order, the path of every element the
+     * section parsed, in element order ({@code null} where the engine's walkers register null). The section index
+     * lists a path once and the records are flat; these lists say where each section's elements end.
+     */
+    ModelSections sections(String text, GrammarLevel dialect);
+
+    /** {@link SectionGrammarRegistry#all()}'s built-in half: each section the Rust walk reads with a grammar of its
+     *  own, in main's registration order, with its grammar's {@code lexable()}. */
+    List<BuiltInSection> builtInSections();
+
+    /**
+     * {@link SpecParser}'s entries over a caller's token stream, read by the Rust expression parser from the tokens
+     * as Java lexed them (their types and offsets, over the stream's whole source): {@code entry} is
+     * {@code tokenSpec} ({@code SpecParser.parse(tokens, dialect)}, a one-element list), {@code tokenBlock}
+     * ({@code parseCodeBlock}) or {@code tokenInstanceData} ({@code parseInstanceData}). The error is thrown as its
+     * class: a {@link ParseException} where Java raises one; where Java's parser lets a raw JDK exception out, an
+     * {@link IllegalArgumentException} -- never a {@code ParseException}, which main's callers recover from.
+     */
+    List<ValueSpecification> tokenEntry(String entry, com.legend.lexer.TokenStream tokens, String spanSourceId,
+            GrammarLevel dialect);
+
+    /** {@link #sections}'s answer. */
+    record ModelSections(PmcdParser.Parsed parsed, List<List<String>> paths) {
+    }
+
+    /** A built-in section and its grammar's {@code lexable()}. */
+    record BuiltInSection(String name, boolean lexable) {
+    }
+
     /** A declaration {@link #declarationExtents} found: its head ({@code Class}, {@code Enum}, {@code Profile},
      *  {@code function} or {@code native function}) and its text, {@code text.substring(start, end)}. */
     record DeclarationExtent(String kind, int start, int end) {

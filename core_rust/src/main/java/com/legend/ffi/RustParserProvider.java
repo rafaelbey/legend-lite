@@ -156,6 +156,80 @@ public final class RustParserProvider implements RustParsers {
         return List.copyOf(out);
     }
 
+    // what main's callers ask of the shadows beyond the doors (stage G, step G5): lite_front's doors `sections`,
+    // `builtInSections`, `tokenTypes` and the three token entries
+
+    @Override
+    public ModelSections sections(String text, GrammarLevel dialect) {
+        // A\n<[[path or null, ...], ...]>\n<records>
+        String answer = answered("sections", dialect, text);
+        int lineEnd = answer.indexOf('\n', ANSWER_START);
+        if (lineEnd < 0) {
+            throw new IllegalStateException("lite_front's sections door answered no records");
+        }
+        List<List<String>> paths = new java.util.ArrayList<>();
+        for (Json.Node section : ((Json.Arr) Json.parse(answer.substring(ANSWER_START, lineEnd))).items()) {
+            List<String> of = new java.util.ArrayList<>();
+            for (Json.Node path : ((Json.Arr) section).items()) {
+                of.add(path instanceof Json.Str s ? s.value() : null);
+            }
+            paths.add(java.util.Collections.unmodifiableList(of));
+        }
+        return new ModelSections(FrontReader.pmcd(answer, lineEnd + 1), List.copyOf(paths));
+    }
+
+    @Override
+    public List<BuiltInSection> builtInSections() {
+        // the sections are the parser's, whatever the dialect and the text: the door is passed both, and reads neither
+        List<BuiltInSection> out = new java.util.ArrayList<>();
+        for (Json.Node s : ((Json.Arr) Json.parse(call("builtInSections", GrammarLevel.LEGEND_ENGINE, ""))).items()) {
+            List<Json.Node> f = ((Json.Arr) s).items();
+            out.add(new BuiltInSection(((Json.Str) f.get(0)).value(), ((Json.Bool) f.get(1)).value()));
+        }
+        return List.copyOf(out);
+    }
+
+    /** Java's token types are the Rust lexer's, ordinal for ordinal: held once, before the first ordinal is packed. */
+    private static final class TokenTypes {
+        private TokenTypes() {
+        }
+
+        static final boolean SAME = same();
+
+        private static boolean same() {
+            List<String> rust = new java.util.ArrayList<>();
+            for (Json.Node n : ((Json.Arr) Json.parse(call("tokenTypes", GrammarLevel.LEGEND_ENGINE, ""))).items()) {
+                rust.add(((Json.Str) n).value());
+            }
+            List<String> mains = java.util.Arrays.stream(com.legend.lexer.TokenType.values()).map(Enum::name).toList();
+            if (!rust.equals(mains)) {
+                throw new IllegalStateException("main's TokenType and the Rust lexer's differ (regenerate the Rust"
+                        + " lexer's table): Java " + mains + ", Rust " + rust);
+            }
+            return true;
+        }
+    }
+
+    @Override
+    public List<ValueSpecification> tokenEntry(String entry, com.legend.lexer.TokenStream tokens, String spanSourceId,
+            GrammarLevel dialect) {
+        if (!TokenTypes.SAME) {
+            throw new IllegalStateException("unreachable");
+        }
+        // the stream, packed (lite_front::probes::unpack_tokens): a header line of decimals -- the count, the span
+        // source id's length, each token's type ordinal, start and end -- then the span source id and the whole source
+        int n = tokens.count();
+        String source = tokens.source();
+        StringBuilder packed = new StringBuilder(source.length() + spanSourceId.length() + 16 + 12 * n);
+        packed.append(n).append(' ').append(spanSourceId.length());
+        for (int i = 0; i < n; i++) {
+            packed.append(' ').append(tokens.type(i).ordinal()).append(' ').append(tokens.start(i)).append(' ')
+                    .append(tokens.end(i));
+        }
+        packed.append('\n').append(spanSourceId).append(source);
+        return FrontReader.block(answered(entry, dialect, packed.toString()), ANSWER_START);
+    }
+
     /** A probe's answer: its JSON text, or the error thrown. */
     private static String call(String door, GrammarLevel dialect, String text) {
         return answered(door, dialect, text).substring(ANSWER_START);
@@ -195,6 +269,14 @@ public final class RustParserProvider implements RustParsers {
             case "com.legend.parser.ParseException" -> withFurther(new ParseException(
                     java.util.Objects.requireNonNull(message, "the Rust parser raised a ParseException with no message"),
                     (int) ((Json.Num) e.get("line")).longValue(), (int) ((Json.Num) e.get("column")).longValue()), e);
+            // a refusal IN FLIGHT (the token entries alone answer one: lite_front::doors::JavaError's REFUSED) -- what
+            // Java's parser answers with a raw JDK exception. Main's callers recover from a ParseException and pass a
+            // raw exception on, so this is never a ParseException: its place and words, as an IllegalArgumentException
+            case "lite.front.Refused", "lite.front.RefusedAtSection" -> new IllegalArgumentException(
+                    e.getOr("line", null) instanceof Json.Num line && line.longValue() > 0
+                            && !cls.equals("lite.front.RefusedAtSection")
+                            ? "[" + line.longValue() + ":" + ((Json.Num) e.get("column")).longValue() + "] " + message
+                            : message);
             case "java.lang.IllegalStateException" -> new IllegalStateException(message);
             case "java.lang.IllegalArgumentException" -> new IllegalArgumentException(message);
             case "java.lang.UnsupportedOperationException" -> new UnsupportedOperationException(message);

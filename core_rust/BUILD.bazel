@@ -15,14 +15,20 @@
 #
 # STEP O3 (2026-12-20): main's Java is main's again, every file of it; nothing here is compiled into //core. What
 # main's compiled code asks of a shadow beyond its doors is given here and nowhere in main: the dialect shadows extend
-# a shadow of main's renderer base (Databases.dialect was compiled with that base as its arms' type), and SpecParser's
-# four token entries are answered by main's own SpecParser under the name JavaSpecParser (:java_spec_parser).
+# a shadow of main's renderer base (Databases.dialect was compiled with that base as its arms' type), and the parser's
+# shadows carry every public member main's callers link against, each answered by Rust (stage G, step G5:
+# PmcdParser.parseSections and its records, SectionGrammarRegistry's built-ins and all(), SpecParser's four entries
+# over a caller's TokenStream).
 #
-# NOT SWAPPED by the flag, by construction: (1) a call that carries main's TokenStream (main's ElementParser and
-# section grammars, driven by spec's PreludeGenerator and by the layer's own tests) -- Java, through the twin;
+# NOT SWAPPED by the flag, by construction: (1) the classes of main's parser layer that have no shadow -- main's
+# Lexer, TokenStream, ElementParser, MappingProtocolParser, the section grammars and their helpers -- which stay on
+# the class path and are driven by spec's PreludeGenerator (a build action), by the ide package (the server's stage)
+# and by the layer's own tests; the expressions they hand to SpecParser's token entries ARE read by Rust;
 # (2) java_binary targets (the server among them) and //core:planner_on_java_base_test; (3) native images and TeaVM
-# modules, built from main's Java. (4) main's tests of a swapped layer's internals fail to link or assert on Java's
-# shapes: they are the listed exclusions of a swapped run, never twinned (the owner's decision).
+# modules, built from main's Java. (4) main's tests that reach inside a swapped layer's Java are the listed
+# exclusions of a swapped run (the owner's ruling 65): core_rust/swap/<layer>/SWAP_DIFFERENCES.tsv, each row with
+# its measured reason, its kind and, for a check of behaviour, its Rust twin; core_rust/swap/swap_check.py holds a
+# run to the list.
 load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("//tools/guards:defs.bzl", "guards_package")
@@ -155,7 +161,9 @@ legend_java_library(
     ],
 )
 
-# main's SpecParser under the name JavaSpecParser, for the shadow's four token entries (JavaTwinGen says why)
+# main's SpecParser under the name JavaSpecParser (JavaTwinGen): NOT in the parser's layer since stage G's step G5
+# (the shadow's four token entries are answered by Rust) -- it is the Java side of the token entries' differential
+# (:parser_token_probe, below)
 legend_java_library(
     name = "java_twin_gen_lib",
     srcs = ["src/tools/java/com/legend/corerust/tools/JavaTwinGen.java"],
@@ -178,7 +186,25 @@ genrule(
 
 legend_java_library(
     name = "parser_doors",
-    srcs = _PARSER_DOORS + [":java_spec_parser"],
+    srcs = _PARSER_DOORS,
+    deps = [
+        ":core_api",
+        ":rust_parser",
+    ],
+)
+
+# THE TOKEN ENTRIES' DIFFERENTIAL (stage G, step G5): SpecParser as the layer has it, but with its four entries over a
+# caller's token stream answered by main's Java (the twin) while Rust is asked the same call and the two are compared,
+# call by call, counted by the first caller outside the layer (src/probe/java/com/legend/parser/SpecParser.java says
+# what it writes; core_rust/swap/token_probe_report.py sums it). A value of the flag, not a layer: a measurement over
+# main's suite, re-run when main's SpecParser moves --
+#   bazel test //... --keep_going --//core_rust:swap=//core_rust:parser_token_probe
+legend_java_library(
+    name = "parser_token_probe_doors",
+    srcs = [
+        "src/probe/java/com/legend/parser/SpecParser.java",
+        ":java_spec_parser",
+    ],
     deps = [
         ":core_api",
         ":rust_parser",
@@ -218,6 +244,16 @@ legend_java_library(
     name = "sql",
     visibility = ["//visibility:public"],
     runtime_deps = [":sql_doors"],
+)
+
+# the parser's layer with the probe's SpecParser ahead of the layer's own (a class path takes the first)
+legend_java_library(
+    name = "parser_token_probe",
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        ":parser_token_probe_doors",
+        ":parser_doors",
+    ],
 )
 
 # (never `all`: a rule of that name takes the place of the wildcard //core_rust:all)
@@ -435,12 +471,17 @@ junit_test(
     ],
 )
 
-# the parser's error-only fixes (register S1164: a placed refusal where main's parser throws raw)
+# the parser's error-only fixes (register S1164: a placed refusal where main's parser throws raw), and the members of
+# the parser's shadows that main's callers link against beyond the doors, each answered by Rust (stage G, step G5:
+# PmcdParser.parseSections, SectionGrammarRegistry's built-ins and all(), SpecParser's token entries)
 junit_test(
     name = "parser_error_tests",
     size = "small",
     memory_mb = 512,
-    select = ["--select-class=com.legend.parser.OffsetDateLiteralRefusalTest"],
+    select = ["--select-class=" + c for c in [
+        "com.legend.parser.OffsetDateLiteralRefusalTest",
+        "com.legend.parser.ParserShadowMembersTest",
+    ]],
     runtime_deps = [
         ":parser",
         ":tests_lib",

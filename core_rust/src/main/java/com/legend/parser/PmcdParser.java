@@ -45,6 +45,71 @@ public final class PmcdParser {
     public record UnclaimedSection(String name, int startOffset, int endOffset) {
     }
 
+    /** One parsed element (main's shape): the path the section index lists (functions their mangled path, as the
+     *  engine; null where the engine's walkers register null), the record's class, and the record. */
+    public record DocElement(@com.legend.base.Nullable String path, Class<? extends Protocol.Element> kind,
+            Protocol.Element element) {
+
+        /** One parsed element. */
+        static DocElement of(@com.legend.base.Nullable String path, Protocol.Element element) {
+            return new DocElement(path, element.getClass(), element);
+        }
+
+        /** Its wire JSON, emitted from the record when asked. */
+        public String json() {
+            return ProtocolEmitter.emitElement(element);
+        }
+    }
+
+    /** One document section with its parsed elements and imports (main's shape). */
+    public record DocSection(String parserName, List<DocElement> elements, List<String> imports,
+            com.legend.protocol.SourceInfo span) {
+    }
+
+    /** The reference refuses residue after a section name (main's public check, over main's lexer's own record: no
+     *  parse, so it is the same lines here). */
+    public static void requireCleanHeader(com.legend.lexer.TokenStream.SectionHeader h) {
+        if (h.residueToken() != null) {
+            throw new ParseException("Unexpected token '" + h.residueToken() + "'", h.residueLine(), h.residueCol());
+        }
+    }
+
+    /**
+     * The ordered section list with parsed elements, at the engine's dialect -- the assembly {@link #parseDocument}
+     * serializes, which //parser-equivalence reads its sections through. The Rust walk's answer
+     * ({@code lite_front::probes::sections}, through {@link RustParsers#sections}): the model door's records and
+     * each section's element paths, cut back here into main's sections -- a section's name, imports and span are its
+     * entry's in the section index (main builds that entry from the same three), its elements the next of the flat
+     * records, as many as it has paths. At the engine's dialect an unknown section is refused before any overlay
+     * grammar is consulted, so there is nothing to splice.
+     */
+    public static List<DocSection> parseSections(String source) {
+        Objects.requireNonNull(source, "source");
+        RustParsers.ModelSections answer = RustParsers.provider().sections(source, LEVEL);
+        List<Protocol.Element> elements = answer.parsed().model().elements();
+        Protocol.PSectionIndex index = (Protocol.PSectionIndex) elements.get(elements.size() - 1);
+        if (index.sections().size() != answer.paths().size()) {
+            throw new IllegalStateException("the Rust sections door answered " + answer.paths().size()
+                    + " sections' paths for a section index of " + index.sections().size());
+        }
+        List<DocSection> out = new ArrayList<>();
+        int next = 0;
+        for (int i = 0; i < index.sections().size(); i++) {
+            Protocol.PSection s = index.sections().get(i);
+            List<DocElement> of = new ArrayList<>();
+            for (String path : answer.paths().get(i)) {
+                of.add(DocElement.of(path, elements.get(next++)));
+            }
+            out.add(new DocSection(s.parserName(), of, s.imports(),
+                    Objects.requireNonNull(s.sourceInformation(), "a section's span")));
+        }
+        if (next != elements.size() - 1) {
+            throw new IllegalStateException("the Rust sections door's paths name " + next + " elements of "
+                    + (elements.size() - 1));
+        }
+        return out;
+    }
+
     /** Parse {@code source} into the engine's full PMCD JSON: the records of {@link #parseModel}, emitted. */
     public static String parseDocument(String source) {
         return parseDocument(source, true);
