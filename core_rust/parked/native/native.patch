@@ -1,0 +1,182 @@
+diff --git a/native/BUILD.bazel b/native/BUILD.bazel
+index 6d6c15416b..656324901a 100644
+--- a/native/BUILD.bazel
++++ b/native/BUILD.bazel
+@@ -35,6 +35,8 @@ legend_java_library(
+     resource_strip_prefix = "native/src/main/resources",
+     deps = [
+         ":graal_api",
++        # the Rust compiler library's file name, which RustLibrary looks for beside this one (docs/rust-port/PHASE1.md §1)
++        "//core:ffi",
+         # the saved queries' rules over a folder (ModelHome's and the edge's SavedQueriesHome: the program's B5)
+         "//core:saved_queries",
+         "//depot-server:rules",
+@@ -75,7 +77,14 @@ legend_java_library(
+ native_image(
+     name = "compiler",
+     executable_name = "libcompiler",
+-    extra_args = ["--link-at-build-time"] + select({
++    # the dialects call the Rust compiler library through java.lang.foreign (docs/rust-port/PHASE1.md §1, 2026-11-03):
++    # native access allowed, each downcall's shape declared in META-INF/native-image (reachability-metadata.json, held
++    # to com.legend.ffi.Lite's descriptors by //core:ffi_test), and RustLibrary's entry-point literal made at build time
++    extra_args = [
++        "--link-at-build-time",
++        "--enable-native-access=ALL-UNNAMED",
++        "--initialize-at-build-time=com.legend.nativelib.RustLibrary",
++    ] + select({
+         "@platforms//os:linux": [
+             "-H:NativeLinkerOption=-Wl,-soname,libcompiler.so",
+             # the oldest CPUs of the architecture, not GraalVM's default (x86-64-v3, AVX2; armv8.1-a): a manylinux wheel
+@@ -116,6 +125,8 @@ native_image(
+     deps = [":entry"],
+ )
+ 
++# the downcalls this image declares, which //core:ffi_test holds to com.legend.ffi.Lite's descriptors (2026-11-03)
++exports_files(["src/main/resources/META-INF/native-image/com.legend/native/reachability-metadata.json"])
+ 
+ # THE ENGINE LIBRARY, OPT-IN (K2, the user's ruling of 2026-11-18, "product root, edge opt-in"; packaging the
+ # orchestrator's: the legend-lite-engine wheel, the [engine] extra): legend-engine's entry points (:edge_entry: pure/v1,
+@@ -126,7 +137,14 @@ native_image(
+ native_image(
+     name = "engine",
+     executable_name = "libcompiler_engine",
+-    extra_args = ["--link-at-build-time"] + select({
++    # as the product library's (the Rust port, 2026-11-03; applied to main's engine library at the merge of main at
++    # 8d6bc27c5, 2026-11-30): the dialects call the Rust compiler library through java.lang.foreign -- native access
++    # allowed, each downcall's shape declared in META-INF/native-image, RustLibrary's entry-point literal made at build time
++    extra_args = [
++        "--link-at-build-time",
++        "--enable-native-access=ALL-UNNAMED",
++        "--initialize-at-build-time=com.legend.nativelib.RustLibrary",
++    ] + select({
+         "@platforms//os:linux": [
+             "-H:NativeLinkerOption=-Wl,-soname,libcompiler_engine.so",
+             # the oldest CPUs of the architecture, not GraalVM's default (x86-64-v3, AVX2; armv8.1-a): a manylinux wheel
+diff --git a/native/src/main/java/com/legend/nativelib/Compiler.java b/native/src/main/java/com/legend/nativelib/Compiler.java
+index 8e52e51cd9..33e5b5bf77 100644
+--- a/native/src/main/java/com/legend/nativelib/Compiler.java
++++ b/native/src/main/java/com/legend/nativelib/Compiler.java
+@@ -35,6 +35,11 @@ public final class Compiler {
+      *  show that it frees every answer -- an exact count, where the process's size moves with the heap. */
+     private static final AtomicLong UNFREED = new AtomicLong();
+ 
++    // before any entry point runs: the dialects this library plans with call the Rust library, found beside it
++    static {
++        RustLibrary.besideThisLibrary();
++    }
++
+     private Compiler() {
+     }
+ 
+diff --git a/native/src/main/java/com/legend/nativelib/ModelHome.java b/native/src/main/java/com/legend/nativelib/ModelHome.java
+index 298821b1aa..57af02dd4f 100644
+--- a/native/src/main/java/com/legend/nativelib/ModelHome.java
++++ b/native/src/main/java/com/legend/nativelib/ModelHome.java
+@@ -35,6 +35,12 @@ final class ModelHome {
+     private static final Map<String, Sdlc> SDLCS = new HashMap<>();
+     private static final Map<String, Depot> DEPOTS = new HashMap<>();
+ 
++    // as Compiler's: the SDLC's grammar (//sdlc-server/grammar) reaches the planner and its dialects, which call the
++    // Rust library, and a host may call here first
++    static {
++        RustLibrary.besideThisLibrary();
++    }
++
+     private ModelHome() {
+     }
+ 
+diff --git a/native/src/main/java/com/legend/nativelib/RustLibrary.java b/native/src/main/java/com/legend/nativelib/RustLibrary.java
+new file mode 100644
+index 0000000000..bb1b657065
+--- /dev/null
++++ b/native/src/main/java/com/legend/nativelib/RustLibrary.java
+@@ -0,0 +1,46 @@
++package com.legend.nativelib;
++
++import com.legend.ffi.Lite;
++
++import java.nio.file.Files;
++import java.nio.file.Path;
++
++import org.graalvm.nativeimage.IsolateThread;
++import org.graalvm.nativeimage.ProcessProperties;
++import org.graalvm.nativeimage.c.function.CEntryPointLiteral;
++import org.graalvm.nativeimage.c.function.CFunctionPointer;
++
++/**
++ * Where this library finds the Rust compiler library it calls (docs/rust-port/PHASE1.md §1): beside itself. A package
++ * ships the two in one folder (the wheel's {@code _native/}), and the host that loads this library names this one
++ * alone, so the Rust library's path is this library's own folder -- asked of GraalVM through the address of one of
++ * this library's entry points, which names its file whatever the executable is (Python, mostly). Bazel's runs keep
++ * them in different folders and find the Rust library in their runfiles ({@code Lite.locate}); an explicit
++ * {@code -Dlegend.lite.library} is never overridden.
++ *
++ * <p>Initialized when the image is built ({@code --initialize-at-build-time}, //native:compiler): an entry point's
++ * literal can only be made then.
++ */
++final class RustLibrary {
++
++    private static final CEntryPointLiteral<CFunctionPointer> SELF =
++            CEntryPointLiteral.create(Compiler.class, "unfreed", IsolateThread.class);
++
++    private RustLibrary() {
++    }
++
++    /** Names the Rust library beside this one as the one to load, when it is there and nothing else is named. */
++    static void besideThisLibrary() {
++        if (System.getProperty("legend.lite.library") != null) {
++            return;
++        }
++        String self = ProcessProperties.getObjectFile(SELF);
++        if (self == null) {
++            return;
++        }
++        Path beside = Path.of(self).resolveSibling(Lite.fileName());
++        if (Files.isRegularFile(beside)) {
++            System.setProperty("legend.lite.library", beside.toString());
++        }
++    }
++}
+diff --git a/native/src/main/resources/META-INF/native-image/com.legend/native/reachability-metadata.json b/native/src/main/resources/META-INF/native-image/com.legend/native/reachability-metadata.json
+index bba6a3a838..ba39846d3f 100644
+--- a/native/src/main/resources/META-INF/native-image/com.legend/native/reachability-metadata.json
++++ b/native/src/main/resources/META-INF/native-image/com.legend/native/reachability-metadata.json
+@@ -6,5 +6,37 @@
+     {
+       "glob": "com/legend/builtin/engine-handlers.tsv"
+     }
+-  ]
++  ],
++  "foreign": {
++    "downcalls": [
++      {
++        "returnType": "void*",
++        "parameterTypes": []
++      },
++      {
++        "returnType": "void*",
++        "parameterTypes": ["void*"]
++      },
++      {
++        "returnType": "void*",
++        "parameterTypes": ["void*", "void*", "jint", "jint", "void*"]
++      },
++      {
++        "returnType": "void",
++        "parameterTypes": ["void*"]
++      },
++      {
++        "returnType": "jlong",
++        "parameterTypes": []
++      },
++      {
++        "returnType": "void*",
++        "parameterTypes": ["void*", "void*", "void*"]
++      },
++      {
++        "returnType": "void*",
++        "parameterTypes": ["void*", "void*", "void*", "void*"]
++      }
++    ]
++  }
+ }

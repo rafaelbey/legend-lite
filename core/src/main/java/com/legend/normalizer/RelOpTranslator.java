@@ -47,11 +47,6 @@ final class RelOpTranslator {
     private static final Map<DynaFn, String> DYNA_HASH_TYPES =
             Map.of(DynaFn.MD5, "MD5", DynaFn.SHA1, "SHA1", DynaFn.SHA256, "SHA256");
 
-    /** legend-engine's array lambda functions (HelperRelationalBuilder.ARRAY_LAMBDA_FUNCTIONS, :822): the only
-     *  relational functions that take a lambda, as their second argument (2026-11-15, the normalizer batch, item 8). */
-    private static final java.util.Set<String> ARRAY_LAMBDA_FUNCTIONS =
-            java.util.Set.of("array_filter", "array_transform", "array_reduce");
-
     /** The registry entry of a mapping-expression call, or null when the engine
      *  registers no dynafunction of that name (a plain pure function call). */
     private static @com.legend.base.Nullable DynaFn dyna(RelationalOperation.FunctionCall call) {
@@ -134,20 +129,8 @@ final class RelOpTranslator {
             Map<String, ValueSpecification> tableScope,
             @com.legend.base.Nullable ValueSpecification targetVarOrNull, @com.legend.base.Nullable Variable rowBindOrNull,
             PipelineView pipeline) {
-        return java.util.stream.IntStream.range(0, call.args().size())
-                .mapToObj(i -> {
-                    RelationalOperation a = call.args().get(i);
-                    // an array lambda function's lambda (array_filter, array_transform, array_reduce: the lambda
-                    // their second argument, legend-engine's HelperRelationalBuilder.isArrayLambdaFunction) is a
-                    // compiled model the engine plans and this platform cannot translate yet: refused by name,
-                    // deferred (asked of legend-engine 4.145.0: it compiles array_filter over an INTEGER[]
-                    // extraction). Any other lambda is the model's error, the translate arm below (2026-11-15, the
-                    // normalizer batch, item 8)
-                    if (a instanceof RelationalOperation.Lambda lam && i == 1 && ARRAY_LAMBDA_FUNCTIONS.contains(call.name())) {
-                        throw new NotImplementedException(
-                                "a lambda argument (" + String.join(", ", lam.parameters())
-                              + " | ...) in a relational expression is not supported by this platform yet");
-                    }
+        return call.args().stream()
+                .map(a -> {
                     ValueSpecification t = translate(a, tableScope,
                             targetVarOrNull, rowBindOrNull, pipeline);
                     // JOIN CONDITIONS (a target var is bound) stay VERBATIM
@@ -261,12 +244,8 @@ final class RelOpTranslator {
                 yield new AppliedProperty(targetVarOrNull, tref.column());
             }
             case RelationalOperation.Literal lit -> literalToValueSpec(lit.value());
-            // md5() with no argument falls through to the TRANSLATED refusal by name (2026-11-15, the normalizer batch,
-            // item 7, ruling 29: it reached a raw ArrayIndexOutOfBoundsException); md5(a, b) is hash(a), its b dropped, as
-            // main has it (stage J, 2026-12-11, rulings 59-60: its refusal undone, a register row)
             case RelationalOperation.FunctionCall call
-                    when dyna(call) instanceof DynaFn hashed && DYNA_HASH_TYPES.containsKey(hashed)
-                    && !call.args().isEmpty() ->
+                    when dyna(call) instanceof DynaFn hashed && DYNA_HASH_TYPES.containsKey(hashed) ->
                     // SQL-lane operand: optional column reads null-
                     // propagate; hash(String[1], ...) is strict — the
                     // 'position' toOne idiom
@@ -290,23 +269,15 @@ final class RelOpTranslator {
                     // else asserts (dayOfWeekNumberH2). The pure native
                     // lowers to isodow (Monday=1), so Sunday-based forms
                     // conform by emission: mod(isodow, 7) + 1.
-                    // A week start other than 'Monday' or 'Sunday' (matched ignoring case) is refused in the
-                    // engine's words, as legend-engine asserts when it plans a query reading the property (asked:
-                    // 'Tuesday' -- H2's "DayOfWeekNumber Function requires either Sunday or Monday as First Day of
-                    // Week. Found Tuesday instead.", toPostgresModel.pure:624; DuckDB's without "Found ...",
-                    // duckdbExtension.pure:465); until 2026-11-15 in lite's words (the normalizer's second batch, item
-                    // 3; its exact-case match undone at stage J, 2026-12-11, rulings 59-60)
                     String weekStart = "Sunday";
                     if (call.args().size() == 2) {
                         if (!(call.args().get(1) instanceof RelationalOperation.Literal lit)
-                                || !(lit.value() instanceof String ws)) {
+                                || !(lit.value() instanceof String ws)
+                                || !(ws.equalsIgnoreCase("Monday")
+                                        || ws.equalsIgnoreCase("Sunday"))) {
                             throw new NotImplementedException(
                                     "dayOfWeekNumber requires 'Sunday' or"
                                   + " 'Monday' as the week start (engine assert)");
-                        }
-                        if (!(ws.equalsIgnoreCase("Monday") || ws.equalsIgnoreCase("Sunday"))) {
-                            throw new NotImplementedException("DayOfWeekNumber Function requires either Sunday or"
-                                    + " Monday as First Day of Week. Found " + ws + " instead.");
                         }
                         weekStart = (String) lit.value();
                     }
@@ -349,11 +320,8 @@ final class RelOpTranslator {
                     when dyna(call) == DynaFn.PARSE_DATE && call.args().size() == 2 ->
                     Calls.exact(Pure.Lite.PARSE_DATE_FORMAT, translateArgs(call, tableScope,
                             targetVarOrNull, rowBindOrNull, pipeline));
-            // one or two arguments: convertDate() falls through to the TRANSLATED refusal by name (2026-11-15, the
-            // normalizer batch, item 7, ruling 29: it reached a raw ArrayIndexOutOfBoundsException; the engine compiles
-            // it and refuses it when it plans, "No matched function in function registry for - to_date()")
             case RelationalOperation.FunctionCall call
-                    when dyna(call) == DynaFn.CONVERT_DATE && !call.args().isEmpty() && call.args().size() <= 2 -> {
+                    when dyna(call) == DynaFn.CONVERT_DATE && call.args().size() <= 2 -> {
                     List<ValueSpecification> as = translateArgs(call, tableScope,
                             targetVarOrNull, rowBindOrNull, pipeline);
                     yield Calls.exact(Pure.Lite.CONVERT_DATE_FORMAT,
@@ -642,27 +610,10 @@ final class RelOpTranslator {
                             .toList());
             case RelationalOperation.JoinNavigation jn -> joinNavigation(jn,
                     tableScope, targetVarOrNull, rowBindOrNull, pipeline);
-            // A lambda argument (the relational grammar's `x | body`, `(a, b | body)`) anywhere but an array lambda
-            // function's second argument (translateArgs refuses that one, deferred) is the model's error, as
-            // legend-engine refuses the model when it compiles (processRelationalOperationElement's last arm, an
-            // UnsupportedOperationException, "Error in 'w::M'": asked of legend-engine 4.145.0). A `$x` reached here
-            // is out of every lambda (a lambda's body is never translated): the engine's words, "The lambda
-            // parameter 'x' is not in scope" (asked of the engine). Until 2026-11-15 both were NotImplementedExceptions,
-            // a deferred poison (the normalizer slice's step 1; the normalizer batch, item 8, ruling 34). A function
-            // call's arguments reach here whatever the function, and a view column's too.
-            case RelationalOperation.Lambda lam -> throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                    "a lambda argument (" + String.join(", ", lam.parameters())
-                  + " | ...) in a relational expression is taken only by array_filter, array_transform and"
-                  + " array_reduce, as their second argument");
-            case RelationalOperation.LambdaParam lp -> throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                    "The lambda parameter '" + lp.name() + "' is not in scope");
-            // The kinds left -- a column reference, a {target} column, a literal -- never reach here: translate
-            // matches each one itself before it hands an operation to translateTail (the invariant; javac still
-            // needs the sealed hierarchy covered). 2026-11-14 (ruling 29): an internal error naming that
-            // invariant, where the text named the operation's Java class.
+            // group-1 types never reach here (their arms matched above);
+            // javac still needs coverage over the sealed hierarchy
             default -> throw new IllegalStateException(
-                    "relational-op dispatch: a column, {target} column or literal reached translateTail;"
-                  + " translate matches those kinds before it (an internal error)");
+                    "relational-op dispatch: unexpected " + op.getClass());
         };
     }
 
@@ -771,15 +722,8 @@ final class RelOpTranslator {
         return switch (d.resolution()) {
             case PURE -> call.name();
             case SHIM -> d.liteFqn();
-            // a TRANSLATED name in a shape no arm above rewrites (an arm's guard -- its argument count, a literal it
-            // needs -- did not match): the user's call, refused by name as the UNSUPPORTED arm below refuses one.
-            // Until 2026-11-14 a raw IllegalStateException ("declared TRANSLATED but no translator arm rewrote it"),
-            // from a user's text (ruling 29, the normalizer slice's step 1; RefusalsNotCrashesTest). The group
-            // reducers' callers (GroupBySynthesis, ViewRelation) ask only for PURE names.
-            case TRANSLATED -> throw new com.legend.error.NotImplementedException(
-                    "engine dynafunction '" + call.name() + "' is not supported by this platform yet in this shape ("
-                    + call.args().size() + (call.args().size() == 1 ? " argument" : " arguments") + "; DynaFn."
-                    + d.name() + ": no translator arm rewrites it)");
+            case TRANSLATED -> throw new IllegalStateException("dynafunction '" + call.name()
+                    + "' is declared TRANSLATED but no translator arm rewrote it");
             case UNSUPPORTED -> throw new com.legend.error.NotImplementedException(
                     "engine dynafunction '" + call.name() + "' is not supported by this platform yet (DynaFn."
                     + d.name() + "; the engine's dialects that register it: docs/engine-dynafunctions.tsv)");

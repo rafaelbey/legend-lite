@@ -13,15 +13,6 @@ import com.legend.sql.SqlQuery;
  */
 public interface SqlDialect {
 
-    /** This dialect's simple name, as a refusal names it and as knowledge derived per dialect is keyed: its class's.
-     *  On the Rust port a dialect may be the Rust library's own, one Java class for every database
-     *  ({@code ffi.RustDialect}), which answers the name the library knows it by (the owner's ruling 48; the merge of
-     *  main at {@code 8d6bc27c5}, 2026-11-30: then the compatibility edge's dialects, in the upstream style deleted with
-     *  them at the merge of main at {@code 2a35b99442}, ruling 54). */
-    default String dialectName() {
-        return getClass().getSimpleName();
-    }
-
     /** How this dialect's database computes with a Float literal (register S20, built 2026-11-17, Phase 5b): the
      *  planner passes it to the lowering as data, which builds the literal's fact by it, and the dialect writes the
      *  literal by that fact -- one source for both. The compatibility edge writes the product's (its own DECIMAL
@@ -401,15 +392,7 @@ public interface SqlDialect {
      *  the segment so a failure applies nothing (transactional DDL); H2 cannot roll
      *  DDL back and sends the statements bare. */
     default String script(java.util.List<String> statements) {
-        // the statements one a line, each ended by one ';' (main's AnsiSqlRenderer.terminatedEach, the setup-SQL build,
-        // dba4f51f4c, 2026-12-06: a statement the dialect wrote ends in its own, one split from an author's text in none
-        // -- never two), inlined here: AnsiSqlRenderer is the Rust library's on the port (stage D's merge, 2026-12-07;
-        // every shim's script is the library's, rust/lite-dialect)
-        StringBuilder sb = new StringBuilder();
-        for (String s : statements) {
-            sb.append(sb.length() > 0 ? "\n" : "").append(s).append(s.endsWith(";") ? "" : ";");
-        }
-        return sb.toString();
+        return AnsiSqlRenderer.terminatedEach(statements);
     }
 
     /** The statement that ABORTS a failed script's bracket, or null when the dialect

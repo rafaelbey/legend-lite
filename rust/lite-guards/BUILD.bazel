@@ -54,6 +54,7 @@ _SOURCES = [
 _OWN = [
     "Cargo.toml",
     "crate-layers.txt",
+    "overlay-layers.txt",
     "src/lib.rs",
     "tests/guards.rs",
 ]

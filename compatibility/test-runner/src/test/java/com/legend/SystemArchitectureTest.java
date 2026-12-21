@@ -75,11 +75,7 @@ class SystemArchitectureTest {
                 }
             }
         }
-        // the core's floor main's 1,000 less the 83 main files the port's core has fewer (96 main-only: the Java lexer,
-        // parser, IDE and dialect renderers the Rust library holds; 13 port-only: ffi's, RustDialects, RustParsers and the
-        // like), as OneEqualityGuardTest's floor (2026-12-08, the Rust port's merge of main at 2a35b99442, stage D: the
-        // merged core holds 993, main's 1,076)
-        org.junit.jupiter.api.Assertions.assertTrue(declared.getOrDefault("core", java.util.List.of()).size() > 917
+        org.junit.jupiter.api.Assertions.assertTrue(declared.getOrDefault("core", java.util.List.of()).size() > 1000
                 && declared.getOrDefault("test-runner", java.util.List.of()).size() > 50
                 && declared.getOrDefault("compatibility", java.util.List.of()).size() > 20,
                 "the three modules' main trees are read: " + declared.entrySet().stream()
@@ -418,15 +414,11 @@ class SystemArchitectureTest {
             java.util.Map.entry("cache", "com.legend.cache.ContentStore"),
             java.util.Map.entry("values", "com.legend.values.PureDateLiteral"),
             java.util.Map.entry("error", "com.legend.error.LegendCompileException"),
-            // "lexer" left 2026-11-06 with its library (the Rust port's phase 2 step 6b, docs/rust-port/PHASE2.md §4:
-            // the Java lexer deleted, the Rust library's since the switches; the port's fit carried here from
-            // ArchitectureTest at the merge of main at f9d7c7c530, stage C, 2026-12-02)
+            java.util.Map.entry("lexer", "com.legend.lexer.Lexer"),
             java.util.Map.entry("sql", "com.legend.sql.SqlQuery"),
             java.util.Map.entry("protocol", "com.legend.protocol.Protocol"),
             java.util.Map.entry("model", "com.legend.model.ConnectionDefinition"),
-            // the parser's representative class: PmcdParser, the model door, since 2026-11-06 (step 6b deleted the
-            // Java element parser it named)
-            java.util.Map.entry("parser", "com.legend.parser.PmcdParser"),
+            java.util.Map.entry("parser", "com.legend.parser.ElementParser"),
             java.util.Map.entry("door", "com.legend.door.ModelFromText"),
             java.util.Map.entry("builtin", "com.legend.builtin.Pure"),
             java.util.Map.entry("platform", "com.legend.platform.WalledBodies"),
@@ -457,8 +449,7 @@ class SystemArchitectureTest {
             java.util.Map.entry("testplan", "com.legend.testplan.TestDoor"),
             // the door (the driver until slice 5, 2026-11-09)
             java.util.Map.entry("execution", "com.legend.Execution"),
-            // "ide" left 2026-11-06 with its library (step 6b; PHASE2.md §5 ruling 3: ModelIndexer and ModelOrchestrator
-            // read the Java lexer's tokens, and ModelIndex was theirs alone)
+            java.util.Map.entry("ide", "com.legend.ide.ModelIndex"),
             java.util.Map.entry("test", "com.legend.test.PureTestRunner"),
             java.util.Map.entry("server_lib", "com.legend.server.ConnectionResolver"),
             // the server's transport, Jetty's core behind the server's contract (the serving path's step 2,
@@ -684,8 +675,8 @@ class SystemArchitectureTest {
      * ArchUnit reads a lambda's calls as its enclosing method's, so a question asked when a callback is MADE would pass
      * for one asked when it RUNS. A parse entry ({@link #isParseEntry}) is a constructor or a method of a lexer or
      * parser class that is not data the parse made or names (an exception, an enum, a record, the token stream), and
-     * {@code ModelFromProtocol}'s {@code of} and {@code element} (main's IDE indexer and its two token helpers left with
-     * the ide package and the Java parser on the Rust port). The embedded languages' readers are entries
+     * {@code ModelFromProtocol}'s {@code of} and {@code element}; the IDE's indexer reads a lexed document's tokens with
+     * two of the parser's token helpers ({@link #TOKEN_READERS}), named. The embedded languages' readers are entries
      * too (C5-J's last round, A1, 2026-11-15): every method of an island's reader but a word's test it names
      * ({@link #ISLAND_READERS}, {@link #ISLAND_READER_HELPERS}), and a dialect's parse ({@code InputDialect#parse}); they
      * sit in the protocol layer, which cannot ask (7b), so their callers are the readers and dialects themselves
@@ -709,9 +700,7 @@ class SystemArchitectureTest {
 
     /** The parse doors: each method asks the run's wall, then parses ({@link #everyParseIsReachedThroughADoorThatAsks}). */
     static final java.util.Set<String> PARSE_DOORS = java.util.Set.of("com.legend.door.Parse",
-            // (main's third, the IDE's ide.DocumentParse, is not here: the ide package was deleted on the Rust port,
-            // phase 2 step 6b, 2026-11-06; the merge of main at 4dfbb5b76, 2026-11-23)
-            "com.legend.door.ModelFromText");
+            "com.legend.door.ModelFromText", "com.legend.ide.DocumentParse");
 
     /**
      * <strong>THE PLANNER'S ENTRY POINTS, DEFAULT-DENY (the final audit of 9af16fbe58's J1, 2026-11-14; until then
@@ -956,9 +945,6 @@ class SystemArchitectureTest {
             // ArchitectureTest.noDialectIsExtendedOutsideItsPackage holds over every module; a down move)
     // (com.legend.edge.PureText$SQLite's refusesDecimalArithmetic, the edge's Decimal arithmetic as REAL on SQLite:
     // deleted 2026-12-02, the one-edition program's L4, census C02, defect F05; a shrink)
-    // (on the Rust port the map was empty since the merge of main at f9d7c7c530, stage C, 2026-12-02: the dialects are
-    // the Rust library's behind final shims; main's empty map taken at the merge of main at 2a35b99442, stage D,
-    // 2026-12-07)
 
     @Test
     void theEdgesDialectsOverrideOnlyTheirNamedMethods() {
@@ -966,9 +952,7 @@ class SystemArchitectureTest {
         for (com.tngtech.archunit.core.domain.JavaClass c : CORE_AND_EDGE_CLASSES) {
             // the edge's package and compatibility's (step 9's S11, 2026-11-30: the tests' harness's package until then)
             if (!(c.getPackageName().equals("com.legend.edge") || c.getPackageName().equals("com.legend.compat"))
-                    // a dialect class at all (the Rust port: AnsiSqlRenderer, main's Java renderer, is the Rust library's,
-                    // so any SqlDialect declared in these packages is read; the merge of main at f9d7c7c530)
-                    || !c.isAssignableTo(com.legend.sql.dialect.SqlDialect.class)) {
+                    || !c.isAssignableTo(com.legend.sql.dialect.AnsiSqlRenderer.class)) {
                 continue;
             }
             java.util.Set<String> methods = new java.util.TreeSet<>();
@@ -2167,16 +2151,17 @@ class SystemArchitectureTest {
             java.util.Map.entry("com.legend.probe.Shadow.TABLES", StaticKind.MEASUREMENT),
             java.util.Map.entry("com.legend.probe.Shadow.ROWS", StaticKind.MEASUREMENT),
             // (com.legend.compat.StableScanOrder.FIRINGS: 2026-11-30, step 8's part B's B9, carried by step 9, with its class; a shrink)
-            // (SQLite.MONTHS and DAYS, SqliteDigests.MD5_K, MD5_S and SHA256_K left 2026-11-10, at main's merge into the
-            // Rust port: the dialects are the Rust library's -- SQLite.java a shim, SqliteDigests deleted
-            // (docs/rust-port/PHASE1.md §4; rust/RETIRED_TESTS.md))
+            java.util.Map.entry("com.legend.sql.dialect.SQLite.MONTHS", StaticKind.CONSTANT_ARRAY),
+            java.util.Map.entry("com.legend.sql.dialect.SQLite.DAYS", StaticKind.CONSTANT_ARRAY),
+            java.util.Map.entry("com.legend.sql.dialect.SqliteDigests.MD5_K", StaticKind.CONSTANT_ARRAY),
+            java.util.Map.entry("com.legend.sql.dialect.SqliteDigests.MD5_S", StaticKind.CONSTANT_ARRAY),
+            java.util.Map.entry("com.legend.sql.dialect.SqliteDigests.SHA256_K", StaticKind.CONSTANT_ARRAY),
             java.util.Map.entry("com.legend.cache.Sha256.K", StaticKind.CONSTANT_ARRAY),
             java.util.Map.entry("com.legend.cache.Sha256.H0", StaticKind.CONSTANT_ARRAY),
             java.util.Map.entry("com.legend.protocol.sql.iq.IqFunctions.MONTHS", StaticKind.CONSTANT_ARRAY),
             java.util.Map.entry("com.legend.protocol.sql.iq.IqFunctions.WEEKDAYS", StaticKind.CONSTANT_ARRAY),
             java.util.Map.entry("com.legend.protocol.sql.iq.IqFunctions.WEEK_STARTS", StaticKind.CONSTANT_ARRAY),
-            // (com.legend.lexer.TokenStream.TOKEN_TYPES left 2026-11-10, at main's merge into the Rust port: the Java
-            // lexer was deleted on 2026-11-06, docs/rust-port/PHASE2.md §4 step 6b; rust/RETIRED_TESTS.md)
+            java.util.Map.entry("com.legend.lexer.TokenStream.TOKEN_TYPES", StaticKind.CONSTANT_ARRAY),
             java.util.Map.entry("com.legend.builtin.SystemMetamodel.DATA_TYPE_KINDS", StaticKind.CONSTANT_ARRAY),
             java.util.Map.entry("com.legend.builtin.SystemMetamodel.OP_KINDS", StaticKind.CONSTANT_ARRAY),
             java.util.Map.entry("com.legend.builtin.SystemMetamodel.PLAN_NODE_KINDS", StaticKind.CONSTANT_ARRAY),
@@ -2567,12 +2552,7 @@ class SystemArchitectureTest {
                     || pkg.equals("com.legend.protocol") || pkg.startsWith("com.legend.protocol.")
                     // the one builder of calls after the resolver (L7 "resolve once" step 3, 2026-10-10;
                     // callsAreBuiltOnlyByTheBuilder keeps every other constructor call of a call out)
-                    || c.getName().equals("com.legend.compiler.spec.Calls")
-                    // the Rust parser's answer read into the records the Java parser builds: the parser's output,
-                    // read back, not a program spelled below it (the Rust port's phase 2 shim, generated;
-                    // docs/rust-port/PHASE2.md §3, 2026-11-05; carried here from ArchitectureTest at the merge of main
-                    // at f9d7c7c530, 2026-12-02)
-                    || c.getName().equals("com.legend.ffi.FrontRecords")) {
+                    || c.getName().equals("com.legend.compiler.spec.Calls")) {
                 continue;
             }
             int n = 0;

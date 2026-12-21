@@ -455,10 +455,6 @@ junit_test(
         # the build files CompatTestsHaveATargetTest reads (the audit of step 9's S11, 2026-11-30, M1)
         "BUILD.bazel",
         "tests.bzl",
-        # the Rust library's dialect sources (the Rust port: HookRulingTest's spelling hooks are its upstream style's,
-        # SqlFnSortedTest and EdgeOnlyDataTest read its product sources; //core:guardrails_edge's until main's step 9
-        # moved those guards here, the merge of main at f9d7c7c530, stage C, 2026-12-02)
-        "//core:lite_dialect_sources",
     ],
     jvm_flags = [
         "-Dlegend.sources=$(rlocationpath :system_sources)",
@@ -480,7 +476,6 @@ junit_test(
         "-Dlegend.shipped_edge_roots=$(rlocationpath //core:shipped_edge_roots)",
         "-Dlegend.shipped_edge_roots_planted=$(rlocationpath //core:shipped_edge_roots_planted)",
         "-Dlegend.build_time.jars=$(rlocationpath //core:build_time_jars)",
-        "-Dcore.lite_dialect_sources=$(rlocationpath //core:lite_dialect_sources)",
     ],
     select = compat_guard_classes(),
     tags = ["edge_test"],

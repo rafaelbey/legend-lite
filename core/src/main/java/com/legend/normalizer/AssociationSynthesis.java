@@ -79,16 +79,7 @@ final class AssociationSynthesis {
         Map<String, List<PropertyMapping>> byClass = new LinkedHashMap<>();
         Map<String, Map<String, List<PropertyMapping>>> bySet = new LinkedHashMap<>();
         for (AssociationMapping.Relational rel : rels) {
-            // an included mapping's association mapping of an association the model has not: its pre-pass refused it
-            // (a strict build stops there; a module walls that mapping), but this mapping's closure still reads its
-            // surface. The model's error, in legend-engine's words, as MappingClosures' same lookup says it. Until
-            // 2026-11-14 the never-fired funnel's "AssociationSynthesis#1", a raw IllegalStateException from 14 of the
-            // front oracle's texts, tolerant only (ruling 29, the normalizer slice's step 1; RefusalsNotCrashesTest)
-            // (the catalog's MISSING over [association, name] since 2026-11-30, the same words: the coordinator's
-            // condition 3 under ruling 48)
-            AssociationDefinition ad = model.findAssociation(rel.associationName()).orElseThrow(() ->
-                    new ModelException(LegendCompileException.Phase.MAPPING, com.legend.error.CompileKind.MISSING,
-                            java.util.List.of("association", rel.associationName())));
+            AssociationDefinition ad = model.findAssociation(rel.associationName()).orElseThrow(() -> MissProbe.neverFired("AssociationSynthesis#1"));
             // per (source set, property): a pair group whose TARGET class
             // is union- or inheritance-mapped (or cannot anchor a
             // predicate) is a ROUTED group — ALL its entries, single-hop
@@ -415,15 +406,10 @@ final class AssociationSynthesis {
                     ad0.property1().targetClassFqn(),
                     ad0.property2().targetClassFqn());
         }
-        // only an XStore or ModelJoin mapping whose association the model has not reaches here (a resolved one returned
-        // above): the model's error in the engine's words, as legend-engine 4.145.0 refuses it when the mapping
-        // compiles (asked of the engine: "Can't find association 'w::Nope'"). Until 2026-11-15 a NotImplementedException naming
-        // the mapping's kind, "Association mapping kind Cross not supported" (census ASK 13, ruling 30; the normalizer
-        // batch, item 2)
         if (!(am instanceof AssociationMapping.Relational rel)) {
-            // the catalog's MISSING since 2026-11-30, the same words (condition 3 under ruling 48)
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE, com.legend.error.CompileKind.MISSING,
-                    java.util.List.of("association", am.associationName()));
+            throw new NotImplementedException(
+                    "Association mapping kind " + am.getClass().getSimpleName()
+                  + " not supported; mapping=" + md.qualifiedName());
         }
         AssociationDefinition ad = resolveAssociation(model, md, am)
                 .orElseThrow(() -> new ModelException(LegendCompileException.Phase.NORMALIZE, 
@@ -608,10 +594,10 @@ final class AssociationSynthesis {
         }
         JoinChainElement hop = join.joins().get(0);
         String db = hop.databaseName() != null ? hop.databaseName() : join.database();
-        // in the engine's words since 2026-11-15 (MappingValidation.joinNotFound; the normalizer's second batch, item
-        // 4 (a), S1376)
         DatabaseDefinition.JoinDefinition jd = model.findJoin(db, hop.joinName())
-                .orElseThrow(() -> MappingValidation.joinNotFound(hop.joinName(), db));
+                .orElseThrow(() -> new ModelException(LegendCompileException.Phase.NORMALIZE,
+                        "AssociationMapping join '" + hop.joinName() + "' not found in db '" + db
+                        + "'; mapping=" + md.qualifiedName()));
         LegacyMappingDefinition.TableReference known =
                 java.util.Objects.requireNonNull(a != null ? a : b);
         String other;
@@ -651,10 +637,11 @@ final class AssociationSynthesis {
         if (join.joins().size() == 1) {
             JoinChainElement hop = join.joins().get(0);
             String hopDb = hop.databaseName() != null ? hop.databaseName() : join.database();
-            // in the engine's words since 2026-11-15 (MappingValidation.joinNotFound; the normalizer's second batch,
-            // item 4 (a), S1376)
             DatabaseDefinition.JoinDefinition jd = model.findJoin(hopDb, hop.joinName())
-                    .orElseThrow(() -> MappingValidation.joinNotFound(hop.joinName(), hopDb));
+                    .orElseThrow(() -> new ModelException(LegendCompileException.Phase.NORMALIZE, 
+                            "AssociationMapping join '" + hop.joinName()
+                          + "' not found in db '" + hopDb + "'; association='"
+                          + associationName + "', mapping=" + md.qualifiedName()));
             // The synthesized legacyAssocPredicate call declares tgtRow's row
             // type as classB's ~mainTable; the join must actually land there,
             // or the lambda's column reads would silently mistype.
@@ -665,7 +652,7 @@ final class AssociationSynthesis {
                     model.findView(hopDb, classBTable).isPresent() ? classBTable : null,
                     /*anySide*/ true);
             String targetTable = MappingNormalizer.determineTargetTable(cond2, sourceTable,
-                    hop.joinName(), associationName, 1, "mapping=" + md.qualifiedName());
+                    hop.joinName(), associationName, 1, md.qualifiedName());
             if (!targetTable.equals(classBTable)) {
                 // a join landing on classB's OWN main source is fine even
                 // when that source is a VIEW — the class-source override

@@ -55,9 +55,7 @@ class OneEqualityLedgerTest {
             // compiler/spec/VerdictQueries, renamed (2026-11-30, step 9's S10, the user's tenet "asserts are a product
             // feature, run by the test runner"): a path move, its lines counted here as before, no pin moved
             "compiler/spec/AssertConditions.java",
-            // (sql/dialect/SameValuesForm.java left, 2026-11-30, the Rust port's merge of main at 8d6bc27c5, stage B:
-            // the dialects' portable form of the one instruction is the Rust library's, rust/lite-dialect/src/
-            // same_values.rs, as every other dialect source of the port is -- rust/RETIRED_TESTS.md)
+            "sql/dialect/SameValuesForm.java",
             // the comparison families (step 6B, slice 7, T1, 2026-11-28): which functions are comparisons
             "builtin/Comparisons.java",
             // the test planner's plan of an assert a compatibility door hands its edge, AssertVerdicts's until the one-seam
@@ -241,15 +239,7 @@ class OneEqualityLedgerTest {
     // 13,831 put to the user counted SqlTextReads twice, -144; the door at 982 lines, which it was before build 1's
     // second and third audits and the ruling on its nonExecutable post-processor grew it to 1,154, +172; and
     // SqlTextVerdicts at 430, which build 1's audits brought to 428, -2: 13,831 - 144 + 172 - 2 = 13,857.)
-    // 12,186 -> 11,973 (2026-11-30, the Rust port's merge of main at 8d6bc27c5, stage B): sql/dialect/SameValuesForm
-    // (213 lines, main's own) left the Java tree for the Rust library's same_values.rs with the rest of the port's
-    // dialects; no comparison was deleted or added, it is counted where its language is (rust/RETIRED_TESTS.md).
-    // 12,100 -> 11,887 (2026-12-02, the Rust port's merge of main at f9d7c7c530, stage C, measured on the merged tree):
-    // main's 12,100 less sql/dialect/SameValuesForm's 213 lines, the Rust library's on the port since stage B.
-    // 13,857 -> 13,644 (2026-12-07, the Rust port's merge of main at 2a35b99442, stage D, measured on the merged tree):
-    // main's 13,857 less sql/dialect/SameValuesForm's 213 lines, the Rust library's on the port since stage B; every
-    // other counted file is main's line for line (port-scratch/mergeD/tools/eqlines.py, the test's own count).
-    private static final int LINES = 13_644;
+    private static final int LINES = 13_857;
 
     /** The ceiling of the CLEAN equality's own classes ({@link #CLEAN_EQUALITY}), counted apart from the
      *  old code (the user, 2026-11-28: "Yes own pin for new classes"; the ceiling ruled the same day with the design,

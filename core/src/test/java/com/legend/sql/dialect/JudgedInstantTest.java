@@ -34,7 +34,7 @@ class JudgedInstantTest {
 
     /** Whether the two values are one instant under {@code dialect}'s judge reading {@code reason}, asked of its
      *  database. */
-    private static boolean same(SqlDialect dialect, com.legend.model.ConnectionDefinition.DatabaseType url, SqlExpr.Reason reason, SqlExpr e, SqlExpr a) {
+    private static boolean same(AnsiSqlRenderer dialect, com.legend.model.ConnectionDefinition.DatabaseType url, SqlExpr.Reason reason, SqlExpr e, SqlExpr a) {
         SqlExpr test = SqlExpr.Call.of(SqlFn.EQUAL, new SqlExpr.Cast(e, SqlType.Scalar.TIMESTAMP, reason),
                 new SqlExpr.Cast(a, SqlType.Scalar.TIMESTAMP, reason));
         SqlSelect q = SqlSelect.starOf(new SqlSource.Dual()).withProjections(List.of(new SqlSelect.Projection(
@@ -54,7 +54,7 @@ class JudgedInstantTest {
     /** The database's raise: one of the statement's raise sites, which exec reads back and words -- {@code site}, the
      *  first value's (a digit past the ones read is a reading's first site; a day outside the nanosecond type's, the
      *  second of DuckDB's nanosecond reading). */
-    private static void refused(SqlDialect dialect, com.legend.model.ConnectionDefinition.DatabaseType url, SqlExpr.Reason reason, SqlExpr e, SqlExpr a,
+    private static void refused(AnsiSqlRenderer dialect, com.legend.model.ConnectionDefinition.DatabaseType url, SqlExpr.Reason reason, SqlExpr e, SqlExpr a,
             int site) {
         String name = dialect.getClass().getSimpleName();
         com.legend.error.DataError raised = assertThrows(com.legend.error.DataError.class, () -> same(dialect, url, reason, e, a), name);
@@ -63,7 +63,7 @@ class JudgedInstantTest {
     }
 
     /** Nanoseconds compared, typed, every digit -- the reading of an assert whose values carry them. */
-    private static void everyDigitCompared(SqlDialect dialect, com.legend.model.ConnectionDefinition.DatabaseType url) {
+    private static void everyDigitCompared(AnsiSqlRenderer dialect, com.legend.model.ConnectionDefinition.DatabaseType url) {
         String name = dialect.getClass().getSimpleName();
         SqlExpr.Reason r = SqlExpr.Reason.JUDGE_NANOS;
         assertTrue(same(dialect, url, r, text(NINE), text("2020-01-01T10:00:00.1234567890")), name);
@@ -80,7 +80,7 @@ class JudgedInstantTest {
     }
 
     /** The microsecond reading: every year, a digit past the sixth refused where the database's date-time holds six. */
-    private static void everyYearCompared(SqlDialect dialect, com.legend.model.ConnectionDefinition.DatabaseType url) {
+    private static void everyYearCompared(AnsiSqlRenderer dialect, com.legend.model.ConnectionDefinition.DatabaseType url) {
         String name = dialect.getClass().getSimpleName();
         SqlExpr.Reason r = SqlExpr.Reason.JUDGE;
         assertTrue(same(dialect, url, r, text("9999-12-31 23:59:59"), text("9999-12-31T23:59:59.000")), name);

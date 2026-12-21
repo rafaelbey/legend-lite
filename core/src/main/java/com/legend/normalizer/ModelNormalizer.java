@@ -138,7 +138,7 @@ public final class ModelNormalizer {
                 new ArrayList<>(normalized.elements().size() + lifted.size());
         elements.addAll(normalized.elements());
         elements.addAll(lifted);
-        return new NormalizedModel(resolveSynthesized(parsed, elements, wallSink), normalized.imports(),
+        return new NormalizedModel(resolveSynthesized(parsed, elements), normalized.imports(),
                 normalized.legacySurfaces());
     }
 
@@ -150,7 +150,7 @@ public final class ModelNormalizer {
      *  text would not. Parsed text inside a body is already resolved and
      *  passes through unchanged (resolution is idempotent). */
     private static List<PackageableElement> resolveSynthesized(ParsedModel parsed,
-            List<PackageableElement> elements, java.util.@com.legend.base.Nullable Map<String, String> wallSink) {
+            List<PackageableElement> elements) {
         // THE UNIVERSE ONCE per normalization, not once per statement: the
         // JFR profile of //spec:corpus_duckdb (2026-09-26, step 3 homework,
         // receipts plan-audit-2026-09-26/step3/) put 13-15% of the whole lane
@@ -177,22 +177,10 @@ public final class ModelNormalizer {
                     universe = com.legend.compiler.NameUniverse.union(com.legend.compiler.NameResolver.platformUniverse(),
                             com.legend.compiler.NameUniverse.indexed(java.util.Collections.unmodifiableSet(names)));
                 }
-                try {
-                    for (var stmt : fd.body()) {
-                        var resolved = com.legend.compiler.NameResolver.resolveQueryIn(stmt, scope, universe);
-                        changed |= resolved != stmt;
-                        body.add(resolved);
-                    }
-                } catch (com.legend.error.ResolutionException e) {
-                    // a name the body cannot resolve (an ambiguous import) is the error of the element whose text the
-                    // body came from: a strict build refuses the model naming it (2026-11-15, the normalizer batch, item
-                    // 7c). A module build's is main's, the exception escaping it (stage J, 2026-12-11, rulings 59-60: the
-                    // module build's wall and drop undone)
-                    if (wallSink != null) {
-                        throw e;
-                    }
-                    throw new ModelException(LegendCompileException.Phase.RESOLVE, e.getMessage(),
-                            fd.synthesizedFrom().ownerFqn());
+                for (var stmt : fd.body()) {
+                    var resolved = com.legend.compiler.NameResolver.resolveQueryIn(stmt, scope, universe);
+                    changed |= resolved != stmt;
+                    body.add(resolved);
                 }
                 out.add(changed ? new FunctionDefinition(fd.qualifiedName(), fd.typeParameters(),
                         fd.multiplicityParameters(), fd.parameters(), fd.returnType(),

@@ -94,10 +94,7 @@ class FixtureWriteCensusTest {
      *  E's side's one (CatalogModelTest) and main's twenty-five, joined. 925, 947 -> 950 (2026-11-14, merged main
      *  3a217086a (#81) into the separation stream, measured by the census's run on the merged tree): both sides' moves
      *  together. 948/950 -> 951 (2026-11-15, merged main cf865632c (#101) into claude/total-wall-e, measured by the
-     *  census's run on the merged tree): E's 948 and C4's three (950 - 947), joined. (2026-11-23, stage A's dialect
-     *  replay: SelectLayersTest retired with the Java pass it called, now the Rust library's -- its two sends gone from
-     *  the pins; the ceiling a ceiling.) 950/951 -> 933 (2026-11-30, the merge of main at 8d6bc27c5 into the Rust
-     *  port: measured by the census's run on the merged tree, f4e487412 -- not the two sides' moves added).
+     *  census's run on the merged tree): E's 948 and C4's three (950 - 947), joined.
      *  951 -> 953 (2026-12-10, H2 writes time buckets and maxBy/minBy in its own form, PR #212; the user, 2026-12-10:
      *  "if they fix bugs or make things better we should just do them"): H2ArgExtremeAndTimeBucketTest's two, a bare H2
      *  session's own table of prices (CREATE, INSERT), the H2 dialect's SQL run on H2 itself. 953 held (2026-12-11,
@@ -133,11 +130,8 @@ class FixtureWriteCensusTest {
      *  own notes say on its branch: eleven literal INSERTs, the #TS tests' seeds (10) and the IQ parity corpus's
      *  (1), each a typed fixture load on the test's session (testbackend.Fixture.load, the product's own row load);
      *  SqliteIsoCheckTest's one bound row, exec's own bind on the test's session (testbackend.Fixture.write); and
-     *  FrameQuotedColumnTest's two statements, sent through its session's fixture (testbackend.Fixture.executeAll)).
-     *  949 -> 931 (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E, measured on the merged tree; a
-     *  shrink): the system census's total, main's 949 less the eighteen of the test files the Rust port deleted
-     *  (CarrierDifferentialTest 14, SelectLayersTest 2, SqlWriterTest 2; RETIRED_TESTS.md). */
-    private static final int CEILING = 931;
+     *  FrameQuotedColumnTest's two statements, sent through its session's fixture (testbackend.Fixture.executeAll)). */
+    private static final int CEILING = 949;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -280,8 +274,7 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/server/SqlParityPostgresTest.java", 2),
             Map.entry("core/src/test/java/com/legend/setup/RowLoadCellsTest.java", 2),
             Map.entry("core/src/test/java/com/legend/sql/DuckDbValidityTest.java", 6),
-            // (main's CarrierDifferentialTest 14 and SqlWriterTest 2 are not here: both were deleted on the Rust port with
-            // the Java renderer, 2026-11-03 and 2026-11-04; the merge of main at 4dfbb5b76, 2026-11-23)
+            Map.entry("core/src/test/java/com/legend/sql/dialect/CarrierDifferentialTest.java", 14),
             Map.entry("core/src/test/java/com/legend/sql/dialect/CatalogGridTest.java", 3),
             // 2 -> 3 (2026-11-12, E1 item 3, the orchestrator's ask: a read-only catalog source's zoned column read
             // through the product door needs a user's own table holding a zoned value, as a catalog source finds it:
@@ -295,6 +288,7 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/sql/dialect/H2KeywordsTest.java", 4),
             Map.entry("core/src/test/java/com/legend/sql/dialect/H2SplitPartTest.java", 2),
             Map.entry("core/src/test/java/com/legend/sql/dialect/HostOperationsTest.java", 3),
+            Map.entry("core/src/test/java/com/legend/sql/dialect/SqlWriterTest.java", 2),
             Map.entry("core/src/test/java/com/legend/sql/dialect/TempTableAsTest.java", 2),
             Map.entry("core/src/test/java/com/legend/testbackend/PostgresBackend.java", 2),
             Map.entry("core/src/test/java/com/legend/testcases/CypherParity.java", 4),
@@ -321,6 +315,7 @@ class FixtureWriteCensusTest {
             // TsIslandTest 3, TsReplayTest 1): each seed is a typed fixture load on its session, the product's own row
             // load (testbackend.Fixture.load), no literal INSERT of the test's own
             Map.entry("core/src/test/java/com/legend/integration/TsScaleMeasureTest.java", 5),
+            Map.entry("core/src/test/java/com/legend/sql/dialect/SelectLayersTest.java", 2),
             // (sql/dialect/SqliteIsoCheckTest.java, 1 since the setup-SQL build's part 10, 2026-12-06: 0 since
             // 2026-12-15, PR #314, the tests' contract -- its one row is bound by exec itself now, a typed fixture
             // write on the test's session, testbackend.Fixture.write)

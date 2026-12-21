@@ -80,11 +80,7 @@ class DoorInputsRegistryTest {
             // the system metamodel: legend-pure's grammar), the model and query doors, and the editor's; and
             // legend-engine's model input, which reads a model in legend-engine's grammar (+ 2026-12-03, the one-edition
             // program's F02: a lite extension refused in its words where until then its routes read lite's grammar)
-            // on the Rust port (the merge of main at 2a35b99442, stage D, 2026-12-07): the editor's two (ide.DocumentParse and
-            // ModelOrchestrator) are not here, the ide package deleted with the Java parser 2026-11-06 (PHASE2.md §4 step
-            // 6b); the Rust library's parser door, ffi.RustParserProvider, takes the level its caller names (PHASE2.md §3,
-            // ruling 1 of §5: the parser's entry points the Rust library's) -- 9 -> 8
-            "com.legend.parser.GrammarLevel", Set.of("com.legend.Compiler", "com.legend.builtin.Prelude", "com.legend.builtin.Pure", "com.legend.builtin.SystemMetamodel", "com.legend.door.ModelFromText", "com.legend.door.Parse", "com.legend.edge.ModelInput", "com.legend.ffi.RustParserProvider"));
+            "com.legend.parser.GrammarLevel", Set.of("com.legend.Compiler", "com.legend.builtin.Prelude", "com.legend.builtin.Pure", "com.legend.builtin.SystemMetamodel", "com.legend.door.ModelFromText", "com.legend.door.Parse", "com.legend.edge.ModelInput", "com.legend.ide.DocumentParse", "com.legend.ide.ModelOrchestrator"));
 
     /** The doors pinned. */
     protected Map<String, Set<String>> doors() {

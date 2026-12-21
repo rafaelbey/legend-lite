@@ -1575,7 +1575,7 @@ public final class Protocol {
     }
 
     /** A {@code ###Persistence} Persistence element — top-level keys
-     *  structured, deep sub-DSLs RAW (see rust/lite-front's persistence_parser.rs). No
+     *  structured, deep sub-DSLs RAW (see PersistenceSectionGrammar). No
      *  wire shape claimed; emission walls. */
     public record PPersistence(String pkg, String name,
                                List<PStereotype> stereotypes,
@@ -3305,7 +3305,7 @@ public final class Protocol {
      *  coordinates over {@code "\n###Pure\n" + source} with the
      *  newline-inclusive SECTION_START token (PureGrammarParser.parse). */
     public record PSection(boolean importAware, String parserName,
-                           List<@com.legend.base.Nullable String> elements, List<String> imports,
+                           List<String> elements, List<String> imports,
                            @com.legend.base.Nullable com.legend.protocol.SourceInfo sourceInformation) {
         public PSection {
             // NOT List.copyOf: the BigQuery deployment-config walker

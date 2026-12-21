@@ -71,8 +71,7 @@ STAGE_PIECES = {
         "//spec:corpus_overlay_h2_corpus_h2_host_judge-host",
         "//spec:corpus_overlay_h2_h2-fail-roster",
         "//spec:corpus_overlay_h2_h2-unordered-register",
-        # (main's //core:capability_matrix is not here: the Rust port deleted it with the Java dialect classes it read,
-        # rust/RETIRED_TESTS.md 2026-11-30; 2026-12-16, the port's merge of main at 5947f98e7b, here and in builds.json)
+        "//core:capability_matrix",
     ],
     # the product job's: what it builds (gates-run.yml) that a lane test reads. //:wasm's two other pages here since
     # 2026-12-11 (CI where Bazel judges, PR 6): listed under generators_corpus_h2 until then, so every test that reads

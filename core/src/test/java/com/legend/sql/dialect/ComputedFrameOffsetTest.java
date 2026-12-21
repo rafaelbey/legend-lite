@@ -28,10 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ComputedFrameOffsetTest {
 
-    /** Upstream's text for a start after the end, verbatim (legend-pure's {@code rows}/{@code _range} assert). */
-    private static final String ORDER = "Invalid window frame boundary - lower bound of window frame cannot be greater"
-            + " than the upper bound!";
-
     private static final SqlSource.Table T = new SqlSource.Table("T", "t0", List.of(), false, java.util.Map.of(),
             com.legend.sql.NameQuoting.BARE);
 

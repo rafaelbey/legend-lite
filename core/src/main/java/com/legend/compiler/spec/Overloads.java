@@ -717,7 +717,7 @@ final class Overloads {
                     + " native or user catalog (unported platform function,"
                     + " or a misspelling)");
         }
-        InferenceKernel.Resolution r = kernel.resolveOverload(candidates, argTypes, expected, NoMatch.written(af));
+        InferenceKernel.Resolution r = kernel.resolveOverload(candidates, argTypes, expected);
         // (a Float literal written into a Decimal's sum, difference or product is the Decimal its digits write)
         List<TypedSpec> typedArgs = NumberLiterals.inExactArithmetic(r.chosen(), Typer.withOperatorRun(r.chosen(),
                 args));

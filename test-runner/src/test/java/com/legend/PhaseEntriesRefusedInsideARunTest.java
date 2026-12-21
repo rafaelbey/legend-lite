@@ -103,9 +103,14 @@ class PhaseEntriesRefusedInsideARunTest {
         out.put("parse a query (phase C) <- Compiler.parseQuery", () -> Compiler.parseQuery(QUERY));
         // C5-J item 1 (2026-11-15): the parse doors, each the one way past the lexer, the parser and the model's
         // records door
-        // (main's four lexer and IDE doors -- DocumentParse.tokens, element and importOf, ModelOrchestrator -- are not
-        // here: the Java lexer and the ide package were deleted on the Rust port, phase 2 step 6b, 2026-11-06; the merge
-        // of main at 4dfbb5b76, 2026-11-23)
+        com.legend.lexer.TokenStream tokens = com.legend.lexer.Lexer.tokenize("Class m::B { y: String[1]; }");
+        com.legend.lexer.TokenStream imported = com.legend.lexer.Lexer.tokenize("import m::*;");
+        out.put("lex a model's text (phase A)", () -> com.legend.ide.DocumentParse.tokens(MODEL));
+        out.put("lex a model's text (phase A) <- the IDE's document", () -> new com.legend.ide.ModelOrchestrator(MODEL));
+        out.put("parse a model's element (phase B)", () -> com.legend.ide.DocumentParse.element(tokens,
+                com.legend.parser.GrammarLevel.LEGEND_LITE));
+        out.put("parse a model's import (phase B)", () -> com.legend.ide.DocumentParse.importOf(imported,
+                com.legend.parser.GrammarLevel.LEGEND_LITE));
         out.put("parse a model (phases A and B) <- Parse.engineRecords", () -> com.legend.door.Parse.engineRecords(MODEL));
         out.put("parse a model (phases A and B) <- Parse.engineDocumentJson",
                 () -> com.legend.door.Parse.engineDocumentJson(MODEL));

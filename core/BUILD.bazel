@@ -103,62 +103,9 @@ legend_java_library(name = "error", srcs = glob(["src/main/java/com/legend/error
 # the diagnostics switchboard (-Dlegend.diagnostics, Bazel workplan P3-13): what lowering, exec and driver may turn on
 # parser-equivalence's corpus machinery reads one switch of it (Corpus.load)
 legend_java_library(name = "diagnostics", srcs = glob(["src/main/java/com/legend/diagnostics/*.java"]), deps = ["//base"], visibility = [":test_machinery", "//parser-equivalence:__pkg__"])
+legend_java_library(name = "lexer", srcs = glob(["src/main/java/com/legend/lexer/*.java"]), deps = ["//base"])
 # //engine-client: the raise kind's mark, for the hosts' words of a product raise (#104's M2(b), 2026-11-15)
 legend_java_library(name = "sql", srcs = glob(["src/main/java/com/legend/sql/*.java"]), visibility = [":test_machinery", "//engine-client:__pkg__"], deps = ["//base"])
-
-# THE RUST SHIM (docs/rust-port/ROADMAP.md, phase 0 step 6): the JVM's calls into the Rust compiler library
-# (//rust/lite-ffi) through java.lang.foreign; each phase of the port moves core's entry points onto it.
-legend_java_library(
-    name = "ffi",
-    srcs = ["//core_rust:ffi_srcs"],  # O2 (the Rust port's stage O, 2026-12-20; temporary, gone at O3): the sources moved to //core_rust
-    # the library itself, in the runfiles of every test and binary that reaches core (Lite.locate)
-    data = ["//rust/lite-ffi:lite_ffi"],
-    # and inside the jar, for a process that runs outside Bazel with nothing naming the library: the self-contained
-    # server jar run as java -jar (2026-11-03; Lite.locate writes it out)
-    resources = ["//rust/lite-ffi:lite_ffi_jar_resource"],
-    # libcompiler names the library it ships beside itself by Lite.fileName (native/.../RustLibrary.java)
-    visibility = ["//native:__pkg__"],
-    deps = ["//base"],
-)
-
-# The dialects the Rust library answers (docs/rust-port/PHASE1.md; rust/lite-dialect/SEAM.md): every SqlDialect method
-# one call through :ffi, the SQL tree as MirJson -- com.legend.sql.dialect.RustDialects' provider, found through its
-# META-INF/services (the SQL layer depends on nothing outside itself), which com.legend.sql.dialect.DuckDb uses.
-legend_java_library(
-    name = "rust_dialect",
-    srcs = ["//core_rust:rust_dialect_ffi_srcs"],  # O2 (the Rust port's stage O, 2026-12-20; temporary, gone at O3): the sources moved to //core_rust
-    resources = ["//core_rust:rust_dialect_services"],
-    resource_strip_prefix = "core_rust/src/main/ffi",
-    deps = [
-        ":error",
-        ":execution_plan",
-        ":ffi",
-        ":sql",
-        ":sql_dialect",
-        "//base",
-        "//json",
-    ],
-)
-# The parser the Rust library answers (docs/rust-port/PHASE2.md §3): the lossless codec's reader, generated from the
-# records (FrontRecords; _GENERATED below), and its leaves (FrontRead) -- the Rust parser's answer read back into the
-# protocol records the Java parser builds.
-legend_java_library(
-    name = "rust_parser",
-    srcs = ["//core_rust:rust_parser_ffi_srcs"],  # O2 (the Rust port's stage O, 2026-12-20; temporary, gone at O3): the sources moved to //core_rust
-    # com.legend.parser.RustParsers' provider, found by ServiceLoader (the parser depends on no ffi code)
-    resources = ["//core_rust:rust_parser_services"],
-    resource_strip_prefix = "core_rust/src/main/ffi-parser",
-    deps = [
-        ":error",
-        ":ffi",
-        ":parser",
-        ":protocol",
-        ":values",
-        "//base",
-        "//json",
-    ],
-)
-
 # legend-engine's query store's rules (/api/pure/v1/query) over a records interface
 # (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md B5): the one implementation legend-lite's server, Python's native library
 # and the page's module answer with, the storage each host's own (a directory, or the page's records handed in).
@@ -182,23 +129,14 @@ legend_java_library(name = "protocol", srcs = glob(["src/main/java/com/legend/pr
 legend_java_library(name = "model", visibility = [":test_machinery"], srcs = glob(["src/main/java/com/legend/model/*.java"]), deps = ["//base", ":protocol"])
 legend_java_library(
     name = "parser",
-    srcs = glob(["src/main/java/com/legend/parser/**/*.java"]) + ["//core_rust:parser_srcs"],  # O2 (the Rust port's stage O, 2026-12-20; temporary, gone at O3): the sources moved to //core_rust
+    srcs = glob(["src/main/java/com/legend/parser/**/*.java"]),
     visibility = [":test_machinery", "//datacube:__pkg__"],
-    deps = ["//base", ":error", ":protocol", ":spi", ":values"],
+    deps = ["//base", ":error", ":lexer", ":protocol", ":spi", ":values"],
 )
 
 # THE TEXT'S DOOR (docs/PROTOCOL_PROGRAM_2026_10_05.md, leg 8's last step): a text's records (the parser's) made the
 # compiler's model (ModelFromProtocol) -- the one place the two meet, so the parser depends on no model
-legend_java_library(
-    name = "door",
-    visibility = [":test_machinery"],
-    srcs = glob(["src/main/java/com/legend/door/*.java"]),
-    deps = ["//base", ":model", ":parser", ":protocol"],
-    # the parser's text doors are the Rust library's (docs/rust-port/PHASE2.md §4 step 3): their provider, found at run
-    # time, as :database carries the dialects'. Here, since the parser cannot (the provider depends on it) and every
-    # text reaches the compiler's model through this door
-    runtime_deps = [":rust_parser"],
-)
+legend_java_library(name = "door", visibility = [":test_machinery"], srcs = glob(["src/main/java/com/legend/door/*.java"]), deps = ["//base", ":model", ":parser", ":protocol"])
 
 # the platform's declarations, generated from the pinned upstream; the four
 # resources (prelude, handler surface, imports, membership) ride here because
@@ -226,7 +164,7 @@ legend_java_library(
 )
 legend_java_library(
     name = "sql_dialect",
-    srcs = glob(["src/main/java/com/legend/sql/dialect/*.java"]) + ["//core_rust:sql_dialect_srcs"],  # O2 (the Rust port's stage O, 2026-12-20; temporary, gone at O3): the sources moved to //core_rust
+    srcs = glob(["src/main/java/com/legend/sql/dialect/*.java"]),
     visibility = [":test_machinery", "//datacube:__pkg__"],
     deps = ["//base", ":sql"],
 )
@@ -239,8 +177,6 @@ legend_java_library(
     srcs = glob(["src/main/java/com/legend/database/*.java"]),
     visibility = [":test_machinery", "//datacube:__pkg__"],
     deps = ["//base", ":error", ":model", ":sql", ":sql_dialect"],
-    # DuckDB's dialect is the Rust library's (docs/rust-port/PHASE1.md): its provider, found at run time
-    runtime_deps = [":rust_dialect"],
 )
 
 # the compiler quartet: resolver-of-names, element compiler, typer, typed tree
@@ -371,6 +307,7 @@ legend_java_library(
 )
 # (THE TEST BODY'S DOOR, :test_execution, and THE TEST-PLANNING LIBRARY, :testplan: //test-runner's since step 9's S5,
 # 2026-11-30)
+legend_java_library(name = "ide", srcs = glob(["src/main/java/com/legend/ide/*.java"]), deps = ["//base", ":door", ":lexer", ":model", ":parser"])
 # (legend-engine's service tests, :edge_service_tests: //compatibility/test-runner:service_tests since step 9's S5,
 # 2026-11-30; the Pure test runner, :test: //test-runner:test)
 # legend-lite's own API (server/LiteV1Api.java; B7, 2026-11-17: its legend-engine content moved to the edge): THE PLAN SIDE -- no database and
@@ -416,10 +353,11 @@ legend_java_library(
 # runner. The test runner's libraries are //test-runner's since step 9's S5 (2026-11-30); a consumer that runs Pure test
 # bodies names //test-runner:test_runner.
 _CORE_TARGETS = [
-    "//base", "//json", ":spi", ":cache", ":values", ":error", ":diagnostics", ":sql", ":protocol", ":model", ":parser", ":door", ":ffi", ":rust_dialect", ":rust_parser",
+    "//base", "//json", ":spi", ":cache", ":values", ":error", ":diagnostics", ":lexer", ":sql", ":protocol", ":model", ":parser", ":door",
     ":builtin", ":platform", ":compiler_element_type", ":sql_dialect", ":database", ":compiler", ":normalizer",
     ":lineage", ":validation", ":lowering", ":plan", ":resolver", ":setup", ":exec", ":testdatagen",
     ":execution_plan", ":result", ":planner", ":lite_v1", ":saved_queries", ":execution",
+    ":ide",
     ":server_lib",
 ]
 
@@ -427,10 +365,10 @@ _CORE_TARGETS = [
 # naming them with S6's count 8, 2026-11-30 -- the test runner's guard target judges //test-runner:jars)
 
 # THE PLAN SIDE (C2a, docs/PLAN_EXECUTION_SPLIT_AND_DATABASE_OWNER_2026_10_03.md): the planner and every library it
-# stands on, and none of execution (exec, testdatagen, driver, probe, test, server_lib). A plan-only consumer
+# stands on, and none of execution (exec, testdatagen, driver, probe, ide, test, server_lib). A plan-only consumer
 # depends on this, so the build proves it carries no database and no driver.
 _PLAN_SIDE_TARGETS = [
-    "//base", "//json", ":spi", ":cache", ":values", ":error", ":diagnostics", ":sql", ":protocol", ":model", ":parser", ":door", ":ffi", ":rust_dialect", ":rust_parser",
+    "//base", "//json", ":spi", ":cache", ":values", ":error", ":diagnostics", ":lexer", ":sql", ":protocol", ":model", ":parser", ":door",
     ":builtin", ":platform", ":compiler_element_type", ":sql_dialect", ":database", ":compiler", ":normalizer",
     ":lineage", ":validation", ":lowering", ":plan", ":resolver", ":setup", ":execution_plan", ":result", ":planner", ":lite_v1",
 ]
@@ -651,8 +589,7 @@ legend_java_binary(
     ],
     data = ["//duckdb:library"],
     # DuckDB's library is called through FFM: allowed, so the JDK prints no warning -- on `bazel run` and in the
-    # deploy jar run with java -jar (and the dialects call the Rust library through java.lang.foreign,
-    # com.legend.ffi.Lite: the same allowance; the Rust port's line, one with main's since the merge of 5947f98e7b)
+    # deploy jar run with java -jar
     deploy_manifest_lines = ["Enable-Native-Access: ALL-UNNAMED"],
     jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
     runtime_deps = [
@@ -989,10 +926,10 @@ _CORE_TEST_PACKAGES = [
     "cache",
     "compiler",
     "exec",
-    # ("ide" and "lexer" left 2026-11-06 with their packages, the Rust port's phase 2 step 6b: the Java lexer, and
-    # the ide package that read its tokens, deleted -- docs/rust-port/PHASE2.md §4 step 6; rust/RETIRED_TESTS.md)
+    "ide",
     "integration",
     # ("ladder" left 2026-11-30, step 9's S4: every test of the folder runs a Pure test body -- core_runner_tests_ladder)
+    "lexer",
     "lineage",
     "lowering",
     "model",
@@ -3126,8 +3063,8 @@ junit_test(
         "--select-class=com.legend.DoorInputsRegistryTest",
         # K2 (the user's ruling of 2026-11-18, product root, edge opt-in): every shipped artifact starts at the product
         "--select-class=com.legend.ShippedArtifactRootsTest",
-        # (DialectVocabularyTest, the dialect vocabulary over the Java dialects: deleted on the Rust port 2026-11-04 with
-        # the last switch, 91b5facf0; its edge row left at the merge of main at 8d6bc27c5)
+        # the dialect vocabulary: it loads the edge's dialects by name, so it is the edge's test (core/edge_tests.bzl)
+        "--select-class=com.legend.sql.dialect.DialectVocabularyTest",
     ],
     # :duckdb_cells too: ArchitectureTest judges every product library (theImportIsEveryProductLibrary);
     # :postgres_cells since 2026-10-30 (D69: a registered JDBC class the guards had never judged)
@@ -3539,18 +3476,6 @@ file_list(
     srcs = _CORE_READS + ["//python:census_src"],
 )
 
-# the Rust library's dialect sources, which HookRulingTest's spelling-hook guard reads (stage B's style replay,
-# 2026-11-30: main's spelling hooks are the Rust upstream style's, rust/lite-dialect/src/upstream.rs), and
-# SqlFnSortedTest's and EdgeOnlyDataTest's reads of the library's product sources
-file_list(
-    name = "lite_dialect_sources",
-    testonly = True,
-    srcs = ["//rust/lite-dialect:sources"],
-    # read by the guards main's step 9 moved to //compatibility/test-runner:guardrails (HookRulingTest, SqlFnSortedTest,
-    # EdgeOnlyDataTest; the merge of main at f9d7c7c530, stage C, 2026-12-02)
-    visibility = ["//compatibility/test-runner:__pkg__"],
-)
-
 file_list(
     name = "census_sources",
     testonly = True,
@@ -3841,12 +3766,7 @@ exports_files(
     list(_GENERATED.keys()) + [
         "src/main/resources/com/legend/builtin/native-membership.tsv",
     ],
-    visibility = [
-        # the Rust port reads the platform's resources as the Java reads them (2026-11-12, docs/rust-port/PHASE3.md
-        # slice 1b: prelude.pure, engine-handlers.tsv)
-        "//rust/lite-builtin:__pkg__",
-        "//spec:__pkg__",
-    ],
+    visibility = ["//spec:__pkg__"],
 )
 
 # core's main Java sources as TEXT — the prelude generator reads what the
@@ -3975,9 +3895,53 @@ write_source_files(
     visibility = ["//:__pkg__"],
 )
 
-# THE CAPABILITY MATRIX's generator (CapabilityMatrix, CapabilityReach) read the Java dialects' own sources; since
-# 2026-11-04 every dialect is the Rust library's (docs/rust-port/PHASE1.md §4 step 6h), so it is retired and
-# docs/dialect-capability/ is frozen at its last full generation, which the Rust dialects still answer exactly.
+# THE CAPABILITY MATRIX (the dialect program's Phase 1b, docs/DIALECT_LEAK_CENSUS_AND_PLAN_2026_10_12.md): what every
+# concrete dialect does with every function and aggregate, read from the dialects' own sources (CapabilityMatrix),
+# with the PCT reach measured into docs/dialect-capability/reach.tsv (:capability_reach). Its files are fixed (the
+# matrix as data, matrix.tsv, and three pages made from it) and its dialects are read from the source directory, so a
+# new dialect adds no line here. //docs:update_dialect_capability writes them into docs/dialect-capability/ and
+# diff-tests the data (no test reads Markdown: G17).
+_DIALECT_SOURCES = glob(["src/main/java/com/legend/sql/dialect/*.java"])
+
+# (the edge's own dialects, legend-engine's text printers, read here since 2026-11-13, went with that text: A2 of the
+# compatibility program, 2026-11-19, CP-4)
+
+java_run(
+    name = "capability_matrix",
+    testonly = True,
+    srcs = _DIALECT_SOURCES + ["//docs:dialect-capability/reach.tsv"],
+    outs = ["dialect-capability/matrix.tsv"] + ["dialect-capability/%s.md" % f for f in [
+        "README",
+        "functions",
+        "aggregates",
+    ]],
+    arguments = [
+        "{OUT_DIR}",
+        "$(location //docs:dialect-capability/reach.tsv)",
+        "{DIALECTS}",
+    ],
+    main_class = "com.legend.sql.dialect.CapabilityMatrix",
+    mnemonic = "Generate",
+    roots = {
+        "src/main/java/com/legend/sql/dialect/SqlDialect.java": "{DIALECTS}",
+    },
+    visibility = ["//docs:__pkg__"],
+    # the edge's test library (p7's split, 2026-11-17)
+    deps = [":core_edge_tests_lib"],
+)
+
+# The matrix's reach, measured over the PCT lanes' recorded cases (a measurement, not a build step; the recipe is in
+# docs/dialect-capability/README.md):
+#   bazel run //core:capability_reach -- docs/dialect-capability/reach.tsv <pct-cases.tsv>...
+legend_java_binary(
+    name = "capability_reach",
+    testonly = True,
+    jvm_flags = ["-Duser.timezone=GMT"],
+    main_class = "com.legend.sql.dialect.CapabilityReach",
+    tags = ["manual"],
+    # it only lowers and rewrites: no database driver (the comment at :drivers)
+    runtime_deps = [":core_tests_lib"],
+)
 
 # NOT a generated file: native-membership.tsv is hand-owned (membership is OURS). This writes a DRAFT from
 # Pure.java's constants over it for a person to finish (git diff shows what moved); NativeSignatureGeneratorTest is
@@ -4007,12 +3971,6 @@ legend_java_library(
         "//spec:gen_dynafn",
         "//spec:gen_imports",
         "//spec:gen_natives",
-      # O2 (temporary, gone at O3): the sources moved to //core_rust
-        "//core_rust:ffi_srcs",
-        "//core_rust:parser_srcs",
-        "//core_rust:rust_dialect_ffi_srcs",
-        "//core_rust:rust_parser_ffi_srcs",
-        "//core_rust:sql_dialect_srcs",
     ],
     # core's sources import the four modules below core (null annotations, the JSON codec, the Arrow IPC
     # framer -- track A, 2026-10-29: the result package's ArrowWriter -- and DuckDB's binding, the serving path's
@@ -4023,17 +3981,12 @@ legend_java_library(
         "//duckdb",
         "//json",
     ],
-    # and the Rust library inside the jar, as :ffi carries it: a build action has no runfiles (the model door parses in
-    # Rust since the Rust port's phase 2 step 4, so the bootstrap's prelude parse needs it; 2026-11-06)
     resources = glob(
         ["src/main/resources/**"],
         exclude = ["src/main/resources/com/legend/builtin/prelude.pure"],
-    ) + ["//rust/lite-ffi:lite_ffi_jar_resource"],
+    ),
     visibility = ["//spec:__pkg__"],
-    runtime_deps = [
-        ":core_next_prelude",
-        ":core_next_rust_parser",
-    ],
+    runtime_deps = [":core_next_prelude"],
 )
 
 legend_java_library(
@@ -4042,21 +3995,12 @@ legend_java_library(
     resources = ["//spec:gen_prelude"],
 )
 
-# core_next's Rust parser provider, as :rust_parser carries it for core: the META-INF/services naming
-# com.legend.ffi.RustParserProvider, which core_next's own classes answer (2026-11-06)
-legend_java_library(
-    name = "core_next_rust_parser",
-    resource_strip_prefix = "core_rust/src/main/ffi-parser",
-    resources = ["//core_rust:rust_parser_services"],
-)
-
 # THE LAYERS OF //core (execution plan rule 0.12; Bazel workplan P2-12): a query of each library's direct deps, made
 # from the libraries above; tools/deps/core-layers.txt is the policy they are held to.
 core_layer_queries(not_layers = {
     "core": "the umbrella every consumer depends on: it exports the layers",
     "core_next": "core as the generators rewrite it, for the claims generator (spec)",
     "core_next_prelude": "core_next's regenerated prelude resource",
-    "core_next_rust_parser": "core_next's Rust parser provider resource (the Rust port's phase 2, 2026-11-06)",
     "core_tests_lib": "the tests' library, not product code",
     "core_edge_tests_lib": "the edge's tests' library (core/edge_tests.bzl; F's census lines A5/A6, 2026-11-17), not product code",
     # (:test_runner, :edge_harness, :edge_service_tests, :core_runner_tests_lib, :test_program: gone with step 9's S5,

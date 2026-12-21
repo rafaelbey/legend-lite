@@ -13,12 +13,16 @@
 # jars and nothing else: the overlay is compiled against core (:core_api, compile only) and brings none of core with
 # it, so every overlay jar is ahead of every jar of core's on a class path, whatever the layer.
 #
-# STEP O2 (2026-12-20): the hand-off files, the shims and doors, the port's own tests and its generators are HERE
-# (git mv from core/, compatibility/test-runner/ and test-runner/, no file changed). Until step O3 puts main's Java
-# back, core has no other PmcdParser, SpecParser or dialect: //core's libraries take these sources back by label (the
-# filegroups below, visible to //core alone) and compile the same classes, so with the flag unset a JVM loads core's
-# copy and with it set the overlay's -- the same code either way, until O3.
-load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
+# STEP O3 (2026-12-20): main's Java is main's again, every file of it; nothing here is compiled into //core. What
+# main's compiled code asks of a shadow beyond its doors is given here and nowhere in main: the dialect shadows extend
+# a shadow of main's renderer base (Databases.dialect was compiled with that base as its arms' type), and SpecParser's
+# four token entries are answered by main's own SpecParser under the name JavaSpecParser (:java_spec_parser).
+#
+# NOT SWAPPED by the flag, by construction: (1) a call that carries main's TokenStream (main's ElementParser and
+# section grammars, driven by spec's PreludeGenerator and by the layer's own tests) -- Java, through the twin;
+# (2) java_binary targets (the server among them) and //core:planner_on_java_base_test; (3) native images and TeaVM
+# modules, built from main's Java. (4) main's tests of a swapped layer's internals fail to link or assert on Java's
+# shapes: they are the listed exclusions of a swapped run, never twinned (the owner's decision).
 load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("//tools/guards:defs.bzl", "guards_package")
@@ -108,22 +112,6 @@ _SQL_DOORS = glob(
     exclude = _RUST_DIALECT,
 )
 
-# TEMPORARY, until step O3: the same sources for //core's own libraries (core/BUILD.bazel: :ffi, :rust_parser,
-# :rust_dialect, :parser, :sql_dialect, :core_next), in core's partition of them
-[filegroup(
-    name = name,
-    srcs = srcs,
-    visibility = ["//core:__pkg__"],
-) for name, srcs in {
-    "ffi_srcs": _FFI,
-    "parser_srcs": _PARSER_DOORS + [_MAIN + "parser/RustParsers.java"],
-    "rust_dialect_ffi_srcs": _RUST_DIALECT_FFI + [":seam_mir_json"],
-    "rust_dialect_services": glob(["src/main/ffi/META-INF/**"]),
-    "rust_parser_ffi_srcs": _RUST_PARSER_FFI,
-    "rust_parser_services": glob(["src/main/ffi-parser/META-INF/**"]),
-    "sql_dialect_srcs": _SQL_DOORS + _RUST_DIALECT[len(_RUST_DIALECT_FFI):],
-}.items()]
-
 # core's main sources and resources as files, for the crates that read main's own files at their paths
 # (//rust/lite-builtin includes builtin/engine-handlers.tsv and builtin/prelude.pure): main's build file is not asked
 # for a line per crate
@@ -131,18 +119,6 @@ filegroup(
     name = "core_main_files",
     srcs = ["//core:main_srcs"],
     visibility = ["//rust:__subpackages__"],
-)
-
-# the tool that writes a Java twin of one of main's classes (JavaTwinGen says why; used once main's Java is back)
-legend_java_library(
-    name = "java_twin_gen_lib",
-    srcs = ["src/tools/java/com/legend/corerust/tools/JavaTwinGen.java"],
-)
-
-legend_java_binary(
-    name = "java_twin_gen",
-    main_class = "com.legend.corerust.tools.JavaTwinGen",
-    runtime_deps = [":java_twin_gen_lib"],
 )
 
 # ── THE OVERLAY'S LIBRARIES ──────────────────────────────────────────────────────────────────────────────────────────
@@ -179,9 +155,30 @@ legend_java_library(
     ],
 )
 
+# main's SpecParser under the name JavaSpecParser, for the shadow's four token entries (JavaTwinGen says why)
+legend_java_library(
+    name = "java_twin_gen_lib",
+    srcs = ["src/tools/java/com/legend/corerust/tools/JavaTwinGen.java"],
+)
+
+legend_java_binary(
+    name = "java_twin_gen",
+    main_class = "com.legend.corerust.tools.JavaTwinGen",
+    runtime_deps = [":java_twin_gen_lib"],
+)
+
+genrule(
+    name = "java_spec_parser",
+    srcs = ["//core:main_srcs"],
+    outs = ["twin/com/legend/parser/JavaSpecParser.java"],
+    cmd = "$(execpath :java_twin_gen) core/src/main/java/com/legend/parser/SpecParser.java" +
+          " SpecParser JavaSpecParser $@",
+    tools = [":java_twin_gen"],
+)
+
 legend_java_library(
     name = "parser_doors",
-    srcs = _PARSER_DOORS,
+    srcs = _PARSER_DOORS + [":java_spec_parser"],
     deps = [
         ":core_api",
         ":rust_parser",
@@ -418,35 +415,71 @@ legend_java_library(
     ],
 )
 
-# the tests core's package targets ran until step O2 (//core:core_tests_compiler, _normalizer, _parser, _root): the
-# error contract's tests (register rows S1157-S1166), the normalizer's batch tests and MirJson's seam form
-_PORT_TESTS = [
-    "com.legend.compiler.element.ElementRefusalsTest",
-    "com.legend.compiler.spec.AnswerTextsTest",
-    "com.legend.compiler.spec.ExtensionGrammarRefusalsTest",
-    "com.legend.compiler.spec.MergeKeyOrderTest",
-    "com.legend.compiler.spec.RawExceptionRefusalsTest",
-    "com.legend.executionplan.MirJsonSeamFormTest",
-    "com.legend.executionplan.MirJsonStatementsTest",
-    "com.legend.normalizer.NormalizerBatch2Test",
-    "com.legend.normalizer.NormalizerBatchTest",
-    "com.legend.normalizer.RefusalsNotCrashesTest",
-    "com.legend.parser.OffsetDateLiteralRefusalTest",
-]
+# THE PORT'S TESTS OF MAIN'S PACKAGES (core's package targets ran them until step O2), by the layer each one tests.
+# A test of a layer carries that layer for itself (the first of its runtime_deps, ahead of core whatever the flag
+# says), so it tests the Rust side in every run and is never run against main's Java.
 
+# the seam's writer (SeamMirJson, generated): the tagged forms and the DDL/DML codec, written and read back
 junit_test(
-    name = "port_tests",
-    size = "medium",
-    # as core's package targets: //core's _CORE_TEST_MEMORY_MB
+    name = "seam_tests",
+    size = "small",
     memory_mb = 512,
-    select = ["--select-class=" + c for c in _PORT_TESTS],
+    select = ["--select-class=" + c for c in [
+        "com.legend.executionplan.MirJsonSeamFormTest",
+        "com.legend.executionplan.MirJsonStatementsTest",
+    ]],
     runtime_deps = [
+        ":sql",
         ":tests_lib",
         "//core:drivers",
     ],
 )
 
-_NATIVE_METADATA = "//native:src/main/resources/META-INF/native-image/com.legend/native/reachability-metadata.json"
+# the parser's error-only fixes (register S1164: a placed refusal where main's parser throws raw)
+junit_test(
+    name = "parser_error_tests",
+    size = "small",
+    memory_mb = 512,
+    select = ["--select-class=com.legend.parser.OffsetDateLiteralRefusalTest"],
+    runtime_deps = [
+        ":parser",
+        ":tests_lib",
+        "//core:drivers",
+    ],
+)
+
+# THE COMPILER'S ERROR-ONLY FIXES (register S1157-S1162, S1165, S1166), WAITING FOR THEIR LAYER. These eight classes
+# assert the proper errors where main's compiler, normalizer and typer throw raw exceptions or say it in other words.
+# The fixes are in the Rust crates (lite-names, lite-normalizer, lite-model, lite-element; each crate's differential
+# holds them to its frozen store) and were Java hunks until stage O put main's Java back (the hunks: the patches of
+# port-scratch stageO/java-fixes, for a branch the owner may offer to main). No Rust compiler is reached from Java yet
+# (:compiler_plan is empty), so against any class path of today they meet main's Java and fail: MEASURED 2026-12-20,
+# 43 of their 44 cases, flag unset and with every layer swapped. `manual`: in no lane and no wildcard until the
+# compiler's hand-off exists; then drop the tag and they run with their layer, as the two targets above do.
+junit_test(
+    name = "compiler_error_tests",
+    size = "medium",
+    memory_mb = 512,
+    select = ["--select-class=" + c for c in [
+        "com.legend.compiler.element.ElementRefusalsTest",
+        "com.legend.compiler.spec.AnswerTextsTest",
+        "com.legend.compiler.spec.ExtensionGrammarRefusalsTest",
+        "com.legend.compiler.spec.MergeKeyOrderTest",
+        "com.legend.compiler.spec.RawExceptionRefusalsTest",
+        "com.legend.normalizer.NormalizerBatch2Test",
+        "com.legend.normalizer.NormalizerBatchTest",
+        "com.legend.normalizer.RefusalsNotCrashesTest",
+    ]],
+    tags = ["manual"],
+    runtime_deps = [
+        ":compiler_plan",
+        ":tests_lib",
+        "//core:drivers",
+    ],
+)
+
+# the GraalVM image's metadata as the port wrote it, parked for the server stage (parked/README.md)
+_NATIVE_METADATA = "parked/native/reachability-metadata.json"
 
 junit_test(
     name = "ffi_test",
@@ -460,7 +493,7 @@ junit_test(
     env = {"LEGEND_FFI_LIBRARY": "$(rlocationpaths //rust/lite-ffi:lite_ffi)"},
     jvm_flags = [
         "--enable-native-access=ALL-UNNAMED",
-        # libcompiler's downcall declarations, held to Lite's descriptors (docs/rust-port/PHASE1.md section 1)
+        # the image's downcall declarations, held to Lite's descriptors (docs/rust-port/PHASE1.md section 1)
         "-Dnative.metadata=$(rlocationpath " + _NATIVE_METADATA + ")",
     ],
     memory_mb = 512,
@@ -524,9 +557,16 @@ junit_test(
     jvm_flags = ["-Dfront.questions=$(rlocationpath //rust/oracles:front_questions)"],
     memory_mb = 4096,
     select = ["--select-class=com.legend.frontoracle.FrontReaderRoundTripTest"],
-    runtime_deps = ["//core:toy_grammar"],
+    # the parser's layer for itself, ahead of core whatever the flag: the test is the overlay's reader's
+    runtime_deps = [
+        ":parser",
+        "//core:toy_grammar",
+    ],
     deps = [
+        ":ffi",
         ":front_codegen",
+        # ahead of //core: the test names a member the shadow SectionGrammarRegistry has and main's does not
+        ":parser_doors",
         ":rust_parser",
         ":tests_lib",
         "//core",
@@ -623,22 +663,8 @@ legend_java_binary(
 )
 
 # ── THE GENERATORS (FrontCodegen: the records in Rust, and the shim's reader in Java) ────────────────────────────────
-# FrontCodegen reads each record's source for its @Nullable components, by the record's path under one root. core's
-# main sources and (until step O3, when main's PmcdParser is in core again) the overlay's parser doors, as one tree:
-copy_to_directory(
-    name = "codegen_main",
-    testonly = True,
-    srcs = [
-        ":parser_srcs",
-        "//core:main_srcs",
-    ],
-    root_paths = [
-        "core/src/main/java",
-        "core_rust/src/main/java",
-    ],
-)
-
-_CODEGEN_MAIN = "$(execpath :codegen_main)/com/legend"
+# FrontCodegen reads each record's source for its @Nullable components, by the record's path under core's main root
+_CODEGEN_MAIN = "core/src/main/java/com/legend"
 
 # The protocol records in Rust: every record the parser's doors return, by reflection, with the lossless codec's
 # writer. //rust/lite-front:update_generated writes it to rust/lite-front/src/records.rs. The model's records
@@ -648,7 +674,7 @@ _CODEGEN_MAIN = "$(execpath :codegen_main)/com/legend"
 [java_run(
     name = name,
     testonly = True,
-    srcs = [":codegen_main"],
+    srcs = ["//core:main_srcs"],
     outs = [out],
     arguments = [
         mode,
@@ -673,8 +699,8 @@ java_run(
     name = "element_records_rs",
     testonly = True,
     srcs = [
-        ":codegen_main",
         _TEST + "frontoracle/ElementAnswers.java",
+        "//core:main_srcs",
     ],
     outs = ["front/element_records.rs"],
     arguments = [

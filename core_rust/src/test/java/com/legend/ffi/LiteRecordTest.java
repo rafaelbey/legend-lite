@@ -68,11 +68,9 @@ class LiteRecordTest {
                         List.of("P\"q\nr\ud800", "[T1, T2]")),
                 crossed("{\"class\":\"com.legend.error.ModelException\",\"phase\":\"NORMALIZE\",\"element\":null,"
                         + "\"code\":\"compile.MAIN_TABLE_UNNAMED\",\"values\":[\"P\\\"q\\nr\\ud800\",\"[T1, T2]\"]}"));
-        // the port's own kinds (CompileKind's marked block) cross the same way
-        sameAs(new ModelException(LegendCompileException.Phase.MAPPING, CompileKind.MISSING_CLASS_MAPPING_ID,
-                        List.of("w_F")),
-                crossed("{\"class\":\"com.legend.error.ModelException\",\"phase\":\"MAPPING\",\"element\":null,"
-                        + "\"code\":\"compile.MISSING_CLASS_MAPPING_ID\",\"values\":[\"w_F\"]}"));
+        // (the port's own kinds -- MISSING_CLASS_MAPPING_ID and the five beside it, rust/lite-error's catalog -- are not
+        // in main's CompileKind since main's Java came back, stage O step O3: no Java record to cross into until the
+        // compiler's hand-off gives them one)
     }
 
     @Test

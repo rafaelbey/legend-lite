@@ -130,9 +130,7 @@ class ParkedWorkLedgerTest {
             // its session's dialect writes; ReservedNamesGenerationTest is its acceptance
             // PARK-18 closed 2026-11-19 (A2 of the compatibility program, stage A ratified by the user 2026-11-19): the
             // legacy printer it parked was deleted with legend-engine's SQL text (CP-4: that text is never promised)
-            // (a guard moving down only: approved by the user 2026-11-19 ~20:45 ("Approved to move guards down"));
-            // on the Rust port its anchor was the Rust legacy printer (engine_style.rs's agg_order_null_placement),
-            // which the owner's ruling 48 deletes with stage B's replay (merged 2026-11-30 at 8d6bc27c5)
+            // (a guard moving down only: approved by the user 2026-11-19 ~20:45 ("Approved to move guards down"))
             // PARK-20 (2026-10-09, step 2's landing 2 slice (e)): DuckDB's driver makes a decimal array of
             // scale 3, and a Date's or Number's list has no one element type
             Map.entry("PARK-20 a list of decimals, Dates or Numbers is not bound as a parameter",
@@ -159,9 +157,11 @@ class ParkedWorkLedgerTest {
             Map.entry("PARK-25 the shared element namespace misses services, data, connections, runtimes and clean-sheet mappings",
                     new Anchor("putAtId\\(services, intern\\(sd\\.qualifiedName\\(\\)\\), sd\\)",
                             List.of("ModelBuilder.java"))),
-            // PARK-26 closed 2026-11-15 (the normalizer batch, item 3, ruling 30): one mapping included under two
-            // spellings is "Duplicated mapping include" by the mapping it resolves to, legend-engine's answer, asked
-            // first (IncludeRulesTest.oneMappingIncludedUnderTwoSpellingsIsADuplicatedInclude)
+            // PARK-26 (2026-10-11, the same audit): two spellings of one include resolve to one name, counted twice
+            // and satisfied once, so the mapping is refused as a cycle
+            Map.entry("PARK-26 a mapping included under two spellings is refused as an include cycle",
+                    new Anchor("if \\(fqn != null\\) \\{\\s+incs\\.add\\(fqn\\);",
+                            List.of("StoreSubstitutionRewrite.java"))),
             // PARK-27 (2026-10-11, the protocol program's leg 8 step 2, with the Compiler Rewrite line): a decimal
             // literal beyond DECIMAL(38) rounds at the TYPER, where Pure's Decimal is unbounded and legend-engine
             // compiles any scale -- the width is the store's, met at render; which plan decides where it belongs
@@ -200,8 +200,6 @@ class ParkedWorkLedgerTest {
     @Test
     @DisplayName("every parked row's anchor still holds (docs/PARKED_WORK_LEDGER.md)")
     void parkedRowsStillHold() throws IOException {
-        // main's list again (2026-11-30): the engine text's Rust source, read here since 2026-11-03 for PARK-18 (closed
-        // 2026-11-19), went with the Rust EngineStyle (the owner's ruling 48, stage B's replay)
         List<Path> sources = mainSources();
         for (var row : REGISTER.entrySet()) {
             Anchor anchor = row.getValue();

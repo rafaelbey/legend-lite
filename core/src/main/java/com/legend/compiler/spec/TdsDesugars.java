@@ -512,12 +512,6 @@ final class TdsDesugars {
                 return null;
             }
             List<ValueSpecification> cps = cf.parameters();
-            if (cps.isEmpty()) {
-                // ruling 29's policy 2 (2026-11-16, the typer slice's stage 1a item 5): it was a raw IndexOutOfBoundsException; ProjectChecker's words for a name-less column
-                throw new TypeInferenceException("a name-less project column must be a"
-                        + " property navigation (its leaf names the column); give"
-                        + " explicit names for computed columns");
-            }
             if (!(cps.get(0) instanceof AppliedFunction w
                     && com.legend.builtin.TdsLegacy.WINDOW.matches(w))) {
                 // plain col (2-arg or 3-arg with doc): name at index 1

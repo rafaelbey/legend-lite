@@ -22,13 +22,6 @@ public final class TestBackends {
     private TestBackends() {
     }
 
-    /** The words H2 2.x reserves that legend-engine's own H2 session frees, as main's {@code H2.NON_KEYWORDS} spells
-     *  them at {@code 4dfbb5b76} (merged into the Rust port 2026-11-23: the port's H2 is the Rust library's, whose Java
-     *  class is a shim with no such constant, so the tests hold main's words and the dialect is checked against them). */
-    public static final String H2_NON_KEYWORDS = "ANY,ASYMMETRIC,AUTHORIZATION,CAST,CURRENT_PATH,CURRENT_ROLE,DAY,DEFAULT,"
-            + "ELSE,END,HOUR,KEY,MINUTE,MONTH,SECOND,SESSION_USER,SET,SOME,SYMMETRIC,SYSTEM_USER,TO,UESCAPE,USER,VALUE,"
-            + "WHEN,YEAR,OVER";
-
     /** The settings a test's OWN H2 connection is opened with, on its URL ({@code ;NAME=VALUE} each): the H2 dialect's
      *  non-keywords (its session statement, which a plan's run sends first) and the settings its database must have
      *  ({@code SqlDialect.databaseSettings}, which a plan's target carries and exec writes where it opens an in-memory
@@ -41,7 +34,7 @@ public final class TestBackends {
     /** {@link #h2UrlSettings()} for {@code style}'s H2 database (the settings its H2 dialect was made with, its
      *  connection's data: the audit's J22; a list since the one-edition program's L6, 2026-12-03). */
     public static String h2UrlSettings(com.legend.model.ConnectionData style) {
-        StringBuilder url = new StringBuilder(";NON_KEYWORDS=" + H2_NON_KEYWORDS);
+        StringBuilder url = new StringBuilder(";NON_KEYWORDS=" + com.legend.sql.dialect.H2.NON_KEYWORDS);
         for (com.legend.sql.dialect.SqlDialect.Setting s : com.legend.database.Databases.dialect(DatabaseType.H2, com.legend.database.Databases.settings(style.sessionSettings())).databaseSettings()
                 .required()) {
             url.append(';').append(s.name()).append('=').append(s.value());

@@ -33,10 +33,8 @@ class OwnDialectCensusTest {
     /** Tests OF the platform parser itself — their snippets exercise
      *  platform dialect BY PURPOSE (they test parseLegendPlatform); the
      *  census excuses rows hosted here. Shrink-only. */
-    // LexerTest.java left 2026-11-06 with the Java lexer and its tests (the Rust port's phase 2 step 6b,
-    // docs/rust-port/PHASE2.md §4 step 6; rust/RETIRED_TESTS.md): its one platform-dialect row went with it
     private static final java.util.Set<String> PLATFORM_TEST_HOSTS =
-            java.util.Set.of("ElementParserTest.java",
+            java.util.Set.of("ElementParserTest.java", "LexerTest.java",
                     "SectionGrammarRegistryTest.java",
                     "TdsLambdaProbeTest.java", "ProbeWireShapes.java",
                     "TypeCheckerTest.java",
@@ -55,9 +53,6 @@ class OwnDialectCensusTest {
             java.util.Set.of(
                     // LITE-DESIGN-function-types-generics (§11)
                     "UserFunctionIntegrationTest.java",
-                    // 2026-11-16 (ruling 29's policy 2, the typer slice's stage 1a item 5): two refusals only lite's
-                    // extension grammar reaches -- a generic function's expanded body, a function-typed parameter
-                    "ExtensionGrammarRefusalsTest.java",
                     "UserCallInlinerTest.java", "CompileFunctionTest.java",
                     "TypeCheckerTest.java",
                     // LITE-DESIGN mapping-as-function / inline-association
@@ -117,7 +112,7 @@ class OwnDialectCensusTest {
             java.util.Map.of(   // measured 2026-08-16
                     "AdversarialParityTest.java", 7,
                     "ElementParserTest.java", 12,
-                    // LexerTest.java 1 -> deleted (2026-11-06, step 6b: the host retired with the Java lexer)
+                    "LexerTest.java", 1,
                     "MessageParityTest.java", 1,
                     "PlatformInliningTest.java", 1,
                     "ProbeWireShapes.java", 1,
@@ -146,9 +141,6 @@ class OwnDialectCensusTest {
                     // platform dialect now reads legend-pure's unit literal
                     // (newUnit(M~u, n)); the engine grammar refuses it, so
                     // the row is extension grammar by definition
-                    // 2 -> 1 (2026-12-11, stage J, the owner's rulings 59 to 62): ruling 13's graph-fetch argument at
-                    // LEGEND_ENGINE undone, main's parser reads the instrument's probe; ModelNormalizerTest.java 1 ->
-                    // gone with ruling 18's `query:` naming a function (main's parser reads it), and from the set above
                     java.util.Map.entry("ProbeWireShapes.java", 1),
                     java.util.Map.entry("CleanSheetProtocolShapeTest.java", 6),
                     // 0 -> 1 (2026-09-13, REVIEWED, composition step 1):
@@ -198,9 +190,6 @@ class OwnDialectCensusTest {
                     // 19 -> 20 (2026-11-27, the edition program's step 6): comparesTheCallersColumns
                     // (test::sameCols<T,A,B>, signatures 26 -> 27)
                     java.util.Map.entry("UserFunctionIntegrationTest.java", 20),
-                    // 2026-11-16 (REVIEWED, ruling 29's policy 2, the typer slice's stage 1a item 5): a new host, its
-                    // one text the generic t::sf<T> and the function-typed t::aoj (generics 10 -> 11)
-                    java.util.Map.entry("ExtensionGrammarRefusalsTest.java", 1),
                     // D4 variance pins: the contravariance spec REQUIRES
                     // function-typed parameter signatures
                     // (Function<{Number[1]->String[1]}>) — pure-dialect

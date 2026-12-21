@@ -284,11 +284,6 @@ class OwnCorpusConformanceTest {
                 // 10 -> 12 (2026-11-03, REVIEWED, docs/SEMANTICS_REGISTER.md S146, the user's 2a: overloads by a relation's
                 // column type, lite's dialect, ruled): RelationGeneric's aColumnsTypePicksTheOverload (test::pick<K> beside
                 // test::pick of key:All) and SignatureMangleTest's fixture of the same two
-                // 10 -> 11 (2026-11-16, REVIEWED, ruling 29's policy 2, the typer slice's stage 1a item 5):
-                // ExtensionGrammarRefusalsTest's t::sf<T>, a generic function whose expanded body sorts static keys of
-                // two kinds, StaticFold's ClassCastException refused by name (a MARKED extension-test host)
-                // 12 and 11 -> 13 (2026-11-23, the merge of main at 4dfbb5b76 into the Rust port, measured by the test on
-                // the merged tree: main's two rows above and the port's one, each host's)
                 // 12 -> 15 (2026-11-26, REVIEWED, register S112 again): three models, each with a function generic
                 // over relations, whose body is typed into its call -- where the equality rule must keep a query-written
                 // comparison's answer (CrossTypeComparisonsTest, on the branch since B3 step 5a's review of 2026-11-25
@@ -300,18 +295,11 @@ class OwnCorpusConformanceTest {
                 // 14 -> 17 (2026-12-02, the one-edition proof, proof only; the user's standing word of 2026-11-24,
                 // "parser bumps are always okay"): EditionMixingTest's three models, each a library generic over
                 // relations (lib::keep<T>, lib::ones<T>, app::withText<T>) called from a query of another edition
-                // 13 and 14 -> 15 (2026-11-30, the merge of main at 8d6bc27c5 into the Rust port, measured by the test on
-                // the merged tree: main's 14 above and the port's one, ExtensionGrammarRefusalsTest's, each host's)
-                // 17 and 15 -> 18 (2026-12-08, the merge of main at 2a35b99442 into the Rust port, stage D, measured by the
-                // test on the merged tree: main's 17 above and the port's one, ExtensionGrammarRefusalsTest's)
                 // 17 -> 18 (2026-12-10, heavy failures A1's follow-up; the user's standing word of 2026-11-24, "parser
                 // bumps are always okay"): ComparisonProvenanceTest's model of functions generic over relations
                 // (x::twos<T>, x::keep<T>), where a generic body's comparison and a body's lambda typed into one must
                 // name the function they were written in
-                // 18 and 18 -> 19 (2026-12-16, the merge of main at 5947f98e7b into the Rust port, stage E, measured by
-                // the test on the merged tree: main's 18 above and the port's one, ExtensionGrammarRefusalsTest's,
-                // the owner's ruling 42, an error fix kept by rulings 59 to 61)
-                Map.entry("PURE-DIALECT-generics", 19),
+                Map.entry("PURE-DIALECT-generics", 18),
                 Map.entry("DIALECT-milestoning-range", 1),
                 Map.entry("ENGINE-TEST-SCOPED-section", 1),
                 Map.entry("LITE-DESIGN-inline-association", 2),
@@ -322,12 +310,10 @@ class OwnCorpusConformanceTest {
                 // routed-navigate witness is a function-form mapping by design
                 Map.entry("LITE-DESIGN-mapping-as-function", 21),
                 Map.entry("LITE-DESIGN-sqlite-backend", 2),
-                // PURE-DIALECT-diagram 1 -> row deleted (2026-11-06, the Rust port's phase 2 step 6b): its one row,
-                // lexer/LexerTest#40 (a Diagram with legend-pure's geometry attributes, the lexer's raw-skip fixture),
-                // left with its host, retired with the Java lexer (docs/OWN_CORPUS_DECISIONS.md §10)
                 // 0 -> 1 (2026-11-13, REVIEWED, the final audit's item 2; S64): the TIMESTAMP_NS column of
                 // TestDataRoutesTest.aNanosecondKeyFindsItsOwnRow, lite's grammar extension
                 Map.entry("LITE-DESIGN-timestamp-ns", 1),
+                Map.entry("PURE-DIALECT-diagram", 1),
                 // 16 -> 17 (2026-10-26, REVIEWED, docs/SEMANTICS_REGISTER.md S112): UserFunctionIntegrationTest
                 // $RelationGeneric's columns-by-name library (test::mean<T,X,Z,V,O>, ColSpec<X⊆T>: DataCube's
                 // timeseries form), a function generic over relations

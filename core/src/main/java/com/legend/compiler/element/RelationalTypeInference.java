@@ -27,13 +27,6 @@ import java.util.List;
  * {@code failOnMatchFailure=false} branch) — a seeded row then has no
  * type row, and {@code inferRelationalType} over it is EMPTY, loud in
  * every {@code toOne()} the corpus writes after it.
- *
- * <p>A view column read through its expression is EXPANDING while its expression is typed: a chain of view columns
- * that reaches one of them again (a view-on-view cycle) is refused, a {@code ModelException} worded as
- * {@link ViewSignatures}' own cycle refusal (2026-11-13, the names fixes, item 8: docs/rust-port/PHASE3_SHIM_DESIGN.md
- * §10 ruling 29 -- before, the walk recursed until {@code StackOverflowError}). The set is of the view column records
- * themselves, by identity, and a column leaves it once typed: two reads of one column side by side
- * ({@code concat(V.a, V.a)}) are no cycle.
  */
 public final class RelationalTypeInference {
 
@@ -47,28 +40,21 @@ public final class RelationalTypeInference {
     public static @com.legend.base.Nullable RelationalDataType infer(RelationalOperation op,
             @com.legend.base.Nullable DatabaseDefinition db,
             @com.legend.base.Nullable StoreLookups ctx) {
-        return infer(op, db, ctx, java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
-    }
-
-    private static @com.legend.base.Nullable RelationalDataType infer(RelationalOperation op,
-            @com.legend.base.Nullable DatabaseDefinition db,
-            @com.legend.base.Nullable StoreLookups ctx,
-            java.util.Set<DatabaseDefinition.ViewDefinition.ViewColumnMapping> expanding) {
         return switch (op) {
             case RelationalOperation.ColumnRef c ->
-                    columnType(db, ctx, c.databaseName(), c.table(), c.column(), expanding);
+                    columnType(db, ctx, c.databaseName(), c.table(), c.column());
             case RelationalOperation.FunctionCall f -> switch (
                     f.name().toLowerCase(java.util.Locale.ROOT)) {
                 // aggregates carry their argument's type (engine
                 // inferDynaFunctionReturnType: max/min/sum/avg family)
                 case "max", "min", "distinct" ->
                         f.args().isEmpty() ? null
-                                : infer(f.args().get(0), db, ctx, expanding);
+                                : infer(f.args().get(0), db, ctx);
                 // sum/avg PROMOTE float-family to DOUBLE (engine
                 // inferDynaFunctionReturnType aggregation rule)
                 case "sum", "average" -> {
                     RelationalDataType at = f.args().isEmpty() ? null
-                            : infer(f.args().get(0), db, ctx, expanding);
+                            : infer(f.args().get(0), db, ctx);
                     yield at instanceof RelationalDataType.Float_
                             || at instanceof RelationalDataType.Real
                             ? new RelationalDataType.Double_() : at;
@@ -89,13 +75,13 @@ public final class RelationalTypeInference {
                 case "substring", "left", "right", "trim", "ltrim",
                         "rtrim", "toupper", "tolower", "upper", "lower" ->
                         f.args().isEmpty() ? null
-                                : infer(f.args().get(0), db, ctx, expanding);
+                                : infer(f.args().get(0), db, ctx);
                 case "position", "length", "charindex", "locate",
                         "indexof" -> new RelationalDataType.Integer_();
                 case "sub" -> {
                     RelationalDataType acc2 = null;
                     for (var arg : f.args()) {
-                        acc2 = safe(acc2, infer(arg, db, ctx, expanding));
+                        acc2 = safe(acc2, infer(arg, db, ctx));
                     }
                     yield acc2 == null
                             ? new RelationalDataType.Integer_() : acc2;
@@ -108,7 +94,7 @@ public final class RelationalTypeInference {
                 case "concat", "group_concat" -> {
                     int size = 0;
                     for (var arg : f.args()) {
-                        RelationalDataType at2 = infer(arg, db, ctx, expanding);
+                        RelationalDataType at2 = infer(arg, db, ctx);
                         if (at2 instanceof RelationalDataType.Varchar v2) {
                             size += v2.size();
                         } else if (at2 instanceof RelationalDataType.Char_ c2) {
@@ -122,11 +108,11 @@ public final class RelationalTypeInference {
                 case "case" -> {
                     RelationalDataType acc = null;
                     for (int i = 1; i < f.args().size(); i += 2) {
-                        acc = safe(acc, infer(f.args().get(i), db, ctx, expanding));
+                        acc = safe(acc, infer(f.args().get(i), db, ctx));
                     }
                     if (f.args().size() % 2 == 1) {
                         acc = safe(acc, infer(
-                                f.args().get(f.args().size() - 1), db, ctx, expanding));
+                                f.args().get(f.args().size() - 1), db, ctx));
                     }
                     yield acc;
                 }
@@ -135,7 +121,7 @@ public final class RelationalTypeInference {
                 case "plus", "minus", "times", "divide" -> {
                     RelationalDataType acc = null;
                     for (var arg : f.args()) {
-                        acc = safe(acc, infer(arg, db, ctx, expanding));
+                        acc = safe(acc, infer(arg, db, ctx));
                     }
                     yield acc;
                 }
@@ -156,9 +142,9 @@ public final class RelationalTypeInference {
                         sub = jdb;
                     }
                 }
-                yield infer(j.terminal(), sub, ctx, expanding);
+                yield infer(j.terminal(), sub, ctx);
             }
-            case RelationalOperation.Group g -> infer(g.inner(), db, ctx, expanding);
+            case RelationalOperation.Group g -> infer(g.inner(), db, ctx);
             case RelationalOperation.Literal l -> switch (l.value()) {
                 case String str ->
                         new RelationalDataType.Varchar(str.length());
@@ -272,8 +258,7 @@ public final class RelationalTypeInference {
             @com.legend.base.Nullable DatabaseDefinition scope,
             @com.legend.base.Nullable StoreLookups ctx,
             @com.legend.base.Nullable String opDb,
-            String table, String column,
-            java.util.Set<DatabaseDefinition.ViewDefinition.ViewColumnMapping> expanding) {
+            String table, String column) {
         DatabaseDefinition db = scope;
         if (opDb != null && ctx != null) {
             db = ctx.findDatabase(opDb).orElse(db);
@@ -295,17 +280,7 @@ public final class RelationalTypeInference {
         if (view.isPresent()) {
             for (var cm : view.get().columnMappings()) {
                 if (cm.name().equals(column)) {
-                    if (!expanding.add(cm)) {
-                        throw new com.legend.error.ModelException(
-                                com.legend.error.LegendCompileException.Phase.MODEL,
-                                "view '" + view.get().name() + "' of '" + dbFqn + "' reads its own columns"
-                                + " (cyclic view-on-view chain)");
-                    }
-                    try {
-                        return infer(cm.expression(), db, ctx, expanding);
-                    } finally {
-                        expanding.remove(cm);
-                    }
+                    return infer(cm.expression(), db, ctx);
                 }
             }
         }

@@ -525,24 +525,6 @@ java_run(
     deps = [":imports_generator"],
 )
 
-# rust/lite-names/src/core_imports.rs: the same sequence for the Rust port (2026-11-12, docs/rust-port/PHASE3.md, the
-# names slice), from the same CompileContext.java, so the two cannot drift at an upstream bump;
-# //rust/lite-names:update_generated writes it
-java_run(
-    name = "gen_imports_rs",
-    srcs = [_ENGINE_COMPILE_CONTEXT],
-    outs = ["generated/core_imports.rs"],
-    arguments = [
-        "$(execpath %s)" % _ENGINE_COMPILE_CONTEXT,
-        "{OUT}",
-        "--rust",
-    ],
-    main_class = "com.legend.generators.ImportsGenerator",
-    mnemonic = "Generate",
-    visibility = ["//rust/lite-names:__pkg__"],
-    deps = [":imports_generator"],
-)
-
 # DynaFn.java, whole: the engine's dynafunction registries, every dialect
 java_run(
     name = "gen_dynafn",
@@ -557,24 +539,6 @@ java_run(
     mnemonic = "Generate",
     roots = ENGINE_ROOT,
     visibility = ["//core:__pkg__"],
-    deps = [":dynafn_generator"],
-)
-
-# rust/lite-builtin/src/dyna_fn.rs: the same registry for the Rust port (2026-11-12, docs/rust-port/PHASE3.md slice 1b),
-# from the same sources, so DynaFn.java and the Rust table cannot drift; //rust/lite-builtin:update_generated writes it
-java_run(
-    name = "gen_dynafn_rs",
-    srcs = ENGINE_TREE,
-    outs = ["generated/dyna_fn.rs"],
-    arguments = [
-        "{ENGINE_ROOT}",
-        "{OUT}",
-        "--rust",
-    ],
-    main_class = "com.legend.generators.DynaFnGenerator",
-    mnemonic = "Generate",
-    roots = ENGINE_ROOT,
-    visibility = ["//rust/lite-builtin:__pkg__"],
     deps = [":dynafn_generator"],
 )
 
@@ -616,24 +580,6 @@ java_run(
     mnemonic = "Generate",
     roots = _ROOTS,
     visibility = ["//core:__pkg__"],
-    deps = [":generators"],
-)
-
-# rust/lite-builtin/src/natives.rs: the same catalog for the Rust port (2026-11-12, docs/rust-port/PHASE3.md slice 1b),
-# read from Pure.java as :gen_natives writes it, so the two cannot drift at an upstream bump;
-# //rust/lite-builtin:update_generated writes it
-java_run(
-    name = "gen_natives_rs",
-    srcs = [":gen_natives"],
-    outs = ["generated/natives.rs"],
-    arguments = [
-        "--rust",
-        "$(execpath :gen_natives)",
-        "{OUT}",
-    ],
-    main_class = "com.legend.generators.NativesGenerator",
-    mnemonic = "Generate",
-    visibility = ["//rust/lite-builtin:__pkg__"],
     deps = [":generators"],
 )
 

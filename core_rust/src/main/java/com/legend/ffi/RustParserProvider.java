@@ -192,10 +192,9 @@ public final class RustParserProvider implements RustParsers {
         }
         return switch (cls) {
             // the parser writes every ParseException's message: one without is not the parser's answer
-            case "com.legend.parser.ParseException" -> new ParseException(
+            case "com.legend.parser.ParseException" -> withFurther(new ParseException(
                     java.util.Objects.requireNonNull(message, "the Rust parser raised a ParseException with no message"),
-                    (int) ((Json.Num) e.get("line")).longValue(), (int) ((Json.Num) e.get("column")).longValue(),
-                    further(e));
+                    (int) ((Json.Num) e.get("line")).longValue(), (int) ((Json.Num) e.get("column")).longValue()), e);
             case "java.lang.IllegalStateException" -> new IllegalStateException(message);
             case "java.lang.IllegalArgumentException" -> new IllegalArgumentException(message);
             case "java.lang.UnsupportedOperationException" -> new UnsupportedOperationException(message);
@@ -249,6 +248,19 @@ public final class RustParserProvider implements RustParsers {
                     + " is not the catalog's: '" + message + "' where Java says '" + out.getMessage() + "'");
         }
         return out;
+    }
+
+    /**
+     * {@code first} with the errors after it that the model door lists (ruling 23: several parse errors). Main's
+     * ParseException holds one error (its {@code further()} was the port's hunk, gone with main's Java back, stage O
+     * step O3), so the others ride as its SUPPRESSED exceptions ({@link Throwable#getSuppressed}), in their order:
+     * main's Java reads the first and nothing else, and a caller that wants them all finds them there.
+     */
+    private static ParseException withFurther(ParseException first, Json.Obj e) {
+        for (ParseException p : further(e)) {
+            first.addSuppressed(p);
+        }
+        return first;
     }
 
     /** The errors after the first that the model door lists ({@code rest}, absent when there is none). */

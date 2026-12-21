@@ -85,9 +85,6 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/ReferenceIntegrityTest.java",
     "src/test/java/com/legend/ResultWritersTest.java",
     "src/test/java/com/legend/edge/EngineSpansTest.java",
-    # (edge/ContextReadingAtTheEdgeTest: retired 2026-12-07 at the merge of main at 2a35b99442, stage D, the owner's
-    # ruling 54 -- main deleted legend-engine's plan-text reader of quoteIdentifiers, so S1008's clause lapses;
-    # rust/RETIRED_TESTS.md)
     # legend-pure's text of a relation in Java, each rule at the pinned sources' examples (stage B's B2b S1, 2026-11-24)
     "src/test/java/com/legend/edge/PureRelationTextTest.java",
     # a program's final toString/toCSV of a relation lifted at the doors (stage B's B2b S2, 2026-11-24)
@@ -174,6 +171,8 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/sql/dialect/PlantedLaunderOrdinalHanded.java",
     "src/test/java/com/legend/sql/dialect/PlantedLaunderNameHanded.java",
     "src/test/java/com/legend/sql/dialect/PlantedRendererByInterface.java",
+    "src/test/java/com/legend/sql/dialect/PlantedWordedRaise.java",
+    "src/test/java/com/legend/sql/dialect/PlantedBoundRaise.java",
     "src/test/java/com/legend/sql/dialect/PlantedDialectBase.java",
     "src/test/java/com/legend/sql/dialect/PlantedLaunderReturn.java",
     "src/test/java/com/legend/sql/dialect/PlantedLaunderLambda.java",
@@ -212,21 +211,21 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/server/TestDataRoutesTest.java",
     "src/test/java/com/legend/sql/dialect/BinaryCollateTest.java",
     "src/test/java/com/legend/sql/dialect/BoundaryRequestFieldsFuzzTest.java",
-    # (CapabilityMatrix and CapabilityReach, the capability matrix's generator, DialectVocabularyTest, SqlWriterTest and
-    # StoredReadsTest: deleted on the Rust port, which renders in Rust -- the matrix retired 2026-11-04, the dialect
-    # vocabulary and writer tests with the Java dialects; PlantedWordedRaise and PlantedBoundRaise left 2026-11-30 at the
-    # merge of main at 8d6bc27c5 with the raise pin's bite, DuckDb subclasses overriding the Java renderer;
-    # rust/RETIRED_TESTS.md)
+    "src/test/java/com/legend/sql/dialect/CapabilityMatrix.java",
     # (PureAssertsTest: core's lane since 2026-11-21, item 3's S2 -- legend-pure's words, edge.EdgePureWords, went;
     # it pins the product judge's decisions and the catalog's sentences)
+    "src/test/java/com/legend/sql/dialect/CapabilityReach.java",
     "src/test/java/com/legend/sql/dialect/CatalogGridTest.java",
+    "src/test/java/com/legend/sql/dialect/DialectVocabularyTest.java",
     "src/test/java/com/legend/sql/dialect/EngineSeedRowTest.java",
     "src/test/java/com/legend/sql/dialect/IdentifierEscapingTest.java",
     # LegacyTextTest.java (legend-engine's legacy text of windows and aggregates) went 2026-11-19 with the printers (A2)
     "src/test/java/com/legend/sql/dialect/PreQuotedNamesTest.java",
     "src/test/java/com/legend/sql/dialect/RaiseTextTest.java",
     "src/test/java/com/legend/sql/dialect/SchemaDdlTextTest.java",
+    "src/test/java/com/legend/sql/dialect/SqlWriterTest.java",
     "src/test/java/com/legend/sql/dialect/StoreWritesTest.java",
+    "src/test/java/com/legend/sql/dialect/StoredReadsTest.java",
     "src/test/java/com/legend/sql/dialect/TempTableAsTest.java",
     "src/test/java/com/legend/sql/dialect/TranslateTest.java",
     "src/test/java/com/legend/sql/dialect/UpstreamProtocolFieldsTest.java",

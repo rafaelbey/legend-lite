@@ -69,48 +69,7 @@ public final class PeRatchets {
             "own_corpus.rejected:src/test/java/com/legend/exec/TimestampUnitDuckDbTest.java 0 -> 1 (2026-12-15, PR #315,"
                     + " the serving path's phase 5, a new test file): its model template, whose connection is a %s the"
                     + " test fills from its backend, which the reference parser cannot read, as TsEwmaFormsTest's; it has"
-                    + " no other element",
-            "own_corpus.matched:src/test/java/com/legend/ide/ModelIndexerTest.java 56 -> gone"
-                    + " (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E): the test file was deleted"
-                    + " on the Rust port with the Java lexer and ide packages, which the Rust front end replaced"
-                    + " (rust/RETIRED_TESTS.md); its models leave the corpus",
-            "own_corpus.matched:src/test/java/com/legend/ide/ModelOrchestratorTest.java 4 -> gone"
-                    + " (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E): the test file was deleted"
-                    + " on the Rust port with the Java lexer and ide packages, which the Rust front end replaced"
-                    + " (rust/RETIRED_TESTS.md); its models leave the corpus",
-            "own_corpus.matched:src/test/java/com/legend/lexer/LexerTest.java 5 -> gone"
-                    + " (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E): the test file was deleted"
-                    + " on the Rust port with the Java lexer and ide packages, which the Rust front end replaced"
-                    + " (rust/RETIRED_TESTS.md); its models leave the corpus",
-            "own_corpus.matched:src/test/java/com/legend/lexer/TokenStreamPositionsTest.java 1 -> gone"
-                    + " (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E): the test file was deleted"
-                    + " on the Rust port with the Java lexer and ide packages, which the Rust front end replaced"
-                    + " (rust/RETIRED_TESTS.md); its models leave the corpus",
-            "own_corpus.matched:src/test/java/com/legend/PhaseEntriesRefusedInsideARunTest.java 5 -> 4"
-                    + " (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E, measured by //parser-equivalence:update_ratchets on the merged tree):"
-                    + " the port's edit of main's test, carried since the merge of main at 4dfbb5b76 (2026-11-23):"
-                    + " main's four lexer and IDE doors are not there, the Java lexer and ide package deleted on the"
-                    + " port (phase 2 step 6b, 2026-11-06), and the model their tokens read, m::B, goes with them",
-            "own_corpus.rejected:src/test/java/com/legend/compiler/spec/ExtensionGrammarRefusalsTest.java 0 -> 1"
-                    + " (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E, measured by //parser-equivalence:update_ratchets on the merged tree):"
-                    + " the port's own test file (1291547369, the owner's ruling 42; an error fix kept by rulings 59 to"
-                    + " 61), whose one model the reference grammar rejects by design, as OwnCorpusConformanceTest's"
-                    + " PURE-DIALECT-generics row says at every merge",
-            "own_corpus.rejected:src/test/java/com/legend/integration/LegendLiteGapTest.java 1 -> 2"
-                    + " (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E, measured by //parser-equivalence:update_ratchets on the merged tree):"
-                    + " the port's edits of main's test, unchanged by this merge (its 2026-11-15 refusal cases, error"
-                    + " fixes kept by stage J's undo, rulings 59 to 61): its added refusal models hold one more the"
-                    + " reference grammar rejects",
-            "own_corpus.rejected:src/test/java/com/legend/normalizer/NormalizerBatch2Test.java 0 -> 2"
-                    + " (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E, measured by //parser-equivalence:update_ratchets on the merged tree):"
-                    + " the port's own test file (added f5a9ce042e, 2026-11-15; unchanged by this merge; error fixes"
-                    + " kept by stage J's undo, rulings 59 to 61), two of whose refusal models the reference grammar"
-                    + " rejects",
-            "own_corpus.rejected:src/test/java/com/legend/normalizer/RefusalsNotCrashesTest.java 0 -> 1"
-                    + " (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E, measured by //parser-equivalence:update_ratchets on the merged tree):"
-                    + " the port's own test file (added d2eacfeade, 2026-11-14; unchanged by this merge; error fixes"
-                    + " kept by stage J's undo, rulings 59 to 61), one of whose refusal models the reference grammar"
-                    + " rejects");
+                    + " no other element");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

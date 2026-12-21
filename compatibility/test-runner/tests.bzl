@@ -208,9 +208,7 @@ GENERIC_ARCHITECTURE_RULES = [
     "coreModuleHasNoUtilPackage",
     "javaSqlIsFunnelledToTheCharteredSeam",
     "jdbcSendsAtOneChokePoint",
-    # ("lexerIsPrivateToTheParser": not on the Rust port -- its rule left ArchitectureTest 2026-11-06 with the Java
-    # lexer, the Rust port's phase 2 step 6b, docs/rust-port/PHASE2.md §4; the merge of main at f9d7c7c530, stage C,
-    # 2026-12-02: a select of a method the class does not have fails the engine's discovery)
+    "lexerIsPrivateToTheParser",
     # what an edition swapped, read by no main class of any module (2026-12-03)
     "nothingDecidesByWhatAnEditionSwapped",
     # a comparison's provenance (TypedNativeCall.bodyOf) read by no main class of any module but through theQuerysOwn,

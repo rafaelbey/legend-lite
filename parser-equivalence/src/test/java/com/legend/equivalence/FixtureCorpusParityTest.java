@@ -42,9 +42,6 @@ class FixtureCorpusParityTest {
      *  2026-08-14 (ordering class per handoff §6.2 measurement; NPE
      *  rows from the 2026-08-12 quarantine review — its tsv was dead
      *  data and is deleted, F3.7). Shrink-only. */
-    // 0 -> 13, main's value (2026-12-11, stage J of the Rust port, the owner's rulings 59 to 62: the front's checks
-    // that refuse a text main's parser accepts undone): rulings 18 and 20's refusals of these fixtures at the engine's
-    // dialect gone, the thirteen rows back
     private static final java.util.Set<String> LENIENT_RESIDUE =
             java.util.Set.of(
                     // ordering/placement — engine encodes order in rule

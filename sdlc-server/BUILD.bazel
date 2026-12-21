@@ -8,6 +8,7 @@ load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
 load("//tools/guards:defs.bzl", "guards_package")
 load("//tools/java:defs.bzl", "legend_java_binary", "legend_java_library")
 load("//tools/junit:defs.bzl", "junit_test")
+load("//tools/teavm:defs.bzl", "teavm_wasm")
 
 # THE RULES: TeaVM-safe by rule (no files, sockets, threads, reflection, java.security), so the same
 # classes compile into the page's module. No compiler: //core is not visible to this package.
@@ -59,9 +60,6 @@ legend_java_library(
 # `bazel run //sdlc-server:server -- --port 6100 --repo DIR [--user id[:Name]]`
 legend_java_binary(
     name = "server",
-    # its grammar reaches the planner, whose dialects call the Rust library through java.lang.foreign
-    # (com.legend.ffi.Lite, 2026-11-03): java -jar allows it, as //core:server's does
-    deploy_manifest_lines = ["Enable-Native-Access: ALL-UNNAMED"],
     main_class = "com.legend.sdlc.server.SdlcServer",
     visibility = [
         "//:__pkg__",
@@ -87,34 +85,10 @@ legend_java_library(
     ],
 )
 
-# The page's SDLC and Depot: the rules and all they reach, compiled to WebAssembly -- FROZEN since 2026-11-03 (the Rust
-# port's phase 1, docs/rust-port/PHASE1.md §5): what the rules reach includes core's dialects, which move to Rust and
-# TeaVM cannot compile, so the page keeps a module TeaVM built until the Rust wasm32 build replaces it.
-# RE-FROZEN 2026-12-20 (the owner's rulings 16, 46 and 53, docs/rust-port/PHASE3_SHIM_DESIGN.md §10; stage E, the
-# merge of main at 5947f98e7b): TeaVM's build of //sdlc-server:page in main's own suite at 5947f98e7b, the merge point
-# (the bytes that suite's build events name), beside //wasm:planner's; sha-256
-#   classes.wasm               7a44cb314c36f72e4ae207a800e43143a0ac90b917e5a4a4a8de37dc3e499d60 (5,393,648 bytes)
-#   wasm-gc-module-runtime.js  05a76aaced9113a89533c1b6609e19dcb2a484bb7f20593f4980e0cfbb6b9787 (unchanged)
-# (first frozen at 6f61be3f0, its classes.wasm
-#   392d446adfa41cb89579e2f780d230f1f44fdc1cd792b12962918030819eed08;
-# re-frozen 2026-11-11 from main at c4a39e06d (ruling 16), its classes.wasm
-#   88260212440278ded0c3026acede015752e63a6735a651d6ac199c221b90ccc3;
-# re-frozen 2026-11-24 from main at 4dfbb5b76 (stage A), its classes.wasm
-#   bc9b2a00dfdaa57b7f4ae6756ca8822836ed8b2d39bd2cec352f8fdee90abb49;
-# re-frozen 2026-12-01 from main at 8d6bc27c5 (stage B), its classes.wasm
-#   92e68f3f2f7235ef70382d5c7edc3e6aca9e33b4c33abef4efdfe021244823a5;
-# re-frozen 2026-12-02 from main at f9d7c7c530 (stage C), its classes.wasm
-#   2bafb4aa7dae3c4ab15a1a978efd5531678ebd58673f571f2bb1bc226be31bab;
-# re-frozen 2026-12-08 from main at 2a35b99442 (stage D), its classes.wasm
-#   787f72a4d666f6fca49797091e9522ac6c5eb66c7936bc520b6f6756867b9f3d)
-# TeaVM's build of this module is not byte-reproducible either (its start function differed between two compiles of
-# 4dfbb5b76, and again of 8d6bc27c5, PHASE1.md §5's notes), so the hash names the build committed.
-filegroup(
+# The page's SDLC and Depot: the rules and all they reach, compiled to WebAssembly.
+teavm_wasm(
     name = "page",
-    srcs = [
-        "page/classes.wasm",
-        "page/wasm-gc-module-runtime.js",
-    ],
+    main_class = "com.legend.sdlc.page.SdlcPage",
     visibility = [
         "//:__pkg__",
         "//datacube:__pkg__",
@@ -122,6 +96,11 @@ filegroup(
         "//query:__pkg__",
         "//sdlc-client:__pkg__",
         "//studio:__pkg__",
+    ],
+    deps = [
+        ":page_boundary",
+        "@maven_teavm//:org_teavm_teavm_classlib",
+        "@maven_teavm//:org_teavm_teavm_jso",
     ],
 )
 

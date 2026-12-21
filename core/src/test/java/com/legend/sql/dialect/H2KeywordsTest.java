@@ -118,18 +118,14 @@ class H2KeywordsTest {
      *  {@code any} is read as the quantifier there -- so the identity is read from the catalog.) */
     @Test
     void aFreedWordQuotedIsTheColumnItNamedBare() {
-        // main's H2.FREED_BY_THE_ENGINE, as its own assertion spells it (the port's H2 is the Rust library's, whose Java
-        // class holds no such set: the merge of main at 4dfbb5b76, 2026-11-23); the session statement the dialect's
-        // (main's session form since the merge of main at 5947f98e7b, 2026-12-16: the H2 session main's test opens,
-        // the set and the session statement the port's)
-        TreeSet<String> freedByTheEngine = new TreeSet<>(List.of("any", "asymmetric", "authorization", "cast",
-                "current_path", "current_role", "day", "default", "else", "end", "hour", "key", "minute", "month", "second",
-                "session_user", "set", "some", "symmetric", "system_user", "to", "uescape", "user", "value", "when",
-                "year"));
+        assertEquals(new TreeSet<>(List.of("any", "asymmetric", "authorization", "cast", "current_path", "current_role",
+                "day", "default", "else", "end", "hour", "key", "minute", "month", "second", "session_user", "set", "some",
+                "symmetric", "system_user", "to", "uescape", "user", "value", "when", "year")),
+                new TreeSet<>(H2.FREED_BY_THE_ENGINE));
         try (Sessions.Session c = com.legend.testbackend.TestBackends.bare(com.legend.model.ConnectionDefinition.DatabaseType.H2);
                 Fixture st = Fixture.on(c)) {
-            st.execute(new H2().sessionSetup().get(0));
-            st.execute("CREATE TABLE T_FREED (plain_name INTEGER, " + String.join(", ", freedByTheEngine.stream()
+            st.execute(H2.SESSION_SETUP.get(0));
+            st.execute("CREATE TABLE T_FREED (plain_name INTEGER, " + String.join(", ", H2.FREED_BY_THE_ENGINE.stream()
                     .map(w -> new H2().physicalName(w) + " INTEGER").toList()) + ")");
             List<String> stored = new ArrayList<>();
             try (Fixture.Read rs = st.read("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME"
@@ -139,7 +135,7 @@ class H2KeywordsTest {
                 }
             }
             List<String> expected = new ArrayList<>(List.of("PLAIN_NAME"));
-            for (String w : freedByTheEngine) {
+            for (String w : H2.FREED_BY_THE_ENGINE) {
                 assertEquals("\"" + w.toUpperCase(Locale.ROOT) + "\"", new H2().physicalName(w));
                 expected.add(w.toUpperCase(Locale.ROOT));
             }

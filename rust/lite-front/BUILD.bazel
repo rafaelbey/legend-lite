@@ -2,7 +2,7 @@ load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("@rules_rust//rust:defs.bzl", "rust_library", "rust_test")
 load("//tools/guards:defs.bzl", "guards_package")
 
-# The protocol records in Rust, generated from the Java records (//core:front_records_rs, FrontCodegen): regenerate with
+# The protocol records in Rust, generated from the Java records (//core_rust:front_records_rs, FrontCodegen): regenerate with
 # `bazel run //rust/lite-front:update_generated`; its diff test (in //:generated) fails when the records move.
 write_source_files(
     name = "update_generated",

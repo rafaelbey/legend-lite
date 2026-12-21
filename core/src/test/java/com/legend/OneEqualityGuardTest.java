@@ -307,16 +307,7 @@ class OneEqualityGuardTest {
         // 1_080 -> 1_060 (2026-12-04, the one-edition program's build 3, the user's ruling "Okay we can delete the
         // second PlanGen": its deletion of fifteen edge classes took the scan from 1,087 files to 1,072; the floor
         // follows the files deleted, with the margin L2 gave it, and the walk's scope is unchanged)
-        // 1_100 -> 1_016 (2026-12-02, the Rust port's merge of main at f9d7c7c530, stage C, measured on the merged tree:
-        // main's floor is its core's 1,100 main sources after step 9 moved the test runner out; the port's core holds 84
-        // fewer, net -- the Java lexer, parser and IDE deleted 2026-11-06 and the Java dialects' renderers 2026-11-04,
-        // the Rust library's since, with ffi's seam classes added -- so the same scope reads 1,016)
-        // 1_060 -> 977 (2026-12-07, the Rust port's merge of main at 2a35b99442, stage D, counted on the merged tree: main's
-        // core holds 1,071 main sources, the port's 988 -- 96 of main's are not on the port (the Java lexer, parser, IDE
-        // and dialect renderers, the Rust library's since 2026-11-04/06) and 13 of the port's are not on main (ffi's nine
-        // seam classes, the providers' holders RustDialects and RustParsers, NoMatch and TaggedComparables) -- so main's
-        // floor less the same 83, its margin kept)
-        GuardCoverage.assertFloor("OneEqualityGuardTest", scanned, 977);
+        GuardCoverage.assertFloor("OneEqualityGuardTest", scanned, 1_060);
         assertTrue(over.isEmpty(), "one equality: a comparison is written outside the equality classes where none"
                 + " was pinned, or more often than pinned. A comparison of the user's values belongs to the equality"
                 + " classes (lowering/Eq*.java): call the rule there. A comparison of the plan's own bookkeeping is"

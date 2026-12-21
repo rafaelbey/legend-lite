@@ -50,12 +50,7 @@ class CompileOnlyTest {
                     // a binary's packaging: registered, never built by //:java, which takes only the classpath jars
                     "java_binary JavaDeployJar", "the deploy jar: registered, never built by //:java",
                     "java_binary JavaSingleJar", "the single-jar step: registered, never built by //:java",
-                    "java_binary JavaLauncherMaker", "the Windows launcher: registered, never built by //:java",
-                    // 2026-11-03 (docs/rust-port/PHASE1.md, the DuckDB switch; rust/RETIRED_TESTS.md): //core:ffi
-                    // carries the Rust compiler library as data, so the product compiles Rust
-                    "rust_library Rustc", "compiles a crate of the Rust compiler library (rust/)",
-                    "rust_cdylib_library Rustc", "compiles the Rust compiler library, liblite_ffi, that //core:ffi"
-                            + " loads")),
+                    "java_binary JavaLauncherMaker", "the Windows launcher: registered, never built by //:java")),
             "wasm", with(JAVA_LIBRARY, Map.of(
                     "jvm_import CreateCompileJar", "rules_jvm_external's compile-only copy of a TeaVM jar",
                     "_teavm_wasm TeaVM", "compiles Java to WebAssembly")),
@@ -68,12 +63,7 @@ class CompileOnlyTest {
                     "cc_library CppCompile", "compiles zlib, which the native image links",
                     "cc_library CppArchive", "archives zlib for the image (libz.a)",
                     "cc_library CppLink", "zlib's shared library: registered on Linux and Windows, unused",
-                    "cc_library DefParser", "zlib's DLL export list: registered on Windows (MSVC), unused",
-                    // 2026-11-03 (docs/rust-port/PHASE1.md, the DuckDB switch): the compiler's native library calls
-                    // the Rust compiler library through //core:ffi, which carries it as data
-                    "rust_library Rustc", "compiles a crate of the Rust compiler library (rust/)",
-                    "rust_cdylib_library Rustc", "compiles the Rust compiler library, liblite_ffi, that //core:ffi"
-                            + " loads")),
+                    "cc_library DefParser", "zlib's DLL export list: registered on Windows (MSVC), unused")),
             "web", Map.of(
                     "_esbuild_bundle Esbuild", "esbuild's native binary bundles TypeScript (tools/js/esbuild.bzl)",
                     "_copy_to_bin CopyFile", "a source file copied into the output tree for esbuild",
@@ -84,33 +74,21 @@ class CompileOnlyTest {
                     "java_library Javac", "the fixtures' empty library",
                     "java_library JavaSourceJar", "the fixtures' empty library"));
 
-    /**
-     * Tier -> the compile it must show, so an empty or broken report cannot pass. No "wasm" since 2026-11-03 (the Rust
-     * port's phase 1, docs/rust-port/PHASE1.md §5, reviewed): //:wasm's two modules are FROZEN files TeaVM built
-     * last, so the tier registers no action at all -- nothing to show and, with ALLOWED's "wasm" kept, nothing that
-     * could hide; the Rust wasm32 build brings its signature back.
-     */
+    /** Tier -> the compile it must show, so an empty or broken report cannot pass. */
     private static final Map<String, String> SIGNATURE = Map.of(
             "java", "java_library Javac",
             "web", "_esbuild_bundle Esbuild",
+            "wasm", "_teavm_wasm TeaVM",
             "native", "_native_image NativeImage");
 
     /**
      * Tier -> a tool its walk must stop at, as an exec-configuration target. If the walk goes through it instead,
-     * Bazel's naming of exec configurations changed. NullAway is every first-party library's javac plugin. No "wasm"
-     * since 2026-11-03: its frozen modules compile nothing, so its walk reaches no javac plugin (SIGNATURE's reason).
+     * Bazel's naming of exec configurations changed. NullAway is every first-party library's javac plugin.
      */
     private static final Map<String, String> SKIPS = Map.of(
             "java", "//tools/nullaway:nullaway",
-            "native", "//tools/nullaway:nullaway");
-
-    /**
-     * A product target a walk may also meet as an exec-configuration tool, with its reason. 2026-11-03
-     * (docs/rust-port/PHASE1.md, the DuckDB switch; rust/RETIRED_TESTS.md): java_run (tools/java_run/defs.bzl) loads
-     * the Rust compiler library into the program it runs at build time, so it is built for the exec platform there;
-     * the product's own build of it (//core:ffi's data) is walked like any other, its Rustc pairs in ALLOWED.
-     */
-    private static final Set<String> PRODUCT_TOOLS = Set.of("//rust/lite-ffi:lite_ffi");
+            "native", "//tools/nullaway:nullaway",
+            "wasm", "//tools/nullaway:nullaway");
 
     /**
      * The first-party targets outside {@code //tools} that an action takes as a tool, each with its reason: a file a
@@ -187,7 +165,7 @@ class CompileOnlyTest {
         // the walk must never take the product for a tool: every first-party target it skipped is under //tools, or
         // is one of the named files a build program loads (PRODUCT_FILES_AS_TOOLS)
         report.skipped.forEach((tier, labels) -> labels.stream()
-                .filter(l -> l.startsWith("//") && !l.startsWith("//tools/") && !PRODUCT_TOOLS.contains(l)
+                .filter(l -> l.startsWith("//") && !l.startsWith("//tools/")
                         && !PRODUCT_FILES_AS_TOOLS.containsKey(l))
                 .forEach(l -> problems.add(tier + " skipped " + l + " as an exec-configuration tool")));
         // NO NODE IN THE BUILD: esbuild runs natively (tools/js/esbuild.bzl). A js_binary is Node's launcher, so any

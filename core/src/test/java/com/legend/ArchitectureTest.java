@@ -217,16 +217,9 @@ final class ArchitectureTest {
      * 12-03; the tests' harness's DuckDB and Postgres, which translated legend-engine's H2 text, until the setup-SQL
      * build, 2026-12-05, when the test planner's reading into the product's tree took its place, {@code testplan.ForeignSql}). Run over the core's jars here and over every module's in compatibility's guard target
      * ({@code GENERIC_ARCHITECTURE_RULES}); a test may still plant a dialect of its own, as this rule's bite does.
-     * <p>One named exception on the Rust port (2026-12-07, the merge of main at 2a35b99442, stage D; the owner's ruling
-     * 54): {@code com.legend.ffi.RustDialect}, the seam's one implementation of the interface, through which every
-     * dialect class of {@code com.legend.sql.dialect} -- a final shim -- answers by the Rust library's dialect of its name
-     * (docs/rust-port/PHASE1.md §3, the FFI shape). It writes no statement of its own and no door hands it to the
-     * planner; it sits in the ffi package because the dialect package depends on no ffi code (its provider is found
-     * through META-INF/services).
      */
     static final com.tngtech.archunit.lang.ArchRule NO_DIALECT_OUTSIDE_ITS_PACKAGE = noClasses()
             .that().resideOutsideOfPackage("com.legend.sql.dialect")
-            .and().doNotHaveFullyQualifiedName("com.legend.ffi.RustDialect")
             .should().beAssignableTo(com.legend.sql.dialect.SqlDialect.class)
             .as("no class outside com.legend.sql.dialect extends or implements a dialect");
 
@@ -349,9 +342,9 @@ final class ArchitectureTest {
     void typedHirIsParserFree() {
         noClasses()
             .that().resideInAPackage("com.legend.compiler.spec.typed")
-            // com.legend.lexer.. left the list 2026-11-06 with the package (the Rust port's phase 2 step 6b)
             .should().dependOnClassesThat().resideInAnyPackage(
-                    "com.legend.parser..", "com.legend.normalizer..")
+                    "com.legend.parser..", "com.legend.lexer..",
+                    "com.legend.normalizer..")
             .as("Invariant 6b: the typed HIR never references the frontend")
             .check(CORE_PROD_CLASSES);
     }
@@ -370,9 +363,9 @@ final class ArchitectureTest {
             .that().resideInAnyPackage(
                     "com.legend.resolver", "com.legend.lowering",
                     "com.legend.exec", "com.legend.compiler.spec.typed")
-            // com.legend.lexer.. and com.legend.ide.. left the list 2026-11-06 with their packages (step 6b)
             .should().dependOnClassesThat().resideInAnyPackage(
-                    "com.legend.parser..", "com.legend.normalizer..")
+                    "com.legend.parser..", "com.legend.lexer..",
+                    "com.legend.normalizer..", "com.legend.ide..")
             .as("Invariant 6c: post-normalization phases never see the parser"
               + " — the model lives in com.legend.model")
             .check(CORE_PROD_CLASSES);
@@ -417,18 +410,30 @@ final class ArchitectureTest {
 
     // ================================================================
     // Invariant 7 — the standalone drop-in (PARSER_DROP_IN_PLAN.md).
-    // The extractable parser artifact is {parser, protocol, values}: a
-    // future legend-parser jar must carry NOTHING else. These rules are
-    // the wall that keeps it extractable. They are deliberately
-    // allowlists, not blacklists — a new dependency is a failure until it
-    // is argued into the rule.
+    // The extractable parser artifact is {lexer, parser, protocol,
+    // values}: a future legend-parser jar must carry NOTHING else.
+    // These three rules are the wall that keeps it extractable. They
+    // are deliberately allowlists, not blacklists — a new dependency
+    // is a failure until it is argued into the rule.
     // ================================================================
 
-    // Invariant 7a -- the lexer depends on the JDK, full stop -- RETIRED 2026-11-06 with the package it judged (the
-    // Rust port's phase 2 step 6b, docs/rust-port/PHASE2.md §4 step 6; rust/RETIRED_TESTS.md): the Java lexer is
-    // deleted, the lexer is the Rust library's (rust/lite-front's lexer.rs, which reads nothing of the crate but the
-    // JDK's character classes, lite-javacompat), and an ArchUnit rule over an empty package fails as an empty should.
-    // The number stays 7a's; it is not reused.
+    /**
+     * <strong>Invariant 7a — the lexer depends on the JDK. Full stop.</strong>
+     * No model, no protocol, no values — a token stream is characters in,
+     * offsets out. (The nullness annotations are compile-time vocabulary,
+     * carried by every layer.)
+     */
+    @Test
+    void lexerDependsOnNothingButTheJdk() {
+        com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes()
+            .that().resideInAPackage("com.legend.lexer..")
+            .should().onlyDependOnClassesThat(
+                    com.tngtech.archunit.core.domain.JavaClass.Predicates
+                            .resideInAnyPackage("com.legend.lexer..", "java..")
+                            .or(NULLNESS_ANNOTATIONS))
+            .as("Invariant 7a: com.legend.lexer depends on the JDK and nothing else")
+            .check(CORE_PROD_CLASSES);
+    }
 
     /**
      * <strong>Invariant 7b — protocol is the bottom parse-product layer.</strong>
@@ -459,11 +464,9 @@ final class ArchitectureTest {
 
     /**
      * <strong>Invariant 7c — the parser's dependency surface is pinned.</strong>
-     * Endgame ({@code PARSER_DROP_IN_PLAN.md} §2.1): the parser reads text
-     * and produces protocol records — {@code protocol + values} and
-     * nothing else ({@code lexer..} left this list 2026-11-06: the Java lexer
-     * is deleted, the Rust library's lexer reads the text behind the doors,
-     * the Rust port's phase 2 step 6b). {@code model..} left this list 2026-10-21 (the protocol
+     * Endgame ({@code PARSER_DROP_IN_PLAN.md} §2.1): the parser reads tokens
+     * and produces protocol records — {@code lexer + protocol + values} and
+     * nothing else. {@code model..} left this list 2026-10-21 (the protocol
      * program's leg 8, last step, docs/PROTOCOL_PROGRAM_2026_10_05.md): every
      * element kind is parsed into its record, and a text meets the compiler's
      * model only through {@code door.ModelFromText}, outside the parser.
@@ -476,13 +479,14 @@ final class ArchitectureTest {
             .should().onlyDependOnClassesThat(
                     com.tngtech.archunit.core.domain.JavaClass.Predicates
                             .resideInAnyPackage("com.legend.parser..",
+                                    "com.legend.lexer..",
                                     "com.legend.protocol..",
                                     "com.legend.values",
                                     "com.legend.error",     // ParseException extends the shared error vocabulary (a JDK-only leaf, 6g)
                                     "com.legend.spi",       // the OVERLAY seam (Phase M): SectionGrammarRegistry routes ### sections through it — a stable JDK-only contract, below the parser by design
                                     "java..")
                             .or(NULLNESS_ANNOTATIONS))
-            .as("Invariant 7c: the parser consumes text and produces protocol"
+            .as("Invariant 7c: the parser consumes tokens and produces protocol"
               + " records — nothing above it, ever")
             .check(CORE_PROD_CLASSES);
     }
@@ -601,9 +605,7 @@ final class ArchitectureTest {
             .or().haveFullyQualifiedName("com.legend.TypedQuery")
             .or().haveFullyQualifiedName("com.legend.HeldModels")
             .or().resideInAnyPackage("com.legend.planner..", "com.legend.lowering..", "com.legend.compiler..",
-                    // (com.legend.lexer.. left 2026-11-30, at the merge of main at 8d6bc27c5: the Java lexer was deleted
-                    // on the Rust port 2026-11-06, and main's GuardNamesExistTest refuses a package no class is in)
-                    "com.legend.resolver..", "com.legend.normalizer..", "com.legend.parser..",
+                    "com.legend.resolver..", "com.legend.normalizer..", "com.legend.parser..", "com.legend.lexer..",
                     "com.legend.sql..", "com.legend.testplan..", "com.legend.diagnostics..")
             .should().dependOnClassesThat().haveFullyQualifiedName("java.io.FileOutputStream")
             .orShould().dependOnClassesThat().haveFullyQualifiedName("java.io.FileWriter")
@@ -749,8 +751,8 @@ final class ArchitectureTest {
     @Test
     void theParseRulesBiteAPlantedCaller() {
         bites(PARSE_BY_THE_DOORS, com.legend.server.PlantedParse.class);
-        // (main's two lexer plants, PlantedParse.ByReference and LexesARange, are not here: the Java lexer was deleted
-        // on the Rust port, phase 2 step 6b, 2026-11-06; the merge of main at 4dfbb5b76, 2026-11-23)
+        bites(PARSE_BY_THE_DOORS, com.legend.server.PlantedParse.ByReference.class);
+        bites(PARSE_BY_THE_DOORS, com.legend.server.PlantedParse.LexesARange.class);
         bites(PARSE_BY_THE_DOORS, com.legend.server.PlantedModelRead.class);
         // the embedded languages' readers (C5-J's last round, A1, 2026-11-15): one per reader, through a dialect, the
         // dialects' interface and a reference
@@ -783,9 +785,11 @@ final class ArchitectureTest {
             "text", "lineOf", "columnOf", "startLine", "startColumn", "endLine", "endColumn", "at", "asList", "slice",
             "sectionHeaders", "skippedSections", "sectionContentLine");
 
-    // (main's TOKEN_READERS, the parser's token helpers the IDE's indexer read -- ElementParser#looksLikeTaggedValueBlock
-    // and TokenStreamCursor#throwAt -- left 2026-11-30, at the merge of main at 8d6bc27c5: the ide package and the Java
-    // parser were deleted on the Rust port 2026-11-06, and main's GuardNamesExistTest refuses a name that is not there)
+    /** The parser's token helpers the IDE's indexer ({@code ide.ModelIndexer}) reads a lexed document with, by owner and
+     *  name (C5-J item 1, 2026-11-15): a lookahead and an error at a token, over tokens the door lexed (its caller,
+     *  {@code ide.ModelOrchestrator}, lexes through {@code ide.DocumentParse.tokens}) -- reads, never a parse. */
+    static final java.util.Set<String> TOKEN_READERS = java.util.Set.of(
+            "com.legend.parser.ElementParser#looksLikeTaggedValueBlock", "com.legend.parser.TokenStreamCursor#throwAt");
 
     /** Whether {@code a} enters the lexer, the parser or the model's records door ({@link #everyParseIsReachedThroughADoorThatAsks}). */
     static boolean isParseEntry(com.tngtech.archunit.core.domain.JavaCodeUnitAccess<?> a) {
@@ -807,7 +811,8 @@ final class ArchitectureTest {
                 && com.legend.protocol.sql.InputDialect.class.isAssignableFrom(owner.reflect())) {
             return true;
         }
-        if (!(p.equals("com.legend.parser") || p.startsWith("com.legend.parser."))) {
+        if (!(p.equals("com.legend.lexer") || p.startsWith("com.legend.lexer.") || p.equals("com.legend.parser")
+                || p.startsWith("com.legend.parser."))) {
             return false;
         }
         // data the parse made or names: its error, an enum, a record -- read off the class itself, since an import of
@@ -817,10 +822,11 @@ final class ArchitectureTest {
         if (Throwable.class.isAssignableFrom(k) || k.isEnum() || k.isRecord()) {
             return false;
         }
-        // (main's TokenStream readers' arm, by TOKEN_STREAM_READERS, is not here: the Java lexer was deleted on the Rust
-        // port, phase 2 step 6b, 2026-11-06; the merge of main at 4dfbb5b76, 2026-11-23; nor its IDE indexer's token
-        // readers' arm, TOKEN_READERS, since the merge of main at 8d6bc27c5, 2026-11-30)
-        return true;
+        if (k == com.legend.lexer.TokenStream.class) {
+            return !TOKEN_STREAM_READERS.contains(a.getName());
+        }
+        return !(TOKEN_READERS.contains(owner.getName() + "#" + a.getName())
+                && topLevel(a.getOriginOwner()).equals("com.legend.ide.ModelIndexer"));
     }
 
     /** The embedded languages' readers (C5-J's last round, A1, 2026-11-15), by class: each reads an island's text --
@@ -856,15 +862,14 @@ final class ArchitectureTest {
      *  the island readers and dialects ({@link #ISLAND_READERS}, {@link #ISLAND_DIALECTS}) and the parse doors reaches a
      *  parse entry. */
     static final com.tngtech.archunit.lang.ArchRule PARSE_BY_THE_DOORS = noClasses()
-            // (com.legend.lexer.. and com.legend.ide.DocumentParse left 2026-11-30, at the merge of main at 8d6bc27c5:
-            // deleted on the Rust port 2026-11-06; main's GuardNamesExistTest refuses a name that is not there)
-            .that().resideOutsideOfPackages("com.legend.parser..")
+            .that().resideOutsideOfPackages("com.legend.lexer..", "com.legend.parser..")
             // the model package's records door alone (the last round's re-check, 2026-11-15): the whole package was
             // exempt, harmless until the island readers it may reach (:protocol) became parse entries
             .and(com.tngtech.archunit.base.DescribedPredicate.describe("are not the model's records door",
                     c -> !topLevel(c).equals("com.legend.model.ModelFromProtocol")))
             .and().doNotHaveFullyQualifiedName("com.legend.door.Parse")
             .and().doNotHaveFullyQualifiedName("com.legend.door.ModelFromText")
+            .and().doNotHaveFullyQualifiedName("com.legend.ide.DocumentParse")
             .and(com.tngtech.archunit.base.DescribedPredicate.describe("are no island's reader or dialect",
                     c -> !ISLAND_READERS.contains(topLevel(c)) && !ISLAND_DIALECTS.contains(topLevel(c))))
             .should().accessTargetWhere(reachesCodeUnitWhere("a parse entry (the lexer's, the parser's, the model's"
@@ -1342,9 +1347,8 @@ final class ArchitectureTest {
     void execIsABackend() {
         noClasses()
             .that().resideInAPackage("com.legend.exec")
-            // com.legend.lexer.. left the list 2026-11-06 with the package (step 6b)
             .should().dependOnClassesThat().resideInAnyPackage(
-                    "com.legend.parser..",
+                    "com.legend.parser..", "com.legend.lexer..",
                     "com.legend.normalizer..", "com.legend.resolver..",
                     "com.legend.lowering..", "com.legend.builtin..")
             .as("Invariant 6d: exec consumes SQL + result shapes, never the"
@@ -1356,11 +1360,10 @@ final class ArchitectureTest {
     @Test
     void stageFunnelOnlyTheDriverDrivesResolverLoweringExec() {
         noClasses()
-            // com.legend.ide.. left the list 2026-11-06 with the package (step 6b)
             .that().resideInAnyPackage(
                     "com.legend.parser..", "com.legend.normalizer..",
                     "com.legend.compiler..", "com.legend.builtin..",
-                    "com.legend.sql..")
+                    "com.legend.ide..", "com.legend.sql..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "com.legend.resolver..", "com.legend.lowering..",
                     "com.legend.exec..")
@@ -1369,9 +1372,16 @@ final class ArchitectureTest {
             .check(CORE_PROD_CLASSES);
     }
 
-    // Invariant 6f -- only parser + ide read the token stream -- RETIRED 2026-11-06 with the Java lexer and the ide
-    // package (the Rust port's phase 2 step 6b; rust/RETIRED_TESTS.md): no Java token stream is left to read; the
-    // parser's doors take text, and the Rust library's tokens never cross the seam.
+    @Test
+    void lexerIsPrivateToTheParser() {
+        noClasses()
+            .that().resideOutsideOfPackages(
+                    "com.legend.lexer..", "com.legend.parser..",
+                    "com.legend.ide..")
+            .should().dependOnClassesThat().resideInAPackage("com.legend.lexer..")
+            .as("Invariant 6f: only parser + ide read the token stream")
+            .check(CORE_PROD_CLASSES);
+    }
 
     @Test
     void leavesStayLeaves() {
@@ -1829,10 +1839,6 @@ final class ArchitectureTest {
      */
     static final com.tngtech.archunit.lang.ArchRule DIALECTS_ARE_THE_PRODUCTS_OR_THE_EDGES = classes()
             .that().areAssignableTo(com.legend.sql.dialect.SqlDialect.class)
-            // the Rust port (merged 2026-11-30 at main's 8d6bc27c5): com.legend.ffi.RustDialect, the one class that
-            // answers a dialect through the Rust library (the shims in sql.dialect delegate to it; it lives with the
-            // shim's other seam classes, :rust_dialect, since 2026-11-03) -- the dialects' seam, not a third dialect
-            .and().doNotHaveFullyQualifiedName("com.legend.ffi.RustDialect")
             // compatibility's package as the edge's (step 9's S11, 2026-11-30: the tests' harness and legend-engine's test runner were in the edge's package until then; a rename)
             .should().resideInAnyPackage("com.legend.sql.dialect..", "com.legend.edge..", "com.legend.compat..")
             .as("a dialect is the product's (sql.dialect) or the edge's (PureText)");
@@ -2142,12 +2148,6 @@ final class ArchitectureTest {
             // packages (C.5, 2026-11-17)
             // compatibility's package as the edge's (step 9's S11, 2026-11-30: the tests' harness and legend-engine's test runner were in the edge's package until then; a rename)
             .that().resideOutsideOfPackages("com.legend.edge..", "com.legend.compat..")
-            // 2026-11-03 (docs/rust-port/ROADMAP.md, the shim; rust/RETIRED_TESTS.md): com.legend.ffi.Lite calls the
-            // Rust library through java.lang.foreign, whose downcalls ARE java.lang.invoke.MethodHandles
-            // (Linker.downcallHandle) -- a C symbol of the Rust library bound by its fixed name, not a type of ours
-            // discovered or invoked by name. Lite alone; every other ffi class stays under the rule (re-applied over
-            // main's C.5 at the merge of main at 8d6bc27c5, 2026-11-30)
-            .and().haveNameNotMatching("com\\.legend\\.ffi\\.Lite(\\$.*)?")
             .should().dependOnClassesThat()
             .resideInAnyPackage("java.lang.reflect..", "java.lang.invoke..")
             // and the reflective doors on Class itself (no java.lang.reflect
@@ -2810,30 +2810,17 @@ final class ArchitectureTest {
     @Test
     void parseMachineryIsUsedOnlyWhereSanctioned() {
         noClasses()
-            // com.legend.ide.. left the list 2026-11-06 with the package (step 6b)
             .that().resideOutsideOfPackages(
-                    "com.legend.parser..",
+                    "com.legend.parser..", "com.legend.ide..",
                     // the parse doors (C5-J item 1, 2026-11-15): until then the root's driver, the platform's
                     // bootstrap parse (builtin) and the server shell, which receives raw Pure text over HTTP, were
                     // sanctioned here; each parses through a door now
                     "com.legend.door")
-            // 2026-11-09 (docs/rust-port/PHASE2.md section 6, ruling 2, this rule widened to PmcdParser): three classes
-            // outside the listed packages are parse entries by role, the only dependents the widened rule found (11
-            // dependencies): door.ModelFromText calls the model door to make the compiler's ParsedModel (in main's
-            // sanctioned door package since the merge of main at 4dfbb5b76, 2026-11-23; its name kept here), and the
-            // generated reader (ffi.FrontReader, FrontRecords) builds the door's result records. Named as classes so
-            // that a new class in either package still trips the rule
-            .and().haveNameNotMatching("com\\.legend\\.(door\\.ModelFromText|ffi\\.Front(Reader|Records))(\\$.*)?")
-            // the pinned surface is the kept one since 2026-11-06 (the Rust port's phase 2 step 6b): ElementParser and
-            // TokenStreamCursor deleted with the Java parser (MappingGrammarParser and RelationalGrammarParser were
-            // gone before); SpecParser, the expression doors over the Rust parser, stays pinned
-            // PmcdParser joins it 2026-11-09 (docs/rust-port/PHASE2.md section 6, ruling 2): both text doors are pinned
-            // to the parse-entry packages, the model door as the expression door
             .should().dependOnClassesThat().haveNameMatching(
                     // (MappingGrammarParser and RelationalGrammarParser: deleted 2026-08-08, b23f687579 -- their
-                    // alternatives named nothing; gone 2026-11-18, the review of 11de9ae229; ElementParser and
-                    // TokenStreamCursor went on the Rust port 2026-11-06, above)
-                    "com\\.legend\\.parser\\.(SpecParser|PmcdParser)(\\$.*)?")
+                    // alternatives named nothing; gone 2026-11-18, the review of 11de9ae229)
+                    "com\\.legend\\.parser\\.(ElementParser|SpecParser"
+                    + "|TokenStreamCursor)(\\$.*)?")
             .as("Invariant 6i: grammar parsers/cursors live and die at parse"
               + " time (the parse doors and the IDE are the sanctioned users)")
             .check(CORE_PROD_CLASSES);
@@ -3240,10 +3227,9 @@ final class ArchitectureTest {
             // item 2: it was cast to TIMESTAMP, truncated to the microsecond)
             "com.legend.testdatagen.TestDataPlanner",
             // a plan's own literal, read back from the plan's JSON
-            "com.legend.executionplan.MirJson");
-            // (main's com.legend.sql.dialect.MongoDb, a literal's own text re-spelled to the millisecond, is not here: the
-            // Rust port's MongoDB renderer is the Rust library's, its Java class a shim that makes none -- the MongoDB
-            // switch, 2026-11-04; the merge of main at 4dfbb5b76, 2026-11-23)
+            "com.legend.executionplan.MirJson",
+            // a literal's own text, re-spelled to the millisecond
+            "com.legend.sql.dialect.MongoDb");
 
     /** The temporal literals' records. */
     static final String TEMPORAL_LITERAL = "com\\.legend\\.sql\\.SqlExpr\\$(DateLit|TimestampLit|TimeLit)";
@@ -3433,9 +3419,6 @@ final class ArchitectureTest {
             // call before resolveQuery; the resolver records; the builder is the one place after the resolver
             .and().resideOutsideOfPackages("com.legend.parser..", "com.legend.protocol..", "com.legend.test..")
             .and().haveNameNotMatching("com\\.legend\\.compiler\\.(spec\\.Calls|NameResolver)(\\$.*)?")
-            // the Rust parser's answer read into the records the Java parser builds -- a protocol reader, generated
-            // (the Rust port's phase 2 shim, docs/rust-port/PHASE2.md §3, 2026-11-05): it builds before resolution
-            .and().doNotHaveFullyQualifiedName("com.legend.ffi.FrontRecords")
             .should().accessTargetWhere(constructs("com\\.legend\\.protocol\\.spec\\.AppliedFunction"))
             .orShould().accessTargetWhere(invokesWhere("AppliedFunction's parser-side factories",
                     a -> a.getTargetOwner().getName().equals("com.legend.protocol.spec.AppliedFunction")

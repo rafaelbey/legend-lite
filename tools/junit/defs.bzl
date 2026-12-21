@@ -53,9 +53,6 @@ def junit_test(
         "-Duser.language=en",
         "-Duser.country=US",
         "-Dfile.encoding=UTF-8",
-        # core calls the Rust library through java.lang.foreign (docs/rust-port/PHASE1.md; com.legend.ffi.Lite): every
-        # JVM test may, so none warns on its first downcall
-        "--enable-native-access=ALL-UNNAMED",
         # G11 (the goals of record, 2026-11-07): every plan the product door makes survives its JSON (Execution.roundTrip)
         "-Dlegend.plan.roundtrip=true",
         "-Xmx%dm" % memory_mb,
@@ -66,12 +63,13 @@ def junit_test(
     inputs.append("@h2_engine//jar:file")
     flags.append("-Dlegend.referee.h2.rlocation=$(rlocationpath @h2_engine//jar:file)")
     # DuckDB's C library, by path: the product's DuckDB sessions read DuckDB through it (the serving path's step 8,
-    # 2026-12-14; JUnitMain resolves the path to the file the product is told), its downcalls allowed (by the
-    # --enable-native-access above: one flag with the Rust library's since the Rust port's merge of main at 5947f98e7b,
-    # 2026-12-16; a JVM given the flag twice is the same JVM). A test's own JDBC connection to DuckDB is DuckDB's driver
-    # with its jar's copy of the library: another engine
+    # 2026-12-14; JUnitMain resolves the path to the file the product is told), its downcalls allowed. A test's own
+    # JDBC connection to DuckDB is DuckDB's driver with its jar's copy of the library: another engine
     inputs.append("//duckdb:library")
-    flags.append("-Dlegend.duckdb.library.rlocation=$(rlocationpath //duckdb:library)")
+    flags += [
+        "-Dlegend.duckdb.library.rlocation=$(rlocationpath //duckdb:library)",
+        "--enable-native-access=ALL-UNNAMED",
+    ]
     if upstream:
         # each tree by the runfiles path of its root's pom.xml; Upstream resolves it through the runfiles
         # library and takes its directory (Bazel workplan P1-04)

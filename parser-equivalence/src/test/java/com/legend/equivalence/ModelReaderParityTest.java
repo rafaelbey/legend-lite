@@ -53,10 +53,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ModelReaderParityTest {
 
     /** Own-JSON elements read and emitted to the same bytes, with source information. Up-only. */
-    // 37648 -> 37739, MIN_OWN_STRIPPED_MATCHED likewise and MIN_DOCS_MATCHED 13512 -> 13514, main's values (2026-12-11,
-    // stage J of the Rust port, the owner's rulings 59 to 62: the front's checks that refuse a text main's parser
-    // accepts undone): relationMappingSetup.pure's 91 elements read again, ruling 18's `~func` functionIdentifier
-    // undone
     private static final int MIN_OWN_MATCHED = 37739;   // 2026-10-05: every element of the corpus (2 more upgraded)
     /** Own-JSON elements matched without source information. Up-only. */
     private static final int MIN_OWN_STRIPPED_MATCHED = 37739;   // 2026-10-05

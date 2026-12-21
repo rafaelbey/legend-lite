@@ -70,8 +70,7 @@ class ParserBoundaryArchTest {
             // class load — the same regime as the system metamodel
             "com/legend/builtin/Prelude.java",
             "com/legend/harness/HarnessSubstitution.java",
-            // (com/legend/ide/ModelOrchestrator.java left 2026-11-06 with the ide package, the Rust port's phase 2
-            // step 6b; PHASE2.md §5 ruling 3)
+            "com/legend/ide/ModelOrchestrator.java",
             "com/legend/testing/Own.java",
             "com/legend/testing/Engine.java",
             "com/legend/testing/Platform.java",
@@ -116,41 +115,6 @@ class ParserBoundaryArchTest {
             // Phase 4: channel B parses the PCT M3 sources — the same
             // front-door dialect decision the census names
             "org/finos/legend/lite/pct/channelb/ChannelB.java",
-            // 2026-11-05, the Rust port's phase 2 (docs/rust-port/PHASE2.md §3): the parser's doors over the Rust
-            // library pass on the dialect their caller names, as the parser's doors take it (parseLambda's engine
-            // dialect is the door's own)
-            "com/legend/ffi/RustParserProvider.java",
-            // and the front oracle (§4 step 1): it asks each recorded question again at the dialect the parse tap
-            // recorded, and every model text at all three -- the dialects are its subject (FrontOracle.java, the
-            // Java answers' generator, left 2026-11-06 with the Java parser, step 6b; FrontAnswers and the reader's
-            // round trip ask the Rust library each question at its dialect since)
-            "com/legend/frontoracle/FrontAnswers.java",
-            "com/legend/frontoracle/FrontReaderRoundTripTest.java",
-            "com/legend/frontoracle/FrontTiming.java",
-            // 2026-11-06, phase 2 step 5's oracle (f00bbc98d): Java's engine JSON asks the oracle's model texts at the
-            // engine's dialect alone, the one the engine's JSON is written at -- that dialect is its subject
-            "com/legend/frontoracle/FrontEngineAnswers.java",
-            // 2026-11-12, phase 3 slice 1b's model differential (docs/rust-port/PHASE3.md): Java's text door asked every
-            // model text of the front oracle at each dialect it is asked at, as the Rust door is -- the dialects are its
-            // subject, as the front oracle's
-            "com/legend/frontoracle/ModelAnswers.java",
-            // 2026-11-12, phase 3's names differential (docs/rust-port/PHASE3.md, the names slice): every model text of
-            // the front oracle at each dialect it is asked at, and every query text at lite's, through Java's doors,
-            // then resolved and indexed as the Rust names layer is -- the dialects are its subject, as ModelAnswers'
-            "com/legend/frontoracle/NameAnswers.java",
-            // 2026-11-14, phase 3's normalizer differential (docs/rust-port/PHASE3.md, the normalizer slice): every model
-            // text of the front oracle at each dialect it is asked at, through Java's door, then resolved (D) and
-            // normalized (E) as the Rust layers are -- the dialects are its subject, as NameAnswers'
-            "com/legend/frontoracle/NormalizerAnswers.java",
-            // 2026-11-15, phase 3's element differential (docs/rust-port/PHASE3.md, the element slice, step 2): every
-            // model text of the front oracle at each dialect it is asked at, through Java's door, then resolved (D),
-            // normalized with the boot layer (E) and built (F) as the Rust layers are -- the dialects are its subject, as
-            // NormalizerAnswers'
-            "com/legend/frontoracle/ElementAnswers.java",
-            // 2026-11-16, phase 3's typer differential (docs/rust-port/PHASE3.md, the typer slice, stage 1b): ElementAnswers'
-            // asks then G over every body, and the identity oracle's query pairs at lite's dialect, through Java's
-            // doors -- the dialects are its subject, as ElementAnswers'
-            "com/legend/frontoracle/TypedAnswers.java",
             // the one-edition program's L1 (2026-12-02): the door's inputs' registry names the grammar level as its
             // second registered input (the user's ruling that day: a door input, not the edition), the finish line names
             // it as the census's row C23, and the registry's bite plants a planning class reading it

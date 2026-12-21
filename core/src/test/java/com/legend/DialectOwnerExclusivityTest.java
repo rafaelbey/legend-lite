@@ -319,10 +319,8 @@ class DialectOwnerExclusivityTest {
         // (the edge's test harness's raw-statement translation and two dialects' file, the referee's copy of a seed and its
         // backend: compatibility's owners, checked by SystemDialectOwnerExclusivityTest since step 9's S6, count 8,
         // 2026-11-30)
-        // a parser file is the vocabulary's (PmcdParser since 2026-11-06, the Rust port's phase 2 step 6b: the
-        // Connection grammar this named is deleted with the Java parser)
         assertEquals(DatabaseOwners.Kind.VOCABULARY,
-                DatabaseOwners.of("core/src/main/java/com/legend/parser/PmcdParser.java", "")
+                DatabaseOwners.of("core/src/main/java/com/legend/parser/section/ConnectionSectionGrammar.java", "")
                         .kind());
         assertEquals(Set.of("Postgres"),
                 DatabaseOwners.of("core/src/main/java/com/legend/protocol/sql/PostgresDialect.java", "").databases());

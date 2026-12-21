@@ -157,13 +157,48 @@ class EdgeSpellingHookTest {
     // Postgres's, legend-engine's H2 text translated: gone with the setup-SQL build, 2026-12-05, the
     // harness's dialects deleted and the arms the product's own, testplan.ForeignSql; a shrink)
 
-    // (decisionsOverridden, theEdgesDialectsOverrideSpellingOnly and theSpellingOnlyRuleBitesAPlantedDecision: retired
-    // 2026-11-30 at the merge of main at 8d6bc27c5 into the Rust port, and kept out at the merge of main at 2a35b99442
-    // (stage D's D1, 2026-12-08). They read sql.dialect.SpellingArm on the methods a dialect overrides, and bite on
-    // edge.PlantedEdgeDecision, a DuckDb subclass overriding raiseReadBack; the port's dialects are final shims over the
-    // Rust library, with no Java arm to mark or override, and neither class exists there. PureText declares no dialect
-    // on either side since main's L2 (2026-12-02), so the rule is vacuous over it: theEdgesDialectsOverrideOnlyThePinnedArms
-    // below, main's, holds that. rust/RETIRED_TESTS.md.)
+    /** The methods {@code c} declares that override a product dialect's method which is not a
+     *  {@link com.legend.sql.dialect.SpellingArm}: a decision the edge must not take ({@code EdgeMayOverride}, used
+     *  nowhere, went 2026-11-15: the D part 1 audit's nit). */
+    static List<String> decisionsOverridden(Class<?> c) {
+        List<String> out = new java.util.ArrayList<>();
+        for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+            if (m.isSynthetic() || java.lang.reflect.Modifier.isStatic(m.getModifiers())) {
+                continue;
+            }
+            java.lang.reflect.Method overridden = null;
+            for (Class<?> up = c.getSuperclass(); up != null && overridden == null; up = up.getSuperclass()) {
+                try {
+                    overridden = up.getDeclaredMethod(m.getName(), m.getParameterTypes());
+                } catch (NoSuchMethodException next) {
+                    // keep climbing
+                }
+            }
+            if (overridden == null || !overridden.isAnnotationPresent(com.legend.sql.dialect.SpellingArm.class)) {
+                out.add(c.getSimpleName() + "." + m.getName());
+            }
+        }
+        return out;
+    }
+
+    /** The edge overrides SPELLING, never a DECISION (the orchestrator's guard, 2026-11-12): each method an edge dialect
+     *  declares overrides a product method marked {@code @SpellingArm}. */
+    @Test
+    void theEdgesDialectsOverrideSpellingOnly() {
+        List<String> decisions = new java.util.ArrayList<>();
+        for (Class<?> c : dialectsOf(PureText.class)) {
+            decisions.addAll(decisionsOverridden(c));
+        }
+        assertEquals(List.of(), decisions, "an edge dialect overriding a decision: planning would be a mode");
+    }
+
+    /** The rule bites an edge class overriding a decision ({@code edge.PlantedEdgeDecision}, a test class planted for
+     *  this alone: the raise read-back). */
+    @Test
+    void theSpellingOnlyRuleBitesAPlantedDecision() {
+        assertEquals(List.of("PlantedEdgeDecision.raiseReadBack"),
+                decisionsOverridden(com.legend.edge.PlantedEdgeDecision.class));
+    }
 
     @Test
     void theEdgesDialectsOverrideOnlyThePinnedArms() {

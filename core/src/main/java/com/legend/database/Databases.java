@@ -112,7 +112,6 @@ public final class Databases {
      *  2026-12-04: the edge's door wrote its own arm for H2 until then ({@code PureText.dialect}). */
     public static SqlDialect dialect(DatabaseType type, java.util.List<SqlDialect.Setting> settings) {
         return switch (type) {
-            // the Rust library's since 2026-11-03 (docs/rust-port/PHASE1.md: rendering exactly as DuckDb.java did)
             case DuckDB -> new com.legend.sql.dialect.DuckDb();
             case H2 -> new com.legend.sql.dialect.H2(settings);
             case Postgres -> new com.legend.sql.dialect.Postgres();

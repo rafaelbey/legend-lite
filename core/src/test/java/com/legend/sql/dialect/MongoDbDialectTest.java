@@ -96,9 +96,18 @@ class MongoDbDialectTest {
         assertTrue(!sql.statement().contains("$legendParam"), sql.statement());
     }
 
-    // (main's aVariableThePipelineBindsNeverTakesAParametersName is not here: it asks MongoJson's variable names directly,
-    // a pass of the Java renderer the Rust port deleted (the MongoDB switch, 2026-11-04); the Rust library's MongoDB
-    // holds the rule, replayed from main at 4dfbb5b76 (merged 2026-11-23) with its own test)
+    /** A plan parameter's variable ({@code lp1}, {@code lp2}, ...) is the command's let's: a variable the pipeline binds
+     *  itself is refused by name where it would take one of those names and hide the parameter's value. */
+    @Test
+    void aVariableThePipelineBindsNeverTakesAParametersName() {
+        DialectCapability clash = org.junit.jupiter.api.Assertions.assertThrows(DialectCapability.class,
+                () -> MongoJson.letVariable("lp1"));
+        assertTrue(clash.getMessage().contains("'lp1'") && clash.getMessage().contains("a plan parameter's"),
+                clash.getMessage());
+        assertEquals("lpx", MongoJson.letVariable("lpx"));
+        assertEquals("v_lp1", MongoJson.variable("lp1"));
+        assertEquals("lp2", MongoJson.parameterVariable(2));
+    }
 
     /** A parameter binds only through an aggregate command's let: an insert takes none, refused by name. */
     @Test

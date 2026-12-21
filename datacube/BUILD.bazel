@@ -1063,7 +1063,6 @@ py_test(
         ":headless_bundle",
         ":headless_test_bundles",
         "//native:compiler",
-        "//rust/lite-ffi:lite_ffi",
     ],
     env = {
         "HEADLESS_BUNDLE": "$(rlocationpath :headless_bundle)",
@@ -1863,7 +1862,6 @@ browser_test(
         "//python:wheel_duckdb",
         "//python:wheel_query_site",
         "//python:wheel_studio_site",
-        "//rust/lite-ffi:lite_ffi",
         "//warehouse:duckdb_library",
         "//warehouse:server_native",
     ],
@@ -1908,7 +1906,6 @@ node_test(
         ":engine_fixture",
         ":headless_bundle",
         "//native:compiler",
-        "//rust/lite-ffi:lite_ffi",
         "//native:engine",
         "//sdlc-client:conformance",
     ],
@@ -1983,7 +1980,6 @@ node_test(
         # 2026-11-17)
         "//engine-client:edge",
         "//native:compiler",
-        "//rust/lite-ffi:lite_ffi",
         "//native:engine",
     ],
     entry_point = "test/python-engine/execute.test.ts",
@@ -2015,7 +2011,6 @@ node_test(
         ":headless_bundle",
         ":src",
         "//native:compiler",
-        "//rust/lite-ffi:lite_ffi",
         "//native:engine",
     ],
     entry_point = "test/python-engine/saved-pages.test.ts",
@@ -2045,7 +2040,6 @@ node_test(
         "//native:compiler",
         "//native:engine",
         "//query-store:conformance",
-        "//rust/lite-ffi:lite_ffi",
     ],
     entry_point = "test/python-engine/saved-queries.test.ts",
     env = {

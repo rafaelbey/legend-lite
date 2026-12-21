@@ -411,6 +411,16 @@ final class FrontRead {
         return out;
     }
 
+    /**
+     * A list whose elements may be null, for a component main's source declares without {@code @Nullable} though its
+     * own parser puts a null there (FrontCodegen's UNANNOTATED_NULL_ELEMENTS): the same list, its type as main's
+     * record takes it.
+     */
+    @SuppressWarnings({"unchecked", "NullAway"})
+    static <T> List<T> unannotated(List<@Nullable T> list) {
+        return (List<T>) (List<?>) list;
+    }
+
     /** A list whose elements may be null ({@code List<@Nullable X>} in the record's source). */
     static <T> List<@Nullable T> nullableList(Cursor r, Function<Cursor, T> read) {
         openArray(r);

@@ -60,7 +60,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * equal documents imply byte-equal elements — proven empirically at the
  * Phase-2 demotion (joint property zero over the full corpus, commit
  * 89c5907d) and structurally since the ledger feeds from the same
- * records (the model door's, {@code PmcdParser.parseModel}) the document serialises.
+ * {@code parseSections} the document serialises.
  *
  * <p>Row-level attribution does NOT live here: the allowlist TSVs are
  * the system of record and only shrink; this sweep merely enforces them.
@@ -713,8 +713,6 @@ public class CorpusSweepTest {
     // 8 -> 7 (2026-10-10, the protocol program's leg 8, one parser): m2m2rExecutionPlanTests.pure's stray `)` is
     // refused at the engine's dialect now, as the engine refuses it -- the compiler's own top-level walk, which read
     // past it at every dialect, is gone (the platform dialect alone still reads past it)
-    // 3 -> 4, main's value (2026-12-11, stage J of the Rust port, the owner's rulings 59 to 62):
-    // relationMappingSetup.pure's allowlist row back, ruling 18's `~func` functionIdentifier undone
     private static final int REFUSAL_ALLOW_TOTAL = 4;
     private static final int MODEL_REFUSE_ALLOW_TOTAL = 4;   // 2026-08-16 F3.7b: 67 stale rows pruned (the ledger predated full section parity)
 

@@ -598,8 +598,7 @@ class HookRulingTest {
      *  compatibility edge's dialects override to spell upstream's text, each declared once in the product
      *  ({@code com.legend.sql.dialect}) with lite's own default. A spelling hook is terminal when its product default is
      *  pinned ({@link #eachSpellingHooksProductDefault}) and every override outside its declaring class is an edge
-     *  class ({@link #onlyTheEdgeOverridesASpellingHook}; on the Rust port, the upstream style's: 2026-11-30). Named by
-     *  method. */
+     *  class ({@link #onlyTheEdgeOverridesASpellingHook}). Named by method; each one's product declarer is found. */
     // (spellingPasses: gone 2026-11-28, a shrink -- the edition program's step 8: its last overriders, the edge's
     // twelve dialects running legend-engine's TDSNull pass, are deleted with the pass, edge.PurePrintForms; the word
     // is a row of the doors' tables, written at lowering)
@@ -614,100 +613,38 @@ class HookRulingTest {
     // program's step 8, the user's ruling of that day, "go with lite in the middle"; the product's format is a private
     // constant of its dialect)
 
-    /** (c) for the spelling hooks: every override is the edge's. On main each hook is a {@code @SpellingArm} method of
-     *  the Java dialects, overridden by the edge's twelve subclasses ({@code edge.PureText}) and, since step 9's slice 2,
-     *  the tests' harness's two ({@code compat.HarnessText}: {@code raw}); on the Rust port (stage B's style replay,
-     *  2026-11-30, the owner's ruling 48: main's hooks are the style's now) the dialects are the Rust library's, each
-     *  hook one function of its style's module (since the merge of main at {@code f9d7c7c530}, 2026-12-02, ruling 52:
-     *  {@code raw} is the harness style's, {@code rust/lite-dialect/src/raw_sql.rs}; the upstream style's module,
-     *  {@code src/upstream.rs}, holds no spelling hook of main's list) answering the product's own form outside the
-     *  style, and the guard reads the library's sources: each hook is its module's ({@link #RUST_SPELLING_HOOKS}), a
-     *  product dialect calls it, and no other source reads a style -- the seam alone makes one from a spec.
-     *  {@code raiseMessage} has no hook there: since K10 the edge raises as the product
-     *  ({@link #theEdgesDialectsRaiseAsTheProductSinceK10}). Until 2026-11-30 this read the jars for
-     *  {@code sql.dialect.SpellingArm} (deleted with this fit: the Java dialects are shims, and the port's edge has no
-     *  Java dialect). Since the merge of main at {@code 2a35b99442} (stage D, 2026-12-08; the owner's ruling 54) the
-     *  library has no style: main took {@code raw} off its hooks and deleted its edge's and its tests' harness's
-     *  dialects (the setup-SQL build, #153), and the library deleted the styles' modules with them -- so the guard
-     *  asserts both modules gone and no source, the seam's included, reading a style; no hook is left to place. */
+    /** (c) for the spelling hooks: every class of the product's and the edge's jars that overrides one, other than its
+     *  one product declarer, is an edge class. */
     @Test
-    void onlyTheEdgeOverridesASpellingHook() throws java.io.IOException {
-        Map<String, String> sources = new java.util.TreeMap<>();
-        for (java.nio.file.Path f : com.legend.testing.Runfile.listed("core.lite_dialect_sources")) {
-            String path = f.toString().replace('\\', '/');
-            int at = path.lastIndexOf("/rust/lite-dialect/");
-            sources.put(at >= 0 ? path.substring(at + "/rust/lite-dialect/".length()) : path,
-                    java.nio.file.Files.readString(f));
-        }
-        // the library's sources are read, and the styles' modules are gone (2026-12-08, ruling 54: until then both were
-        // asserted read, and a hook gone from its module planted)
-        assertTrue(sources.containsKey("src/seam.rs") && sources.containsKey("src/renderer.rs"),
-                "the library's sources are read: " + sources.keySet());
-        assertTrue(!sources.containsKey("src/upstream.rs") && !sources.containsKey("src/raw_sql.rs"),
-                "a style's module is back: " + sources.keySet());
-        assertEquals(List.of(), spellingHookProblems(sources), "a spelling hook outside its style");
-        // the guard bites: a product source reading a style, the seam too (no source reads one since 2026-12-08)
-        Map<String, String> planted = new java.util.TreeMap<>(sources);
-        planted.put("src/planted.rs", "fn x(d: &D) -> bool { matches!(d.ansi_state().style.get(), "
-                + "crate::upstream::Style::Harness) }");
-        planted.put("src/seam.rs", sources.get("src/seam.rs")
-                + "\nfn y(d: &D) -> Style { crate::upstream::style(d) }\n");
-        assertEquals(List.of("src/planted.rs reads a style outside the styles' modules",
-                "src/seam.rs reads a style outside the styles' modules"), spellingHookProblems(planted));
-    }
-
-    /** Main's spelling hooks ({@link #SPELLING_HOOKS} less {@code raiseMessage}), by method, and the style module's
-     *  function answering each on the Rust port: {@code raw} the tests' harness style's (since 2026-12-02, ruling 52;
-     *  until then the upstream style's, with {@code spellingPasses}, {@code scanOrderPasses} and {@code dateTimeFormat},
-     *  which main's step 8 and B9 deleted -- shrinks). TEMPORARY at the merge of main at 2a35b99442 (stage D's D1,
-     *  2026-12-08): main's setup-SQL build (2026-12-05) took {@code raw} off its list, the product's own DuckDB and
-     *  Postgres adapting legend-engine's H2 text; its row here left with {@code raw_sql.rs} and the seam op in D2's
-     *  lite-dialect deletions (the owner's ruling 54; the dialect helper's theme 9, 2026-12-08): none is left. */
-    // ("raw" -> src/raw_sql.rs's raw: out 2026-12-08 at D2, the dialect helper's theme 9 -- main's SqlDialect.raw went
-    // with #153, 85546560c6, and the library's op, raw_sql.rs and its eleven arms with it; the owner's ruling 54. A
-    // shrink: no hook of main's is a style's, as main's SPELLING_HOOKS holds raiseMessage alone)
-    static final Map<String, List<String>> RUST_SPELLING_HOOKS = Map.of();
-
-    /** The library's sources that may read a style: none since 2026-12-08 (D2's theme 9, ruling 54: the styles'
-     *  modules, src/upstream.rs and src/raw_sql.rs, deleted with main's edge and harness dialects, and the seam makes no
-     *  dialect in a style -- a spec naming one is refused by name). Until then the two modules and the seam. */
-    static final java.util.Set<String> STYLE_READERS = java.util.Set.of();
-
-    /** What breaks the rule in the library's sources (path -> text; tests aside): a hook its style's module does not
-     *  declare or no product dialect calls, and a source other than the styles' modules and the seam reading a
-     *  style. */
-    static List<String> spellingHookProblems(Map<String, String> sources) {
-        List<String> out = new java.util.ArrayList<>();
-        Map<String, String> product = new java.util.TreeMap<>();
-        sources.forEach((path, text) -> {
-            if (path.startsWith("src/") && !path.endsWith("tests.rs") && !path.contains("/tests/")) {
-                // a source's own test module (Rust's convention: last, under #[cfg(test)]) is no product code
-                int tests = text.indexOf("#[cfg(test)]\nmod tests {");
-                product.put(path, tests >= 0 ? text.substring(0, tests) : text);
+    void onlyTheEdgeOverridesASpellingHook() {
+        JavaClasses all = classes("legend.product.jars", "legend.edge.jars");
+        TreeSet<String> overriders = new TreeSet<>();
+        for (String name : SPELLING_HOOKS) {
+            List<JavaClass> declarers = new java.util.ArrayList<>();
+            for (JavaClass c : all) {
+                boolean declares = c.getMethods().stream().anyMatch(m -> m.getOwner().equals(c)
+                        && m.getName().equals(name) && m.isAnnotatedWith(com.legend.sql.dialect.SpellingArm.class));
+                if (declares && c.getPackageName().equals("com.legend.sql.dialect")) {
+                    declarers.add(c);
+                }
             }
-        });
-        for (Map.Entry<String, List<String>> h : new java.util.TreeMap<>(RUST_SPELLING_HOOKS).entrySet()) {
-            String module = h.getValue().get(0);
-            String fn = h.getValue().get(1);
-            String mod = module.substring("src/".length(), module.length() - ".rs".length());
-            String style = product.getOrDefault(module, "");
-            if (!java.util.regex.Pattern.compile("\\bpub fn " + fn + "<").matcher(style).find()) {
-                out.add(h.getKey() + ": " + module + " declares no " + fn);
-            }
-            java.util.regex.Pattern call = java.util.regex.Pattern.compile(mod + "::" + fn + "\\(");
-            if (product.entrySet().stream().noneMatch(e -> !e.getKey().equals(module)
-                    && call.matcher(e.getValue()).find())) {
-                out.add(h.getKey() + ": no product dialect calls " + mod + "::" + fn);
+            assertEquals(1, declarers.size(), name + " is declared once in the product: " + declarers);
+            JavaClass declarer = declarers.get(0);
+            for (JavaClass c : all) {
+                if (c.equals(declarer) || !c.isAssignableTo(declarer.getName())) {
+                    continue;
+                }
+                if (c.getMethods().stream().anyMatch(m -> m.getOwner().equals(c) && m.getName().equals(name))) {
+                    assertTrue(inEdge(c.getPackageName()),
+                            c.getName() + " overrides the spelling hook " + name + " outside the edge");
+                    overriders.add(name + " <- " + c.getName());
+                }
             }
         }
-        java.util.regex.Pattern reads = java.util.regex.Pattern.compile(
-                "Style::Upstream|Style::Harness|\\.style\\.get\\(\\)|upstream::style\\(");
-        product.forEach((path, text) -> {
-            if (!STYLE_READERS.contains(path) && reads.matcher(text).find()) {
-                out.add(path + " reads a style outside the styles' modules");
-            }
-        });
-        return out;
+        // none overrides one (the setup-SQL build, 2026-12-05: the tests' harness's DuckDB and
+        // Postgres, the last overriders, deleted -- the edge has had no dialect of its own since L2, 2026-12-02); until
+        // then this asserted the walk found some, so it could not pass by reading nothing
+        assertEquals(new TreeSet<>(), overriders, "a spelling hook overridden: by whom, and on whose word?");
     }
 
     /** THE PRODUCT'S DUCKDB AND POSTGRES ARE SUBCLASSED BY THE EDGE'S AND THE TESTS' HARNESS'S ALONE (2026-11-26, the
@@ -739,13 +676,6 @@ class HookRulingTest {
         // with the setup-SQL build, 2026-12-05, the product's own raw adapting legend-engine's H2 text; none is left, which
         // ArchitectureTest.noDialectIsExtendedOutsideItsPackage holds over every module; a down move)
         assertEquals(Map.of(), subclasses, "a subclass of the product's DuckDB or Postgres outside its package");
-        // on the Rust port the product's two are final shims over the Rust library, so nothing subclasses them (the
-        // merge of main at f9d7c7c530, stage C, 2026-12-02, the owner's rulings 48 and 52; kept at the merge of main at
-        // 2a35b99442, stage D, 2026-12-08, beside main's empty map above)
-        for (String open : opened) {
-            assertTrue(Modifier.isFinal(Class.forName(open).getModifiers()), open + " is final, a shim over the Rust"
-                    + " library");
-        }
     }
 
     /** Where a planned raise stands in a statement: the projection, a CASE's ELSE branch, an operand of AND (the review
@@ -857,10 +787,27 @@ class HookRulingTest {
         }
     }
 
-    // (theRaisePinBitesWordsBesideTheToken, the pin's bite on two planted product dialects -- sql.dialect's
-    // PlantedWordedRaise and PlantedBoundRaise, DuckDb subclasses overriding the Java renderer's raiseMessage and expr --
-    // retired 2026-11-30 at the merge of main at 8d6bc27c5 into the Rust port: the port's DuckDb is the Rust library's
-    // final shim, with no Java arm to override; rust/RETIRED_TESTS.md)
+    /** The raise pin bites a product dialect writing words beside its token ({@code CONCAT(token, ' Division by
+     *  zero')}, the review of 091b9bde36, 2026-11-18): the token is there, quoted, and the statement is not the bare
+     *  token's. */
+    @Test
+    void theRaisePinBitesWordsBesideTheToken() {
+        java.util.function.Supplier<com.legend.sql.dialect.SqlDialect> worded =
+                com.legend.sql.dialect.PlantedWordedRaise::new;
+        List<String> found = productRaiseDiffers(worded, new java.util.TreeSet<>(),
+                java.util.Set.of(com.legend.sql.RaiseKind.DIVIDE_BY_ZERO));
+        // named at each position the raise is placed (the projection, a CASE branch, an AND operand)
+        assertEquals(RaisePosition.values().length, found.size(), found.toString());
+        found.forEach(f -> assertTrue(f.contains("Division by zero"), f));
+        // the same text as the bare token's, the words bound (the review of dd5deb781f, 2026-11-18, MUST-FIX 4)
+        List<String> bound = productRaiseDiffers(com.legend.sql.dialect.PlantedBoundRaise::new, new java.util.TreeSet<>(),
+                java.util.Set.of(com.legend.sql.RaiseKind.DIVIDE_BY_ZERO));
+        assertEquals(RaisePosition.values().length, bound.size(), bound.toString());
+        bound.forEach(f -> assertTrue(f.contains("Division by zero"), f));
+        assertEquals(List.of(), productRaiseDiffers(com.legend.sql.dialect.PlantedWordedRaise::plain,
+                new java.util.TreeSet<>(),
+                java.util.Set.of(com.legend.sql.RaiseKind.DIVIDE_BY_ZERO)), "the product's own raise is the token's");
+    }
 
     /** Since K10 the edge's dialects raise as the product does: no edge dialect words a raise upstream's way, in its SQL
      *  or its site -- legend-pure's words are the edge's recorder's own data (K10b of the edge audit, the orchestrator's

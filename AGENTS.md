@@ -33,10 +33,10 @@ about work (type-check bodies, lower, SQL, execute). Read `docs/TENETS.md` befor
 **Guard files are load-bearing.** The ArchUnit rules, ratchet constants, allowlists, and ledgers under `core/src/test`
 (and `PctDisciplineTest`, and compatibility's system guards under `compatibility/test-runner/src/test`) are this file's
 rules in mechanical form. A ceiling, pin, or allowlist entry moves ONLY with a dated justification comment naming the
-task/incident — never as an edit-in-passing to make a build green (the foundations plan's §0.4; the plan is in git
-history, `docs/HISTORY.md`). **Two ledgers are stricter:** `OneEqualityLedgerTest`'s and `OneSeamLedgerTest`'s
-pins, the one-seam places' lists of hook types, and the door's named entries (`OneSeamScoreboardTest.DOOR_ENTRIES`)
-move up ONLY on the user's own word, never by a dated note.
+task/incident — never as an edit-in-passing to make a build green (`docs/FOUNDATIONS_PLAN.md` §0.4). **Two ledgers are
+stricter:** `OneEqualityLedgerTest`'s and `OneSeamLedgerTest`'s pins, the one-seam places' lists of hook types, and
+the door's named entries (`OneSeamScoreboardTest.DOOR_ENTRIES`) move up ONLY on the user's own word, never by a dated
+note.
 
 ## The rules
 
@@ -45,8 +45,7 @@ move up ONLY on the user's own word, never by a dated note.
 Java residue is named and shrinks (`JavaEvalLedgerTest`). JDBC lives only in the classes
 `JdbcSurfaceCensusTest.REGISTER` lists (`JdbcStatements` is core's one sender); `exec` depends on no planning library
 (`ArchitectureTest.execReachesNoPlanning`), makes every session, and runs only the plan's statements. "May Java compute
-this?" is decided by `docs/TENET_CHARTER.md` and its decision rule (moved there from the Java eviction plan's §1 in
-2026-11).
+this?" is decided by `docs/TENET_CHARTER.md` and `docs/JAVA_EVICTION_PLAN.md` §1.
 
 **The reference-checkout tenet.** An invariant ([ruling](docs/decisions/reference-checkout-tenet.md)). legend-pure's and
 legend-engine's checkouts are spec and test input: they may feed the thing under test, never the thing judging or
@@ -139,15 +138,9 @@ its own system tables, no other Pure bodies; residue is named, never ported.
 
 ## The map
 
-**The Rust port** (branch `rust-port`) replaces the planning path with Rust: start at `docs/rust-port/ROADMAP.md`
-(iteration 1; Java keeps the executor, the HTTP shell, the test runners and the warehouse, SDLC, depot and query-store
-modules); the crates are `rust/README.md`, and every retired test a row of `rust/RETIRED_TESTS.md`.
-
-**The authoritative spec** is `core/README.md`: folder layout, per-package contracts, its own invariants 1–12, its
-closed decisions. The invariants the Rust port must keep, from both lists and beyond them (no hash-order dependence;
-serve exactly legend-engine's `pure/v1` APIs), are gathered in `docs/architecture/README.md` §5. The layers'
-rationale: `docs/architecture/` (`README.md` the overview, `frontend.md`, `backend.md`, `testing.md`), written
-language-neutral for the port: take today's Java names from here and `core/README.md`. **One tree, three folders**
+**The authoritative spec** is `core/README.md`: folder layout, per-package contracts, open decisions. The layers'
+rationale: `docs/pipeline-architecture.md` and `docs/frontend-architecture.md` (their reasoning governs, not their type
+names: take names from here and `core/README.md`). **One tree, three folders**
 ([ruling](docs/decisions/three-folders.md)); the legacy `engine/` module is deleted (2026-08-11; never resurrect it):
 - `core/`: the product — compiler, planner, exec, dialects, server, the edge's product half (`com.legend.edge`).
 - `test-runner/`: the test runner, built on the core (`testplan`, `testexecutionplan`, `testexec`, `test`, `probe`,
@@ -168,9 +161,9 @@ planned query on a session (K). Planning never touches a database; a plan-only c
 
 ```
 text                                                             [FRONTEND]
-  A  rust/lite-front/  lexer.rs  tokenize             text → tokens (UTF-16 units)
-  B  parser/, door/    PmcdParser, door.ModelFromText text → protocol records → ParsedModel (core/README.md, step B)
-  C  parser/           SpecParser.parse               text → ValueSpecification
+  A  lexer/            Lexer.tokenize                 text → TokenStream
+  B  parser/, door/    PmcdParser, door.ModelFromText tokens → ParsedModel (core/README.md, step B)
+  C  parser/           SpecParser.parse               tokens → ValueSpecification
   D  compiler/         NameResolver.resolve           simple name → FQN
   E  normalizer/       ModelNormalizer.normalize      ParsedModel → NormalizedModel
   F  compiler/element/ PureModelContext.from          → TypedElement + ModelContext
@@ -186,14 +179,9 @@ text                                                             [FRONTEND]
                        result/                        (the writers spell each cell at the boundary)
 ```
 
-**Steps A–C are the Rust library's** (`rust/lite-front`: `lexer.rs`, `model_parser.rs` and its section grammars,
-`spec_parser.rs`), behind the shim's doors (`PmcdParser`, `SpecParser`, through `RustParsers` and its provider in
-`com.legend.ffi`); the Java lexer and parser were deleted on 2026-11-06 (docs/rust-port/PHASE2.md §4 step 6).
-
 **G½ runs on every execution path** — do not omit it when reasoning about the pipeline. The user-facing phases are
 `error/LegendCompileException.Phase` (`PARSE, RESOLVE, NORMALIZE, MODEL, TYPE, MAPPING, LOWER, RENDER, EXECUTE`; no
-error carries `RENDER` today; the Rust port keeps all nine: the owner, 2026-11-12, PHASE3_SHIM_DESIGN.md §10 ruling
-24). **Entry points** ([the full table](docs/decisions/pipeline-and-entry-points.md)):
+error carries `RENDER` today). **Entry points** ([the full table](docs/decisions/pipeline-and-entry-points.md)):
 `Compiler.compileModel(String)` (A→F, strict), `Compiler.buildModule(ParsedModel)` (A→F, every error),
 `Compiler.compileAllBodies(ctx)`, `Compiler.compileFailures(model, edition)`, and `Compiler.query(ctx, query)` →
 `TypedQuery`; `TypedQuery.plan(runtime)` and `Execution.run(...)` are the production seams; `testdoor.TestExecution`
@@ -204,8 +192,8 @@ entry point (`ArchitectureTest.PLANNER_ENTRIES_ONLY`, default-deny).
 
 | Layer | Owns | Forbidden |
 |---|---|---|
-| **Lexer** (Rust: `rust/lite-front`'s `lexer.rs`; the Java lexer deleted 2026-11-06) | text → tokens | anything else; it reads nothing but the text and the JDK's character classes (`lite-javacompat`) |
-| **Parser** (Rust: `rust/lite-front`, behind the doors `PmcdParser` / `SpecParser`; the Java parser deleted 2026-11-06) | text → `Protocol` records (the door makes them `model.PackageableElement`s), `protocol.spec.ValueSpecification` | type info, semantic decisions |
+| **Lexer** | text → tokens | anything else; it is JDK-only and stays that way |
+| **PmcdParser (ElementParser) / SpecParser** | tokens → `Protocol` records (the door makes them `model.PackageableElement`s), `protocol.spec.ValueSpecification` | type info, semantic decisions |
 | **NameResolver** | simple name → FQN over the parsed model | consulting the compiled model; type checking |
 | **ModelNormalizer** | legacy mapping DSL → synthesized `FunctionDefinition`s | mutating the model; running after the typer |
 | **PureModelContext** (phase F) | definitions → `TypedElement` in a `ModelContext` | type-checking bodies (that is G, on demand) |
@@ -242,9 +230,8 @@ the end. `[ENFORCED]` means a test fails if you break it; `[CONVENTION]` means n
   `FunctionCall("someFunc", args)` or a `mapXxxName(String)` in a lowering; a `sealed interface` with no `permits`.
 - **4. NO FALLBACKS. NO DEFAULTING.** `[CONVENTION]`. If a type is unknown, fail. If a binding is missing for a
   resolved overload, throw. Every defaulting branch is a bug hiding behind a safety net.
-- **5. Lazy loading of user packageable elements** `[ENFORCED in part — two guards]`. User types are referenced by
-  FQN and found through `ModelContext.findClass` / `findEnum` / `findFunction`; never walk a dependency graph by field
-  access.
+- **5. Lazy loading of user packageable elements** `[CONVENTION in core]`. User types are referenced by FQN and found
+  through `ModelContext.findClass` / `findEnum` / `findFunction`; never walk a dependency graph by field access.
 - **6. F must not trigger G** `[CONVENTION]`. Function bodies stay `ValueSpecification` inside `TypedFunction`,
   type-checked on demand.
 - **7. Store-only nodes must not escape their phase** `[ENFORCED — runtime]`. `TypedGetAll` and `TypedUserCall` must

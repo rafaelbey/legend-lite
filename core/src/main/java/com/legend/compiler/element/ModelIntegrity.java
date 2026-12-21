@@ -439,23 +439,6 @@ final class ModelIntegrity {
         }
     }
 
-    /** {@link #requireValidBounds(com.legend.protocol.Multiplicity, String)} outside the pass, where no withElement
-     *  attributes the refusal: attributed to {@code element}, as the pass's wall would be (2026-11-15, the element
-     *  slice, step 1 (a), PMC:439; its record kept where it has one, main's {@code attributed}, merged 2026-11-30). */
-    static void requireValidBounds(com.legend.protocol.Multiplicity m, String site, String element) {
-        try {
-            requireValidBounds(m, site);
-        } catch (com.legend.error.ModelException e) {
-            throw com.legend.error.ModelException.attributed(e, element);
-        }
-    }
-
-    /** An association end's site in the bounds check's words: {@code property 'p' of association a::A}. */
-    static String associationEndSite(com.legend.model.AssociationDefinition.AssociationEndDefinition end,
-            com.legend.model.AssociationDefinition association) {
-        return "property '" + end.propertyName() + "' of association " + association.qualifiedName();
-    }
-
     /** legend-pure's EnumerationValidator: "Enumeration E has duplicate values: X, Y". */
     private static void checkEnum(com.legend.model.EnumDefinition ed) {
         java.util.Set<String> seen = new java.util.HashSet<>();

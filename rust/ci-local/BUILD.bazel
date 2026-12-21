@@ -1,0 +1,12 @@
+# CI, locally (README.md): the gate lanes of .github/workflows/gates-run.yml run on this machine -- macOS natively,
+# Linux in a container of CI's runner image -- by the scripts here. (Under tools/ until the Rust port's stage O,
+# 2026-12-20, and checked by shellcheck with CI's own script through a line in //tools/guards, which is main's again:
+# here the scripts are the port's own.)
+load("//tools/guards:defs.bzl", "guards_package")
+
+exports_files([
+    "ci.sh",
+    "lanes.sh",
+])
+
+guards_package()

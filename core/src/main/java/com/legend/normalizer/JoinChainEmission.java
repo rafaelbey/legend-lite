@@ -137,15 +137,7 @@ final class JoinChainEmission {
                         break;
                     }
                 }
-                // a class mapping of a class the model has not (`*a::Nope: Relational { ..., p() Inline[s] }`): the
-                // model's error, in the words of emitOtherwiseEmbeddedHop's same refusal below. Until 2026-11-14 a
-                // raw IllegalStateException ("F7.8: class unresolved at JoinChainEmission#2 ..."), reached from 36 of
-                // the front oracle's texts (ruling 29, the normalizer slice's step 1; RefusalsNotCrashesTest)
-                ClassDefinition owner = model.knowledge().hierarchyClass(ownerClassFqn).orElseThrow(() ->
-                        new ModelException(LegendCompileException.Phase.NORMALIZE,
-                                "Inline-embedded PM '" + ie.propertyName()
-                                + "': unknown owner class '" + ownerClassFqn
-                                + "'; mapping=" + md.qualifiedName()));
+                ClassDefinition owner = model.knowledge().hierarchyClass(ownerClassFqn).orElseThrow(() -> new IllegalStateException("F7.8: class unresolved at JoinChainEmission#2 (this default NEVER fired on the corpus census; a miss here is a real model gap): " + ownerClassFqn));
                 TypeExpression propType = owner == null ? null
                         : model.knowledge().propertyType(owner, ie.propertyName());
                 if (referenced != null
@@ -360,11 +352,11 @@ final class JoinChainEmission {
 
             String hopDb = hop.databaseName() != null ? hop.databaseName()
                     : (chainDb != null ? chainDb : mainDb);
-            // a join missing from its database, a view's own (no mapping: the view's lift) or a mapping's, is refused
-            // in the engine's words (MappingValidation.joinNotFound; until 2026-11-15 a mapping's kept lite's, "Join
-            // 'Nope' not found in db 'w::Db'; PM='A', mapping=w::M": the normalizer's second batch, item 4 (a), S1376)
             DatabaseDefinition.JoinDefinition jd = model.findJoin(hopDb, hop.joinName())
-                    .orElseThrow(() -> MappingValidation.joinNotFound(hop.joinName(), hopDb));
+                    .orElseThrow(() -> new ModelException(LegendCompileException.Phase.NORMALIZE, 
+                            "Join '" + hop.joinName() + "' not found in db '"
+                          + hopDb + "'; PM='" + propName + "', "
+                          + ViewRelation.owner(md, hopDb)));
             // a SOLE non-source view candidate in the condition is the
             // join's TARGET — expanded as a relation, never substituted
             RelationalOperation joinCond = jd.operation();
@@ -455,7 +447,7 @@ final class JoinChainEmission {
             }
             p.aliasToTargetTable.put(slotAlias, targetTable);
             p.aliasToTargetColumns.put(slotAlias,
-                    targetColumnNames(hopDb, targetTable, viewTarget, model, hop.joinName(), propName, md));
+                    targetColumnNames(hopDb, targetTable, viewTarget, model));
             if (!emitNavigate) p.pathToSlot.put(pathKey, slotAlias);
             prevTable = targetTable;
             prevAlias = slotAlias;
@@ -537,10 +529,10 @@ final class JoinChainEmission {
             }
             JoinChainElement hop = inArm ? chain.get(0) : chain.get(chain.size() - 1);
             String db = hop.databaseName() != null ? hop.databaseName() : j.database();
-            // in the engine's words since 2026-11-15 (MappingValidation.joinNotFound; the normalizer's second batch,
-            // item 4 (a), S1376)
-            DatabaseDefinition.JoinDefinition jd = model.findJoin(db, hop.joinName())
-                    .orElseThrow(() -> MappingValidation.joinNotFound(hop.joinName(), db));
+            DatabaseDefinition.JoinDefinition jd = model.findJoin(db, hop.joinName()).orElseThrow(() ->
+                    new ModelException(LegendCompileException.Phase.NORMALIZE,
+                            "Join '" + hop.joinName() + "' not found in db '" + db
+                            + "'; PM='" + propName + "', mapping=" + md.qualifiedName()));
             ValueSpecification rows;
             ValueSpecification cond;
             if (inArm) {
@@ -569,7 +561,7 @@ final class JoinChainEmission {
                 String tgt = tables.size() == 1 && model.findView(db, tables.iterator().next()).isPresent()
                         ? tables.iterator().next()
                         : MappingNormalizer.determineTargetTable(jd.operation(), rPrev,
-                                hop.joinName(), propName, chain.size(), "mapping=" + md.qualifiedName());
+                                hop.joinName(), propName, chain.size(), md.qualifiedName());
                 rows = rfMember != null
                         ? MappingNormalizer.relationFunctionPipeline(rfMember, model)
                         : model.findView(db, tgt).isPresent()
@@ -1061,29 +1053,21 @@ final class JoinChainEmission {
     }
 
     /** The declared column names of a hop's target relation — a view's
-     * column mappings, else the physical table's columns. A target table
-     * neither the hop's database nor its includes declare (a join whose
-     * condition names it, `Join J(A.X = NOPE.ID)`, or one in an included
-     * database the model has not) is the model's error, in the words of
-     * the join-not-found refusal in emitJoinChain ({@code joinName},
-     * {@code propName} and {@code md} name it as that refusal does). Until
-     * 2026-11-14 the never-fired funnel's "JoinChainEmission#3", a raw
-     * IllegalStateException reached from 3 of the front oracle's texts
-     * (ruling 29, the normalizer slice's step 1; RefusalsNotCrashesTest). */
+     * column mappings, else the physical table's columns; empty when
+     * unknown (the terminal rebase then leaves the column where spelled). */
     private static Set<String> targetColumnNames(String dbFqn, String targetTable,
-            @com.legend.base.Nullable String viewTarget, ModelBuilder model, String joinName,
-            @com.legend.base.Nullable String propName, @com.legend.base.Nullable ResolvedMapping md) {
+            @com.legend.base.Nullable String viewTarget, ModelBuilder model) {
         Set<String> out = new java.util.LinkedHashSet<>();
         if (viewTarget != null) {
             model.findView(dbFqn, viewTarget).ifPresent(v ->
                     v.columnMappings().forEach(c -> out.add(c.name())));
             return out;
         }
-        DatabaseDefinition.TableDefinition t = model.knowledge().table(dbFqn, targetTable)
-                .orElseThrow(() -> new ModelException(LegendCompileException.Phase.NORMALIZE,
-                        "Join '" + joinName + "' target table '" + targetTable + "' not found in db '"
-                        + dbFqn + "'; PM='" + propName + "', " + ViewRelation.owner(md, dbFqn)));
-        t.columns().forEach(c -> out.add(c.name()));
+        DatabaseDefinition.TableDefinition t =
+                model.knowledge().table(dbFqn, targetTable).orElseThrow(() -> MissProbe.neverFired("JoinChainEmission#3"));
+        if (t != null) {
+            t.columns().forEach(c -> out.add(c.name()));
+        }
         return out;
     }
 

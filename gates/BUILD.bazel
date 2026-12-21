@@ -138,11 +138,14 @@ test_suite(
         "//core_rust:ffi_test",
         # the shim's reader: every answer read back by the generated reader is the records written
         "//core_rust:front_reader_test",
+        # the overlay's generators that read main's Java as text: the seam writer's anchors, the Rust tables' refusals
+        "//core_rust:generators_test",
         # every class of a swapped layer is loaded from the overlay's jar, and no class of a layer that is not
         "//core_rust:overlay_wins_test",
-        # the port's own tests, core's package targets' until step O2: the error contract (register S1157-S1166), the
-        # normalizer's batches, MirJson's seam form
-        "//core_rust:port_tests",
+        # the parser's error-only fixes, with the parser's layer for itself (register S1164)
+        "//core_rust:parser_error_tests",
+        # the seam's writer, generated from main's MirJson: the tagged forms and the DDL/DML codec
+        "//core_rust:seam_tests",
         # a class of the overlay with the name of one of main's is the one the JVM loads when --//core_rust:swap names
         # the overlay, and main's when it does not (step O1)
         "//core_rust:shadow_wins_test",

@@ -143,7 +143,7 @@ public final class PmcdParser {
             RustParsers.OverlaySection o = answer.overlays().get(k);
             List<Protocol.Element> opaque = called.get(k);
             Protocol.PSection s = sections.get(o.sectionIndex());
-            List<@com.legend.base.Nullable String> paths = new ArrayList<>(s.elements());
+            List<String> paths = new ArrayList<>(s.elements());
             for (Protocol.Element e : opaque) {
                 String path = Protocol.pathOf(e);
                 if (!paths.contains(path)) {

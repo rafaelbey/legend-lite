@@ -52,12 +52,7 @@ class TerminalRowsFrozenTest {
             Map.entry("error/AssertKind.java | Should not be identical to | 1 | RULED", ASSERT_CATALOG),
             Map.entry("error/AssertKind.java | does not contain | 1 | RULED", ASSERT_CATALOG),
             Map.entry("error/AssertKind.java | should not equal | 2 | RULED", ASSERT_CATALOG),
-            // (6 -> 15, 2026-11-30: the port's engine-worded refusals are catalog kinds, the coordinator's condition 3
-            // under the owner's ruling 48; CompatSpellingGuardTest's row; 15 -> 12, 2026-12-11, the Rust port's stage J,
-            // the owner's rulings 59 and 60: MISSING_TABLE, MISSING_SCHEMA and MAIN_TABLE_UNINFERRED undone with their
-            // refusals, and JOIN_MISSES_SOURCE_TABLE's row with its kind)
-            Map.entry("error/CompileKind.java | Can't find | 12 | RULED", ONE_CATALOG
-                    + "; the port's own kinds, the coordinator's condition 3 under ruling 48, 2026-11-30"),
+            Map.entry("error/CompileKind.java | Can't find | 6 | RULED", ONE_CATALOG),
             Map.entry("error/CompileKind.java | Default values are supported only | 1 | RULED", ONE_CATALOG),
             Map.entry("error/CompileKind.java | Duplicated class mappings | 1 | RULED", ONE_CATALOG),
             Map.entry("error/CompileKind.java | Duplicated element | 1 | RULED", ONE_CATALOG),
@@ -103,8 +98,9 @@ class TerminalRowsFrozenTest {
                     + " let's do it\"): a written DateTime prints its written text and +0000 in legend-pure's and"
                     + " legend-engine's editions; D1.2 2026-11-15's input read beside it"),
             Map.entry("protocol/ts/TsShow.java | +0000 | 1 | STAYS", "main 3a217086a (#81) 2026-11-14 (input read)"),
-            // (the user's ruling on H2's keywords and its session half: sql/dialect/H2.java's ENGINE_LEXICON and SET
-            // NON_KEYWORDS rows, GONE from the register 2026-11-30 -- the port's H2.java is a shim over rust/lite-dialect)
+            // the user's ruling on H2's keywords and its session half
+            Map.entry("sql/dialect/H2.java | ENGINE_LEXICON | 3 | RULED", "the user's ruling (H2's lexicon), listed 2026-11-16"),
+            Map.entry("sql/dialect/H2.java | SET NON_KEYWORDS | 1 | RULED", "S5 2026-11-16 (the same ruling's session half)"),
             // legend-pure's name for an anonymous instance, the function legend-pure's and legend-engine's editions
             // call written in SQL (2026-12-03, L4 of the one-edition program, census C08; the edge's EdgePureOnlyTexts
             // until then)

@@ -107,37 +107,7 @@ public enum CompileKind implements ErrorCode {
             Raised.COMPILING),
     /** A Data element's table more than one Database declares: the element, the table, the Databases (lite's own). */
     DATA_TABLE_DECLARED_TWICE("the Data element %1$s fills %2$s, which more than one Database declares %3$s",
-            Raised.COMPILING),
-
-    // ---- THE PORT'S OWN KINDS (the Rust port, 2026-11-30: the coordinator's condition 3 under the owner's ruling 48;
-    // register row S1105). Refusals the port raises where main raises none -- each a ruled port refusal in
-    // legend-engine's words, its row named -- written at their sites as literals until the merge of main at
-    // 8d6bc27c5; each a kind of the one catalog since, its sentence the literal's bytes unchanged. Mirrored in
-    // rust/lite-error (catalog.rs). Main's kinds above are never reused where the operand's meaning differs. ----
-
-    /** A join a view or a mapping names that its database does not have: the join, the database's own name
-     *  (legend-engine's {@code HelperRelationalBuilder.getJoin}, :190; normalizer/MappingValidation, register S1376). */
-    MISSING_JOIN("Can't find join '%1$s' in database '%2$s'", Raised.COMPILING),
-    /** A ModelJoin body's or an XStore line's property its receiver's class does not have: the property, the class
-     *  (legend-engine's {@code PropertyMappingBuilder} and {@code HelperModelBuilder.getAppliedProperty};
-     *  normalizer/MappingValidation, the normalizer's second batch, item 4 (e)). */
-    MISSING_PROPERTY_IN_CLASS("Can't find property '%1$s' in class '%2$s'", Raised.COMPILING),
-    /** An M2M property binding of a property the class does not have: the property, the class and its
-     *  generalizations by simple name, nearest first, then {@code Any}, joined by ", " (legend-engine's
-     *  {@code HelperModelBuilder.getAppliedProperty}, :487-515; normalizer/M2mRouteGuards, register S1389). */
-    MISSING_PROPERTY_IN_HIERARCHY("Can't find property '%1$s' in [%2$s]", Raised.COMPILING),
-    /** An M2M class-typed property's set id no set of the mapping's closure answers to: the id (legend-engine's
-     *  {@code ClassMappingThirdPassBuilder}, :100-107; normalizer/M2mRouteGuards and MappingNormalizer, register
-     *  S1395). Not MISSING_CLASS_MAPPING: no mapping is named. */
-    MISSING_CLASS_MAPPING_ID("Can't find class mapping '%1$s'", Raised.COMPILING),
-    /** An enumeration mapping's value its enumeration does not declare: the value, the enumeration's path
-     *  (legend-engine's {@code CompileContext.resolveEnumValue}; normalizer/MappingNormalizer, ruling 30). */
-    MISSING_ENUM_VALUE("Can't find enum value '%1$s' in enumeration '%2$s'", Raised.COMPILING),
-    /** A call no overload takes: the call as written with its arguments' types ({@code f(T[m],...)}), then the
-     *  candidates' sections -- legend-engine's {@code CompileContext.getMismatchFunctionExpressionDetailMessage}, each
-     *  candidate under its heading, empty where there is none (legend-engine's
-     *  {@code ValueSpecificationBuilder}, :978-986; compiler/spec/NoMatch, register S1007, the owner's ruling 42). */
-    NO_MATCHING_FUNCTION("Can't find a match for function '%1$s'.\n%2$s", Raised.COMPILING);
+            Raised.COMPILING);
 
     private final String sentence;
     private final Raised raised;

@@ -3,6 +3,8 @@
 
 package com.legend.server;
 
+import com.legend.lexer.Lexer;
+import com.legend.lexer.TokenStream;
 import com.legend.parser.SpecParser;
 
 /**
@@ -20,6 +22,24 @@ public final class PlantedParse {
         return SpecParser.lambdaJson(lambda, false);
     }
 
-    // (main's LexesARange and ByReference, a lexed range and Lexer::tokenize, are not here: the Java lexer was
-    // deleted on the Rust port, phase 2 step 6b, 2026-11-06; the merge of main at 4dfbb5b76, 2026-11-23)
+    /** A range of a lexed text lexed again outside the doors (the C5-J audit's SHOULD 2, 2026-11-15:
+     *  {@code TokenStream.lexRange} lexes, so it is no reader). */
+    public static final class LexesARange {
+        private LexesARange() {
+        }
+
+        public static TokenStream island(TokenStream tokens) {
+            return tokens.lexRange(0, 1);
+        }
+    }
+
+    /** A text lexed outside the doors, by the method's reference, never called. */
+    public static final class ByReference {
+        private ByReference() {
+        }
+
+        public static java.util.function.Function<String, TokenStream> lexing() {
+            return Lexer::tokenize;
+        }
+    }
 }

@@ -57,16 +57,12 @@ class TestLaneOrderGuardrailTest {
                 "com/legend/sql/AliasPrefix.java",
                 // 2026-10-18, the plan path program's step 1b (docs/PLAN_PATH_PROGRAM_2026_10_17.md §3): MirJson.readExpr rebuilds a RowOrder the planner wrote into the plan's typed
                 // tree (read back exactly); it adds no scan order of its own
-                "com/legend/executionplan/MirJson.java"
-                // LateralExplodeToUnion.java left 2026-11-03 (docs/rust-port/PHASE1.md §4 step 4; rust/RETIRED_TESTS.md):
-                // H2 and the engine text, its last users, are the Rust library's, which keys the explode's legs
-                // (rust/lite-dialect/src/h2_passes.rs)
+                "com/legend/executionplan/MirJson.java",
+                "com/legend/sql/dialect/LateralExplodeToUnion.java",
                 // (com/legend/edge/StableScanOrder.java, moved to the compatibility edge 2026-11-16, W6 of
                 // docs/records/d-plan-2026-11-16.md, and to the tests' harness 2026-11-26: deleted 2026-11-30, step 8's
                 // part B's B9, carried by step 9 -- the scan-order imitation deleted; a shrink)
-                // UnqualifyPivotArgs.java left 2026-11-04 (rust/RETIRED_TESTS.md): DuckDB and Databricks, its users, are
-                // the Rust library's (rust/lite-dialect/src/passes.rs re-spells the key as Java did)
-                ));
+                "com/legend/sql/dialect/UnqualifyPivotArgs.java"));
     }
 
     /** The files that apply the scan order's stabilizer, as this run reads them: none in the core, whose renders never

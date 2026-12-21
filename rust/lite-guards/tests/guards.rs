@@ -26,6 +26,8 @@ use std::path::{Path, PathBuf};
 
 const POLICY: &str = "rust/lite-guards/crate-layers.txt";
 const LAYERS: &str = "tools/deps/core-layers.txt";
+/// The overlay's layers (//core_rust), read with main's as one table (the file says why).
+const OVERLAY_LAYERS: &str = "rust/lite-guards/overlay-layers.txt";
 
 /// The crates whose sources Bazel does not hand this test, each with why; cargo scans them still. None: lite-front's,
 /// the one there was (its BUILD file the source-tree flip's, in flight), was lifted on 2026-11-11 with the flip landed,
@@ -95,7 +97,7 @@ fn tree() -> Tree {
                 .canonicalize()
                 .expect("the repository");
             let mut files = BTreeMap::new();
-            for path in ["rust/Cargo.toml", POLICY, LAYERS] {
+            for path in ["rust/Cargo.toml", POLICY, LAYERS, OVERLAY_LAYERS] {
                 files.insert(path.to_owned(), read(&root.join(path)));
             }
             for entry in std::fs::read_dir(root.join("rust")).expect("rust/") {
@@ -303,7 +305,7 @@ fn layer_reaches(
 fn the_crate_graph_is_held_to_the_layers() {
     let tree = tree();
     let (crates, splits) = policy(&tree.files[POLICY]);
-    let core = layers(&tree.files[LAYERS]);
+    let core = layers(&format!("{}\n{}", tree.files[LAYERS], tree.files[OVERLAY_LAYERS]));
     assert!(
         core.len() >= 40,
         "{LAYERS} has {} layers: the guard is not looking",

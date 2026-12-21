@@ -341,10 +341,6 @@ class SystemOneEditionFinishLineTest extends OneEditionFinishLineTest {
             Map.entry("legend.judge.host.log", 1),
             Map.entry("legend.judge.host.verdict", 1),
             Map.entry("legend.judge.ledger", 1),
-            // + 2026-12-07 (the Rust port's merge of main at 2a35b99442, stage D; a rise the owner's ruling 54 names: "the Rust
-            // seam under the owner's FFI-shim direction: legend.lite.library"): where the Rust library is, read by
-            // ffi.Lite and named by native's RustLibrary (PHASE1.md §3, the FFI shape) -- a library's path, no door's switch
-            Map.entry("legend.lite.library", 2),
             Map.entry("legend.mapping.trace", 1),
             Map.entry("legend.measure.runs", 1),
             Map.entry("legend.plan.roundtrip", 1),

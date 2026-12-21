@@ -2705,7 +2705,7 @@ final class FrontRecords {
         return FrontRead.close(r, "PSection", new com.legend.protocol.Protocol.PSection(
                 FrontRead.component(r, "PSection.importAware", tagged ? ",\"importAware\":" : "\"importAware\":", c -> FrontRead.bool(c)),
                 FrontRead.component(r, "PSection.parserName", ",\"parserName\":", c -> FrontRead.string(c)),
-                FrontRead.<java.util.List<java.lang.@com.legend.base.Nullable String>>component(r, "PSection.elements", ",\"elements\":", c -> FrontRead.nullableList(c, x0 -> FrontRead.string(x0))),
+                FrontRead.component(r, "PSection.elements", ",\"elements\":", c -> FrontRead.unannotated(FrontRead.nullableList(c, x0 -> FrontRead.string(x0)))),
                 FrontRead.component(r, "PSection.imports", ",\"imports\":", c -> FrontRead.list(c, x0 -> FrontRead.string(x0))),
                 FrontRead.nullableComponent(r, "PSection.sourceInformation", ",\"sourceInformation\":", c -> readSourceInfo(c, false))));
     }

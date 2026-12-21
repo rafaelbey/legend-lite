@@ -26,7 +26,8 @@ final class M2mRouteGuards {
      * the declared name; the VALUE keeps its all-versions read). An
      * undeclared key throws (normalize-phase contract).  */
     static String m2mBindingKey(ClassMapping.Pure.PropertyBinding pb,
-            @com.legend.base.Nullable ClassDefinition tgt, ModelBuilder model,
+            @com.legend.base.Nullable ClassDefinition tgt,
+            ResolvedMapping md,
             java.util.function.Predicate<String> declared) {
         if (tgt == null || declared.test(pb.propertyName())) {
             return pb.propertyName();
@@ -38,24 +39,10 @@ final class M2mRouteGuards {
                 return base;
             }
         }
-        // a binding of a property the class has not, in the engine's words: "Can't find property 'p' in [T, ..., Any]"
-        // -- the class and its generalizations by simple name, nearest first (HelperModelBuilder.getAppliedProperty
-        // :487-515; the engine's resolution order, single inheritance's order). Until 2026-11-15 lite's own, "M2M
-        // PropertyBinding 'p' is not declared on class 'T'" (S1389)
-        // (the port's kind MISSING_PROPERTY_IN_HIERARCHY since 2026-11-30, the same words: the coordinator's condition 3
-        // under ruling 48)
-        StringBuilder order = new StringBuilder();
-        for (ClassDefinition cd : model.knowledge().lineage(tgt.qualifiedName())) {
-            order.append(simpleName(cd.qualifiedName())).append(", ");
-        }
         throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                com.legend.error.CompileKind.MISSING_PROPERTY_IN_HIERARCHY,
-                java.util.List.of(pb.propertyName(), order + "Any"));
-    }
-
-    private static String simpleName(String fqn) {
-        int i = fqn.lastIndexOf("::");
-        return i < 0 ? fqn : fqn.substring(i + 2);
+                "M2M PropertyBinding '" + pb.propertyName()
+              + "' is not declared on class '" + tgt.qualifiedName()
+              + "'; mapping=" + md.qualifiedName());
     }
 
     private M2mRouteGuards() {
@@ -104,17 +91,6 @@ final class M2mRouteGuards {
                 }
             }
             final String tgtSet = pb.targetSetId();
-            if (sets.isEmpty() && tgtSet != null && !com.legend.model.SetId.isDefault(tgtSet, routedClass)
-                    && md.set(tgtSet) == null) {
-                // the routed class has no set and the line's id no set of the closure answers to: the engine's refusal
-                // (ClassMappingThirdPassBuilder.java:100-107; since 2026-11-15, the normalizer's second batch, item 2),
-                // where lite refused it below as a set-routed roadmap feature; a default id, or one that names another
-                // class's set (a subclass's: the engine looks a route's id up by id alone), keeps lite's refusal below
-                // (stage J, rulings 59-60: the pass-through of a default id undone, as main has it)
-                // the port's kind MISSING_CLASS_MAPPING_ID since 2026-11-30, the same words (condition 3)
-                throw new ModelException(LegendCompileException.Phase.MAPPING,
-                        com.legend.error.CompileKind.MISSING_CLASS_MAPPING_ID, java.util.List.of(tgtSet));
-            }
             ClassMapping routed = sets.stream()
                     .filter(cm -> setIdMatches(cm, tgtSet))
                     .findFirst().orElseGet(MissProbe::miss);

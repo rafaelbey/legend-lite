@@ -140,16 +140,9 @@ class ErrorShapeGuardrailTest {
             // counted-decline boundary — the F2.3 catch inherited from
             // the deleted ExecCallFinder.sideSqlText, same discipline
             // (every failure lands in the RefereeVerify decline census)
-            // QuotedSpecParser.java (1) left 2026-11-06 with the Java parser (the Rust port's phase 2 step 6b): the
-            // quote/eval fold is the Rust library's (rust/lite-front)
+            Map.entry("QuotedSpecParser.java", 1),
             // Typer.java's one catch moved with the overload machinery (2026-09-29, plan W1.6)
             Map.entry("Overloads.java", 1),
-            // 0 -> 1 (2026-11-02, the Rust port's phase 1, docs/rust-port/ROADMAP.md "The shim", reviewed): Lite.guarded,
-            // the shim's one downcall site -- MethodHandle.invokeExact declares Throwable, and a downcall raises none of
-            // its own; a RuntimeException or an Error is rethrown unchanged, anything else wrapped; never a swallow,
-            // never a value. A MethodHandleProxies interface (no catch) cannot be made inside libcompiler's native
-            // image (measured: "no method in" every proxied interface), so the warehouse's invokeExact shape it is.
-            Map.entry("Lite.java", 1),
             Map.entry("ValidateDesugar.java", 2));
 
     /** Broad type ANYWHERE in the catch parameter — multi-catch included
@@ -191,12 +184,7 @@ class ErrorShapeGuardrailTest {
     // mapping switch silently LOSES the unmatched kind — the exact
     // defect audit 15 removed from Executor.pureOfSqlType and PCT
     // reintroduced. Shrink-only; a new site must throw instead.
-    // 5 -> 6 (2026-12-08, the Rust port's merge of main at 2a35b99442, stage D; a RISE for a ruled port change,
-    // named here and listed in the merge's report; the system's count, SystemErrorShapeGuardrailTest -- the core's
-    // alone is 3): compiler.spec.typed.ContextReading#described's last arm, a refusal naming any other value by its
-    // type (dad2816bc9, the owner's ruling 42: the typer's refusals say what was written in Pure terms) -- it
-    // words a message and loses no kind; main's own fifth, testplan.SetupTextReader's, came with #153
-    private static final int DEFAULT_LITERAL_FALLBACKS = 6;
+    private static final int DEFAULT_LITERAL_FALLBACKS = 5;
 
     @Test
     void noReturnOrThrowInsideFinally() throws IOException {

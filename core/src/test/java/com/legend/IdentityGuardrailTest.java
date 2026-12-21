@@ -141,12 +141,7 @@ class IdentityGuardrailTest {
             // 208 -> 205 (2026-10-06, build rebuild Phase 3: measured when the table became the one authority)
             Map.entry("NAME_COMPARE_REVERSED", 78), // 79 -> 78 (2026-10-21, leg 8 step 2, rule A: a model store's negative number is the parser's one literal, so the emitter's negation fold and its "minus" test are gone); 81 -> 79 (2026-10-10, L7 "resolve once" steps 3-4: readers read the record)
             Map.entry("LITERAL_NAME_COMPARE", 65),   // 64 -> 65 (2026-09-27, T4a): protocol/ProtocolUpgrade, upstream's protocol converter for a Result variable ("meta::pure::mapping::Result" on the WIRE, before any resolution)
-            Map.entry("NAME_AFFIX_TEST", 49),       // 48 -> 49 (2026-12-16, the merge of main at 5947f98e7b into the Rust port, stage E, the coordinator's call C18; ruling 46's merged-tree precedent: measured on the merged tree, 49 by the compatibility guard's run, which also reads test-runner's testplan/VerdictRoutes.java, and 48 by the core's): main's own site, compiler/NameUniverse.java's p.startsWith("::", pkg.length()) (#319, af5f871383); 55 -> 48 (2026-11-23, the merge of main at 4dfbb5b76 into the Rust port, the owner's ruling 46: measured on the merged tree -- the port's 46 below and main's two, TsIslands.memberOf and SignatureMangle.mangle's meta:: prefix, the 53 -> 55 here); 54 -> 55 (2026-11-03, the A2 gate, register S146: the same line of model/SignatureMangle.mangle, upstream's namespace meta:: tested as a prefix); 53 -> 54 (2026-11-01, docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md M3/S5): compiler/spec/TsIslands.memberOf, the #TS catalog's one reader of a package's members -- the library's words and enumerations -- by their paths (the model lists elements by path alone)
-            // 53 -> 48 (2026-11-17, the typer slice's stage 1c, item 0b): NoMatch.written's partial-path branch
-            // (`name.startsWith("::", ...)`) removed, java_bugFixes_next's shape -- it cut a span narrower than the
-            // name where a path segment starts, which no partly written call reached: only a `let` statement's span
-            // (17 or 28 wide) or a prefix `!`'s (12 wide) happened to line up with a `::` boundary. Measured 49 before
-            // (4 of slack in the pin), 48 after
+            Map.entry("NAME_AFFIX_TEST", 55),       // 54 -> 55 (2026-11-03, the A2 gate, register S146: the same line of model/SignatureMangle.mangle, upstream's namespace meta:: tested as a prefix); 53 -> 54 (2026-11-01, docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md M3/S5): compiler/spec/TsIslands.memberOf, the #TS catalog's one reader of a package's members -- the library's words and enumerations -- by their paths (the model lists elements by path alone)
             // 52 -> 53 (2026-10-29, track L, D50d): MixedEncoding.enumerationKind reads a tagged slot's KIND -- the
             // plan format's own vocabulary (the eight primitives' names, DateTime(n), an enumeration's path) -- for
             // an enumeration's; the kind is the plan's text, written by the lowering and read back by it and the
@@ -166,13 +161,7 @@ class IdentityGuardrailTest {
             Map.entry("MINT_BY_NAME", 152),   // 142 -> 18 (2026-10-10, L7 "resolve once" steps 3-4: every call built after the resolver is built by Calls, with its record)
             // 143 -> 142 (2026-09-27: the #>{}# island's record is built by ONE factory, AppliedFunction.tableReference, for the parser and the protocol reader; the parser's two mints went into it)
             Map.entry("FORM_DISPATCH_BY_NAME", 1),   // 21 -> 1 (2026-10-06, build rebuild Phase 3: ResolvedNames.form)
-            // 85 -> 86 (2026-12-08, the Rust port's merge of main at 2a35b99442, stage D; a RISE for a ruled port
-            // change, named here and listed in the merge's report; the system's count -- the core's alone is 81):
-            // normalizer.MappingValidation#subtypeOf's
-            // parent.equals("meta::pure::metamodel::type::Any") (e8ac002d05, the port's ModelJoin/XStore lambda refused in
-            // legend-engine's words; ruling 34, ruling 29's second policy, ENGINE-SOURCED); measured against main's 85
-            // site by site: compiler.element.ViewSignatures' one site is the port's own (ruling 34), main's gone with it
-            Map.entry("LOCAL_NAME_COMPARE", 86),   // 87 -> 85 (2026-10-06, build rebuild Phase 3: measured); 90 -> 87 (2026-09-26, step 2: three local-name compares in the rule tables left with the bare names)
+            Map.entry("LOCAL_NAME_COMPARE", 85),   // 87 -> 85 (2026-10-06, build rebuild Phase 3: measured); 90 -> 87 (2026-09-26, step 2: three local-name compares in the rule tables left with the bare names)
             Map.entry("CASE_NAME_LABEL", 4),
             Map.entry("PARSE_NAME_LOOKUP", 2));   // 3 -> 2 (2026-12-11, PR #218's audit S2: BareNames' form tier reads its spellings precomputed from CoreFn's table once, Forms.SPELLED, not parseNames().get(name) per call)
 

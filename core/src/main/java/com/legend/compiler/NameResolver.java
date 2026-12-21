@@ -85,7 +85,7 @@ import java.util.Set;
  * <h2>Pipeline position (AGENTS.md)</h2>
  *
  * <pre>
- * PmcdParser / SpecParser  &rarr;  <strong>NameResolver</strong>  &rarr;  PureModelBuilder / TypeChecker
+ * ElementParser / SpecParser  &rarr;  <strong>NameResolver</strong>  &rarr;  PureModelBuilder / TypeChecker
  * </pre>
  *
  * <h2>Contract</h2>
@@ -113,8 +113,7 @@ import java.util.Set;
  * <h2>Coverage</h2>
  *
  * <p>Covers every element and nested record the current
- * parser emits ({@code PmcdParser} / {@code SpecParser}, the Rust library's doors, made the compiler's model by
- * {@code door.ModelFromText}):
+ * {@link ElementParser} / {@link SpecParser} emits:
  * Class/Association/Function/NativeFunction/Mapping/Database/Runtime/
  * Service/Connection/Enum/Profile; all
  * {@link PropertyMapping} variants, all

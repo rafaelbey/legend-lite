@@ -3,6 +3,8 @@ package com.legend.parser;
 import com.legend.protocol.Multiplicity;
 import com.legend.protocol.TypeExpression;
 
+import com.legend.lexer.Lexer;
+import com.legend.lexer.TokenStream;
 import com.legend.protocol.spec.AppliedFunction;
 import com.legend.protocol.spec.AppliedProperty;
 import com.legend.protocol.spec.CBoolean;
@@ -528,7 +530,7 @@ final class SpecParserTest {
 
     @Test
     void arrowWithoutFunctionNameRejected() {
-        // After the FQN parser was consolidated onto the shared cursor (rust/lite-front's cursor.rs),
+        // After the FQN parser was consolidated onto TokenStreamCursor,
         // the missing-identifier message comes from the shared default:
         // 'expected type name, got EOF'. Pin the new (still descriptive,
         // still source-located) phrase.
@@ -1266,7 +1268,7 @@ final class SpecParserTest {
         // it, but parseCombinedExpression / parsePrimary do not. So
         // 'let' nested in an arithmetic expression must error.
         //
-        // SUBTLETY: LET is an identifier token in cursor.rs (so that
+        // SUBTLETY: LET is in TokenStreamCursor.IDENTIFIER_TOKENS (so that
         // '$let' parses as a variable with that name). As a result,
         // mid-expression 'let' is silently absorbed as
         // PackageableElementPtr("let"), and the subsequent
@@ -1874,7 +1876,7 @@ final class SpecParserTest {
     void variableNameMayBeAKeyword() {
         // Pure permits identifiers that lex as keyword tokens (let,
         // class, all, etc.) in any position where an identifier is
-        // expected. The expression parser borrows cursor.rs's identifier tokens
+        // expected. SpecParser borrows TokenStreamCursor.IDENTIFIER_TOKENS
         // for this. Pin the bridge so a future tightening of the
         // keyword list doesn't silently break variable parsing.
         assertEquals(new Variable("let"), com.legend.testing.Platform.spec("$let"));
@@ -2979,6 +2981,28 @@ final class SpecParserTest {
                 com.legend.testing.Platform.spec("^$x(addr.city = 'NYC')"));
     }
 
+    // ----- slice entry point -------------------------------------------
+
+    @Test
+    void parseFromTokenStreamSlicePreservesSourceOffsets() {
+        // The slice entry point is what ModelOrchestrator will use to
+        // hand the parser a body's token range. Errors raised over a
+        // slice must still point at the ORIGINAL source line/column,
+        // not at offset 0 within the slice. This invariant comes from
+        // TokenStream.slice (C.0); pinning it here documents the
+        // cross-phase contract.
+        // Use a token that's still unsupported in C.2 (operators land
+        // in C.3). '&&' lexes to TokenType.AND, which has no expression
+        // production yet, so the slice MUST error \u2014 and the error must
+        // report the ORIGINAL line 2 of the source, not slice offset 0.
+        String src = "Class my::X { x: String[1]; }\n" + "&&";
+        TokenStream all = Lexer.tokenize(src);
+        TokenStream slice = all.slice(all.count() - 1, all.count());
+        ParseException ex = assertThrows(ParseException.class,
+                () -> com.legend.testing.Platform.spec(slice));
+        assertEquals(2, ex.line(),
+                () -> "error in slice should report ORIGINAL line 2, got: " + ex.getMessage());
+    }
     @Test
     void rowStructTypedLambdaParam() {
         // The PCT fully-annotated form: a shorthand lambda whose parameter

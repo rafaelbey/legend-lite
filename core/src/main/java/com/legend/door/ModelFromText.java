@@ -46,8 +46,8 @@ public final class ModelFromText {
         }
     }
 
-    /** One element's record, as the compiler's model: the door for a single element a caller already holds (the
-     *  model door's records are made the compiler's model whole, by {@link #parse}). */
+    /** One element the parser read from a text ({@code ElementParser.parseSingle}: the IDE's slice of one), as the
+     *  compiler's model. */
     public static PackageableElement element(Protocol.Element parsed) {
         // the final audit of 9af16fbe58's J5 (2026-11-14): this entry asked nothing
         com.legend.base.RunScope.planning("read a parsed element into the model (phase B)");

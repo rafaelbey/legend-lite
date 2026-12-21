@@ -67,9 +67,6 @@ class JsonModelDoorTest {
      *  engine's parser drops them (rule A), so the 14 texts holding them (AbstractTestConstraints 5, TestNestedCollection
      *  2, TestPureRuntimeFunction_Constraint 7, by name in the GATES entry) are rule A's, written whole, below. */
     private static final Map<String, int[]> PINS = Map.of(
-            // 7084 -> 7085, main's value (2026-12-11, stage J of the Rust port, the owner's rulings 59 to 62: the
-            // front's checks that refuse a text main's parser accepts undone): relationMappingSetup.pure read again,
-            // ruling 18's `~func` functionIdentifier undone
             "engine corpus", new int[]{7085, 4},
             "lite projects", new int[]{167, 0},
             "showcase projects", new int[]{123, 0});

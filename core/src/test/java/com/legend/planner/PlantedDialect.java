@@ -9,9 +9,7 @@ package com.legend.planner;
  * class calling a door that takes a dialect source ({@code ArchitectureTest.theSpellingDoorRuleBitesAPlantedCaller}).
  * Test classes: the rules' real checks read the product's classes, never these.
  */
-// (the Rust port, the merge of main at 8d6bc27c5, 2026-11-30: an abstract SqlDialect, not a DuckDb subclass -- the
-// port's DuckDb is the Rust library's final shim; the dialect rule reads a SqlDialect implementer either way)
-public abstract class PlantedDialect implements com.legend.sql.dialect.SqlDialect {
+public final class PlantedDialect extends com.legend.sql.dialect.DuckDb {
 
     // (Facet, a product class implementing the step after inlining, ArchitectureTest.theFacetRuleBitesAPlantedImplementer's
     // planted defect: gone with the step and that test, build 3 of the one-edition program's commit Z, 2026-12-04; the rule bites in compatibility's

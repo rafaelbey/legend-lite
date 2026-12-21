@@ -124,8 +124,7 @@ class TestsHoldSessionsCensusTest {
     private static final java.util.Set<String> REFEREES = java.util.Set.of(
             "core/src/test/java/com/legend/integration/CorpusDifferentialTest.java",
             "core/src/test/java/com/legend/integration/PostgresRegressCorpusTest.java",
-            // (main's sql/dialect/CarrierDifferentialTest.java is not here: the Rust port deleted it with the Java renderer
-            // it judged; 2026-12-16, the port's merge of main at 5947f98e7b)
+            "core/src/test/java/com/legend/sql/dialect/CarrierDifferentialTest.java",
             "core/src/test/java/com/legend/testcases/PostgresReferee.java",
             "core/src/test/java/com/legend/testcases/PostgresSeed.java",
             "core/src/test/java/com/legend/testcases/Psql.java",

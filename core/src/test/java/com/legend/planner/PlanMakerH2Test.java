@@ -38,7 +38,7 @@ class PlanMakerH2Test {
                 com.legend.testcases.PlanCases.Written.JSON));
         // its session statement, the engine's non-keywords; its database's settings, plan data (the C checkpoint's
         // SHOULD-FIX 3, 2026-11-12: until then the connector's URL, outside the plan)
-        assertEquals(List.of("SET NON_KEYWORDS " + com.legend.testbackend.TestBackends.H2_NON_KEYWORDS), h2.session());
+        assertEquals(List.of("SET NON_KEYWORDS " + com.legend.sql.dialect.H2.NON_KEYWORDS), h2.session());
         // the product's H2: H2's own settings, declared (the audit's J22, RULED by the user 2026-11-17)
         assertEquals(List.of(new ExecutionPlan.Setting("MODE", "REGULAR"),
                 new ExecutionPlan.Setting("DEFAULT_NULL_ORDERING", "LOW")), h2.settings().required());

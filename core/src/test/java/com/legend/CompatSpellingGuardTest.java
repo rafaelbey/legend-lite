@@ -160,15 +160,7 @@ class CompatSpellingGuardTest {
             // the ruling (TerminalRowsFrozenTest); a site still spells no sentence of its own (it raises a kind)
             // (5 -> 6, 2026-11-21, the BE audit 2's S2: the mapping's inconsistent databases say legend-pure's "Can't find
             // the main table" sentence, until then lite's own prose in normalizer/MappingNormalizer.java; for the user's word)
-            // (6 -> 15, 2026-11-30, the Rust port's merge of main at 8d6bc27c5: the coordinator's condition 3 under the
-            // owner's ruling 48 -- the port's engine-worded refusals at KnowledgeLayer, ViewSignatures, NoMatch,
-            // AssociationSynthesis, M2mRouteGuards, MappingNormalizer and MappingValidation, until then literals at their
-            // sites, are catalog kinds: five sites take main's MISSING (a type, a column, an association x3), nine
-            // sentences are the port's own kinds' (CompileKind's marked block, register S1105), each the literal's bytes
-            // unchanged;
-            // 15 -> 12, 2026-12-11, the Rust port's stage J (the owner's rulings 59 and 60): the kinds MISSING_TABLE,
-            // MISSING_SCHEMA and MAIN_TABLE_UNINFERRED undone with their refusals, toward main's 6)
-            "error/CompileKind.java | Can't find  | 12 | RULED",
+            "error/CompileKind.java | Can't find  | 6 | RULED",
             "error/CompileKind.java | Default values are supported only | 1 | RULED",
             "error/CompileKind.java | Duplicated class mappings | 1 | RULED",
             "error/CompileKind.java | Duplicated element | 1 | RULED",
@@ -401,9 +393,8 @@ class CompatSpellingGuardTest {
             // H2-keyword quoting ("t0"."ORDER", "t0".range, "t0"."SELECT") fails with Column "t0.ORDER" not found.
             // Reached through a LocalH2 connection's testDataSetupSqls run as written (CsvSeed.declaredSteps via
             // LoadPlanner), H2 file and tcp databases (H2Connector), and H2 files an earlier lite made.
-            // (sql/dialect/H2.java | ENGINE_LEXICON | 3 | RULED and | SET NON_KEYWORDS | 1 | RULED: GONE 2026-11-30, the
-            // Rust port's merge of main at 8d6bc27c5 -- the port's H2.java is a shim over the Rust dialect, whose H2
-            // lexicon and session statement are rust/lite-dialect's; a dated shrink, the coordinator's condition 3 (d))
+            "sql/dialect/H2.java | ENGINE_LEXICON | 3 | RULED",
+            "sql/dialect/H2.java | SET NON_KEYWORDS | 1 | RULED", // listed 2026-11-16 (S5): the same ruling's session half
             // listed 2026-11-17 (STAYS, ruled by the user 2026-11-18 (PR #118): stays for now; revisited as ENGINE-mode
             // output in the three-mode program): generateSeedDataString's value, the database's assembly of planned
             // literals -- upstream's own result, as toRepresentation's (2026-11-15)
@@ -616,10 +607,7 @@ class CompatSpellingGuardTest {
                         -> SourceFiles.relUnder(MAIN, path).orElseThrow()), h);
             }
         }
-        // 1000 -> 916 (2026-12-02, the Rust port's merge of main at f9d7c7c530, stage C, measured on the merged tree, 962
-        // scanned: main's floor less the port's 84 fewer core main sources, net -- the Java lexer, parser and IDE deleted
-        // 2026-11-06 and the Java dialects' renderers 2026-11-04, the Rust library's since -- main's margin kept)
-        GuardCoverage.assertFloor("CompatSpellingGuardTest", scanned, 916);
+        GuardCoverage.assertFloor("CompatSpellingGuardTest", scanned, 1000);
         return found;
     }
 

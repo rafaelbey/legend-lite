@@ -1,0 +1,12 @@
+# THE OVERLAY'S LAYERS (//core_rust), in the form of tools/deps/core-layers.txt: each layer and its direct
+# dependencies. The crate guard (tests/guards.rs) reads main's file and this one as one table: the crates that port
+# an overlay layer are held to these lines, as the crates that port a layer of main's core are held to main's.
+# (Lines of tools/deps/core-layers.txt until the Rust port's stage O, 2026-12-20: that file is main's again.)
+#
+# `ffi`, the JVM's shim over the Rust library (java.lang.foreign over //rust/lite-ffi)
+ffi	base
+# `rust_dialect`, a SqlDialect the Rust library answers (the seam's MIR JSON over ffi)
+rust_dialect	base error execution_plan ffi json sql sql_dialect
+# `rust_parser`, the parser's text doors the Rust library answers, the codec's generated reader and the error
+# contract's decoder
+rust_parser	base error ffi json parser protocol values

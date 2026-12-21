@@ -212,20 +212,6 @@ class CoreContractLedgerTest {
     // 1,397 -> 1,395 (2026-12-06, the PlanStyle build's audit fixes, 4b; a shrink): HarnessDoor's and the tests'
     // overlays gone with the overlay at the door's admit (TypedQuery#withConnectionData and Target#objectReferenceName
     // no longer called from outside the core)
-    // 1361 -> 1360 (2026-12-02, the Rust port's merge of main at f9d7c7c530, stage C, measured on the merged tree; a
-    // shrink): six of main's members leave -- DuckDb#<init>() and Postgres#<init>() (main's tests' harness subclassed
-    // the product's two; the port's asks the Rust library for them by style name, the owner's ruling 52) and
-    // SharedRelationsInPlace#all() and #rewriteRoot (main's Java pass; the port's is the Rust library's) -- and five of
-    // the port's stand in: RustDialects#provider() and #dialect(String, Supplier) (the harness's style, ruling 52),
-    // RustDialects#sharedRelationsInPlace(SqlQuery) (testplan.BodyDriver's seam), and the port's own forms of two
-    // members main reaches too, the ExecutionContext constructor (quoteIdentifiers a Boolean, ruling 42's S1008) and
-    // RelationalDataType.Varchar(long)
-    // 1,395 (2026-12-08, the Rust port's merge of main at 2a35b99442, stage D, measured on the merged tree: main's
-    // count, its lists read from main's own run of this test): three of main's members leave -- RelationalDataType
-    // .Varchar#<init>(int) and SharedRelationsInPlace#all() and #rewriteRoot (main's Java pass; the port's is the Rust
-    // library's) -- and three of the port's stand in: Varchar#<init>(long), RustDialects#provider() and
-    // #sharedRelationsInPlace(SqlQuery) (testplan.BodyDriver's seam); the port's ExecutionContext constructor and
-    // RustDialects#dialect(String, Supplier) are main's member and gone (the owner's ruling 54)
     static final int CONTRACT_MEMBERS = 1395;
 
     /** Count 5's public face: the core's test-only units the test runner and compatibility call directly. Measured
@@ -297,31 +283,11 @@ class CoreContractLedgerTest {
     // claude/c07-wip-z7trsb, which replaces item 24's "net doors unchanged"): the test planner's reading of a seed's raw
     // text into the tree -- setup.CsvSeed$Step$Sql#writtenFor and CsvSeed$Step$Values#<init> in; PlanStyle#withWriters
     // out, the plan style's writers deleted
-    // 240 -> 238 (2026-12-02, the Rust port's merge of main at f9d7c7c530, stage C, measured on the merged tree; a
-    // shrink): five error constructors and LegendCompileException.Phase#valueOf leave the test-only doors -- the port's
-    // core builds them itself, its FFI decoding an error record the Rust library raised (the owner's ruling 48) -- and
-    // three of the port's join: ExecutionContext#quoteIdentifiers() read by compat.SqlTextVerdicts (ruling 42's
-    // S1008 reader), RustDialects#sharedRelationsInPlace(SqlQuery) by testplan.BodyDriver (the port's seam for the
-    // pass main runs in Java) and SqlDialect#csvLoad(LoadCsv) by testplan.EffectPlanner (the port's dialects are the
-    // seam's, so the load is asked of the interface); count 9 is 1,360 (above)
-    // 255 -> 252 (2026-12-08, the Rust port's merge of main at 2a35b99442, stage D, measured on the merged tree against
-    // main's own run of this test; a shrink): four error constructors (IslandSyntax, MappingResolution, Resolution and
-    // SchemaInvariant exceptions') and LegendCompileException.Phase#valueOf leave, as at stage C (the port's core builds
-    // them from the Rust library's error records, the owner's ruling 48),
-    // and two of the port's join: RustDialects#sharedRelationsInPlace(SqlQuery) by testplan.BodyDriver and
-    // SqlDialect#csvLoad(LoadCsv) by testplan.EffectPlanner; ExecutionContext#quoteIdentifiers() is gone with main's
-    // reader (ruling 54)
     // 255 -> 254 (2026-12-15, the serving path's phase 5, the one batch; a shrink): Batch#row is no door for the
     // tests alone -- exec reads a keyed plan's keys from batches by it (PlanRunner.keyedOn), the reader a row at a
     // time deleted. Count 9 holds at 1395: Batcher#row, Batcher#start and the batcher's three-argument
     // constructor out; Batcher#batch, Batch#of and the two-argument constructor in
-    // 254 -> 251 (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E, measured on the merged tree; a
-    // shrink, the net three of stage D): the list in the test's outputs holds the port's two
-    // (RustDialects#sharedRelationsInPlace(SqlQuery) by testplan.BodyDriver, SqlDialect#csvLoad(LoadCsv) by
-    // testplan.EffectPlanner) and no error constructor -- the port's core builds those from the Rust library's error
-    // records (the owner's ruling 48), as at stages C and D; not diffed against main's own list here; count 9 holds at
-    // 1395
-    static final int TEST_ONLY_DOORS = 251;
+    static final int TEST_ONLY_DOORS = 254;
 
     static final Set<String> MACHINERY_PACKAGES = Set.of("com.legend.testplan", "com.legend.testexec",
             "com.legend.testexecutionplan", "com.legend.test", "com.legend.testdoor", "com.legend.probe");

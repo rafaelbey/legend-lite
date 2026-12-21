@@ -10,7 +10,7 @@ names. Change both together. Bazel optimizes the crates in every build, fastbuil
 `rust.toolchain` `opt_level`, the user's ruling of 2026-11-06): the tests run the library that ships. Cargo's dev
 profile does not.
 
-- `lite-ffi/`: the compiler as a C library -- the exports `//core:ffi` (`com.legend.ffi.Lite`) calls through
+- `lite-ffi/`: the compiler as a C library -- the exports `//core_rust:ffi` (`com.legend.ffi.Lite`) calls through
   `java.lang.foreign`, and Python's bindings will once `libcompiler` is Rust. Phase 0: the contract only.
 - `lite-javacompat/`: the Java spellings legend-engine's output carries (`double_to_string`), each held to the JDK's
   frozen answers.

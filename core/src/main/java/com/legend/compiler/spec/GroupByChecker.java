@@ -68,17 +68,6 @@ final class GroupByChecker {
             af = d.call();
         }
         Application a = t.checkGeneric(af, env);
-        if (a.args().size() < 3) {
-            // a two-argument groupBy whose key is no lambda literal (a function reference, a variable) chose the
-            // collection overload, which the branch above types for a lambda literal alone: refused by name (ruling
-            // 29's policy 2; the typer slice's stage 1c, item 5; register row S1062). Until 2026-11-17 the aggregate
-            // read below met a raw IndexOutOfBoundsException ("Index 2 out of bounds for length 2"). legend-engine
-            // 4.145.0 refuses this input when the model compiles with its own raw exception, "Index: 2 Size: 2"
-            // (Handlers.aggInferenceAll :208, run, port-scratch/typer1c/research/item5): no words to take
-            throw new TypeInferenceException("groupBy over a collection takes its key function as a lambda literal"
-                    + " (groupBy(x | ...)): a function given as a value (a function reference or a variable) is not"
-                    + " typed; write the key as a lambda");
-        }
         List<TypedAggCol> aggs = d == null ? Args.aggCols(a.args().get(2))
                 : GroupLambdaAggs.withOrders(t, Args.aggCols(a.args().get(2)), d.orders(),
                         a.args().get(0), env);
@@ -125,23 +114,11 @@ final class GroupByChecker {
         }
         List<ValueSpecification> newFunctions = new ArrayList<>();
         for (String i : subSelectIds) {
-            int at = allIds.indexOf(i);
-            if (at >= nf) {
-                // ruling 29's policy 2 (2026-11-16, the typer slice's stage 1a item 5): it was a raw IndexOutOfBoundsException
-                throw new TypeInferenceException("groupByWithWindowSubset: the subSelectId '" + i + "' is ids[" + at
-                        + "], an aggregate's id, not one of the " + nf + " function(s)' ids");
-            }
-            newFunctions.add(functions.values().get(at));
+            newFunctions.add(functions.values().get(allIds.indexOf(i)));
         }
         List<ValueSpecification> newAggs = new ArrayList<>();
         for (String i : subAggIds) {
-            int at = allIds.indexOf(i);
-            if (at - nf < 0 || at - nf >= aggs.values().size()) {
-                // ruling 29's policy 2 (2026-11-16, the typer slice's stage 1a item 5): it was a raw IndexOutOfBoundsException
-                throw new TypeInferenceException("groupByWithWindowSubset: the subAggId '" + i + "' is ids[" + at
-                        + "], not one of the " + aggs.values().size() + " aggregate value(s)' ids");
-            }
-            newAggs.add(aggs.values().get(at - nf));
+            newAggs.add(aggs.values().get(allIds.indexOf(i) - nf));
         }
         List<ValueSpecification> newIds = new ArrayList<>();
         for (String i : subSelectIds) {
@@ -269,12 +246,8 @@ final class GroupByChecker {
                 .requireNonNull(aggList(ps.get(2)), "groupBy agg list");
         for (AppliedFunction aggCall : aggCalls) {
             String name = ((CString) aggCall.parameters().get(0)).value();
-            if (!(aggCall.parameters().get(1) instanceof LambdaFunction mapFn)
-                    || !(aggCall.parameters().get(2) instanceof LambdaFunction aggFn)) {
-                // ruling 29's policy 2 (2026-11-16, the typer slice's stage 1a item 5): it was a raw ClassCastException
-                throw new TypeInferenceException("agg('" + name + "', ...): a TDS groupBy's agg takes a map lambda"
-                        + " and an aggregate lambda, agg('" + name + "', x|..., y|...)");
-            }
+            LambdaFunction mapFn = (LambdaFunction) aggCall.parameters().get(1);
+            LambdaFunction aggFn = (LambdaFunction) aggCall.parameters().get(2);
             // the row-count idiom agg('cnt', x|$x, y|$y->count()): an
             // IDENTITY selector over the row maps to the constant 1 —
             // count(1) counts rows, exactly the engine's count(*) emission

@@ -949,19 +949,7 @@ public final class MappingNormalizer {
     static FunctionDefinition synthesizeXStoreMapping(ResolvedMapping md,
             AssociationMapping.Cross xs, ModelBuilder model,
             String classA, String classB) {
-        // the caller found the association through the mapping's imports (resolveAssociation); a name step D left
-        // unresolved -- a mapping D walled in a tolerant build stays as parsed -- is no element's name here. The
-        // model's error, in the words of the inline association predicate's same lookup; until 2026-11-14 a bare
-        // orElseThrow(), a raw NoSuchElementException (ruling 29, the normalizer slice's step 1;
-        // RefusalsNotCrashesTest)
-        AssociationDefinition ad = model.findAssociation(xs.associationName())
-                .orElseThrow(() -> new ModelException(LegendCompileException.Phase.NORMALIZE,
-                        "XStore mapping references unknown association '" + xs.associationName()
-                        + "'; mapping=" + md.qualifiedName()));
-        // legend-engine's own compile of each line first, in its words where it refuses (a property its $this or
-        // $that has not): the normalizer's second batch, item 4 (e), ruling 34 -- until 2026-11-15 lite's later
-        // NotImplementedException, deferred in a strict build since 47d13b73f (d)
-        MappingValidation.requireEngineXStore(md, xs, ad, model);
+        AssociationDefinition ad = model.findAssociation(xs.associationName()).orElseThrow();
         // the line's [srcSet, tgtSet] ids select the sets: srcSet = the
         // OWNING end's, tgtSet = the line's target end's (engine
         // PropertyMappingBuilder uses them the same way)
@@ -1076,16 +1064,7 @@ public final class MappingNormalizer {
     static FunctionDefinition synthesizeModelJoinMapping(ResolvedMapping md,
             AssociationMapping.ModelJoin mj, ModelBuilder model,
             String classA, String classB) {
-        // as synthesizeXStoreMapping's lookup (2026-11-14, ruling 29: a bare orElseThrow() until then)
-        AssociationDefinition ad2 = model.findAssociation(mj.associationName())
-                .orElseThrow(() -> new ModelException(LegendCompileException.Phase.NORMALIZE,
-                        "ModelJoin mapping references unknown association '" + mj.associationName()
-                        + "'; mapping=" + md.qualifiedName()));
-        // legend-engine's own compile of the lambda first, in its words where it refuses (its parameter count, their
-        // pairing with the ends, the body's properties under each direction's binding): the normalizer's second
-        // batch, item 4 (e), ruling 34 -- until 2026-11-15 lite's NotImplementedExceptions below, deferred in a strict
-        // build since 47d13b73f (d)
-        MappingValidation.requireEngineModelJoin(md, mj, ad2, model);
+        AssociationDefinition ad2 = model.findAssociation(mj.associationName()).orElseThrow();
         // ends resolve like the XStore path: a Relation(~func) set
         // directly, or a TABLE-backED Relational set converted to its
         // column view (the testRelational*/mixed sub-family)
@@ -1100,25 +1079,19 @@ public final class MappingNormalizer {
         }
         ClassMapping.RelationFunction rfA = endA.colsView();
         ClassMapping.RelationFunction rfB = endB.colsView();
-        // two parameters: requireEngineModelJoin refused any other count, in the engine's words (until 2026-11-15
-        // lite's NotImplementedException "ModelJoin for 'A' needs a 2-param lambda; got n")
+        if (mj.lambda().parameters().size() != 2) {
+            throw new NotImplementedException(
+                    "ModelJoin for '" + mj.associationName() + "' needs a"
+                    + " 2-param lambda; got " + mj.lambda().parameters().size());
+        }
         Variable p0 = mj.lambda().parameters().get(0);
         Variable p1 = mj.lambda().parameters().get(1);
         String t0 = p0.type() instanceof TypeExpression.NameRef nr0 ? nr0.name() : null;
         String t1 = p1.type() instanceof TypeExpression.NameRef nr1 ? nr1.name() : null;
         String[] pair = ModelJoinNesting.pairEndVars(mj.associationName(), ad2,
-                classA, classB, p0, p1, t0, t1, model);
+                classA, classB, p0, p1, t0, t1);
         String aVar = pair[0];
         String bVar = pair[1];
-        // the lambda's two parameters one name (`{p: A[1], p: B[1]| ...}`, which the grammar admits): one variable
-        // cannot be both ends. Refused by name, as the parameter count above is; until 2026-11-14 the maps below
-        // threw a raw "duplicate key" IllegalArgumentException (ruling 29, the normalizer slice's step 1;
-        // RefusalsNotCrashesTest). ModelJoinNesting.compose relies on it.
-        if (aVar.equals(bVar)) {
-            throw new NotImplementedException(
-                    "ModelJoin for '" + mj.associationName() + "' needs two distinct lambda parameter names;"
-                    + " got [" + p0.name() + ", " + p1.name() + "]");
-        }
         Variable srcRow = new Variable("srcRow");
         Variable tgtRow = new Variable("tgtRow");
         Map<String, Variable> rowByVar = Map.of(aVar, srcRow, bVar, tgtRow);
@@ -1225,42 +1198,18 @@ public final class MappingNormalizer {
                       + "' is a roadmap feature (source-value decode on"
                       + " the M2M read); mapping=" + md.qualifiedName());
             }
-            String keyName = M2mRouteGuards.m2mBindingKey(pb, tgt, model,
+            String keyName = M2mRouteGuards.m2mBindingKey(pb, tgt, md,
                     b -> model.knowledge().propertyType(tgt, b) != null);
             fields.put(keyName,
-                    new KeyExpression(m2mPropertyValue(pb, tgt, pcm.sourceClass(), md, model, ledger), false, false));
+                    new KeyExpression(m2mPropertyValue(pb, tgt, md, model, ledger), false, false));
         }
         return Calls.platform("map", List.of(source,
                 new LambdaFunction(List.of(srcBind),
                                    List.of(buildNewInstance(pcm.className(), fields)))));
     }
 
-    /** The class an M2M transform returns, where it can be read without a typer: {@code $src} is the ~src class, a
-     *  property path from it each property's declared class, {@code ^C(...)} is C; anything else null (S1395, the
-     *  normalizer's second batch, item 2, 2026-11-15). */
-    static @com.legend.base.Nullable String m2mValueClass(ValueSpecification v, @com.legend.base.Nullable String srcClass,
-            ModelBuilder model) {
-        return switch (v) {
-            case Variable var when "src".equals(var.name()) -> srcClass;
-            case com.legend.protocol.spec.NewInstance ni -> ni.className();
-            // `^C(...)` on the wire: new(<C>, NewInstance), the instance its second argument
-            case AppliedFunction af when af.parameters().size() == 2
-                    && af.parameters().get(1) instanceof com.legend.protocol.spec.NewInstance ni -> ni.className();
-            case com.legend.protocol.spec.AppliedProperty ap -> {
-                String receiver = m2mValueClass(ap.receiver(), srcClass, model);
-                java.util.Optional<ClassDefinition> cd = receiver == null ? java.util.Optional.empty()
-                        : model.knowledge().hierarchyClass(receiver);
-                TypeExpression t = cd.isEmpty() ? null : model.knowledge().propertyType(cd.get(), ap.property());
-                yield t instanceof TypeExpression.NameRef nr
-                        && model.knowledge().hierarchyClass(nr.name()).isPresent() ? nr.name() : null;
-            }
-            default -> null;
-        };
-    }
-
     private static ValueSpecification m2mPropertyValue(
             ClassMapping.Pure.PropertyBinding pb, @com.legend.base.Nullable ClassDefinition tgt,
-            @com.legend.base.Nullable String srcClass,
             ResolvedMapping md, ModelBuilder model, MappingLedger ledger) {
         if (tgt == null) return pb.expression();
         TypeExpression propType = model.knowledge().propertyType(tgt, pb.propertyName());
@@ -1272,28 +1221,6 @@ public final class MappingNormalizer {
         String innerFqn = nr.name();
         if (model.knowledge().hierarchyClass(innerFqn).isEmpty()) return pb.expression();
         if (!ledger.isMapped(innerFqn)) {
-            // A class-typed property whose class has no set: legend-engine 4.145.0 refuses the mapping, "Can't find class
-            // mapping '<id>'", where the line names an id no set of the closure answers to, or the transform's type is
-            // not the property's type or a subtype (ClassMappingThirdPassBuilder.java:96-115,
-            // checkTransformTypeMatchesPropertyType :273-277; asked: `firm: $src` of another class is "Can't find class
-            // mapping 'w_F'"): lite's refusal in the engine's words there (register row S1395; since 2026-11-15, the
-            // normalizer's second batch, item 2). The transform's type is read only where it can be without a typer:
-            // `$src` (the ~src class), a property path from it, a new instance. Where the engine passes the value through
-            // (the class's default set id and a conforming transform), and for any other transform, lite's own refusal
-            // below, as main has it (stage J, 2026-12-11, rulings 59-60: the pass-through undone)
-            String target = pb.targetSetId() != null && !pb.targetSetId().isEmpty()
-                    ? pb.targetSetId() : com.legend.model.SetId.defaultFor(innerFqn);
-            String valueClass = m2mValueClass(pb.expression(), srcClass, model);
-            boolean passedThrough = valueClass != null && com.legend.model.SetId.isDefault(target, innerFqn)
-                    && (valueClass.equals(innerFqn) || model.knowledge().isSubtype(valueClass, innerFqn));
-            // (a line's id that names another class's set -- a subclass's, which the engine routes to -- keeps lite's
-            // refusal below)
-            if ((valueClass != null || !com.legend.model.SetId.isDefault(target, innerFqn)) && md.set(target) == null
-                    && !passedThrough) {
-                // the port's kind MISSING_CLASS_MAPPING_ID since 2026-11-30, the same words (condition 3, ruling 48)
-                throw new ModelException(LegendCompileException.Phase.MAPPING,
-                        com.legend.error.CompileKind.MISSING_CLASS_MAPPING_ID, java.util.List.of(target));
-            }
             throw new ModelException(LegendCompileException.Phase.NORMALIZE, 
                     "M2M class-typed property '" + pb.propertyName() + "' on '"
                   + tgt.qualifiedName() + "' targets unmapped class '" + innerFqn
@@ -1496,10 +1423,7 @@ public final class MappingNormalizer {
         // legend-engine's RelationalCompilerExtension decide (the BE audit 3's M5, 2026-11-21): two tables name no main
         // table; one table's name under two databases is upstream's inconsistent definitions where it is one table, one
         // database including it from another, and two tables where each database declares its own (told by the model,
-        // below; a probe without one says inconsistent databases). main's aa9b01bf9 and 8a4d11fae (legend-pure's words,
-        // the class's simple name, at NORMALIZE), taken by the owner's ruling 48 (2026-11-30, ruling 39 re-ruled; register
-        // row S1390 rewritten to main's), where until the merge of main at 8d6bc27c5 the port refused two table names in
-        // legend-engine's words at MAPPING and one table through two databases in main's older words
+        // below; a probe without one says inconsistent databases)
         Set<String> names = new LinkedHashSet<>();
         refs.forEach(r -> names.add(canonicalTable(r.table())));
         if (names.size() > 1) {
@@ -2550,16 +2474,12 @@ public final class MappingNormalizer {
                 .map(EnumDefinition::values).orElseGet(MissProbe::miss);
         for (int i = values.size() - 1; i >= 0; i--) {
             EnumerationMapping.EnumValueMapping ev = values.get(i);
-            // in the engine's words (asked of legend-engine 4.145.0: "Can't find enum value 'C' in enumeration
-            // 'w::E'", CompileContext.resolveEnumValue); until 2026-11-15 lite's own, "EnumerationMapping 'em' maps
-            // value 'C' which enumeration 'w::E' does not declare", which printed 'null' for an anonymous mapping's
-            // id (the normalizer batch, item 2, census ASK 13, ruling 30)
             if (knownValues != null && !knownValues.contains(ev.enumValue())) {
-                // the port's kind MISSING_ENUM_VALUE since 2026-11-30, the same words (condition 3, ruling 48)
                 throw new ModelException(
                         LegendCompileException.Phase.NORMALIZE,
-                        com.legend.error.CompileKind.MISSING_ENUM_VALUE,
-                        java.util.List.of(ev.enumValue(), em.enumName()));
+                        "EnumerationMapping '" + em.mappingId() + "' maps value '"
+                                + ev.enumValue() + "' which enumeration '"
+                                + em.enumName() + "' does not declare");
             }
             ValueSpecification disj = null;
             for (EnumerationMapping.SourceValue sv : ev.sourceValues()) {
@@ -2769,7 +2689,7 @@ public final class MappingNormalizer {
 
     static String determineTargetTable(RelationalOperation cond, @com.legend.base.Nullable String sourceTable,
                                               String joinName, @com.legend.base.Nullable String ownerLabel,
-                                              int hopIndex, String owner) {
+                                              int hopIndex, String mappingFqn) {
         if (containsTargetColumnRef(cond)) {
             return java.util.Objects.requireNonNull(sourceTable,
                     "target-column-ref join condition with unknown source table");
@@ -2782,12 +2702,12 @@ public final class MappingNormalizer {
             throw new ModelException(LegendCompileException.Phase.NORMALIZE, 
                     "Join '" + joinName + "' references no table other than source '"
                   + sourceTable + "' and has no {target} marker; owner=" + ownerLabel
-                  + ", hop " + hopIndex + ", " + owner);
+                  + ", hop " + hopIndex + ", mapping=" + mappingFqn);
         }
         throw new NotImplementedException(
                 "Join '" + joinName + "' references multiple non-source tables "
               + tables + "; multi-table joins not supported. owner=" + ownerLabel
-              + ", hop " + hopIndex + ", " + owner);
+              + ", hop " + hopIndex + ", mapping=" + mappingFqn);
     }
 
     static boolean containsTargetColumnRef(RelationalOperation op) {

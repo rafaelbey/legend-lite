@@ -236,18 +236,11 @@ public final class KnowledgeLayer {
     // ====================================================================
 
     /** The class behind a superclass FQN met on a hierarchy walk — LOUD
-     * when unresolved: a class extending a class the model has not is the
-     * model's error, in legend-engine's words (asked of legend-engine
-     * 4.145.0: "Can't find type 'demo::relation::domain::Employee'"), never a
-     * silently empty answer (F7.8). Until 2026-11-15 a raw
-     * IllegalStateException, "class unresolved on a hierarchy walk (a real
-     * model gap)", from 4 of the normalizer oracle's texts (the normalizer
-     * batch, item 7, ruling 29's second policy). Since 2026-11-30 the
-     * catalog's MISSING over [type, fqn], the same words (the coordinator's
-     * condition 3 under ruling 48: until then a literal here). */
+     * when unresolved: a superclass the index cannot answer is a real
+     * model gap, never a silently empty answer (F7.8). */
     private ClassDefinition superClass(String fqn) {
-        return hierarchyClass(fqn).orElseThrow(() -> new ModelException(LegendCompileException.Phase.MODEL,
-                com.legend.error.CompileKind.MISSING, java.util.List.of("type", fqn)));
+        return hierarchyClass(fqn).orElseThrow(() -> new IllegalStateException(
+                "class unresolved on a hierarchy walk (a real model gap): " + fqn));
     }
 
     /** The declared type of property {@code name} as seen from
@@ -583,15 +576,15 @@ public final class KnowledgeLayer {
         if (owner.isPresent()) {
             return owner.get();
         }
-        String t1 = spelled(ad.property1().targetClass());
-        String t2 = spelled(ad.property2().targetClass());
-        String ret = spelled(dp.type());
+        String t1 = rawName(ad.property1().targetClass());
+        String t2 = rawName(ad.property2().targetClass());
+        String ret = rawName(dp.type());
         String why = t1.equals(t2)
-                ? ", which is neither end of the self-association"
-                : ", which does not identify a unique owning end";
+                ? "', which is neither end of the self-association"
+                : "', which does not identify a unique owning end";
         throw new ModelException(LegendCompileException.Phase.MODEL,
                 "association '" + ad.qualifiedName() + "' qualified property '"
-                        + dp.name() + "' returns " + ret + why,
+                        + dp.name() + "' returns '" + ret + why,
                 ad.qualifiedName());
     }
 
@@ -600,19 +593,6 @@ public final class KnowledgeLayer {
             case TypeExpression.NameRef n -> n.name();
             case TypeExpression.Generic g -> g.name();
             default -> t.toString();
-        };
-    }
-
-    /** A type as the refusal names it: its class name quoted, else its kind in words. Until 2026-11-13 a type with no
-     * class name was spelled by the record's Java {@code toString()} ({@code FunctionType[parameters=[...], ...]}): the
-     * names fixes, item 7 (docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 29). */
-    private static String spelled(TypeExpression t) {
-        return switch (t) {
-            case TypeExpression.NameRef n -> "'" + n.name() + "'";
-            case TypeExpression.Generic g -> "'" + g.name() + "'";
-            case TypeExpression.FunctionType ignored -> "a function type";
-            case TypeExpression.RelationType ignored -> "a relation type";
-            case TypeExpression.SchemaAlgebra ignored -> "a schema-algebra type";
         };
     }
 }

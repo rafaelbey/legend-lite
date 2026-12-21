@@ -66,9 +66,8 @@ final class NewChecker {
                         || (actual.upper() != null && actual.upper() <= declared.upper());
                 if (!lowOk || !highOk) {
                     throw new TypeInferenceException("property '" + name + "' of '"
-                            + classFqn + "' declares multiplicity " + declared.text()
-                            + " but the value has " + actual.text());   // Pure's words: it printed Java's records
-                            // (Bounded[lower=1, upper=1]) until 2026-11-16 (ruling 42, ASK 4; the typer slice's stage 1b)
+                            + classFqn + "' declares multiplicity " + declared
+                            + " but the value has " + actual);
                 }
             }
             overrides.put(name, value);
@@ -157,10 +156,11 @@ final class NewChecker {
             try {
                 t.kernel().unify(prop.type(), value.info().type(), new Bindings());   // value must conform
             } catch (TypeInferenceException e) {
-                // the kernel's words name the value's type; until 2026-11-16 the text also printed the value's
-                // protocol record, cut at 400 characters (the owner's ruling 42, the G census's ASK 4)
+                String v = String.valueOf(key.value());
                 throw new TypeInferenceException("property '" + name + "' of '"
-                        + ni.className() + "': " + e.getMessage());
+                        + ni.className() + "': " + e.getMessage()
+                        + " (value: " + (v.length() > 400 ? v.substring(0, 400) : v)
+                        + ")");
             }
             // Multiplicity conformance: FULL subsumption, exactly real
             // pure's NewValidator (Multiplicity.subsumes) — the declared
@@ -180,9 +180,8 @@ final class NewChecker {
                         || (actual.upper() != null && actual.upper() <= declared.upper());
                 if (!lowOk || !highOk) {
                     throw new TypeInferenceException("property '" + name + "' of '"
-                            + ni.className() + "' declares multiplicity " + declared.text()
-                            + " but the value has " + actual.text());   // Pure's words: it printed Java's records
-                            // (Bounded[lower=1, upper=1]) until 2026-11-16 (ruling 42, ASK 4; the typer slice's stage 1b)
+                            + ni.className() + "' declares multiplicity " + declared
+                            + " but the value has " + actual);
                 }
             }
             properties.put(name, value);

@@ -124,7 +124,8 @@
     "//spec:judge_host_h2",
     "//spec:corpus_overlay_h2_corpus_h2_host_judge-host",
     "//spec:corpus_overlay_h2_h2-fail-roster",
-    "//spec:corpus_overlay_h2_h2-unordered-register"
+    "//spec:corpus_overlay_h2_h2-unordered-register",
+    "//core:capability_matrix"
    ],
    "cache_only": [
     "//sdlc-server:page",

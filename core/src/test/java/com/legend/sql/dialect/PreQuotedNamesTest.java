@@ -26,8 +26,7 @@ import org.junit.jupiter.api.Test;
 /**
  * A NAME THAT ARRIVES ALREADY QUOTED (the C4 audit's H2 identifier hole, 2026-11-13; the user's ruling M1). A name that
  * starts and ends with a quote character is a store's quoted declaration ({@code "date"}): several writers pass it
- * through as its own spelling. Each now asks the one check ({@code AnsiSqlRenderer.quotedIdentifier}, main's Java
- * renderer; on the Rust port the Rust library's) whether its
+ * through as its own spelling. Each now asks the one check ({@link AnsiSqlRenderer#quotedIdentifier}) whether its
  * interior holds that quote only doubled; H2's alias and stored-name writers asked nothing, so {@code "a", FILE_READ(..)
  * AS "b"} walked out of the identifier. Three things are held here, on every dialect and at every place a name is
  * written (an alias, a derived and a stored column, a table):
@@ -180,9 +179,21 @@ class PreQuotedNamesTest {
         assertEquals(List.of(), wrong, String.join("\n", wrong));
     }
 
-    // (main's theCheckReadsAQuotedNameAsItsLexerDoes is not here: it asks AnsiSqlRenderer.quotedIdentifier, a static of
-    // the Java renderer the Rust port deleted (2026-11-04); the Rust library's renderer holds the check, replayed from
-    // main at 4dfbb5b76 (merged 2026-11-23) with its own test; every rendered case above runs through the Rust dialects)
+    /** The one check: a delimited name's interior holds its quote only doubled. */
+    @Test
+    void theCheckReadsAQuotedNameAsItsLexerDoes() {
+        assertTrue(AnsiSqlRenderer.quotedIdentifier("\"date\"", '"'));
+        assertTrue(AnsiSqlRenderer.quotedIdentifier("\"a\"\"b\"", '"'));
+        assertTrue(AnsiSqlRenderer.quotedIdentifier("\"\"\"\"", '"'));
+        assertTrue(AnsiSqlRenderer.quotedIdentifier("`a``b`", '`'));
+        assertEquals(false, AnsiSqlRenderer.quotedIdentifier("\"a\" , x AS \"b\"", '"'));
+        assertTrue(AnsiSqlRenderer.quotedIdentifier("\"a\"\"\"", '"'), "a doubled quote, then the closing one: a\"");
+        assertEquals(false, AnsiSqlRenderer.quotedIdentifier("\"a\"\"", '"'), "a lone quote at the end: left open");
+        assertEquals(false, AnsiSqlRenderer.quotedIdentifier("\"\"\"", '"'));
+        assertEquals(false, AnsiSqlRenderer.quotedIdentifier("\"", '"'));
+        assertEquals(false, AnsiSqlRenderer.quotedIdentifier("date", '"'));
+        assertEquals(false, AnsiSqlRenderer.quotedIdentifier("\"date\"", '`'));
+    }
 
     /** THE AUDITOR'S OWN CASE, verbatim from its report (the C4 audit, 2026-11-13; the orchestrator's relay): an
      *  extend's column name -- an alias -- that starts and ends with a quote, holding a UNION and a FILE_READ, planned

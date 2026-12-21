@@ -7,13 +7,6 @@ load("//tools/js:defs.bzl", "node_test")
 load(":pools.bzl", "POOLS", "TESTONLY_POOLS")
 load("//tools/guards:defs.bzl", "guards_package")
 
-# the layers, for the Rust port's crate-graph guard too: //rust/lite-guards:guards_test holds rust/'s crates to them
-# (2026-11-11, docs/rust-port/PHASE3_CRATES.md §3)
-exports_files(
-    ["core-layers.txt"],
-    visibility = ["//rust/lite-guards:__pkg__"],
-)
-
 # Every external jar the product reaches: core itself (NullAway subtracted — a
 # compiler plugin, on javac's processor path, never on a classpath) and the
 # drivers a running core is given.
@@ -166,6 +159,9 @@ junit_test(
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],
 )
+
+# (the Rust port's crate guard holds its crates' layers to this file: //rust/lite-guards)
+exports_files(["core-layers.txt"], visibility = ["//rust/lite-guards:__pkg__"])
 
 # THE LAYERS OF //core (execution plan rule 0.12): each product library's direct dependencies, as Bazel resolves
 # them, one genquery per target; CoreLayeringTest compares them with core-layers.txt.
@@ -638,14 +634,11 @@ junit_test(
 # orchestrator's option A): every target and source the module's build reaches, Bazel's own answer, for
 # WasmPlannerClosureTest to hold no edge library and no com.legend.edge class. legend-engine's routes in the tab are
 # //wasm:engine_planner's, loaded beside it only where an app is configured `engine: 'legend-engine'`.
-# On the Rust port (the merge of main at 8d6bc27c5, 2026-11-30) //wasm:planner is a FROZEN module, a filegroup of the
-# files TeaVM last built (ruling 16; PHASE1.md §5), whose closure is its two files: the guard reads the closure of the
-# module's entry, //wasm:tab (TabExports and the boundary), which is what TeaVM's build of it would compile.
 genquery(
     name = "wasm_planner_closure",
-    expression = "deps(//wasm:tab)",
+    expression = "deps(//wasm:planner)",
     opts = ["--noimplicit_deps"],
-    scope = ["//wasm:tab"],
+    scope = ["//wasm:planner"],
 )
 
 junit_test(

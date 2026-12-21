@@ -549,8 +549,8 @@ public final class RustDialect implements SqlDialect {
         };
     }
 
-    /** {@inheritDoc} The name the library knows it by (Java's simple class name). */
-    @Override
+    /** The name the library knows it by (Java's simple class name). The overlay's own: main's SqlDialect has no such
+     *  member (the port's hunk in it went with main's Java back, stage O step O3). */
     public String dialectName() {
         return name;
     }

@@ -27,8 +27,7 @@ final class Frames {
 
     static WindowFrame classify(TypedSpec spec) {
         if (!(spec instanceof TypedNativeCall call)) {
-            // ruling 29's policy 2 (2026-11-16, the typer slice's stage 1a item 5): it was a raw IllegalStateException
-            throw new com.legend.error.NotImplementedException("window frame expects rows()/range(), got "
+            throw new IllegalStateException("window frame expects rows()/range(), got "
                     + spec.getClass().getSimpleName());
         }
         // INTERVAL ranges (_range(n, DurationUnit, m, DurationUnit) and the
@@ -38,7 +37,7 @@ final class Frames {
         // THE FAMILY IS A CLOSED TYPE (NativeFn.Frame, batch 4b): rows / _range
         // are frames, unbounded is a BOUND — an exhaustive switch, no default
         com.legend.builtin.NativeFn.Frame frame = com.legend.builtin.NativeFn.Frame
-                .of(call.callee().id()).orElseThrow(() -> new com.legend.error.NotImplementedException(
+                .of(call.callee().id()).orElseThrow(() -> new IllegalStateException(
                         "window frame expects rows()/_range(), got " + call.callee().qualifiedName()));
         boolean interval = as.stream().anyMatch(a ->
                 a instanceof TypedEnumValue ev
@@ -99,8 +98,7 @@ final class Frames {
             boolean fromSide) {
         Number n = numericBound(amount);
         if (n == null || !(unit instanceof TypedEnumValue ev)) {
-            // ruling 29's policy 2 (2026-11-16, the typer slice's stage 1a item 5): it was a raw IllegalStateException
-            throw new com.legend.error.NotImplementedException("interval frame bound needs a literal"
+            throw new IllegalStateException("interval frame bound needs a literal"
                     + " Integer and a DurationUnit literal");
         }
         long v = n.longValue();

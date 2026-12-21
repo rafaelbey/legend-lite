@@ -3,6 +3,7 @@ package com.legend.normalizer;
 import com.legend.compiler.RelationalKinds;
 
 import com.legend.model.NormalizedModel;
+import com.legend.parser.ElementParser;
 import com.legend.protocol.Multiplicity;
 import com.legend.model.ParsedModel;
 import com.legend.protocol.TypeExpression;
@@ -761,12 +762,11 @@ class MappingNormalizerTest {
                         + "    department: $src.department "
                         + "  } "
                         + ")");
-        // $src.department is a Department, not a DeptInfo: legend-engine refuses the mapping in its words, "Can't find
-        // class mapping 'model_DeptInfo'" (asked of legend-engine 4.145.0); until 2026-11-15 lite's own "... targets
-        // unmapped class 'model::DeptInfo' ..." (the normalizer's second batch, item 2, register row S1395)
         String exMsg = poisonReasons(parsed);
-        assertTrue(exMsg.contains("Can't find class mapping 'model_DeptInfo'"),
-                () -> "Expected the engine's refusal of the missing target set; got: " + exMsg);
+        assertTrue(exMsg.contains("model::DeptInfo"),
+                () -> "Expected error to name the missing target type; got: " + exMsg);
+        assertTrue(exMsg.contains("unmapped class"),
+                () -> "Expected error to mention 'unmapped class'; got: " + exMsg);
     }
 
     @Test
@@ -4631,24 +4631,6 @@ class MappingNormalizerTest {
                 () -> "Expected circular-M2M diagnostic; got: " + ex.getMessage());
         assertTrue(ex.getMessage().contains("model::A") && ex.getMessage().contains("model::B"),
                 () -> "Expected both classes named in the cycle; got: " + ex.getMessage());
-    }
-
-    @Test
-    @DisplayName("m2mSrcChainCycle_textFollowsDeclarationOrder")
-    void m2mSrcChainCycle_textFollowsDeclarationOrder() {
-        // the chain is spelled from the first-declared class (2026-11-14, ruling 29's first policy, the normalizer
-        // slice's step 1; docs/SEMANTICS_REGISTER.md S1380): both orders, since one order alone can match the old
-        // HashMap's by luck -- these two names hashed model::B first, whichever was written first
-        String aFirst = "Class model::A { x: String[1]; } Class model::B { x: String[1]; }\n###Mapping\nMapping my::M ("
-                + " *model::A: Pure { ~src model::B x: $src.x } *model::B: Pure { ~src model::A x: $src.x } )";
-        String bFirst = "Class model::A { x: String[1]; } Class model::B { x: String[1]; }\n###Mapping\nMapping my::M ("
-                + " *model::B: Pure { ~src model::A x: $src.x } *model::A: Pure { ~src model::B x: $src.x } )";
-        assertEquals("Circular M2M ~src chain detected in mapping 'my::M': model::A -> model::B -> model::A",
-                org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.ModelException.class,
-                        () -> normalizeStrict(com.legend.testing.Own.model(aFirst))).getMessage());
-        assertEquals("Circular M2M ~src chain detected in mapping 'my::M': model::B -> model::A -> model::B",
-                org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.ModelException.class,
-                        () -> normalizeStrict(com.legend.testing.Own.model(bFirst))).getMessage());
     }
 
     // ====================================================================

@@ -128,41 +128,6 @@ class KnowledgeLayerTest {
         assertFalse(carries(module.context(), "w::Synonym", "stray"));
     }
 
-    /** The names fixes, item 7 (2026-11-13, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 29): a qualified property
-     * returning a type that names no class is refused with the type's kind in words -- it was spelled by the record's
-     * Java {@code toString()} ({@code FunctionType[parameters=[...], ...]}). The function type is set on the records, as a
-     * model given as protocol records can carry it: the engine's grammar refuses a function type there ("not supported
-     * yet"), and the own-corpus guards keep that grammar to the declared hosts (2026-11-13, the names fixes). */
-    @Test
-    @DisplayName("no unique owning end: a type that names no class is refused by its kind, never a record's toString")
-    void noClassReturnTypeIsRefusedByItsKind() {
-        ParsedModel parsed = NameResolver.resolve(com.legend.testing.Own.model("""
-                Class a::P {}
-                Class a::F {}
-                Association a::PF { p: a::P[*]; f: a::F[1]; q() { [] }: a::P[1]; }
-                """));
-        TypeExpression.TypedParameter one = new TypeExpression.TypedParameter(new TypeExpression.NameRef("String"),
-                com.legend.protocol.Multiplicity.Concrete.PURE_ONE);
-        TypeExpression function = new TypeExpression.FunctionType(List.of(one), one);
-        List<com.legend.model.PackageableElement> elements = new java.util.ArrayList<>();
-        for (com.legend.model.PackageableElement el : parsed.elements()) {
-            if (el instanceof com.legend.model.AssociationDefinition a) {
-                List<com.legend.protocol.DerivedPropertyDefinition> qps = new java.util.ArrayList<>();
-                for (com.legend.protocol.DerivedPropertyDefinition q : a.derivedProperties()) {
-                    qps.add(new com.legend.protocol.DerivedPropertyDefinition(q.name(), q.parameters(), q.realization(),
-                            function, q.multiplicity(), q.stereotypes(), q.taggedValues(), q.pos()));
-                }
-                el = new com.legend.model.AssociationDefinition(a.qualifiedName(), a.property1(), a.property2(), qps,
-                        a.stereotypes(), a.taggedValues());
-            }
-            elements.add(el);
-        }
-        ModelException e = assertThrows(ModelException.class, () -> KnowledgeLayer.adoptAssociationQualifiedProperties(
-                new ParsedModel(elements, parsed.imports()), null));
-        assertEquals("association 'a::PF' qualified property 'q' returns a function type, which does not identify"
-                + " a unique owning end", e.getMessage());
-    }
-
     @Test
     @DisplayName("the normalizer refuses a model the knowledge layer has not adopted")
     void normalizerRequiresAdoption() {
@@ -202,12 +167,10 @@ class KnowledgeLayerTest {
         assertEquals(List.of("w::Manager", "w::Employee", "w::base::Person"),
                 List.copyOf(k.ancestorsAndSelf("w::Manager")));
         assertEquals(java.util.Set.of("w::Employee", "w::Manager"), k.subtree("w::base::Person"));
-        // lineage: definitions nearest first; LOUD for an unknown class -- the model's error in the engine's words
-        // since 2026-11-15 (the normalizer batch, item 7, ruling 29's second policy: it was an IllegalStateException)
+        // lineage: definitions nearest first; LOUD for an unknown class
         assertEquals(List.of("w::Manager", "w::Employee", "w::base::Person"),
                 k.lineage("w::Manager").stream().map(ClassDefinition::qualifiedName).toList());
-        assertEquals("Can't find type 'w::Nobody'",
-                assertThrows(com.legend.error.ModelException.class, () -> k.lineage("w::Nobody")).getMessage());
+        assertThrows(IllegalStateException.class, () -> k.lineage("w::Nobody"));
         assertEquals(List.of("w::Employee"), k.directSubtypes("w::base::Person"));
     }
 
@@ -275,35 +238,5 @@ class KnowledgeLayerTest {
         assertEquals("String", k.columnKind("w::Base", "DeptView", "title"));
         assertEquals("DateTime", k.columnKind("w::Top", "LOCAL", "WHEN_"));
         assertEquals(null, k.columnKind("w::Base", "DeptView", "nope"));
-    }
-    /** The names fixes, item 8 (2026-11-13, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 29): the type inference
-     * refuses a view-on-view cycle by name, worded as {@code ViewSignatures}' own refusal -- a computed column whose
-     * expression reaches its own view through a column reference recursed until {@code StackOverflowError}. One column
-     * read twice side by side is no cycle. */
-    @Test
-    @DisplayName("kernel: the type inference refuses a view-on-view cycle by name")
-    void typeInferenceRefusesAViewCycleByName() {
-        ModelBuilder ix = ModelBuilder.from(NameResolver.resolve(com.legend.testing.Own.model("""
-                ###Relational
-                Database a::Db (
-                  Table T (ID INTEGER PRIMARY KEY, S VARCHAR(10))
-                  View P (A: concat(Q.B, 'x'))
-                  View Q (B: concat(P.A, 'y'))
-                  View R (C: concat(T.S, T.S), D: concat(R2.E, R2.E))
-                  View R2 (E: concat(T.S, 'z'))
-                )
-                """)));
-        KnowledgeLayer k = ix.knowledge();
-        ModelException e = assertThrows(ModelException.class, () -> k.columnKind("a::Db", "P", "A"));
-        assertEquals(LegendCompileException.Phase.MODEL, e.phase());
-        assertEquals("view 'Q' of 'a::Db' reads its own columns (cyclic view-on-view chain)", e.getMessage());
-        com.legend.model.DatabaseDefinition db = ix.findDatabase("a::Db").orElseThrow();
-        com.legend.model.RelationalOperation q = ix.findView("a::Db", "Q").orElseThrow().columnMappings().get(0)
-                .expression();
-        ModelException e2 = assertThrows(ModelException.class,
-                () -> com.legend.compiler.element.RelationalTypeInference.infer(q, db, ix));
-        assertEquals("view 'P' of 'a::Db' reads its own columns (cyclic view-on-view chain)", e2.getMessage());
-        assertEquals("String", k.columnKind("a::Db", "R", "C"));
-        assertEquals("String", k.columnKind("a::Db", "R", "D"), "one column read twice side by side is no cycle");
     }
 }

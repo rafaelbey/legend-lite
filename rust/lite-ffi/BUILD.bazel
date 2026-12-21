@@ -4,7 +4,7 @@ load("//tools/guards:defs.bzl", "guards_package")
 load("//tools/platforms:defs.bzl", "PLATFORMS", "compatible_with")
 
 # legend-lite's compiler as a C library (src/lib.rs; docs/rust-port/ROADMAP.md, "The shim"): what the JVM's shim,
-# //core:ffi, loads -- liblite_ffi.dylib, liblite_ffi.so, lite_ffi.dll.
+# //core_rust:ffi, loads -- liblite_ffi.dylib, liblite_ffi.so, lite_ffi.dll.
 rust_shared_library(
     name = "lite_ffi",
     srcs = glob(["src/**/*.rs"]),
@@ -13,12 +13,12 @@ rust_shared_library(
     # Cargo.toml's version: what lite_version answers, the same under both builds
     version = "0.1.0",
     # the platforms a Rust toolchain is registered for (rules_rust's defaults cover //tools/platforms' six): on any
-    # other the library, and everything that loads it -- //core:ffi, so all of core's JVM -- is skipped as
+    # other the library, and everything that loads it -- //core_rust:ffi, so all of core's JVM -- is skipped as
     # incompatible rather than failing toolchain resolution (A25, //tools/platforms:unlisted_test; found by
-    # tools/ci-local's product lane, 2026-11-04)
+    # rust/ci-local's product lane, 2026-11-04)
     target_compatible_with = compatible_with(PLATFORMS),
-    # public: //core:ffi carries it to every test and binary that reaches core, and every java_run takes it as an
-    # input (tools/java_run/defs.bzl), wherever the java_run lives
+    # public: //core_rust:ffi carries it, as a resource of its jar, to every test and java_run the swap reaches
+    # (com.legend.ffi.Lite writes it out), wherever they live
     visibility = ["//visibility:public"],
     # lite_dialect: the dialects' seam (rust/lite-dialect/SEAM.md), the lite_dialect export; lite_error: the error
     # contract's record (the owner's ruling 48), the lite_probe_record export
@@ -29,8 +29,8 @@ rust_shared_library(
     ],
 )
 
-# The library as a resource of //core:ffi's jar (2026-11-03): the self-contained server jar (//core:server_deploy.jar)
-# carries the one its build made, and com.legend.ffi.Lite writes it out when nothing else names one (java -jar)
+# The library as a resource of //core_rust:ffi's jar (2026-11-03): a class path that carries the overlay carries the
+# library its build made, and com.legend.ffi.Lite writes it out when nothing else names one
 shared_library_file(
     name = "lite_ffi_jar_resource",
     src = ":lite_ffi",

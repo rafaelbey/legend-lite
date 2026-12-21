@@ -57,7 +57,7 @@ class DatabaseSettingsH2Test {
     @Test
     void theDialectWritesThemIntoThePlansTarget() {
         ExecutionPlan.Target target = h2Target();
-        assertEquals(List.of("SET NON_KEYWORDS " + com.legend.testbackend.TestBackends.H2_NON_KEYWORDS), target.session());
+        assertEquals(List.of("SET NON_KEYWORDS " + com.legend.sql.dialect.H2.NON_KEYWORDS), target.session());
         // the product's H2: H2's own settings, declared (the audit's J22, RULED by the user 2026-11-17)
         assertEquals(List.of(new ExecutionPlan.Setting("MODE", "REGULAR"),
                 new ExecutionPlan.Setting("DEFAULT_NULL_ORDERING", "LOW")), target.settings().required());

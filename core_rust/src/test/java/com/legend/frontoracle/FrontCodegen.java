@@ -222,7 +222,10 @@ public final class FrontCodegen {
                 // each component read through FrontRead.component, so a refusal names its record and component
                 String helper = nulls.get(rc.getName()) ? "nullableComponent" : "component";
                 String value = javaRead(rc.getGenericType(), "c", 0);
-                if (nullableElements(c).get(rc.getName())) {
+                if (unannotatedNullElements(c, rc.getName())) {
+                    value = "FrontRead.unannotated(FrontRead.nullableList(c, x0 -> "
+                            + javaRead(listElement(rc), "x0", 1) + "))";
+                } else if (nullableElements(c).get(rc.getName())) {
                     value = "FrontRead.nullableList(c, x0 -> " + javaRead(listElement(rc), "x0", 1) + ")";
                     // the witness says the elements are nullable: NullAway infers the type argument without it
                     // a type annotation on a qualified name sits before its simple name (java.lang.@A String)
@@ -624,11 +627,24 @@ public final class FrontCodegen {
             String head = angle < 0 ? p : p.substring(0, angle);
             String inside = angle < 0 ? "" : p.substring(angle);
             result.put(last, head.contains("Nullable"));
-            elements.put(last, inside.contains("Nullable"));
+            elements.put(last, inside.contains("Nullable") || unannotatedNullElements(c, last));
         }
         nullable.put(c, result);
         nullableElements.put(c, elements);
         return result;
+    }
+
+    /**
+     * The list components whose elements ARE null at run time though main's source does not say so (stage O step O3,
+     * 2026-12-20: the source is main's, never edited by the port): {@code Protocol.PSection.elements} holds a null
+     * for an element with no path, in main's parser and in the Rust one. The codec carries the null either way; the
+     * Java reader hands the list to main's constructor through {@code FrontRead.unannotated}.
+     */
+    private static final Map<String, java.util.Set<String>> UNANNOTATED_NULL_ELEMENTS =
+            Map.of("com.legend.protocol.Protocol$PSection", java.util.Set.of("elements"));
+
+    private static boolean unannotatedNullElements(Class<?> c, String component) {
+        return UNANNOTATED_NULL_ELEMENTS.getOrDefault(c.getName(), java.util.Set.of()).contains(component);
     }
 
     /** Each list component of {@code c}: whether its source marks the ELEMENT type {@code @Nullable}. */
