@@ -31,7 +31,7 @@
 # declares the column 'A' twice", a ModelException) where Type.RelationType raised an IllegalArgumentException, so
 # stores.tsv moved 18 lines (the 6 texts holding such a view, at three dialects). queries, calls and duplicates
 # unchanged. //rust/lite-names:names_differential_test holds lite-names to the new files.
-models.tsv.zst	NameAnswers' models: text sha TAB dialect TAB hash, 74,311 lines since stage A's supplement (74,292 before; re-frozen 2026-11-13 by the names landings, at the end; re-frozen 2026-11-15 by the normalizer batch, item 7; re-frozen 2026-11-23 by the merge of main at 4dfbb5b76, stage A, at the end); re-frozen 2026-12-01 by the merge of main at 8d6bc27c5, stage B (74,347 lines; at the stage B section); re-frozen 2026-12-08 by the merge of main at 2a35b99442, stage D (74,347 lines; at the stage D section); re-frozen 2026-12-11 (stage J, the undo: 74,347 lines, 55,162 moved; at the end); re-frozen 2026-12-11 again (stage J, J3's front: 74,366 lines, the 19 keys added; at the end); re-frozen 2026-12-20 by the merge of main at 5947f98e7b, stage E (74,366 lines; at the stage E section)	82a1c9481d160233d91d985b8d9d2dd55d230ecfb2e1042e83b60ccd34ae2067
+models.tsv.zst	NameAnswers' models: text sha TAB dialect TAB hash, 74,311 lines since stage A's supplement (74,292 before; re-frozen 2026-11-13 by the names landings, at the end; re-frozen 2026-11-15 by the normalizer batch, item 7; re-frozen 2026-11-23 by the merge of main at 4dfbb5b76, stage A, at the end); re-frozen 2026-12-01 by the merge of main at 8d6bc27c5, stage B (74,347 lines; at the stage B section); re-frozen 2026-12-08 by the merge of main at 2a35b99442, stage D (74,347 lines; at the stage D section); re-frozen 2026-12-11 (stage J, the undo: 74,347 lines, 55,162 moved; at the end); re-frozen 2026-12-11 again (stage J, J3's front: 74,366 lines, the 19 keys added; at the end); re-frozen 2026-12-20 by the merge of main at 5947f98e7b, stage E (74,366 lines; at the stage E section); re-frozen 2026-12-21 from pristine main, stage G G4 (74,366 lines; at the stage G section)	04f12a672865dca8dbeff825bfae0beea0b18dcced03921a351b9fada892358c
 # QUERIES: one line per distinct (query, model) pair of the identity oracle whose model and query are both t: texts of
 # the front oracle, in first-seen order -- 31,297 pairs, 20,857 query texts, 2,321 model texts. The text: N
 # resolveQuery (the sectionless scope: no model), M resolveQueryIn(query, no imports, the model's universe), I with the
@@ -61,7 +61,7 @@ queries.tsv.zst	NameAnswers' queries: query sha TAB model sha TAB hash, 31,260 l
 # 24 refused: two columns of one name), 11,308 view columns' inferred SQL types, each with the scope and the index, no
 # scope, no lookups (r), 1,485,730 column kinds of every table or view spelling's columns and one absent (n). No stack
 # overflow met. 3,402 distinct forms.
-stores.tsv.zst	NameAnswers' stores: text sha TAB dialect TAB hash, 74,311 lines since stage A's supplement (74,292 before; re-frozen 2026-11-13 by the names follow-ups, at the end; re-frozen 2026-11-15 by the normalizer batch, item 7); re-frozen 2026-11-17 by the typer slice's stage 1c, item 1 (below); stage A's supplement at the end; re-frozen 2026-12-01 by the merge of main at 8d6bc27c5, stage B (74,347 lines; at the stage B section); re-frozen 2026-12-11 (stage J, the undo: 74,347 lines, 361 moved; at the end); re-frozen 2026-12-11 again (stage J, J3's front: 74,366 lines, the 19 keys added; at the end)	4284529e7430627373bdcdbd40cb67d45980006dac79454520998ae069ec31cf
+stores.tsv.zst	NameAnswers' stores: text sha TAB dialect TAB hash, 74,311 lines since stage A's supplement (74,292 before; re-frozen 2026-11-13 by the names follow-ups, at the end; re-frozen 2026-11-15 by the normalizer batch, item 7); re-frozen 2026-11-17 by the typer slice's stage 1c, item 1 (below); stage A's supplement at the end; re-frozen 2026-12-01 by the merge of main at 8d6bc27c5, stage B (74,347 lines; at the stage B section); re-frozen 2026-12-11 (stage J, the undo: 74,347 lines, 361 moved; at the end); re-frozen 2026-12-11 again (stage J, J3's front: 74,366 lines, the 19 keys added; at the end); re-frozen 2026-12-21 from pristine main, stage G G4 (74,366 lines; at the stage G section)	afe0e994c79aece37755947827df46a92a72ed27560b4dfd73a8afabe11bf21f
 # CALLS: one line per call shape, the shape's fields then the hash (NameAnswers.callShapes, callForm: the record codec's
 # JSON of the call Calls builds) -- 14,454 shapes: platform 6,504, like 3,380, renamed 2,452, infixRun 732, among 478,
 # infixRunAmong 478, form 370, exact 58, carrier 2; every name the builder's 206 call sites build (read from them), at the
@@ -426,3 +426,26 @@ attribution-2026-12-20-stageE-names.tsv	the stage E re-freeze's moved and added 
 # the pairs), none of them one of these query pairs (port-scratch/mergeE/helpers/probe/rekey/p_gone.tsv, p_new.tsv,
 # rekey.json; tools/rekey_e.sh, rekey_cmp_e.py). No line of this oracle changes; its SHA-256s stand.
 # THE STAGE E RE-KEY OF THE QUERY PAIRS (end)
+# ORACLES FROM PRISTINE MAIN (stage G, G4). RE-FROZEN 2026-12-21 (the owner's ruling 64; docs/rust-port/PHASE3_SHIM_DESIGN.md
+# section 10; the lower helper of G4, from the lead's runs): NameAnswers on MAIN'S JAVA AS IT STANDS IN THE TREE at
+# e4a93cf2cd (no Java outside rust/, core_rust/, docs/ differs from main's pin 5947f98e7b; the build flag
+# //core_rust:swap UNSET: 31 jars by cquery of the runtime closure, port-scratch/stageG/jars-e4a93cf2cd.sha256; each run's head.txt: PmcdParser and
+# SpecParser from core_libparser.jar, DuckDb from core_libsql_dialect.jar, com.legend.ffi absent, no services
+# directory, no -Dlegend.lite.library), the build's JDK, over the front oracle's question set (707931bc) and the
+# committed queries.tsv's pairs: two runs (A with --live: 33,251 universes the same; B with --texts) byte-identical on
+# all five files. Until now the files held the PORT'S Java's answers (main's + the kept error-only hunks). Against
+# them: models.tsv 74,334 of 74,366 lines moved (32 keys hold Rust to main's line), stores.tsv
+# 18 of 74,366; the same keys in the same order; queries.tsv, calls.tsv and duplicates.tsv byte-identical
+# (not rewritten). EVERY MOVED KEY IS ERROR-ONLY, class crash-to-error (MEASURED on both sides' texts, every moved
+# key's port text re-hashed to the old line and main's text to the new): models -- the index's absent::Name probe
+# line and the lines beside it, where main throws java.lang.IllegalStateException ("class unresolved on a hierarchy
+# walk") and the port a ModelException ("Can't find type"); stores -- a view declaring a column twice, main's
+# java.lang.IllegalArgumentException ("duplicate column") against the port's ModelException. lite-names answers as
+# before (the port's refusals): listed-differences.tsv.zst names every moved key with Rust's hash, its class and
+# cause (74,352 rows: crash-to-error 74,352; 0 with no register row), and
+# //rust/lite-names:names_differential_test holds it: identical + listed == total, an unlisted difference, a listed
+# hash Rust does not answer, a stale row or a row never met is red. Texts archived in
+# /Users/cocobey73/.local/legend-lite/oracle-archive: names-models-texts-main-2026-12-21-stageG.jsonl.zst (58,462,934 bytes); names-stores-texts-main-2026-12-21-stageG.jsonl.zst (1,710,705 bytes); names-stores-texts-port-2026-12-20-stageE.jsonl.zst (1,711,650 bytes), `zstd -d --long=27`, SHA-256s in
+# names-texts-main-2026-12-21-stageG.sha256; the port's models texts are stage E's archive.
+# Previous SHA-256s: models.tsv 82a1c9481d160233d91d985b8d9d2dd55d230ecfb2e1042e83b60ccd34ae2067, stores.tsv 4284529e7430627373bdcdbd40cb67d45980006dac79454520998ae069ec31cf.
+listed-differences.tsv.zst	stage G G4: every key where lite-names answers otherwise than main's Java, on purpose and only in an error: file, text sha, dialect, Rust's hash, class, main's exception, cause; read by the names differential (SHA-256 of the uncompressed text)	a05078a288cc556e0060d43e83ecef09c9f9e750500b580b5f413f48db03d99e

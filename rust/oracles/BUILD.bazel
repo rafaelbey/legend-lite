@@ -549,6 +549,17 @@ zstd_decompress(
     visibility = ["//rust:__subpackages__"],
 )
 
+# The names oracle's listed differences (stage G, G4, 2026-12-21; ruling 64; names/MANIFEST.tsv; the file's header is
+# the contract): every model ask of models.tsv and stores.tsv where lite-names answers otherwise than MAIN'S Java, on
+# purpose and only in an error, with Rust's hash, its class and cause; the names differential reads it.
+zstd_decompress(
+    name = "names_listed",
+    testonly = True,
+    src = "names/listed-differences.tsv.zst",
+    out = "names/listed-differences.tsv",
+    visibility = ["//rust:__subpackages__"],
+)
+
 # What step E hands to F, as the live Java answered it (2026-11-14, phase 3's normalizer slice; normalizer/MANIFEST.tsv):
 # the canonical text's SHA-256 per model ask, D then E, strict and tolerant, frozen before the Java goes; and the
 # slice's targeted case texts beside the front oracle's questions. The normalizer differential

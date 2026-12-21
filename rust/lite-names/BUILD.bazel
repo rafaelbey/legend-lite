@@ -46,17 +46,26 @@ rust_test(
 # //rust/oracles:names_models, :names_queries; rust/oracles/names/MANIFEST.tsv): every ask identical, no list of
 # differences. Since the names follow-up (2026-11-12), also per model ask the store and class helpers moved into this
 # crate over the same index (:names_stores), and the call builder over every call shape (:names_calls); since the names
-# fixes (2026-11-13), refuseDuplicates over the same index, strict and tolerant (:names_duplicates). Large (237-270 s
+# fixes (2026-11-13), refuseDuplicates over the same index, strict and tolerant (:names_duplicates). Since stage G
+# (2026-12-21, ruling 64) the oracle is MAIN'S Java's, and the model asks where this crate refuses in other words than
+# main's crash are the listed differences of models.tsv and stores.tsv (//rust/oracles:names_listed;
+# tests/support/listed.rs): identical + listed == total, an unlisted difference, a listed hash Rust does not answer, a
+# stale row or a row never met is red. Large (237-270 s
 # optimized), and in //gates:core: ruling 28.
 rust_test(
     name = "names_differential_test",
     size = "large",
-    srcs = ["tests/names_differential.rs"],
+    srcs = [
+        "tests/names_differential.rs",
+        "tests/support/listed.rs",
+    ],
     args = ["--ignored"],
+    crate_root = "tests/names_differential.rs",
     data = [
         "//rust/oracles:front_questions",
         "//rust/oracles:names_calls",
         "//rust/oracles:names_duplicates",
+        "//rust/oracles:names_listed",
         "//rust/oracles:names_models",
         "//rust/oracles:names_queries",
         "//rust/oracles:names_stores",
@@ -65,6 +74,7 @@ rust_test(
     env = {
         "LITE_NAMES_CALLS": "$(rootpath //rust/oracles:names_calls)",
         "LITE_NAMES_DUPLICATES": "$(rootpath //rust/oracles:names_duplicates)",
+        "LITE_NAMES_LISTED": "$(rootpath //rust/oracles:names_listed)",
         "LITE_NAMES_MODELS": "$(rootpath //rust/oracles:names_models)",
         "LITE_NAMES_QUERIES": "$(rootpath //rust/oracles:names_queries)",
         "LITE_NAMES_QUESTIONS": "$(rootpath //rust/oracles:front_questions)",

@@ -24,6 +24,14 @@
 //! the queries file names its pairs, which Java read from the identity oracle's keys, and the calls file its shapes).
 //! `LITE_NAMES_LIMIT` asks only the first N of each; `LITE_NAMES_MISMATCHES` names a directory each mismatch's Rust text
 //! is written to. Every ask must agree: a difference is a defect.
+//!
+//! Since stage G (2026-12-21, the owner's ruling 64) the oracle is MAIN'S Java's answers, and the model asks where this
+//! crate answers otherwise -- on purpose and only in an error (models: the index's probe of an absent class, main's
+//! IllegalStateException against the port's "Can't find type"; stores: a view declaring a column twice) -- are THE
+//! LISTED DIFFERENCES (`LITE_NAMES_LISTED`, rust/oracles/names/listed-differences.tsv.zst decompressed; tests/support/
+//! listed.rs is the contract) of the models and stores files: each ask is identical or listed with exactly Rust's
+//! hash; an unlisted difference, a stale row or (on a full run) a row never met is a defect. identical + listed ==
+//! total. Duplicates, queries and calls have no list: every ask identical.
 
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
@@ -49,6 +57,11 @@ use lite_platform::CoreFn;
 use lite_types::{RelationType, Type};
 
 const SHOWN: usize = 25;
+
+#[path = "support/listed.rs"]
+mod listed;
+
+use listed::{Held, Listed};
 
 fn env(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("{name} names the file to read"))
@@ -1102,6 +1115,12 @@ fn differential() {
     let limit: usize = std::env::var("LITE_NAMES_LIMIT").map_or(usize::MAX, |l| l.parse().unwrap());
     let dump = std::env::var("LITE_NAMES_MISMATCHES").ok();
     let boot = boot_fqns();
+    let listed_path = env("LITE_NAMES_LISTED");
+    let (m_listed, s_listed) = (
+        Listed::read(&listed_path, "models.tsv"),
+        Listed::read(&listed_path, "stores.tsv"),
+    );
+    let (mut m_met, mut s_met): (HashSet<listed::Key>, HashSet<listed::Key>) = (HashSet::new(), HashSet::new());
     let mut java = BufReader::new(File::open(env("LITE_NAMES_MODELS")).unwrap()).lines();
     let mut java_stores = BufReader::new(File::open(env("LITE_NAMES_STORES")).unwrap()).lines();
     let mut java_duplicates = BufReader::new(File::open(env("LITE_NAMES_DUPLICATES")).unwrap()).lines();
@@ -1172,28 +1191,37 @@ fn differential() {
                     .unwrap();
                 }
             }
-            if sha256_utf16le(&form) == f[2] {
-                matched += 1;
-            } else {
-                differ.push(format!("model {dialect_name} {sha}"));
-                if let Some(dir) = &dump {
-                    std::fs::write(
-                        format!("{dir}/model.{dialect_name}.{sha}.rust.txt"),
-                        String::from_utf16_lossy(&form),
-                    )
-                    .unwrap();
+            let key = (sha.clone(), dialect_name.clone());
+            match m_listed.hold(&key, f[2], &sha256_utf16le(&form)) {
+                Ok(Held::Identical) => matched += 1,
+                Ok(Held::Listed) => {
+                    m_met.insert(key.clone());
+                }
+                Err(why) => {
+                    differ.push(format!("model {dialect_name} {sha}: {why}"));
+                    if let Some(dir) = &dump {
+                        std::fs::write(
+                            format!("{dir}/model.{dialect_name}.{sha}.rust.txt"),
+                            String::from_utf16_lossy(&form),
+                        )
+                        .unwrap();
+                    }
                 }
             }
-            if sha256_utf16le(&stores) == s[2] {
-                s_matched += 1;
-            } else {
-                s_differ.push(format!("stores {dialect_name} {sha}"));
-                if let Some(dir) = &dump {
-                    std::fs::write(
-                        format!("{dir}/stores.{dialect_name}.{sha}.rust.txt"),
-                        String::from_utf16_lossy(&stores),
-                    )
-                    .unwrap();
+            match s_listed.hold(&key, s[2], &sha256_utf16le(&stores)) {
+                Ok(Held::Identical) => s_matched += 1,
+                Ok(Held::Listed) => {
+                    s_met.insert(key);
+                }
+                Err(why) => {
+                    s_differ.push(format!("stores {dialect_name} {sha}: {why}"));
+                    if let Some(dir) = &dump {
+                        std::fs::write(
+                            format!("{dir}/stores.{dialect_name}.{sha}.rust.txt"),
+                            String::from_utf16_lossy(&stores),
+                        )
+                        .unwrap();
+                    }
                 }
             }
         }
@@ -1211,14 +1239,35 @@ fn differential() {
             java_duplicates.next().is_none(),
             "the duplicates oracle holds more lines than the asks"
         );
+        // a full run asks every key: every listed row is met
+        differ.extend(
+            m_listed
+                .unmet(&m_met, |_| true)
+                .into_iter()
+                .map(|u| format!("model {u}")),
+        );
+        s_differ.extend(
+            s_listed
+                .unmet(&s_met, |_| true)
+                .into_iter()
+                .map(|u| format!("stores {u}")),
+        );
     }
     println!(
-        "[names-differential] models: {asked} asks, {matched} identical to Java's, {} differ",
-        differ.len()
+        "[names-differential] models: {asked} asks, {matched} identical to Java's, {} listed (of {} rows), {} differ; \
+         identical + listed == total: {}",
+        m_met.len(),
+        m_listed.len(),
+        differ.len(),
+        matched + m_met.len() == asked
     );
     println!(
-        "[names-differential] stores: {asked} asks, {s_matched} identical to Java's, {} differ",
-        s_differ.len()
+        "[names-differential] stores: {asked} asks, {s_matched} identical to Java's, {} listed (of {} rows), {} differ; \
+         identical + listed == total: {}",
+        s_met.len(),
+        s_listed.len(),
+        s_differ.len(),
+        s_matched + s_met.len() == asked
     );
     println!(
         "[names-differential] duplicates: {asked} asks, {d_matched} identical to Java's, {} differ",
@@ -1295,5 +1344,9 @@ fn differential() {
     for d in differ.iter().take(SHOWN) {
         println!("[names-differential]   differs: {d}");
     }
-    assert!(differ.is_empty(), "{} names answers differ from Java's", differ.len());
+    assert!(
+        differ.is_empty(),
+        "{} names answers are neither Java's nor listed as they answer",
+        differ.len()
+    );
 }
