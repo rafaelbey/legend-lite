@@ -59,6 +59,36 @@ rust_test(
     ],
 )
 
+# THE PARSER'S SEEDED MUTATION TEST AT THE C BOUNDARY (stage G, G5: the parser gate's item 4;
+# docs/rust-port/PARSER_FUZZ.md): //rust/lite-front:front_fuzz_test's inputs through the exports, and calls that are
+# no call (bytes that are not UTF-8, a text that is no JSON literal, null pointers); it fails on any INTERNAL refusal
+# (a panic an export caught), abort or hang. Built from the crate's sources, as :lite_ffi_test is (the shared library
+# links into no Rust test).
+rust_test(
+    name = "ffi_fuzz_test",
+    size = "large",
+    srcs = glob(["src/**/*.rs"]) + [
+        "tests/ffi_fuzz.rs",
+        "//rust/lite-front:tests/support/fuzz.rs",
+    ],
+    args = [
+        "--ignored",
+        "--nocapture",
+    ],
+    crate_root = "tests/ffi_fuzz.rs",
+    data = ["//rust/oracles:front_questions"],
+    edition = "2024",
+    env = {"LITE_FRONT_QUESTIONS": "$(rootpath //rust/oracles:front_questions)"},
+    tags = ["cpu:8"],
+    version = "0.1.0",
+    visibility = ["//gates:__pkg__"],
+    deps = [
+        "//rust/lite-dialect:lite_dialect",
+        "//rust/lite-error:lite_error",
+        "//rust/lite-front:lite_front",
+    ],
+)
+
 # the crate's sources and manifest, for //rust/lite-guards' source and crate-graph guards (2026-11-11,
 # docs/rust-port/PHASE3_CRATES.md §3)
 filegroup(
