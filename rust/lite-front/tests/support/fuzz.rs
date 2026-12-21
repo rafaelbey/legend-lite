@@ -978,6 +978,10 @@ impl Plan {
     }
 }
 
+/// The hash a door's refusal has when it is the stack's (`lite_front::stack::SPENT`: the text nests deeper than the
+/// parser's stack holds): counted apart.
+pub const SPENT_HASH: u64 = 0x5350_454E_5421_0001;
+
 /// What a door answered.
 pub enum Out {
     /// The door's answer: its hash.
@@ -999,6 +1003,7 @@ pub struct Rec {
     refusals: u64,
     boundary: u64,
     fails: u64,
+    spent: u64,
     hash: u64,
 }
 
@@ -1029,6 +1034,7 @@ impl Rec {
             }
             Out::Refusal(h) => {
                 self.refusals += 1;
+                self.spent += u64::from(h == SPENT_HASH);
                 ('E', h)
             }
             Out::Boundary(h) => {
@@ -1071,6 +1077,7 @@ fn ask_case(plan: &Plan, index: usize, trace: bool, ask: &(dyn Fn(&Case, &mut Re
         refusals: 0,
         boundary: 0,
         fails: 0,
+        spent: 0,
         hash: fnv_units(&case.text),
     };
     ask(&case, &mut rec);
@@ -1090,14 +1097,15 @@ fn child(spec: &str, ask: &(dyn Fn(&Case, &mut Rec) + Sync)) {
         let started = Instant::now();
         let (rec, units) = ask_case(&plan, index, false, ask);
         say(&format!(
-            "@@r {index} {} {} {} {} {} {:016x} {units} {}",
+            "@@r {index} {} {} {} {} {} {:016x} {units} {} {}",
             rec.doors,
             rec.answers,
             rec.refusals,
             rec.boundary,
             rec.fails,
             rec.hash,
-            started.elapsed().as_millis()
+            started.elapsed().as_millis(),
+            rec.spent
         ));
     }
     say("@@done");
@@ -1111,6 +1119,8 @@ struct Totals {
     answers: u64,
     refusals: u64,
     boundary: u64,
+    /// the refusals that are the stack's
+    spent: u64,
     hash: u64,
     failures: Vec<(usize, String)>,
     /// the slowest cases (milliseconds, index): printed, never judged (the time bound judges)
@@ -1174,6 +1184,7 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
                             totals.boundary += num(5);
                             totals.hash = totals.hash.wrapping_add(u64::from_str_radix(n[7], 16).unwrap());
                             totals.units += num(8);
+                            totals.spent += num(10);
                             totals.slowest.push((num(9), num(1) as usize));
                             totals.slowest.sort_unstable_by(|a, b| b.cmp(a));
                             totals.slowest.truncate(8);
@@ -1269,6 +1280,7 @@ pub fn run(name: &str, test: &str, ask: &(dyn Fn(&Case, &mut Rec) + Sync)) {
         all.answers += t.answers;
         all.refusals += t.refusals;
         all.boundary += t.boundary;
+        all.spent += t.spent;
         all.hash = all.hash.wrapping_add(t.hash);
         all.failures.extend(t.failures);
         all.slowest.extend(t.slowest);
@@ -1295,8 +1307,8 @@ pub fn run(name: &str, test: &str, ask: &(dyn Fn(&Case, &mut Rec) + Sync)) {
         all.units
     );
     println!(
-        "[{name}] {} door answers: {} answers, {} refusals of the text, {} refusals at the boundary",
-        all.doors, all.answers, all.refusals, all.boundary
+        "[{name}] {} door answers: {} answers, {} refusals of the text ({} of them the stack's: nested too deep), {} refusals at the boundary",
+        all.doors, all.answers, all.refusals, all.spent, all.boundary
     );
     println!(
         "[{name}] panics {panics}, aborts (stack overflows) {aborts}, hangs {hangs}, other failures {}; digest {:016x}; {} inputs answered whole; {:.1} s on {jobs} jobs",

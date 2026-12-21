@@ -32,6 +32,9 @@ use lite_front::{canonical_tokens, lexer, probes, stack};
 const SMALL_STACK: (usize, usize) = (6 << 20, 6 << 20);
 
 fn refusal(e: &JavaError) -> Out {
+    if e.message.as_ref().is_some_and(|m| *m == stack::SPENT) {
+        return Out::Refusal(fuzz::SPENT_HASH);
+    }
     let mut bytes: Vec<u8> = e.class.bytes().collect();
     if let Some((line, column)) = e.position {
         bytes.extend(format!(" {line}:{column} ").bytes());
