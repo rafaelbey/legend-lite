@@ -1,0 +1,8 @@
+def format(target):
+    p = providers(target)
+    if p == None:
+        return ""
+    for k in p:
+        if k.endswith("JavaInfo"):
+            return "\n".join([str(target.label) + "\t" + f.path for f in p[k].transitive_runtime_jars.to_list()])
+    return ""

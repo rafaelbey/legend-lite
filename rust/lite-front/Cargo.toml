@@ -9,3 +9,12 @@ rust-version.workspace = true
 
 [dependencies]
 lite-javacompat = { path = "../lite-javacompat" }
+
+# The parser benchmark's native side (docs/rust-port/PARSER_BENCH.md), cargo only: a fixed harness, no dependency.
+[[bench]]
+name = "parser_bench"
+harness = false
+
+[[bench]]
+name = "parser_bench_alloc"
+harness = false
