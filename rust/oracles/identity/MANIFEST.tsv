@@ -605,52 +605,55 @@ attribution-2026-12-16-stageE-keys.tsv.zst	the merge of main at 5947f98e7b, stag
 # key's MirJson is a NoSuchMethodException, smoke SMOKEG2 -- and not in TC2, TC3, whose targets build a generator over
 # main's MirJson): TA and TB, every lane of main's 17 target patterns (167 targets, the list byte-equal to stage E's
 # main list; 165 of 168 executed, 163 pass, the 2 guard lanes fail on the same 19 cases as stage E's MAINE; 314,165
-# keys each, 29 conflicted each; gate passed, 96 lanes = MAINE's), and TC2 and TC3, the 13 JVM test targets of
-# //core_rust (53 keys each, equal; //core_rust:compiler_error_tests fails 43 of its 44 cases on main's Java, as its
-# BUILD comment says). FLAG UNSET, MEASURED per run (runs/<run>.head.txt of port-scratch/stageG/helpers/probe):
-# //core_rust:swap resolves to //core_rust:none; TA and TB: 295 runtime jars over the 129 Java test targets (cquery),
-# 0 under core_rust/ or rust/, PmcdParser and SpecParser from libparser.jar, DuckDb and SQLite from
-# libsql_dialect.jar, com.legend.ffi.Lite, RustParsers, SeamMirJson absent, -Dlegend.lite.library in 0 of 188 test
-# rules; TC2 and TC3 (the port-only tests need their own classes): the hand-off jars of //core_rust on the class path
-# hold no class a jar outside core_rust/ holds, and no class outside names one of theirs (runs/TC3.cp_shadow.txt: 0
-# and 0 on the three targets that wrote keys), so the parser, compiler, normalizer and dialect classes that answer are
-# core's; the two service files they carry (RustParsers, RustDialects) are loaded by no class reached. THE RULE:
-# freeze_g.py = freeze_stageB.py (stage A's) with three named, asserted arms (the lead's calls of 2026-12-21) and the
-# PCT-LETS / ANON-ID rule re-made over TA and TB (make_ruled.py: 86 keys). THE NUMBERS (MEASURED, runs/freezeG.log):
-# of the 296,334 frozen keys, 296,261 kept -- 2 moved, in their counts alone -- and 73 dropped; 2 added; left out,
-# none of them frozen: PCT-LETS 84, the Postgres lanes alone 57, conflicted 26, ANON-ID 2. No MirJson id moved;
-# mir-store.tsv exactly the ids mir-ids.tsv names (1 text new, from TA's identity-mir files, hashed to its id; 0 named
-# no more). AGAINST STAGE E's MAINE (main at 5947f98e7b, probed at stage E; rebuilt from the committed store and stage
-# E's verdict): TA 296,204 keys alike and 6 otherwise, TB 296,204 and 7, every one of them a test plan id of the S1113
-# class (plan/'s block). THE KEYS MAIN'S SUITE TARGETS DO NOT ASK (124, stage E's UNASKED set exactly; they came from
-# the port's editions of tests inside main's own lanes core_tests_compiler, core_tests_normalizer,
-# core_tests_integration and the compatibility tests -- stage E's head-minus-main target list is 5 targets, none of
-# them a lane of the 124 -- of which eight classes now live in //core_rust:compiler_error_tests and one in
-# //core_rust:typed_editions_line_test): RE-ASKED on main's Java, TC2 == TC3: 49 answered as the committed line
-# (kept); 2 moved, error-only crash-to-error (S1157: main's normalizer throws a raw IllegalStateException /
-# ArrayIndexOutOfBoundsException inside compileModel, so main's counts stop there; the frozen line was the port's
-# fixed Java's), and their 2 compileAllBodies keys dropped under the same class (main raises before that door); 1
-# dropped for its use label alone (its `solo` twin added, the answer identical); 70 dropped as not asked by any JVM
-# test target of the tree on main's Java (TA, TB, TC2, TC3; the sub-cause -- the port's edition of the test gone, or
-# its method failing on main's Java before the question -- INFERRED, the per-key list says which models TC still
-# reaches). No `error-only: listed` key. ADDED: stage E's held key (ts_ewma_forms_test executionPlan@e::RT; ruled:
-# counter, S1163, ruling 60 (4)) with main's answer, and the `solo` twin above. ONE KEY's use label
-# (equality_positions_pin_test, t:0579ebf7): TA says solo, TB, MAINE and the committed store shared, the answers
-# identical: `shared` kept (the lead's call). STAGE E's 145 HELD OR RULED ROWS, re-measured: PCT-LETS 84 and ANON-ID 2
-# are asked alike by MAINE, TA and TB and left out again by the rule (main's own JVM-history order, not a head-vs-main
-# reason); PCT-LETS 56 and ANON-ID 2 were the stage E head's alone and no run asks them now; SEAM-RAISES 1 is frozen.
-# None remains held for a head-vs-main reason. QUERY PAIRS ((t:query, t:model) of the Q rows): 67,644 -> 67,621: 24
-# gone (of the dropped keys), 1 new (the held key's); port-scratch/stageG/helpers/probe/PAIRS.txt names them.
-# listed-differences.tsv (error-only: crash-to-error 4; gone with the port's Java (ANON-ID) 2; gone with the port's
-# Java (PCT-LETS) 56; left out by rule (ANON-ID) 2; left out by rule (PCT-LETS) 84; ruled: counter (S1163, ruling 60
-# (4)) 1; use label only 2) and attribution-2026-12-21-stageG.tsv name every moved, dropped, added and re-asked key
-# with its class and cause: 0 unlisted. READERS of these files (MEASURED: bazel query rdeps over the two stores'
-# files, runs/rdeps.txt of the probe helper: only through the filegroup //rust/oracles:all_files, whose test readers
-# are the repository guards //tools/guards:inventory_test, //tools/guards:markdown_inputs_test and
+# keys each, 29 conflicted each; gate passed, 96 lanes = MAINE's), and TC2 and TC3, the 13 test targets of //core_rust
+# (12 with a Java class path by cquery; 53 keys each, equal; //core_rust:compiler_error_tests fails 43 of its 44 cases
+# on main's Java, as its BUILD comment says). FLAG UNSET, MEASURED per run (runs/<run>.head.txt of
+# port-scratch/stageG/helpers/probe): //core_rust:swap resolves to //core_rust:none; TA and TB: 295 runtime jars over
+# the 129 Java test targets (cquery), 0 under core_rust/ or rust/, PmcdParser and SpecParser from libparser.jar,
+# DuckDb and SQLite from libsql_dialect.jar, com.legend.ffi.Lite, RustParsers, SeamMirJson absent,
+# -Dlegend.lite.library in 0 of 188 test rules; TC2 and TC3 (the port-only tests need their own classes): the hand-off
+# jars of //core_rust on the class path hold no class a jar outside core_rust/ holds, and no class outside names one
+# of theirs (runs/TC3.cp_shadow.txt: 0 and 0 on the three targets that wrote keys), so the parser, compiler,
+# normalizer and dialect classes that answer are core's; the two service files they carry (RustParsers, RustDialects)
+# are named by none of the test classes that asked (the 8 selected classes of compiler_error_tests, TypedEditionsLine,
+# TypedEditionsLineTest: their bytes name no RustParsers, RustDialects, com/legend/ffi or ServiceLoader, MEASURED), so
+# nothing loads them (INFERRED from that). By COMMON's literal definition TC2 and TC3 are NOT flag-unset runs: 5 to 7
+# hand-off jars and the 2 provider files are on their class paths. THE RULE: freeze_g.py = freeze_stageB.py (stage
+# A's) with three named, asserted arms (the lead's calls of 2026-12-21) and the PCT-LETS / ANON-ID rule re-made over
+# TA and TB (make_ruled.py: 86 keys). THE NUMBERS (MEASURED, runs/freezeG.log): of the 296,334 frozen keys, 296,261
+# kept -- 2 moved, in their counts alone -- and 73 dropped; 2 added; left out, none of them frozen: PCT-LETS 84, the
+# Postgres lanes alone 57, conflicted 26, ANON-ID 2. No MirJson id moved; mir-store.tsv exactly the ids mir-ids.tsv
+# names (1 text new, from TA's identity-mir files, hashed to its id; 0 named no more). AGAINST STAGE E's MAINE (main
+# at 5947f98e7b, probed at stage E; rebuilt from the committed store and stage E's verdict): TA 296,204 keys alike and
+# 6 otherwise, TB 296,204 and 7, every one of them a test plan id of the S1113 class (plan/'s block). THE KEYS MAIN'S
+# SUITE TARGETS DO NOT ASK (124, stage E's UNASKED set exactly; they came from the port's editions of tests inside
+# main's own lanes core_tests_compiler, core_tests_normalizer, core_tests_integration and the compatibility tests --
+# stage E's head-minus-main target list is 5 targets, none of them a lane of the 124 -- of which eight classes now
+# live in //core_rust:compiler_error_tests and one in //core_rust:typed_editions_line_test): RE-ASKED on main's Java,
+# TC2 == TC3: 49 answered as the committed line (kept); 2 moved, error-only crash-to-error (S1157: main's normalizer
+# throws a raw IllegalStateException / ArrayIndexOutOfBoundsException inside compileModel, so main's counts stop
+# there; the frozen line was the port's fixed Java's), and their 2 compileAllBodies keys dropped under the same class
+# (main raises before that door); 1 dropped for its use label alone (its `solo` twin added, the answer identical); 70
+# dropped as not asked by any JVM test target of the tree on main's Java (TA, TB, TC2, TC3; the sub-cause -- the
+# port's edition of the test gone, or its method failing on main's Java before the question -- INFERRED, the per-key
+# list says which models TC still reaches). No `error-only: listed` key. ADDED: stage E's held key (ts_ewma_forms_test
+# executionPlan@e::RT; ruled: counter, S1163, ruling 60 (4)) with main's answer, and the `solo` twin above. ONE KEY's
+# use label (equality_positions_pin_test, t:0579ebf7): TA says solo, TB, MAINE and the committed store shared, the
+# answers identical: `shared` kept (the lead's call). STAGE E's 145 HELD OR RULED ROWS, re-measured: PCT-LETS 84 and
+# ANON-ID 2 are asked alike by MAINE, TA and TB and left out again by the rule (main's own JVM-history order, not a
+# head-vs-main reason); PCT-LETS 56 and ANON-ID 2 were the stage E head's alone and no run asks them now; SEAM-RAISES
+# 1 is frozen. None remains held for a head-vs-main reason. QUERY PAIRS ((t:query, t:model) of the Q rows): 67,644 ->
+# 67,621: 24 gone (of the dropped keys), 1 new (the held key's); port-scratch/stageG/helpers/probe/PAIRS.txt names
+# them. listed-differences.tsv (error-only: crash-to-error 4; gone with the port's Java (ANON-ID) 2; gone with the
+# port's Java (PCT-LETS) 56; left out by rule (ANON-ID) 2; left out by rule (PCT-LETS) 84; ruled: counter (S1163,
+# ruling 60 (4)) 1; use label only 2) and attribution-2026-12-21-stageG.tsv name every moved, dropped, added and
+# re-asked key with its class and cause: 0 unlisted. READERS of these files (MEASURED: bazel query rdeps over the two
+# stores' files, runs/rdeps.txt of the probe helper: only through the filegroup //rust/oracles:all_files, whose test
+# readers are the repository guards //tools/guards:inventory_test, //tools/guards:markdown_inputs_test and
 # //tools/ci:shards_test; no differential reads them). Every file under the 10 MB rule. Previous SHA-256s: hits.tsv
 # 12e7b40d16a37729d33e0b16de1a585fdb371b0d284d3efc280b295bd78ec6c1, mir-ids.tsv
 # c840bd94f87febb361071b93e0174bf4a725b0f6e4ae472d66efd8a7a84a81d7, mir-store.tsv
 # 70247bb7d74a3aaa16baf0715e8fca5bce9f263dc4b4c0a4030ca88ee61920df.
-listed-differences.tsv	stage G, G4: the keys where the port's former Java differed from main, re-measured, and main's own two-way keys, class and cause each (plain text: its own SHA-256)	aec3072aea515facf000e4d8049f8ba8e6b753f784589deef3ccbdba050a0b67
+listed-differences.tsv	stage G, G4: the keys where the port's former Java differed from main, re-measured, and main's own two-way keys, class and cause each (plain text: its own SHA-256)	093356c98f6de4082491d5dd5c27d88b91b9a3b79c481386de3a99894a535bd5
 attribution-2026-12-21-stageG.tsv	stage G, G4: every moved, dropped, added and re-asked key of the identity oracle, class and cause (plain text: its own SHA-256)	e13d47645aa689b08c44d38c113dcd8b905068761e5d814b30dad533ef5a8e5c
 # ORACLES FROM PRISTINE MAIN (stage G, G4). End

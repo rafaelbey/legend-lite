@@ -560,50 +560,57 @@ attribution-2026-12-16-stageE.tsv	the merge of main at 5947f98e7b, stage E: the 
 # key's MirJson is a NoSuchMethodException, smoke SMOKEG2 -- and not in TC2, TC3, whose targets build a generator over
 # main's MirJson): TA and TB, every lane of main's 17 target patterns (167 targets, the list byte-equal to stage E's
 # main list; 165 of 168 executed, 163 pass, the 2 guard lanes fail on the same 19 cases as stage E's MAINE; 314,165
-# keys each, 29 conflicted each; gate passed, 96 lanes = MAINE's), and TC2 and TC3, the 13 JVM test targets of
-# //core_rust (53 keys each, equal; //core_rust:compiler_error_tests fails 43 of its 44 cases on main's Java, as its
-# BUILD comment says). FLAG UNSET, MEASURED per run (runs/<run>.head.txt of port-scratch/stageG/helpers/probe):
-# //core_rust:swap resolves to //core_rust:none; TA and TB: 295 runtime jars over the 129 Java test targets (cquery),
-# 0 under core_rust/ or rust/, PmcdParser and SpecParser from libparser.jar, DuckDb and SQLite from
-# libsql_dialect.jar, com.legend.ffi.Lite, RustParsers, SeamMirJson absent, -Dlegend.lite.library in 0 of 188 test
-# rules; TC2 and TC3 (the port-only tests need their own classes): the hand-off jars of //core_rust on the class path
-# hold no class a jar outside core_rust/ holds, and no class outside names one of theirs (runs/TC3.cp_shadow.txt: 0
-# and 0 on the three targets that wrote keys), so the parser, compiler, normalizer and dialect classes that answer are
-# core's; the two service files they carry (RustParsers, RustDialects) are loaded by no class reached. The identity
-# oracle's block of this date has the rule and the key counts. plan-ids.tsv (MEASURED, runs/freezeG.log): 177,696
-# rows, 1 added, none dropped; NO execution plan id moved; the test plan ids of 3 keys moved, all of ONE class kept
-# apart from every error-only class: main-two-ways (S1113). Main's CommonSubexpressions tie (IdentityHashMap order)
-# makes main's OWN runs answer 8 keys of model t:ce57d127b4d89071 (testPlan@p::RT, lane
-# //test-runner:runner_tests_testplan; 555 keys of the class in the store) in two ways across MAINE, the smoke, TA and
-# TB; for every one of the 8 the two texts differ ONLY by __cse2 and __cse3 exchanged at 4 uses and the two
-# definitions' bodies exchanged, same length, nothing else (MEASURED: tools/s1113_table.py,
-# port-scratch/stageG/helpers/probe/scratch/s1113_table.tsv; 0 pairs otherwise). The store holds TA's answer for the 8
-# (TA == TB on 7; on spec:f7c825.. TA's), which moves 3 of them from stage E's frozen id and keeps 5;
-# listed-differences.tsv gives both ids of each and which run gave which. NOT a port-vs-main difference and not
-# COMMON's stop: THE LEAD'S CALL of 2026-12-21, TO RATIFY by the coordinator. The held key of stage E
-# (ts_ewma_forms_test executionPlan@e::RT) enters with main's execution plan 85af8563fae1.. (== MAINE's): class
-# `ruled: counter (S1163, ruling 60 (4))`: the Rust seam's dialect numbers raises from 1 per call. No error-only key
-# in this store (crash-to-error 0, listed 0). execution-plans.tsv: exactly the ids plan-ids.tsv names, 1 text new
-# (TA's plan files, port-scratch/stageG/helpers/probe/store/TA-plans.tsv.zst, text SHA-256 in store/SHA256.txt), 0
-# named no more. THE HOST JUDGE'S STORE UNCHANGED: test-plans-host.tsv.zst, test-plan-values.tsv.zst,
-# test-plan-values-index.tsv.zst and test-plan-frames.tsv rebuilt from TA (`python3 rust/tools/test-plan-texts.py
-# write <the new host archive> <dir> --min 4096 --frame 16777216`, twice, the same; `check <dir> --ids
-# plan-ids.tsv.zst --sha 1c07f25e...`: all 59,964 plans to their ids, every one of the 104,939 values to its key) are
-# BYTE FOR BYTE the committed files (SHA-256 lines unchanged: 4711cf65e16c, 7eef60e14fd2, a124f4668909, 0b078b57c869).
-# The archives, outside git (SHA-256 lines in plan-test-plans-2026-12-21-stageG.sha256 beside them):
+# keys each, 29 conflicted each; gate passed, 96 lanes = MAINE's), and TC2 and TC3, the 13 test targets of //core_rust
+# (12 with a Java class path by cquery; 53 keys each, equal; //core_rust:compiler_error_tests fails 43 of its 44 cases
+# on main's Java, as its BUILD comment says). FLAG UNSET, MEASURED per run (runs/<run>.head.txt of
+# port-scratch/stageG/helpers/probe): //core_rust:swap resolves to //core_rust:none; TA and TB: 295 runtime jars over
+# the 129 Java test targets (cquery), 0 under core_rust/ or rust/, PmcdParser and SpecParser from libparser.jar,
+# DuckDb and SQLite from libsql_dialect.jar, com.legend.ffi.Lite, RustParsers, SeamMirJson absent,
+# -Dlegend.lite.library in 0 of 188 test rules; TC2 and TC3 (the port-only tests need their own classes): the hand-off
+# jars of //core_rust on the class path hold no class a jar outside core_rust/ holds, and no class outside names one
+# of theirs (runs/TC3.cp_shadow.txt: 0 and 0 on the three targets that wrote keys), so the parser, compiler,
+# normalizer and dialect classes that answer are core's; the two service files they carry (RustParsers, RustDialects)
+# are named by none of the test classes that asked (the 8 selected classes of compiler_error_tests, TypedEditionsLine,
+# TypedEditionsLineTest: their bytes name no RustParsers, RustDialects, com/legend/ffi or ServiceLoader, MEASURED), so
+# nothing loads them (INFERRED from that). By COMMON's literal definition TC2 and TC3 are NOT flag-unset runs: 5 to 7
+# hand-off jars and the 2 provider files are on their class paths. The identity oracle's block of this date has the
+# rule and the key counts. plan-ids.tsv (MEASURED, runs/freezeG.log): 177,696 rows, 1 added, none dropped; NO
+# execution plan id moved; the test plan ids of 3 keys moved, all of the S1113 tie, kept apart from every error-only
+# class. Main's CommonSubexpressions tie (IdentityHashMap order) makes main's OWN runs answer 7 keys of model
+# t:ce57d127b4d89071 (testPlan@p::RT, lane //test-runner:runner_tests_testplan; 555 keys of the class in the store) in
+# two ways across MAINE, the smoke, TA and TB; an 8th key (spec:4acc5e8cbe17..) main's four runs answer ONE way and
+# only stage E's head (the port's Java) gave the other id, the frozen one until now: for it main's two ways are NOT
+# measured, the same tie INFERRED from the text check; for every one of the 8 the two texts differ ONLY by __cse2 and
+# __cse3 exchanged at 4 uses and the two definitions' bodies exchanged, same length, nothing else (MEASURED:
+# tools/s1113_table.py, port-scratch/stageG/helpers/probe/scratch/s1113_table.tsv; 0 pairs otherwise). The store holds
+# TA's answer for the 8 (TA == TB on 7; on spec:f7c825.. TA's), which moves 3 of them from stage E's frozen id and
+# keeps 5; listed-differences.tsv gives both ids of each and which run gave which. The 7 are NOT a port-vs-main
+# difference and not COMMON's stop: THE LEAD'S CALL of 2026-12-21, TO RATIFY by the coordinator; the 8th differs
+# between stage E's head and main in an answered text, by the tie's shape alone: the lead's call covered it on the
+# two-ways premise, TO RATIFY ON ITS OWN. The held key of stage E (ts_ewma_forms_test executionPlan@e::RT) enters with
+# main's execution plan 85af8563fae1.. (== MAINE's): class `ruled: counter (S1163, ruling 60 (4))`: the Rust seam's
+# dialect numbers raises from 1 per call. No error-only key in this store (crash-to-error 0, listed 0).
+# execution-plans.tsv: exactly the ids plan-ids.tsv names, 1 text new (TA's plan files,
+# port-scratch/stageG/helpers/probe/store/TA-plans.tsv.zst, text SHA-256 in store/SHA256.txt), 0 named no more. THE
+# HOST JUDGE'S STORE UNCHANGED: test-plans-host.tsv.zst, test-plan-values.tsv.zst, test-plan-values-index.tsv.zst and
+# test-plan-frames.tsv rebuilt from TA (`python3 rust/tools/test-plan-texts.py write <the new host archive> <dir>
+# --min 4096 --frame 16777216`, twice, the same; `check <dir> --ids plan-ids.tsv.zst --sha 1c07f25e...`: all 59,964
+# plans to their ids, every one of the 104,939 values to its key) are BYTE FOR BYTE the committed files (SHA-256 lines
+# unchanged: 4711cf65e16c, 7eef60e14fd2, a124f4668909, 0b078b57c869). The archives, outside git (SHA-256 lines in
+# plan-test-plans-2026-12-21-stageG.sha256 beside them):
 # /Users/cocobey73/.local/legend-lite/oracle-archive/plan-test-plans-host-2026-12-21-stageG.tsv.zst (9,190,741 bytes,
 # 59,964 plans; its text IS stage E's host archive's, SHA-256
 # 1c07f25e03ab0d9873b2b68d21179cc6b72ea60f3c1c7fa9d95ec9fd0b39c291) and
 # plan-test-plans-database-judge-2026-12-21-stageG.tsv.zst (1,932,353 bytes, 11,319 plans: stage E's with 3 texts in,
 # 3 out -- the three S1113 keys, of the BOTH judge), SHA-256 of its text
-# 9a40953afcbbc5e3468752a98254e158ce401ef7987ff5b34ce5cd84f08267d3. listed-differences.tsv (main-two-ways (S1113) 8;
-# ruled: counter (S1163, ruling 60 (4)) 1; use label only 1) and attribution-2026-12-21-stageG.tsv name every moved
-# and added key: 0 unlisted. READERS of these files (MEASURED: bazel query rdeps over the two stores' files,
-# runs/rdeps.txt of the probe helper: only through the filegroup //rust/oracles:all_files, whose test readers are the
-# repository guards //tools/guards:inventory_test, //tools/guards:markdown_inputs_test and //tools/ci:shards_test; no
-# differential reads them). Every file under the 10 MB rule. Previous SHA-256s: plan-ids.tsv
-# 3f60f36dbc81d6e04b5f05bd48be1e71d6837fab92ef5bcaccc2714a00e15e4d, execution-plans.tsv
-# c6bd7d296fae9b6df0ac1cce8789012b8b5eb362b2e36dc269ba06dcf2895323.
-listed-differences.tsv	stage G, G4: the ruled counter key and main's own two-way keys (S1113), both answers' ids and the runs that gave each (plain text: its own SHA-256)	aabf8e4691e3def6c34dcb075d91402138d407fb6b91e68e93479465312c3a94
-attribution-2026-12-21-stageG.tsv	stage G, G4: every moved and added key of the plan oracle, class and cause (plain text: its own SHA-256)	0919d56298b6ff06acf53b2d15018e2d7ab3573a4cdef49b3471af0435d4e817
+# 9a40953afcbbc5e3468752a98254e158ce401ef7987ff5b34ce5cd84f08267d3. listed-differences.tsv (S1113 tie, stage E's head
+# vs main (main's four runs one way) 1; main-two-ways (S1113) 7; ruled: counter (S1163, ruling 60 (4)) 1; use label
+# only 1) and attribution-2026-12-21-stageG.tsv name every moved and added key: 0 unlisted. READERS of these files
+# (MEASURED: bazel query rdeps over the two stores' files, runs/rdeps.txt of the probe helper: only through the
+# filegroup //rust/oracles:all_files, whose test readers are the repository guards //tools/guards:inventory_test,
+# //tools/guards:markdown_inputs_test and //tools/ci:shards_test; no differential reads them). Every file under the 10
+# MB rule. Previous SHA-256s: plan-ids.tsv 3f60f36dbc81d6e04b5f05bd48be1e71d6837fab92ef5bcaccc2714a00e15e4d,
+# execution-plans.tsv c6bd7d296fae9b6df0ac1cce8789012b8b5eb362b2e36dc269ba06dcf2895323.
+listed-differences.tsv	stage G, G4: the ruled counter key and main's own two-way keys (S1113), both answers' ids and the runs that gave each (plain text: its own SHA-256)	bf712769259e70603ee1b1ad0c34014aa1e916ead09b4b28ae4baa5955fd8c68
+attribution-2026-12-21-stageG.tsv	stage G, G4: every moved and added key of the plan oracle, class and cause (plain text: its own SHA-256)	73888a8758ef6cea69f07ca3b19173bc6b2d2170a2820c61b6fad1f913045751
 # ORACLES FROM PRISTINE MAIN (stage G, G4). End
