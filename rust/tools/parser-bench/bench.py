@@ -14,7 +14,8 @@
 Environment: BENCH_OUT (the run's directory; default rust/target/parser-bench/<mode>-<time>), BENCH_JARS (a directory
 with cp.txt and head.txt naming the JDK, as stageG/tools/jars.sh writes; default: built here and listed by cquery),
 BENCH_BAZEL (the bazel command, default `bazel`), BENCH_BAZEL_ARGS (its cache flags), BENCH_HANDOFF=0 (skip the
-through-the-hand-off view), BENCH_FORCE=1 (a record on a machine whose load average is above 3).
+through-the-hand-off view), BENCH_FORCE=1 (a record on a machine whose load average is above 3), BENCH_RECORD (another results file for
+`regress` to hold a run to, e.g. a trial's results.tsv).
 """
 
 import datetime
@@ -28,7 +29,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "../../.."))
-RECORD = os.path.join(ROOT, "docs/rust-port/parser-bench/record.tsv")
+RECORD = os.environ.get("BENCH_RECORD") or os.path.join(ROOT, "docs/rust-port/parser-bench/record.tsv")
 RECORD_MD = os.path.join(ROOT, "docs/rust-port/parser-bench/record.md")
 CLASSES = ("small", "medium", "large")
 JVM = ["-Xss512m", "-Xmx8g", "-XX:+UseG1GC", "-Duser.timezone=GMT"]
