@@ -62,6 +62,7 @@ impl MappingCursor<'_, '_> {
     /// A top-level-`;`-delimited code block at the cursor (a suite's `function:`, a legacy `query:`), with the
     /// mapping's path as its spans' source id.
     fn mapping_lambda(&mut self, mapping_fqn: &[u16]) -> R<Vec<ValueSpecification>> {
+        crate::stack::check();
         let f_s = self.pos;
         let mut depth = 0i64;
         while !self.at_end() {
@@ -86,6 +87,7 @@ impl MappingCursor<'_, '_> {
     /// `parseTestSuite(mappingFqn)`: `id: { doc: '...'; function: |...; tests: [...]; }`, its span the id through the
     /// close.
     pub(crate) fn parse_test_suite(&mut self, mapping_fqn: &[u16]) -> R<PMappingTestSuite> {
+        crate::stack::check();
         let s_s = self.pos;
         let suite_id = self.parse_identifier()?;
         self.expect(T::COLON)?;
@@ -154,6 +156,7 @@ impl MappingCursor<'_, '_> {
     /// `parseLegacyTest(mappingFqn)`: `name ( query: |...; data: [<Kind, FORMAT, path, 'data' + ...>]; assert:
     /// '...'; )` -- the data's parts joined, a relational one unescaped (its `\;` guarded), an object one raw.
     pub(crate) fn parse_legacy_test(&mut self, mapping_fqn: &[u16]) -> R<PLegacyMappingTest> {
+        crate::stack::check();
         let t_s = self.pos;
         let name = self.parse_identifier()?;
         self.expect(T::PAREN_OPEN)?;
@@ -328,6 +331,7 @@ impl MappingCursor<'_, '_> {
 
     /// `parseMappingTest`: `id: { doc: '...'; data: [...]; asserts: [...]; }`, an assertion required.
     fn parse_mapping_test(&mut self) -> R<PMappingTest> {
+        crate::stack::check();
         let t_s = self.pos;
         let test_id = self.parse_identifier()?;
         self.expect(T::COLON)?;
@@ -387,6 +391,7 @@ impl MappingCursor<'_, '_> {
     /// `parseStoreTestData`: `Store: Reference #{ path }#`, `Relation #{ ... }#`, `ModelStore #{ ... }#`, or any other
     /// embedded value -- each its own span detail.
     fn parse_store_test_data(&mut self) -> R<PStoreTestData> {
+        crate::stack::check();
         let s_s = self.pos;
         let store_path = unquote_path_iae(&self.parse_qualified_name()?)?;
         let store_span = self.span_of(s_s, self.pos - 1);
@@ -516,6 +521,7 @@ impl MappingCursor<'_, '_> {
     /// `assertionValue(assertId)`: `ExternalFormat #{...}#` (the compact `equalToJson`), `Relation #{...}#`, `EqualTo
     /// #{ expected: <value>; }#` or `EqualToJson #{ expected: ExternalFormat #{...}#; }#`.
     pub(crate) fn assertion_value(&mut self, assert_id: Vec<u16>) -> R<PTestAssertion> {
+        crate::stack::check();
         let ts = self.tokens;
         if self.peek() == T::VALID_STRING && eq(self.text(), "ExternalFormat") {
             let ef = self.parse_external_format()?;

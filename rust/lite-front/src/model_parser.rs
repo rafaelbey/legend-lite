@@ -192,6 +192,7 @@ struct DocSection {
 
 /// `PmcdParser.requireCleanHeader`: residue after a section name is the engine's refusal.
 fn require_clean_header(h: &SectionHeader) -> R<()> {
+    crate::stack::check();
     if let Some(r) = &h.residue_token {
         return Err(JavaError::parse(
             jcat!("Unexpected token '", r, "'"),
@@ -208,6 +209,7 @@ fn parse_into(
     overlays: &[OverlayGrammar<'_>],
     met: &mut Vec<OverlaySection>,
 ) -> Answer<PmcdParserParsed> {
+    crate::stack::check();
     let mut unclaimed = Vec::new();
     let sections = parse_sections(text, dialect, overlays, &mut unclaimed, met)?;
     let mut elements = Vec::new();
@@ -266,6 +268,7 @@ fn parse_sections(
     unclaimed: &mut Vec<PmcdParserUnclaimedSection>,
     met: &mut Vec<OverlaySection>,
 ) -> R<Vec<DocSection>> {
+    crate::stack::check();
     let ts = tokenize(source);
     let mut bounds = vec![Bounds {
         name: u("Pure"),
@@ -362,6 +365,7 @@ fn registered(
     overlays: &[OverlayGrammar<'_>],
     unclaimed: &mut Vec<PmcdParserUnclaimedSection>,
 ) -> R<Option<(usize, usize, usize)>> {
+    crate::stack::check();
     let skipped = ts
         .skipped_sections
         .iter()
@@ -587,6 +591,7 @@ fn marker(t: TokenType) -> Option<i32> {
 
 /// `pureHead`: `###Pure`'s markers (not followed by `::`), and `Measure`; a documentation literal read through.
 fn pure_head(ts: &TokenStream<'_>, cursor: usize) -> i32 {
+    crate::stack::check();
     let t = ts.ty(cursor);
     if t == T::DOC_STRING && cursor + 1 < ts.count() {
         return pure_head(ts, cursor + 1);
@@ -621,6 +626,7 @@ fn domain_head(ts: &TokenStream<'_>, cursor: usize) -> i32 {
 
 /// `platformHead`: any declaration lite's compiler reads, in any of its built-in sections.
 fn platform_head(ts: &TokenStream<'_>, cursor: usize) -> i32 {
+    crate::stack::check();
     let t = ts.ty(cursor);
     if t == T::DOC_STRING && cursor + 1 < ts.count() {
         return platform_head(ts, cursor + 1);
@@ -667,6 +673,7 @@ fn section_elements(
     dialect: Dialect,
     sink: Option<&mut Recovery>,
 ) -> R<Vec<DocElement>> {
+    crate::stack::check();
     let imports_ok = IMPORT_AWARE.contains(&name);
     // the aggLambdaShift anchor: the header's line + 1 (the engine sub-parses content from the header's newline)
     let header_line = ts.line_of(header_start.max(0) as usize) as i64 + 1;
@@ -725,6 +732,7 @@ fn diagram_parse(
     r: (isize, isize),
     dialect: Dialect,
 ) -> R<crate::diagram_parser::ParsedDiagrams> {
+    crate::stack::check();
     if r.1 < r.0 {
         return Err(JavaError::parse(
             JStr::from("an empty ###Diagram section must not be followed by another section"),
@@ -742,6 +750,7 @@ fn diagram_parse(
 
 /// `PmcdParser.diagramElements`: a `###Diagram` section's diagrams, each under its qualified name.
 fn diagram_elements(ts: &TokenStream<'_>, r: (isize, isize), dialect: Dialect) -> R<Vec<DocElement>> {
+    crate::stack::check();
     let parsed = diagram_parse(ts, r, dialect)?;
     Ok(parsed
         .elements
@@ -756,6 +765,7 @@ fn diagram_elements(ts: &TokenStream<'_>, r: (isize, isize), dialect: Dialect) -
 /// `PmcdParser.diagramImports`: the raw grammar's imports as the section index lists them (`importPaths`: the wildcard
 /// dropped, each once; not unquoted, as `sectionImports`' are).
 fn diagram_imports(ts: &TokenStream<'_>, r: (isize, isize), dialect: Dialect) -> R<Vec<JStr>> {
+    crate::stack::check();
     let parsed = diagram_parse(ts, r, dialect)?;
     let mut out: Vec<JStr> = Vec::new();
     for imp in &parsed.imports {
@@ -812,6 +822,7 @@ fn strict_walk(
     dialect: Dialect,
     mut sink: Option<&mut Recovery>,
 ) -> R<Vec<DocElement>> {
+    crate::stack::check();
     let mut out = Vec::new();
     let mut cursor = skip_to(ts, r.0);
     let mut saw_element = false;
@@ -866,6 +877,7 @@ fn walk_step(
     section: &str,
     dialect: Dialect,
 ) -> R<(Option<DocElement>, Option<TokenType>, usize)> {
+    crate::stack::check();
     let n = ts.count();
     let t = ts.ty(cursor);
     if t == T::IMPORT {
@@ -960,6 +972,7 @@ impl Recovery {
         start: usize,
         e: JavaError,
     ) -> Option<usize> {
+        crate::stack::check();
         let head_place = place_of(ts, start);
         let e = e.held_at(head_place).placed();
         let at = match e.position {
@@ -1117,6 +1130,7 @@ fn parse_one_at(
     section: &str,
     dialect: Dialect,
 ) -> R<(Option<DocElement>, usize)> {
+    crate::stack::check();
     let mut p = ElementCursor::at(ts, site, dialect);
     let (element, path) = match kind {
         PRIMITIVE_SITE => {

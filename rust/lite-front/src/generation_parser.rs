@@ -29,6 +29,7 @@ use TokenType as T;
 /// `GenerationSpecificationSectionGrammar.parseOne`: `GenerationSpecification qn { generationNodes: [...];
 /// fileGenerations: [...]; }`, each key once (refused at the declaration).
 pub fn parse_generation_specification<'s>(c: &mut impl Cursor<'s>) -> R<PGenerationSpecification> {
+    crate::stack::check();
     let h = head(c, "GenerationSpecification", false)?;
     c.expect(T::BRACE_OPEN)?;
     let mut nodes = Vec::new();
@@ -59,6 +60,7 @@ pub fn parse_generation_specification<'s>(c: &mut impl Cursor<'s>) -> R<PGenerat
 
 /// `parseNodes`: `[ { id: '..'; generationElement: qn; }, ... ]`, the id the element path when unwritten.
 fn parse_nodes<'s>(c: &mut impl Cursor<'s>, nodes: &mut Vec<Box<PGenerationNode>>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while c.peek() != T::BRACKET_CLOSE {
         let node_start = c.pos();
@@ -96,6 +98,7 @@ fn parse_nodes<'s>(c: &mut impl Cursor<'s>, nodes: &mut Vec<Box<PGenerationNode>
 
 /// `parsePointers`: `[ qn, ... ]`, each a `FILE_GENERATION` pointer.
 fn parse_pointers<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PPointer>>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while c.peek() != T::BRACKET_CLOSE {
         let s = c.pos();
@@ -124,6 +127,7 @@ fn reserved<'s>(c: &impl Cursor<'s>, decl_start: usize, key: &[u16]) -> JavaErro
 /// `FileGenerationSectionGrammar.parseOne`: `Kind qn { scopeElements: [...]; generationOutputPath: '..'; name: value;
 /// ... }` -- the kind any identifier (its first letter lowered on the wire), no decorations.
 pub fn parse_file_generation<'s>(c: &mut impl Cursor<'s>) -> R<PFileGeneration> {
+    crate::stack::check();
     let decl_start = c.pos();
     if !is_identifier_token(c.peek()) {
         return Err(c.error(jcat!("unsupported ###FileGeneration element: ", c.safe_text())));
@@ -205,6 +209,7 @@ pub fn parse_file_generation<'s>(c: &mut impl Cursor<'s>) -> R<PFileGeneration> 
 /// `parseConfigValue`: a boolean, an integer (`Long.parseLong`, unguarded), a string, a string list or a `{k: '..';}`
 /// map (a `LinkedHashMap`: a key written twice keeps its first place and its last value).
 fn parse_config_value<'s>(c: &mut impl Cursor<'s>) -> R<PConfigValue> {
+    crate::stack::check();
     match c.peek() {
         T::TRUE => {
             c.advance()?;

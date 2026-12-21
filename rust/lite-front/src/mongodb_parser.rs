@@ -81,6 +81,7 @@ fn as_map(v: &Json) -> R<&[(Vec<u16>, Json)]> {
 
 /// `MongoDBSectionGrammar.parseOne`: `Database qn ( include qn | Join name (...) | Collection ... )*`.
 pub fn parse_database<'s>(c: &mut impl Cursor<'s>) -> R<PMongoDatabase> {
+    crate::stack::check();
     let h = head(c, "Database", false)?;
     c.expect(T::PAREN_OPEN)?;
     let mut collections = Vec::new();
@@ -112,6 +113,7 @@ pub fn parse_database<'s>(c: &mut impl Cursor<'s>) -> R<PMongoDatabase> {
 /// `parseCollection`: a `"quoted"` name (its quotes off) or an identifier, then its keys once each in the grammar's
 /// order; the level and action defaulting to the wire's `strict` and `error`, a `jsonSchema` required.
 fn parse_collection<'s>(c: &mut impl Cursor<'s>) -> R<PMongoDatabasePMongoCollection> {
+    crate::stack::check();
     let coll_name = if c.peek() == T::QUOTED_STRING {
         let raw = c.text().to_vec();
         c.expect(T::QUOTED_STRING)?;
@@ -170,6 +172,7 @@ fn parse_collection<'s>(c: &mut impl Cursor<'s>) -> R<PMongoDatabasePMongoCollec
 
 /// `parseSchemaIsland`: the JSON value at the cursor, an object whose root `bsonType` (if any) is `object`.
 fn parse_schema_island<'s>(c: &mut impl Cursor<'s>) -> R<PBsonSchema> {
+    crate::stack::check();
     let mut past_long = None;
     let parsed = parse_json_value(c, &mut past_long)?;
     let Json::Map(m) = &parsed else {
@@ -214,6 +217,7 @@ fn engine_refusal(root: &[(Vec<u16>, Json)]) -> Option<JStr> {
 
 /// `processObjectTypeFields`: the properties, and `additionalProperties` when it is a schema of its own.
 fn object_fields_refusal(m: &[(Vec<u16>, Json)]) -> Option<JStr> {
+    crate::stack::check();
     if let Some(Json::Map(properties)) = get(m, "properties") {
         for (_, value) in properties {
             if let Some(refusal) = node_refusal(value) {
@@ -229,6 +233,7 @@ fn object_fields_refusal(m: &[(Vec<u16>, Json)]) -> Option<JStr> {
 
 /// `getBsonNodeType`.
 fn node_refusal(v: &Json) -> Option<JStr> {
+    crate::stack::check();
     let Json::Map(m) = v else {
         return Some(JStr::from(NOT_A_SCHEMA_NODE));
     };
@@ -263,6 +268,7 @@ fn inner<'s>(raw: &[u16], c: &impl Cursor<'s>, at: usize) -> R<Vec<u16>> {
 /// `parseJsonValue`: an object, an array, a `"string"`, an integer (`Long.valueOf`, unguarded), a negative one, a
 /// boolean or `null`.
 fn parse_json_value<'s>(c: &mut impl Cursor<'s>, past_long: &mut Option<JStr>) -> R<Json> {
+    crate::stack::check();
     match c.peek() {
         T::BRACE_OPEN => {
             c.advance()?;
@@ -344,6 +350,7 @@ fn long_value_of(s: &[u16], past_long: &mut Option<JStr>) -> i64 {
 /// properties, required names, items, the object flag, title, description and lengths, each read by Java's cast in
 /// Java's order.
 fn schema_of<'s>(m: &[(Vec<u16>, Json)], root: bool, at: &impl Cursor<'s>) -> R<PBsonSchema> {
+    crate::stack::check();
     let bson_type = as_string(get(m, "bsonType"), "bsonType")?;
     let wire_type = match bson_type.as_deref().map(String::from_utf16_lossy).as_deref() {
         None | Some("object") => {

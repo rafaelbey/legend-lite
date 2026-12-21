@@ -24,6 +24,7 @@ use TokenType as T;
 /// `QueryPostProcessorSectionGrammar.parseOne`: `RelationalMapper qn ( DatabaseMappers: [...]; SchemaMappers: [...];
 /// TableMappers: [...]; )`.
 pub fn parse_relational_mapper<'s>(c: &mut impl Cursor<'s>) -> R<PRelationalMapper> {
+    crate::stack::check();
     if !(is_identifier_token(c.peek()) && eq(&c.safe_text(), "RelationalMapper")) {
         return Err(c.error(jcat!("unsupported ###QueryPostProcessor element: ", c.safe_text())));
     }
@@ -98,6 +99,7 @@ pub fn parse_relational_mapper<'s>(c: &mut impl Cursor<'s>) -> R<PRelationalMapp
 
 /// `schemaPointer`: `db::path.Schema`, its span the whole dotted path.
 fn schema_pointer<'s>(c: &mut impl Cursor<'s>) -> R<PSchemaPointer> {
+    crate::stack::check();
     let s = c.pos();
     let db = unquote_path_iae(&c.parse_qualified_name()?)?;
     c.expect(T::DOT)?;
@@ -111,6 +113,7 @@ fn schema_pointer<'s>(c: &mut impl Cursor<'s>) -> R<PSchemaPointer> {
 
 /// `tablePointer`: `db::path.Schema.Table`.
 fn table_pointer<'s>(c: &mut impl Cursor<'s>) -> R<PTablePointer2> {
+    crate::stack::check();
     let s = c.pos();
     let db = unquote_path_iae(&c.parse_qualified_name()?)?;
     c.expect(T::DOT)?;

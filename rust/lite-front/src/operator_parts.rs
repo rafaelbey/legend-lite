@@ -41,6 +41,7 @@ struct Acc {
 /// `booleanPart`: `&&` after an `or` accumulator rewrites its last parameter, so `a || b && c` is
 /// `or(a, and(b, c))`.
 pub fn boolean_part(parts: Vec<BoolPart>, input: ValueSpecification) -> AppliedFunction {
+    crate::stack::check();
     let mut acc: Option<Acc> = None;
     let mut input = Some(input);
     for p in parts {
@@ -85,6 +86,7 @@ fn build_boolean(p: BoolPart, input: ValueSpecification) -> AppliedFunction {
 
 /// `arithmeticPart`: a comparison folds the whole accumulator; plus/minus/times/divide thread through `processOp`.
 pub fn arithmetic_part(parts: Vec<ArithPart>, initial: ValueSpecification) -> AppliedFunction {
+    crate::stack::check();
     let mut acc: Option<Acc> = None;
     let mut initial = Some(initial);
     for p in parts {
@@ -108,6 +110,7 @@ pub fn arithmetic_part(parts: Vec<ArithPart>, initial: ValueSpecification) -> Ap
 /// `processOp`: a null accumulator builds; a strictly lower-precedence one has its last parameter rewritten;
 /// otherwise the accumulator is the left value.
 fn process_op(p: ArithPart, acc: Option<Acc>, initial: &mut Option<ValueSpecification>) -> Acc {
+    crate::stack::check();
     let Some(a) = acc else {
         let f = p.function;
         return Acc {
@@ -158,6 +161,7 @@ fn process_op(p: ArithPart, acc: Option<Acc>, initial: &mut Option<ValueSpecific
 /// `buildArithmeticOp`/`buildDivide`: plus/minus/times wrap every operand in one collection; divide left-folds
 /// pairwise; both stamp the context's span on every node built.
 fn build_arith(p: ArithPart, initial: ValueSpecification) -> AppliedFunction {
+    crate::stack::check();
     if p.function == "divide" {
         let mut af: Option<AppliedFunction> = None;
         let mut left = initial;

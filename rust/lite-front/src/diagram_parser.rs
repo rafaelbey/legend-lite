@@ -116,6 +116,7 @@ impl Raw<'_> {
     }
 
     fn word(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
         let s = self.i;
         while !self.at_end() {
             let c = self.t[self.i];
@@ -133,6 +134,7 @@ impl Raw<'_> {
 
     /// One path segment, unquoted here: a word, or a `'...'` string's body.
     fn segment(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
         if self.peek()? == ch('\'') {
             self.step();
             let s = self.i;
@@ -148,6 +150,7 @@ impl Raw<'_> {
 
     /// `seg(::seg)*`, from already unquoted segments.
     fn path(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
         let mut b = self.segment()?;
         while self.starts_with("::") {
             self.step();
@@ -167,6 +170,7 @@ impl Raw<'_> {
     }
 
     fn expect_word(&mut self, w: &str) -> R<()> {
+        crate::stack::check();
         if !self.starts_with(w) {
             return Err(self.fail_j(jcat!("expected '", w, "'")));
         }
@@ -177,6 +181,7 @@ impl Raw<'_> {
     }
 
     fn bool(&mut self) -> R<bool> {
+        crate::stack::check();
         if self.starts_with("true") {
             self.expect_word("true")?;
             return Ok(true);
@@ -189,6 +194,7 @@ impl Raw<'_> {
     /// a run that is no number the engine's lexer ends where its own number ends, and refuses there: at the run's
     /// start, or at a second point (PARITY row 49).
     fn number(&mut self) -> R<f64> {
+        crate::stack::check();
         let s = self.i;
         let (line, col) = (self.line, self.col);
         while !self.at_end() {
@@ -222,6 +228,7 @@ impl Raw<'_> {
 
     /// `(x,y)`.
     fn pair(&mut self) -> R<(f64, f64)> {
+        crate::stack::check();
         self.expect('(')?;
         self.skip_ws();
         let x = self.number()?;
@@ -236,6 +243,7 @@ impl Raw<'_> {
 
     /// `[(x,y),...]`.
     fn points(&mut self) -> R<Vec<Box<PDiagramPoint>>> {
+        crate::stack::check();
         let mut out = Vec::new();
         self.expect('[')?;
         self.skip_ws();
@@ -253,6 +261,7 @@ impl Raw<'_> {
     }
 
     fn read_to_semicolon(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
         let s = self.i;
         while !self.at_end() && self.t[self.i] != ch(';') {
             self.step();
@@ -264,6 +273,7 @@ impl Raw<'_> {
     /// `skipBalanced(open, close)`: a balanced run blind to brackets inside `'...'` strings -- a do-while, so a first
     /// character that opens nothing is consumed alone.
     fn skip_balanced(&mut self, open: char, close: char) -> R<()> {
+        crate::stack::check();
         let mut depth = 0i64;
         loop {
             let c = self.peek()?;
@@ -307,6 +317,7 @@ fn fail_at(m: Mark, message: JStr) -> JavaError {
 
 /// `DiagramSectionGrammar.parseRaw(src, dialect)`: a section's raw text, its first line `start_line`.
 pub fn parse_raw(text: &[u16], start_line: i32, dialect: Dialect) -> R<ParsedDiagrams> {
+    crate::stack::check();
     let mut r = Raw {
         t: text,
         i: 0,
@@ -356,6 +367,7 @@ pub fn parse_raw(text: &[u16], start_line: i32, dialect: Dialect) -> R<ParsedDia
 
 /// `parseDiagram`: `Diagram qn (...)? { view* }`.
 fn parse_diagram(r: &mut Raw<'_>, dialect: Dialect) -> R<PDiagram> {
+    crate::stack::check();
     let start = r.mark();
     r.expect_word("Diagram")?;
     r.skip_ws();
@@ -416,6 +428,7 @@ fn once_view(seen: &mut HashSet<Vec<u16>>, key: &[u16], start: Mark) -> R<()> {
 /// `parseClassView`: `classView id { class: qn; position: (x,y); rectangle: (w,h); hideProperties: b; ... }` -- a flag
 /// kept only when true.
 fn parse_class_view(r: &mut Raw<'_>, start: Mark) -> R<PClassView> {
+    crate::stack::check();
     r.skip_ws();
     let id = r.word()?;
     r.skip_ws();
@@ -485,6 +498,7 @@ fn view_ref(r: &mut Raw<'_>) -> R<(Vec<u16>, SourceInfo)> {
 /// `parsePropertyView`: `propertyView { property: Class.prop; source: id; target: id; points: [...]; }`, the property's
 /// span the class portion only.
 fn parse_property_view(r: &mut Raw<'_>, start: Mark) -> R<PPropertyView> {
+    crate::stack::check();
     r.skip_ws();
     r.expect('{')?;
     let mut prop_class = None;
@@ -544,6 +558,7 @@ fn parse_property_view(r: &mut Raw<'_>, start: Mark) -> R<PPropertyView> {
 
 /// `parseGeneralizationView`: `generalizationView { source: id; target: id; points: [...]; }`.
 fn parse_generalization_view(r: &mut Raw<'_>, start: Mark) -> R<PGeneralizationView> {
+    crate::stack::check();
     r.skip_ws();
     r.expect('{')?;
     let mut source = None;

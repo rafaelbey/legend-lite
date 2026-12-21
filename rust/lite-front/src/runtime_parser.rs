@@ -33,6 +33,7 @@ use TokenType as T;
 /// `RuntimeSectionGrammar.parseElement`: `Runtime | SingleConnectionRuntime qn { mappings: [...]; connections: [...];
 /// connectionStores: [...]; }`, `mappings` required.
 pub fn parse_runtime<'s>(c: &mut impl Cursor<'s>) -> R<PRuntime> {
+    crate::stack::check();
     let decl_start = c.pos();
     let single = c.peek() == T::SINGLE_CONNECTION_RUNTIME;
     c.advance()?;
@@ -70,6 +71,7 @@ struct Body {
 
 /// `parseConnections`: `[ store: [ id: <connection pointer or island>, ... ], ... ];`.
 fn parse_connections<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PStoreConnections>>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while c.peek() != T::BRACKET_CLOSE && !c.at_end() {
         let s_start = c.pos();
@@ -123,6 +125,7 @@ fn parse_connections<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PStoreConnec
 /// walker offsets of its first content token -- composed with the host's own when the host is a runtime island's
 /// cursor (its column offset only for an island on that island's first line).
 fn parse_embedded_connection<'s>(c: &mut impl Cursor<'s>) -> R<PConnectionValue> {
+    crate::stack::check();
     let (emb_start, emb_end) = scan_island(c)?;
     c.expect(T::ISLAND_END)?;
     let emb = c.reconstruct_text(emb_start, emb_end);
@@ -149,6 +152,7 @@ fn parse_body_keys<'s>(
     body: &mut Body,
     decl_start: usize,
 ) -> R<i32> {
+    crate::stack::check();
     let (mut seen_mappings, mut seen_connections, mut seen_conn_stores) = (0, 0, 0);
     while !c.at_end() && close.is_none_or(|t| c.peek() != t) {
         let key = c.peek();
@@ -268,6 +272,7 @@ pub fn parse_embedded_body(
     base_column: i32,
     dialect: Dialect,
 ) -> R<PEmbeddedRuntime> {
+    crate::stack::check();
     let ts = tokenize(island_text);
     let mut ic = IslandCursor {
         tokens: &ts,

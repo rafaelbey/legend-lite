@@ -38,6 +38,7 @@ use TokenType as T;
 
 /// `PersistenceSectionGrammar.parseOne` and `qualifiedNameOf`: a `Persistence` or a `PersistenceContext`.
 pub fn parse_element<'s>(c: &mut impl Cursor<'s>) -> R<(Element, Vec<u16>)> {
+    crate::stack::check();
     if !is_identifier_token(c.peek()) {
         return Err(c.error(jcat!("unsupported ###Persistence element: ", c.safe_text())));
     }
@@ -58,6 +59,7 @@ pub fn parse_element<'s>(c: &mut impl Cursor<'s>) -> R<(Element, Vec<u16>)> {
 /// `TokenStreamCursor.parseQualifiedNameAdmittingBooleans`: `parseQualifiedName` with a `true` or `false` segment
 /// admitted, and no leading check (a bad first token is `fqnSegmentText`'s refusal).
 fn qn_admitting_booleans<'s>(c: &mut impl Cursor<'s>) -> R<Vec<u16>> {
+    crate::stack::check();
     let mut sb = bool_or_fqn_segment_text(c)?;
     while c.peek() == T::PATH_SEPARATOR {
         c.advance()?;
@@ -68,6 +70,7 @@ fn qn_admitting_booleans<'s>(c: &mut impl Cursor<'s>) -> R<Vec<u16>> {
 }
 
 fn bool_or_fqn_segment_text<'s>(c: &mut impl Cursor<'s>) -> R<Vec<u16>> {
+    crate::stack::check();
     if c.peek() == T::TRUE || c.peek() == T::FALSE {
         let seg = c.text().to_vec();
         c.advance()?;
@@ -100,6 +103,7 @@ fn start_column(ts: &TokenStream<'_>, i: usize) -> R<i32> {
 /// `SpecParser.parse(tokens.slice(at, at + 1), dialect)`: one token's expression; at the end of the input refused
 /// there, where a path literal was to come (PARITY row 56).
 fn one_token_spec<'s>(c: &impl Cursor<'s>, at: usize) -> R<ValueSpecification> {
+    crate::stack::check();
     if at >= c.tokens().count() {
         return Err(refused_at_eof(
             c.tokens(),
@@ -112,6 +116,7 @@ fn one_token_spec<'s>(c: &impl Cursor<'s>, at: usize) -> R<ValueSpecification> {
 /// An island's extent: past the `#{` (or `#...{`) at the cursor to its own `}#` (nested `#{`...`}#` counted), not
 /// consumed -- the content's first token.
 fn scan_island<'s>(c: &mut impl Cursor<'s>) -> R<usize> {
+    crate::stack::check();
     c.advance()?;
     let emb_start = c.pos();
     let mut depth = 0i64;
@@ -185,6 +190,7 @@ fn keyless_target() -> PPersistenceNode {
 /// serviceOutputTargets: [...]; notifier: {...}; tests: [...] }`, each key once (at the declaration), the trio
 /// required; the persister and the output targets validated, then given their wire spans.
 fn parse_persistence<'s>(c: &mut impl Cursor<'s>) -> R<PPersistence> {
+    crate::stack::check();
     let decl_start = c.pos();
     c.advance()?;
     let dec = c.parse_decorations()?;
@@ -380,6 +386,7 @@ fn joined(a: &str, sep: &str, b: &[u16]) -> String {
 /// span start -- the closed slot kinds, the permitted keys, the child kinds, then each required field in order (once,
 /// present, its subtree walked), every other key once, their subtrees walked.
 fn validate_node(slot: &str, n: &PPersistenceNode) -> R<()> {
+    crate::stack::check();
     let Some(span) = n.source_information.as_deref() else {
         // NO_DEDUPLICATION or KEYLESS_TARGET
         return Ok(());
@@ -449,6 +456,7 @@ fn validate_node(slot: &str, n: &PPersistenceNode) -> R<()> {
 }
 
 fn recurse_entry(e: &PPersistenceEntry) -> R<()> {
+    crate::stack::check();
     match e {
         PPersistenceEntry::PPersistenceEntryNode(nd) => validate_node(&String::from_utf16_lossy(&nd.key.0), &nd.node),
         PPersistenceEntry::PPersistenceEntryNodeList(nl) => {
@@ -472,6 +480,7 @@ const SPANLESS_OUTSIDE_TARGET: &[&str] = &[
 /// `wireSpans(node, slot, target)`: the spans the engine's JSON carries and no others -- the spanless kinds outside a
 /// persistence target, an entry-less deduplication strategy -- applied after validation.
 fn wire_spans(n: PPersistenceNode, slot: &[u16], target: bool) -> PPersistenceNode {
+    crate::stack::check();
     let entries_empty = n.entries.is_empty();
     let entries = n
         .entries
@@ -506,6 +515,7 @@ fn wire_spans(n: PPersistenceNode, slot: &[u16], target: bool) -> PPersistenceNo
 /// `contentAnchoredIslandNode`: `Kind #{ entries }#`, its span from the content (the line after `#{` at the earliest)
 /// to one past the `}#` -- the persistence target walker's quirk.
 fn content_anchored_island_node<'s>(c: &mut impl Cursor<'s>) -> R<PPersistenceNode> {
+    crate::stack::check();
     let kind = c.parse_identifier()?;
     if !is_island(c.peek()) {
         return Err(c.error(jcat!("'", kind, "' needs an island body")));
@@ -560,6 +570,7 @@ fn island_entries(
     entries: &mut Vec<PPersistenceEntry>,
     keys_are_the_grammars: bool,
 ) -> R<()> {
+    crate::stack::check();
     match parse_entries(
         &mut island_cursor(island, off, level),
         off,
@@ -575,6 +586,7 @@ fn island_entries(
 /// `parseNode(c)`: a path-headed node (`#/C/p# { ... }`), `Kind { entries }`, `Kind #{ entries }#` (re-lexed, the
 /// cursor's own offsets `off` composed into the island's) or a bare `Kind`.
 fn parse_node<'s>(c: &mut impl Cursor<'s>, off: (i32, i32)) -> R<PPersistenceNode> {
+    crate::stack::check();
     let s = c.pos();
     if c.peek() == T::PATH_LITERAL {
         let head_path = one_token_spec(c, c.pos())?;
@@ -746,6 +758,7 @@ fn parse_entries<'s>(
     close: Option<TokenType>,
     keys_are_the_grammars: bool,
 ) -> R<()> {
+    crate::stack::check();
     while !c.at_end() && close.is_none_or(|t| c.peek() != t) {
         let key_start = c.pos();
         let key = c.parse_identifier()?;
@@ -909,6 +922,7 @@ fn parse_entries<'s>(
 
 /// `parseOutputTargets`: `[ ServiceOutput -> Target, ... ]`, at least one; a target `{ }` keyless, else an island.
 fn parse_output_targets<'s>(c: &mut impl Cursor<'s>) -> R<Vec<PServiceOutputTarget>> {
+    crate::stack::check();
     let mut out = Vec::new();
     c.expect(T::BRACKET_OPEN)?;
     if c.peek() == T::BRACKET_CLOSE {
@@ -939,6 +953,7 @@ fn parse_output_targets<'s>(c: &mut impl Cursor<'s>) -> R<Vec<PServiceOutputTarg
 /// `parseNotifier`: `{ notifyees: [ node, ... ]; }`, `notifyees` required and once (at the `notifier` key), each node
 /// validated as it is read; the span from the key.
 fn parse_notifier<'s>(c: &mut impl Cursor<'s>, key_start: usize) -> R<PPersistenceNotifier> {
+    crate::stack::check();
     c.expect(T::BRACE_OPEN)?;
     let mut notifyees = Vec::new();
     let mut spelled = false;
@@ -985,6 +1000,7 @@ fn parse_notifier<'s>(c: &mut impl Cursor<'s>, key_start: usize) -> R<PPersisten
 /// `parseTests`: `[ id: { testBatches: [...] isTestDataFromServiceOutput: b; graphFetchPath: #/..#; }, ... ]`, each key
 /// once (at the cursor), `testBatches` required.
 fn parse_tests<'s>(c: &mut impl Cursor<'s>) -> R<Vec<Box<PPersistenceTest>>> {
+    crate::stack::check();
     let mut out = Vec::new();
     c.expect(T::BRACKET_OPEN)?;
     while c.peek() != T::BRACKET_CLOSE && !c.at_end() {
@@ -1040,6 +1056,7 @@ fn parse_tests<'s>(c: &mut impl Cursor<'s>) -> R<Vec<Box<PPersistenceTest>>> {
 /// `parseTestBatches`: `[ id: { data: { connection: { node } } asserts: [ id: node, ... ] }, ... ]`, each key once (at
 /// the cursor); `data` and `asserts` required; an assertion's span from its value, its node's own dropped.
 fn parse_test_batches<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PPersistenceTestBatch>>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while c.peek() != T::BRACKET_CLOSE && !c.at_end() {
         let s = c.pos();
@@ -1122,6 +1139,7 @@ fn parse_test_batches<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PPersistenc
 /// engine-JSON door after the emitter refused them, each is refused where the engine's parser stops, lite's wording (the
 /// user's ruling 15 of 2026-11-09, docs/rust-port/PHASE2.md section 6; PARITY row 74).
 fn refuse_what_equal_to_json_reads<'s>(c: &mut impl Cursor<'s>) -> R<()> {
+    crate::stack::check();
     let head = c.pos();
     if c.at_end() || !eq(c.text(), "EqualToJson") {
         return Ok(());
@@ -1196,6 +1214,7 @@ fn refuse_what_equal_to_json_reads<'s>(c: &mut impl Cursor<'s>) -> R<()> {
 /// `parseContext`: `PersistenceContext <<dec>> qn { persistence: qn; platform: ...; serviceParameters: [...];
 /// sinkConnection: ...; }`, each key once (at the declaration), `persistence` required.
 fn parse_context<'s>(c: &mut impl Cursor<'s>) -> R<PPersistenceContext> {
+    crate::stack::check();
     let decl_start = c.pos();
     c.advance()?;
     let dec = c.parse_decorations()?;
@@ -1272,6 +1291,7 @@ fn parse_context<'s>(c: &mut impl Cursor<'s>) -> R<PPersistenceContext> {
 /// content, the line after `#{` at the earliest, to one past the `}#`); `AwsGlue`'s `dataProcessingUnits` required and
 /// once, refused where the cloud extension's own parse of the island would place it.
 fn parse_platform<'s>(c: &mut impl Cursor<'s>) -> R<PPersistenceNode> {
+    crate::stack::check();
     let platform_tok = c.pos();
     let kind = c.parse_identifier()?;
     let aws = eq(&kind, "AwsGlue");
@@ -1378,6 +1398,7 @@ fn island_text<'s>(c: &impl Cursor<'s>, open: usize) -> Option<Vec<u16>> {
 /// rule has left the `}#` out already): one character is its `substring` failing, which its section catch-all answers
 /// (the user's ruling 16 of 2026-11-09, docs/rust-port/PHASE2.md section 6; PARITY row 73). Lite's wording.
 fn refuse_a_one_character_island<'s>(c: &mut impl Cursor<'s>, kind: &[u16]) -> R<()> {
+    crate::stack::check();
     let open = c.pos();
     scan_island(c)?;
     let text = island_text(c, open);
@@ -1397,6 +1418,7 @@ fn refuse_a_one_character_island<'s>(c: &mut impl Cursor<'s>, kind: &[u16]) -> R
 /// PARITY row 73). Refused where its parser stops, in the document's place: the text's first line is shifted past the
 /// `#{`. A `;` the cut left out is ANTLR's missing token, which the engine places a column before the end of the text.
 fn refuse_what_aws_glue_reads<'s>(c: &impl Cursor<'s>, open: usize, platform_tok: usize) -> R<()> {
+    crate::stack::check();
     let Some(text) = island_text(c, open) else {
         return Ok(());
     };
@@ -1450,6 +1472,7 @@ fn refuse_what_aws_glue_reads<'s>(c: &impl Cursor<'s>, open: usize, platform_tok
 /// `parseCtxParams`: `[ name = value, ... ]` -- a connection island, a connection pointer (an identifier that is not a
 /// quoted string), or a primitive read by the expression parser to the next top-level `,` or the list's own `]`.
 fn parse_ctx_params<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PCtxParam>>) -> R<()> {
+    crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
     while !c.at_end() && c.peek() != T::BRACKET_CLOSE {
         let s = c.pos();
@@ -1498,6 +1521,7 @@ fn parse_ctx_params<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PCtxParam>>) 
 /// `parseConnectionIsland`: a kindless `#{ Flavor { ... } }#`, re-lexed through the Connection grammar with the
 /// walker offsets.
 fn parse_connection_island<'s>(c: &mut impl Cursor<'s>) -> R<PConnectionValue> {
+    crate::stack::check();
     let emb_start = scan_island(c)?;
     let emb = c.reconstruct_text(emb_start, c.pos());
     let level = c.dialect();

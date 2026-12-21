@@ -25,6 +25,7 @@ type R<T> = Result<T, JavaError>;
 
 /// `GqlParser.parseDocument(content, baseLine, baseCol)`.
 pub fn parse_document(content: &[u16], base_line: i32, base_col: i32) -> R<GqlDocument> {
+    crate::stack::check();
     let mut p = Gql {
         src: content,
         pos: 0,
@@ -89,6 +90,7 @@ fn c(b: u8) -> u16 {
 
 impl Gql<'_> {
     fn definition(&mut self) -> R<GqlDefinition> {
+        crate::stack::check();
         if self.peekc() == c(b'{') {
             // a bare selection set: an operation whose type the wire omits
             let selection_set = self.selection_set()?;
@@ -117,6 +119,7 @@ impl Gql<'_> {
     }
 
     fn schema_definition(&mut self) -> R<GqlSchemaDef> {
+        crate::stack::check();
         let directives = self.directives()?;
         self.expect(b'{')?;
         let mut roots = Vec::new();
@@ -147,6 +150,7 @@ impl Gql<'_> {
     }
 
     fn directive_definition(&mut self) -> R<GqlDirectiveDef> {
+        crate::stack::check();
         self.ws();
         self.expect(b'@')?;
         let name = self.name("directive name")?;
@@ -193,6 +197,7 @@ impl Gql<'_> {
     }
 
     fn scalar_definition(&mut self) -> R<GqlScalarType> {
+        crate::stack::check();
         self.ws();
         let name = self.name("scalar name")?;
         Ok(GqlScalarType {
@@ -202,6 +207,7 @@ impl Gql<'_> {
     }
 
     fn interface_definition(&mut self) -> R<GqlInterfaceType> {
+        crate::stack::check();
         self.ws();
         let name = self.name("interface name")?;
         let implements_list = self.implements_clause()?;
@@ -216,6 +222,7 @@ impl Gql<'_> {
     }
 
     fn union_definition(&mut self) -> R<GqlUnionType> {
+        crate::stack::check();
         self.ws();
         let name = self.name("union name")?;
         let directives = self.directives()?;
@@ -244,6 +251,7 @@ impl Gql<'_> {
     }
 
     fn enum_definition(&mut self) -> R<GqlEnumType> {
+        crate::stack::check();
         self.ws();
         let name = self.name("enum name")?;
         let directives = self.directives()?;
@@ -268,6 +276,7 @@ impl Gql<'_> {
     }
 
     fn input_definition(&mut self) -> R<GqlInputObjectType> {
+        crate::stack::check();
         self.ws();
         let name = self.name("input name")?;
         let directives = self.directives()?;
@@ -283,6 +292,7 @@ impl Gql<'_> {
 
     /// `implements A & B` or `implements A, B`.
     fn implements_clause(&mut self) -> R<Vec<JStr>> {
+        crate::stack::check();
         self.ws();
         if !is_name_start(self.peekc()) {
             return Ok(Vec::new());
@@ -313,6 +323,7 @@ impl Gql<'_> {
     }
 
     fn input_value_list(&mut self, close: u16) -> R<Vec<Box<GqlInputValueDef>>> {
+        crate::stack::check();
         self.expect(if close == c(b')') { b'(' } else { b'{' })?;
         let mut out = Vec::new();
         self.ws();
@@ -332,6 +343,7 @@ impl Gql<'_> {
     }
 
     fn input_value_body(&mut self) -> R<Vec<Box<GqlInputValueDef>>> {
+        crate::stack::check();
         let mut out = Vec::new();
         self.ws();
         while self.peekc() != c(b'}') {
@@ -350,6 +362,7 @@ impl Gql<'_> {
     }
 
     fn input_value(&mut self) -> R<GqlInputValueDef> {
+        crate::stack::check();
         let name = self.name("input value name")?;
         self.ws();
         self.expect(b':')?;
@@ -372,6 +385,7 @@ impl Gql<'_> {
     }
 
     fn field_definitions(&mut self) -> R<Vec<Box<GqlFieldDef>>> {
+        crate::stack::check();
         self.ws();
         self.expect(b'{')?;
         let mut fields = Vec::new();
@@ -404,6 +418,7 @@ impl Gql<'_> {
     }
 
     fn operation(&mut self, op_type: JStr) -> R<GqlOperation> {
+        crate::stack::check();
         self.ws();
         let name = if is_name_start(self.peekc()) {
             Some(self.ident("operation name")?)
@@ -428,6 +443,7 @@ impl Gql<'_> {
     }
 
     fn fragment_definition(&mut self) -> R<GqlFragment> {
+        crate::stack::check();
         self.ws();
         let name = self.ident("fragment name")?;
         self.ws();
@@ -448,6 +464,7 @@ impl Gql<'_> {
     }
 
     fn object_type_definition(&mut self) -> R<GqlObjectType> {
+        crate::stack::check();
         self.ws();
         let name = self.name("type name")?;
         let implements_list = self.implements_clause()?;
@@ -460,6 +477,7 @@ impl Gql<'_> {
     }
 
     fn selection_set(&mut self) -> R<Vec<GqlSelection>> {
+        crate::stack::check();
         self.expect(b'{')?;
         let mut out = Vec::new();
         self.ws();
@@ -475,6 +493,7 @@ impl Gql<'_> {
     }
 
     fn selection(&mut self) -> R<GqlSelection> {
+        crate::stack::check();
         if self.peekc() == c(b'.') {
             self.expect(b'.')?;
             self.expect(b'.')?;
@@ -525,6 +544,7 @@ impl Gql<'_> {
     }
 
     fn arguments(&mut self) -> R<Vec<Box<GqlArgument>>> {
+        crate::stack::check();
         self.expect(b'(')?;
         let mut out = Vec::new();
         self.ws();
@@ -544,6 +564,7 @@ impl Gql<'_> {
     }
 
     fn directives(&mut self) -> R<Vec<Box<GqlDirective>>> {
+        crate::stack::check();
         self.ws();
         let mut out = Vec::new();
         while self.peekc() == c(b'@') {
@@ -562,6 +583,7 @@ impl Gql<'_> {
     }
 
     fn variable_definitions(&mut self) -> R<Vec<Box<GqlVariableDef>>> {
+        crate::stack::check();
         self.expect(b'(')?;
         let mut out = Vec::new();
         self.ws();
@@ -593,6 +615,7 @@ impl Gql<'_> {
     }
 
     fn type_reference(&mut self) -> R<GqlTypeRef> {
+        crate::stack::check();
         self.ws();
         if self.peekc() == c(b'[') {
             self.pos += 1;
@@ -617,6 +640,7 @@ impl Gql<'_> {
     }
 
     fn value(&mut self) -> R<GqlValue> {
+        crate::stack::check();
         self.ws();
         let ch = self.peekc();
         if ch == c(b'$') {
@@ -745,6 +769,7 @@ impl Gql<'_> {
     }
 
     fn name(&mut self, what: &str) -> R<JStr> {
+        crate::stack::check();
         self.ws();
         if self.at_end() || !is_name_start(self.src[self.pos]) {
             return Err(self.fail_j(jcat!("expected ", what)));
@@ -757,6 +782,7 @@ impl Gql<'_> {
     }
 
     fn string_literal(&mut self) -> R<JStr> {
+        crate::stack::check();
         self.expect(b'"')?;
         if self.pos + 1 < self.src.len() && self.src[self.pos] == c(b'"') && self.src[self.pos + 1] == c(b'"') {
             // a block string: the engine's grammar has no rule for it
@@ -785,6 +811,7 @@ impl Gql<'_> {
     }
 
     fn expect(&mut self, ch: u8) -> R<()> {
+        crate::stack::check();
         self.ws();
         if self.at_end() || self.src[self.pos] != c(ch) {
             return Err(self.fail_j(jcat!("expected '", &[c(ch)][..], "'")));
@@ -807,6 +834,7 @@ impl Gql<'_> {
 
     /// `fail`: a `ParseException` at the cursor, its line and column counted over the text from the base.
     fn fail_j(&self, message: JStr) -> JavaError {
+        crate::stack::check();
         let mut line = self.base_line;
         let mut col = self.base_col;
         for &ch in &self.src[..self.pos.min(self.src.len())] {

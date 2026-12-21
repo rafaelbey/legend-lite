@@ -16,14 +16,25 @@ pub trait Codec {
 }
 
 /// The codec's output: JSON text with every surrogate escaped, so it is valid UTF-8.
-#[derive(Default)]
 pub struct Writer {
     out: String,
+    /// the thread's stack floor (`crate::stack`), read once: every record opens with [`Writer::raw`], which holds the
+    /// writer's recursion to it
+    floor: usize,
+}
+
+impl Default for Writer {
+    fn default() -> Writer {
+        Writer::new()
+    }
 }
 
 impl Writer {
     pub fn new() -> Writer {
-        Writer::default()
+        Writer {
+            out: String::new(),
+            floor: crate::stack::floor(),
+        }
     }
 
     pub fn finish(self) -> String {
@@ -31,6 +42,7 @@ impl Writer {
     }
 
     pub fn raw(&mut self, s: &str) {
+        crate::stack::check_against(self.floor);
         self.out.push_str(s);
     }
 

@@ -51,6 +51,7 @@ fn listed(list: &[&str], v: &[u16]) -> bool {
 /// `FunctionActivatorSectionGrammar.parseElement`: one `Kind <<dec>> qn { key: value; ... }` activator of `section`
 /// (its admitted `kinds`), an `ExecutionEnvironment` (the Service grammar's), or a deployment configuration.
 pub fn parse_element<'s>(c: &mut impl Cursor<'s>, section: &str, kinds: &[&str]) -> R<Element> {
+    crate::stack::check();
     let decl_start = c.pos();
     if !is_identifier_token(c.peek()) {
         return Err(c.error(jcat!("unsupported ###", section, " element: ", c.safe_text())));
@@ -230,6 +231,7 @@ fn activator(a: PFunctionActivator) -> R<PFunctionActivator> {
 /// `parseDeploymentConfig`: `XDeploymentConfiguration qn { activationConnection: qn; }`, the connection required but
 /// for HostedService's; the record a nameless activator, its function span and its own the element's.
 fn parse_deployment_config<'s>(c: &mut impl Cursor<'s>, kind: &[u16]) -> R<PFunctionActivator> {
+    crate::stack::check();
     let decl_start = c.pos();
     c.advance()?;
     let qn = unquote_path_iae(&c.parse_qualified_name()?)?;

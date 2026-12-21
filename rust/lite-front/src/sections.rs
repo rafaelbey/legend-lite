@@ -37,6 +37,7 @@ pub struct Head {
 
 /// `SectionParse.head(c, expectedKind, admitsDocumentation)`: `documentation? Kind [decorations] qn`.
 pub fn head<'s>(c: &mut impl Cursor<'s>, expected_kind: &str, admits_documentation: bool) -> R<Head> {
+    crate::stack::check();
     let decl_start = c.pos();
     let doc = if admits_documentation {
         c.parse_documentation()?
@@ -109,6 +110,7 @@ pub fn linked_put<K: PartialEq, V>(entries: &mut Vec<(K, V)>, key: K, value: V) 
 
 /// `SectionParse.booleanValue`: `true` or `false`.
 pub fn boolean_value<'s>(c: &mut impl Cursor<'s>) -> R<bool> {
+    crate::stack::check();
     if c.peek() == T::TRUE {
         c.advance()?;
         return Ok(true);
@@ -123,6 +125,7 @@ pub fn boolean_value<'s>(c: &mut impl Cursor<'s>) -> R<bool> {
 /// `SectionParse.specToSemicolon`: a value expression riding to the next top-level `;` (every bracket kind counted,
 /// the `;` not consumed), parsed by the expression parser on that slice of the stream (file-absolute spans).
 pub fn spec_to_semicolon<'s>(c: &mut impl Cursor<'s>) -> R<ValueSpecification> {
+    crate::stack::check();
     let bs = c.pos();
     let mut d = 0i64;
     while !c.at_end() {
@@ -159,6 +162,7 @@ pub fn as_lambda(v: ValueSpecification) -> ValueSpecification {
 /// `}#` (nested `#{`...`}#` pairs counted), not consumed -- the content's first token and the closer's (or the end):
 /// each caller takes the text (`reconstructText`) and expects the `}#` in its own order.
 pub fn scan_island<'s>(c: &mut impl Cursor<'s>) -> R<(usize, usize)> {
+    crate::stack::check();
     c.advance()?;
     let start = c.pos();
     let mut depth = 0i64;
@@ -261,6 +265,7 @@ impl TailGrammar {
 
     /// `parseOne(c)` and `qualifiedNameOf(e)`.
     pub fn parse_one(self, c: &mut ElementCursor<'_, '_>) -> R<(Element, Vec<u16>)> {
+        crate::stack::check();
         let qn = crate::protocol::qualified_name;
         Ok(match self {
             TailGrammar::Text => {
@@ -315,6 +320,7 @@ impl TailGrammar {
 /// `TextSectionGrammar.parseOne`: `Text qn { type: T; content: '...'; }`, `type` optional, each key once (refused
 /// at the declaration), `content` required.
 fn parse_text<'s>(c: &mut impl Cursor<'s>) -> R<PText> {
+    crate::stack::check();
     let h = head(c, "Text", false)?;
     c.expect(T::BRACE_OPEN)?;
     let mut r#type = None;

@@ -96,6 +96,7 @@ impl<'s> ElementCursor<'_, 's> {
     /// `skipTopLevelNonElement`: the platform dialect reads past a headerless `Diagram`, a top-level `^Instance(...)`
     /// and a stray `)`, none of which defines an element; false (nothing consumed) for anything else.
     pub fn skip_top_level_non_element(&mut self) -> R<bool> {
+        crate::stack::check();
         if self.at_identifier() && eq(self.text(), "Diagram") {
             self.advance()?;
             self.parse_qualified_name()?;
@@ -125,6 +126,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseNativeProtocol`: a `native Class` or `native function` (the platform dialect only).
     pub fn parse_native_protocol(&mut self) -> R<Element> {
+        crate::stack::check();
         let decl_start = self.pos;
         let doc = self.parse_documentation()?;
         if self.dialect.refuses_platform_dialect() {
@@ -163,6 +165,7 @@ impl<'s> ElementCursor<'_, 's> {
         class_start_tok: usize,
         doc: Option<Documentation>,
     ) -> R<PClass> {
+        crate::stack::check();
         self.expect(T::CLASS)?;
         let stereotypes = self.parse_stereotypes()?;
         let tvs = self.parse_tagged_values()?;
@@ -260,6 +263,7 @@ impl<'s> ElementCursor<'_, 's> {
     /// `parseTypeVariableDeclarations`: `(x:Integer[1], ...)` after a Class or Primitive name, the platform's
     /// dialect only; each name its token's raw text.
     fn parse_type_variable_declarations(&mut self) -> R<Vec<Box<ParameterDefinition>>> {
+        crate::stack::check();
         if self.peek() != T::PAREN_OPEN || self.dialect.refuses_platform_dialect() {
             return Ok(Vec::new());
         }
@@ -288,6 +292,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseClassTypeParams`: `<T, U>`, and `|m` multiplicity parameters at the platform's dialect only.
     fn parse_class_type_params(&mut self, params: &mut Vec<JStr>, mult: &mut Vec<JStr>) -> R<()> {
+        crate::stack::check();
         if self.peek() != T::LESS_THAN {
             return Ok(());
         }
@@ -317,6 +322,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `isDerivedPropertyStart`: `name(` past a documentation literal, stereotypes and tagged values (a raw scan).
     fn is_derived_property_start(&mut self) -> bool {
+        crate::stack::check();
         let saved = self.pos;
         let n = self.tokens.count();
         if self.peek() == T::DOC_STRING {
@@ -353,6 +359,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseDerivedProperty`: `<<st>> {tags} name(params) { body }: Type[mult];`.
     fn parse_derived_property(&mut self) -> R<DerivedPropertyDefinition> {
+        crate::stack::check();
         let decl_start = self.pos;
         let doc = self.parse_documentation()?;
         let stereotypes = self.parse_stereotypes()?;
@@ -404,6 +411,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseDerivedPropertyParameter` / `parseFunctionParameter`: `name: Type[mult]`, its span the whole declaration.
     fn parse_parameter(&mut self) -> R<ParameterDefinition> {
+        crate::stack::check();
         let p_start = self.pos;
         let name = self.parse_identifier()?;
         self.expect(T::COLON)?;
@@ -421,6 +429,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseConstraints`: `[ constraint (, constraint)* ]`, at least one.
     fn parse_constraints(&mut self) -> R<Vec<ConstraintDefinition>> {
+        crate::stack::check();
         self.expect(T::BRACKET_OPEN)?;
         if self.peek() == T::BRACKET_CLOSE {
             return Err(self.error_str("Unexpected token ']'"));
@@ -436,6 +445,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// The token index where a `~clause`'s value ends: the next top-level `~`, or a closer at depth 0.
     fn scan_clause_value(&mut self) -> R<()> {
+        crate::stack::check();
         let mut d = 0i64;
         while !self.at_end() {
             let t = self.peek();
@@ -458,6 +468,7 @@ impl<'s> ElementCursor<'_, 's> {
     /// `parseConstraint(index)`: `name: expr`, a bare `expr` (named by its position), or the extended
     /// `name( ~owner? ~externalId? ~function ~enforcementLevel? ~message? )`.
     fn parse_constraint(&mut self, index: usize) -> R<ConstraintDefinition> {
+        crate::stack::check();
         let constraint_start = self.pos;
         let mut name = u(&index.to_string());
         if self.at_identifier() && self.peek_at(1) == T::PAREN_OPEN && self.peek_at(2) == T::TILDE {
@@ -579,6 +590,7 @@ impl<'s> ElementCursor<'_, 's> {
     /// `parsePrimitiveProtocol`: `Primitive pkg::T(vars) extends Base(args)[constraints]` (lite's and the platform's
     /// dialects), the base's arguments and constraints dropped.
     pub fn parse_primitive_protocol(&mut self) -> R<PPrimitive> {
+        crate::stack::check();
         if self.dialect.refuses_lite_extensions() {
             return Err(self.error_str("Primitive type declarations are not supported"));
         }
@@ -604,6 +616,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseAssociationDefinition`: an association, or the platform's projection (its name alone).
     pub fn parse_association_definition(&mut self) -> R<Element> {
+        crate::stack::check();
         let decl_start = self.pos;
         let doc = self.parse_documentation()?;
         self.expect(T::ASSOCIATION)?;
@@ -664,6 +677,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseEnumDefinition`: `Enum <<st>> {tags} name { VAL (, VAL)* }`.
     pub fn parse_enum_definition(&mut self) -> R<PEnumeration> {
+        crate::stack::check();
         let decl_start = self.pos;
         let doc = self.parse_documentation()?;
         self.expect(T::ENUM)?;
@@ -692,6 +706,7 @@ impl<'s> ElementCursor<'_, 's> {
     }
 
     fn parse_enum_value(&mut self) -> R<PEnumValue> {
+        crate::stack::check();
         let entry_start = self.pos;
         let doc = self.parse_documentation()?;
         let stereotypes = self.parse_stereotypes()?;
@@ -709,6 +724,7 @@ impl<'s> ElementCursor<'_, 's> {
     /// `parseProfileDefinition`: `Profile name { stereotypes: [...]; tags: [...]; }`; the platform reads (and drops)
     /// documentation and the profile's own stereotypes and tags.
     pub fn parse_profile_definition(&mut self) -> R<PProfile> {
+        crate::stack::check();
         let decl_start = self.pos;
         let doc = self.parse_documentation()?;
         if doc.is_some() && self.dialect.refuses_platform_dialect() {
@@ -766,6 +782,7 @@ impl<'s> ElementCursor<'_, 's> {
     }
 
     fn parse_profile_entry(&mut self) -> R<PProfileEntry> {
+        crate::stack::check();
         let name_tok = self.pos;
         let value = self.parse_identifier()?;
         Ok(PProfileEntry {
@@ -778,6 +795,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseFunctionSignature(declStart, doc)`: `function <<st>> {tags} name<T|m>(params): R[m]`.
     fn parse_function_signature(&mut self, decl_start: usize, doc: Option<Documentation>) -> R<FunctionSignature> {
+        crate::stack::check();
         self.expect(T::FUNCTION)?;
         let stereotypes = self.parse_stereotypes()?;
         let tvs = self.parse_tagged_values()?;
@@ -816,6 +834,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseTypeAndMultiplicityParameters`: `<T,V|m,n>`, either side optional.
     fn parse_type_and_multiplicity_parameters(&mut self, types: &mut Vec<JStr>, mults: &mut Vec<JStr>) -> R<()> {
+        crate::stack::check();
         if self.peek() != T::LESS_THAN {
             return Ok(());
         }
@@ -838,6 +857,7 @@ impl<'s> ElementCursor<'_, 's> {
     /// `parseMeasureDefinition`: `Measure name { *Canon: x -> $x; Other: x -> ...; }` or bare units, the first
     /// canonical.
     pub fn parse_measure_definition(&mut self) -> R<PMeasure> {
+        crate::stack::check();
         let decl_start = self.pos;
         let doc = self.parse_documentation()?;
         if doc.is_some() && self.dialect.refuses_platform_dialect() {
@@ -925,6 +945,7 @@ impl<'s> ElementCursor<'_, 's> {
     /// `parseFunctionProtocol`: a function, its constraints parsed at every dialect and kept but at the engine's, its
     /// body a code block (at least one statement but at the platform's), its trailing test block.
     pub fn parse_function_protocol(&mut self) -> R<PFunction> {
+        crate::stack::check();
         let decl_start = self.pos;
         let doc = self.parse_documentation()?;
         let sig = self.parse_function_signature(decl_start, doc)?;
@@ -989,6 +1010,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseNativeFunctionProtocol`: a `native function` signature and its `;` (`native` already consumed).
     fn parse_native_function_protocol(&mut self, decl_start: usize, doc: Option<Documentation>) -> R<PNativeFunction> {
+        crate::stack::check();
         let sig = self.parse_function_signature(decl_start, doc)?;
         self.expect(T::SEMI_COLON)?;
         Ok(PNativeFunction {
@@ -1009,6 +1031,7 @@ impl<'s> ElementCursor<'_, 's> {
     /// `parseFunctionTestBlock`: named suites `{ name ( ... ) }` and the unnamed form `{ test; ... }` (serialized
     /// first, its span the whole block).
     fn parse_function_test_block(&mut self, sig: &FunctionSignature) -> R<Vec<Box<PTestSuite>>> {
+        crate::stack::check();
         let block_open = self.pos;
         self.expect(T::BRACE_OPEN)?;
         let mut suites = Vec::new();
@@ -1057,6 +1080,7 @@ impl<'s> ElementCursor<'_, 's> {
         data: &mut Vec<Box<PTestData>>,
         tests: &mut Vec<Box<PFunctionTest>>,
     ) -> R<()> {
+        crate::stack::check();
         let entry_start = self.pos;
         let mut pointer_type = None;
         if self.peek() == T::PAREN_OPEN {
@@ -1107,6 +1131,7 @@ impl<'s> ElementCursor<'_, 's> {
     /// `parseTestPayload`: `(JSON) '...'`, `DataspaceTestData #{ ref }#`, `Relation #{...}#`, `ModelStore #{...}#`,
     /// `Relational #{...}#`, or a reference.
     fn parse_test_payload(&mut self) -> R<PTestPayload> {
+        crate::stack::check();
         if self.peek() == T::PAREN_OPEN {
             let fmt_start = self.pos;
             self.advance()?;
@@ -1178,6 +1203,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `formatContentType`: `JSON` and `XML`, the two probed formats.
     fn format_content_type(&self, fmt: &[u16]) -> R<Vec<u16>> {
+        crate::stack::check();
         if eq(fmt, "JSON") {
             return Ok(u("application/json"));
         }
@@ -1190,6 +1216,7 @@ impl<'s> ElementCursor<'_, 's> {
     /// `parseModelStoreIsland`: `ModelStore #{ FQN: ExternalFormat #{ contentType: '...'; data: '...'; }# }#`, read
     /// from the island's coarse chunks.
     fn parse_model_store_island(&mut self) -> R<PTestPayloadModelStoreData> {
+        crate::stack::check();
         let kw = self.pos;
         self.advance()?; // 'ModelStore'
         self.expect(T::ISLAND_OPEN)?;
@@ -1275,6 +1302,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseExternalFormatKv`: `contentType: '...'; data: '...';`, quote-aware, THE shared escape decoder.
     fn parse_external_format_kv(&self, body: &[u16]) -> R<(Vec<u16>, Vec<u16>)> {
+        crate::stack::check();
         let (q, bs, colon_c) = (u16::from(b'\''), u16::from(b'\\'), u16::from(b':'));
         let mut content_type = None;
         let mut data = None;
@@ -1316,6 +1344,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `skipIslandContent`: from just past an `ISLAND_OPEN` to its own `ISLAND_END`, nested pairs balanced.
     fn skip_island_content(&mut self) -> R<()> {
+        crate::stack::check();
         let mut depth = 0;
         while !self.at_end() {
             let t = self.peek();
@@ -1334,6 +1363,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseRelationalCsvIsland`: `Relational #{ schema.table: 'csv' + 'csv'; }#`, read from the source text.
     fn parse_relational_csv_island(&mut self) -> R<PTestPayloadRelationalCsv> {
+        crate::stack::check();
         let kw = self.pos;
         self.advance()?; // 'Relational'
         let open_tok = self.pos;
@@ -1424,6 +1454,7 @@ impl<'s> ElementCursor<'_, 's> {
         test_start: usize,
         test_id: Vec<u16>,
     ) -> R<PFunctionTest> {
+        crate::stack::check();
         let mut doc = None;
         if self.peek() == T::STRING {
             let raw = self.consume(T::STRING)?;
@@ -1539,6 +1570,7 @@ impl<'s> ElementCursor<'_, 's> {
     /// `parseRelationIslandElements(assertionSpans)`: a relation island's `;`-terminated blocks, read from the source
     /// text; in assertion position every block's span is the engine's reparse artifact (`islandReparseSpan`).
     fn parse_relation_island_elements(&mut self, assertion_spans: bool) -> R<Vec<Box<PTestPayloadRelationElement>>> {
+        crate::stack::check();
         let open_tok = self.pos;
         self.expect(T::ISLAND_OPEN)?;
         self.skip_island_content()?;
@@ -1577,6 +1609,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `islandReparseSpan`: where `": " + trim(content)` lands when the engine reparses it at the `#{`.
     fn island_reparse_span(&self, source: &[u16], from: usize, to: usize, open_tok: usize) -> SourceInfo {
+        crate::stack::check();
         let mut t0 = from;
         while t0 < to && is_whitespace(source[t0]) {
             t0 += 1;
@@ -1675,6 +1708,7 @@ impl<'s> ElementCursor<'_, 's> {
 
     /// `parseProperty`: `<<st>> {tags} (aggregation)? name: Type[mult] (= default)?;`.
     fn parse_property(&mut self) -> R<PProperty> {
+        crate::stack::check();
         let start_tok = self.pos;
         let doc = self.parse_documentation()?;
         let stereotypes = self.parse_stereotypes()?;
