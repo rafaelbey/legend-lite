@@ -1,8 +1,8 @@
 # file	producing target	sha256 of the uncompressed output
-jvm_answers.txt	//wasm:jvm_answers	23161ef9e67d45cf4a3bee0ef05f235d0f78ad1aa7d15afed806013f46a0697f
+jvm_answers.txt	//wasm:jvm_answers	c4d91ce42c6f27ac0ef3b42af9e1e3cdfccf5d409b88fbb98219bfe220fc326d
 zone_jvm.txt	//wasm:zone_jvm	bd604e9ee506a51c567b2c53c3b20e010d35b6555d4f849c7bf94d4fe91e640f
-conformance_jvm.txt.zst	//rust/oracles/conformance:conformance_jvm	2e9682ec9ee19de79c907fbbe351407587473f88922ce11db2d3dc11a2f35625
-tab-round-trip.jsonl.zst	//parser-equivalence:tab_round_trip	c12ddb3c18e4a48f4070bba6a6657ebcdb5f567538a1d7c6462eb4c6673c1d70
+conformance_jvm.txt.zst	//rust/oracles/conformance:conformance_jvm	a4e207b9bab164cf284f434a6ab51cbe6be60c3a1158d31dec90ad834679c8a0
+tab-round-trip.jsonl.zst	//parser-equivalence:tab_round_trip	1a88b366f9ad6aea401d85a1f82703cc22c2bc369fe30569e7015ed162e22c51
 # RE-ASKED AT PRISTINE MAIN (stage G, G4; 2026-12-21, the confirm helper; port-scratch/stageG/helpers/confirm). These
 # four files are the PHASE-0 RECEIPT of 2026-11-02, taken at 72e6024deb, whose Java was main's own at cf73e6ef7
 # (measured: git diff cf73e6ef7 72e6024deb names one Java file, the port's
@@ -26,3 +26,13 @@ tab-round-trip.jsonl.zst	//parser-equivalence:tab_round_trip	c12ddb3c18e4a48f407
 # which the step's rule reserves for the owner's side, so it is handed to the stage G lead as found (refresh the
 # receipt, or retire it) and nothing is concluded here. NOTHING REWRITTEN: the rows above and the files are as they
 # were.
+# RE-TAKEN FROM PRISTINE MAIN (stage G, G4; 2026-12-21, the stage G lead, after the note above). The receipt REFRESHED
+# from the confirm helper's builds of the four producing targets in the tree at e4a93cf2cd (flag unset as read above;
+# port-scratch/stageG/helpers/confirm/jvmre, sha.tsv): the rows above now carry the new SHA-256s. zone_jvm.txt
+# unchanged. conformance_jvm.txt: +50 lines (main's string.equals family), no committed line moved.
+# tab-round-trip.jsonl: +1 source, no committed line moved. jvm_answers.txt: all 69 queries re-written in main's
+# present output form (PlanJson v62); errTypeMismatch is OK at cf73e6ef7 and a compile error at 5947f98e7b. EVERY move
+# here is MAIN AGAINST OLDER MAIN (cf73e6ef7 -> 5947f98e7b; planner.JvmMain's commits d0815080b0, 4bb0d47f55): the
+# port's Java is on neither side and no Rust crate or test reads these files, so there is no listed difference to
+# keep. The commit of main that turned errTypeMismatch into an error was NOT bisected (inferred: main's own typing
+# change between the two pins). zstd -19 --long=27.
