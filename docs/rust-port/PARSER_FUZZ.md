@@ -47,7 +47,8 @@ information, where the oracle asks the engine's dialect; for a model text the pr
 `elementSites`, `databaseSites`, `declarationExtents`). Each on a thread of the doors' own stack; a nesting up to
 50,000 deep is asked AGAIN on a 12 MB stack, where a recursion the stack's floor does not hold overflows at a small
 depth (that is how the 35 unguarded recursions were found, and what holds a new one; a deeper flood is asked on
-the doors' own stack alone, because the small stack cannot hold the DROP of its tree: "Open", 1). At the C boundary: the same
+the doors' own stack alone, because the small stack cannot hold the DROP of its tree: "Open", 1). At the C boundary:
+the same
 asks through `lite_front`, `lite_front_model` and `lite_front_engine` (and the probes and `knownSections`), every
 answer read and freed, `lite_unfreed` back to where it was after each case; about one case in five is bent into no
 call the shim makes (the text raw, not a JSON literal; a literal cut short; bytes that are not UTF-8; a broken
@@ -73,7 +74,8 @@ front_fuzz -- --ignored --nocapture` (and `-p lite-ffi --test ffi_fuzz`).
 
 ## The record
 
-Bazel (`bz.sh test`, the lane's own configuration, `--local_test_jobs=1 --cache_test_results=no`), through
+Bazel (`bz.sh test`, the lane's own configuration -- fastbuild, in which MODULE.bazel optimizes the Rust crates --
+`--local_test_jobs=1 --cache_test_results=no`), through
 `heavy.sh`, 2026-12-21, on AC, 8 child processes, a second heavy run of another helper on the machine throughout.
 Copied from the runs' logs (`port-scratch/stageG/g5/fuzz/runs/`).
 
@@ -96,7 +98,9 @@ Runs before these, and what they found (each is in "What it found"):
 - The full doors run is of `43d9d9a5e3`, one commit before the tip. The commit between changes one path of
   `model_parser::registered` that only an overlay registered under an empty name reaches, and the doors test
   registers only `Toy`; that its numbers stand at the tip is inferred, not measured.
-- The lane size at the tip `8e1fddc6b5` was not run again whole (inferred unchanged, for the same reason).
+- The lane size again after the last source change (Bazel, at `4f8006b3e3`, which is `8e1fddc6b5` and this file):
+  both tests pass with the SAME door answers and digests as the rows above (`afa3fc057cb67a9c`, 179.9 s;
+  `1d37e29e05517e65`, 99.8 s), so the second fix moved no lane answer.
 - The lane doors test under cargo (release, 3 child processes, `43d9d9a5e3`): the same 437,929 door answers and the
   same digest `afa3fc057cb67a9c`, 296.0 s.
 - The slowest input of the full size: 187 s for all of an input's asks at the boundary (a flood of `^A(a=` x 200,000
@@ -157,7 +161,8 @@ Found by the full size at the C boundary, 3 inputs of 836,630 (cases 165043, 540
 built-in grammar EXCEPT the one of no name (`###` and the line's end); `model_parser::registered` took the skip for
 granted (`expect`), panicked, and the export answered `ERR INTERNAL` (caught: no abort). Java's
 `PmcdParser.registered` throws `IllegalStateException("section '' was lexed but its grammar is not lexable")` there
-(read from main's source, not run); the port now refuses in that class and those words (commit `8e1fddc6b5`). Where
+(read from main's source, not run: the registry takes grammars only from its own list and `ServiceLoader`); the port
+now refuses in that class and those words (commit `8e1fddc6b5`). Where
 the grammar registered under "" is LEXABLE, Java parses the section through the grammar's own Java, which lite-front
 has not; the port refuses in the same class with words of its own -- a difference from main that no registry of
 today reaches (inferred: the built-in and toy grammars all have names), left to the lead's eye. No oracle answer
@@ -171,7 +176,8 @@ moves (the three differentials above ran after this commit).
    records are generated: `rust/lite-front/src/records.rs`).
    - Measured through the export, as the shim calls it (`lite_front("spec", "LEGEND_LITE", "1<" x N + "1")`, cargo
      release, the 576 MB worker): N = 4,000,000 (an 8 MB text) answers (1.7 GB of JSON) and frees; N = 5,000,000
-     (10 MB) ABORTS (`thread 'lite-worker' has overflowed its stack`). At the door on its own thread
+     (10 MB) ABORTS (`thread 'lite-worker' has overflowed its stack`). The threshold is that build's; under Bazel
+     it was not measured. At the door on its own thread
      (`spec_parser::parse` then drop): 4,000,000 holds, 7,000,000 aborts in the drop, and parses if the tree is
      leaked instead of dropped.
    - Main's Java (main's jars, `SpecParser.parse`, lite's dialect): ANSWERS that chain at 7,000,000 on a DEFAULT
