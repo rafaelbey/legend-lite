@@ -25,14 +25,53 @@ fn env(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("{name} names the file to read"))
 }
 
+/// The environment variable of a question set: the saved set's files are named by `LITE_FRONT_<NAME>`, the suite
+/// inputs' (rust/oracles/front/suite-*, stage G's G5: every text main's test suite sends to the parser's doors that
+/// the saved set does not hold) by `LITE_FRONT_SUITE_<NAME>`.
+fn var(suite: bool, name: &str) -> String {
+    if suite {
+        format!("LITE_FRONT_SUITE_{name}")
+    } else {
+        format!("LITE_FRONT_{name}")
+    }
+}
+
 #[test]
 #[ignore = "reads the front oracle named by LITE_FRONT_QUESTIONS and Java's hashes named by LITE_FRONT_TOKENS"]
 fn every_text_lexes_as_the_java_lexer_lexes_it() {
+    lexes(false);
+}
+
+#[test]
+#[ignore = "reads the suite inputs and Java's hashes named by the LITE_FRONT_SUITE_ variables"]
+fn every_suite_text_lexes_as_the_java_lexer_lexes_it() {
+    lexes(true);
+}
+
+/// Whether the suite inputs are left unasked: under a bare `cargo test -- --include-ignored` with only the saved set's
+/// variables (the runbooks' lines), a suite case prints that it asked nothing and passes. Under Bazel (`TEST_TARGET`
+/// is set) the suite's variables must be there: the lane always asks.
+fn suite_unasked(suite: bool, what: &str) -> bool {
+    if !suite || std::env::var_os("LITE_FRONT_SUITE_QUESTIONS").is_some() {
+        return false;
+    }
+    assert!(
+        std::env::var_os("TEST_TARGET").is_none(),
+        "LITE_FRONT_SUITE_QUESTIONS names the suite inputs: a Bazel lane always asks them"
+    );
+    println!("[front-suite-{what}] NOT ASKED: LITE_FRONT_SUITE_QUESTIONS is unset");
+    true
+}
+
+fn lexes(suite: bool) {
+    if suite_unasked(suite, "lexer") {
+        return;
+    }
     // [the form's sha, the token count] per text, in the questions file's order
-    let mut java = BufReader::new(File::open(env("LITE_FRONT_TOKENS")).unwrap()).lines();
+    let mut java = BufReader::new(File::open(env(&var(suite, "TOKENS"))).unwrap()).lines();
     let (mut texts, mut matched, mut tokens) = (0usize, 0usize, 0usize);
     let mut differ: Vec<String> = Vec::new();
-    for line in BufReader::new(File::open(env("LITE_FRONT_QUESTIONS")).unwrap()).lines() {
+    for line in BufReader::new(File::open(env(&var(suite, "QUESTIONS"))).unwrap()).lines() {
         let line = line.unwrap();
         let q = wire::parse(&line, 64).unwrap();
         let sha = q.get("sha").and_then(wire::Json::as_string).expect("a question's sha");
@@ -75,7 +114,7 @@ fn every_text_lexes_as_the_java_lexer_lexes_it() {
     );
     assert!(differ.is_empty(), "{} texts lex differently from Java", differ.len());
     // the ruling's deliberate differences are answers, never tokens: the list names none here
-    let listed = Deliberate::load().listed("tokens");
+    let listed = Deliberate::load_from(&var(suite, "DELIBERATE")).listed("tokens");
     assert_eq!(matched + listed, texts, "identical + listed == total");
     assert_eq!(listed, 0, "the lexer's answers are Java's, every one");
 }

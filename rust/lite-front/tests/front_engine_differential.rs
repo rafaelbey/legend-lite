@@ -38,12 +38,23 @@ fn env(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("{name} names the file to read"))
 }
 
-fn floor(door: &str) -> usize {
+/// The environment variable of a question set: the saved set's files are named by `LITE_FRONT_<NAME>`, the suite
+/// inputs' (rust/oracles/front/suite-*, stage G's G5: every text main's test suite sends to the parser's doors that
+/// the saved set does not hold) by `LITE_FRONT_SUITE_<NAME>`.
+fn var(suite: bool, name: &str) -> String {
+    if suite {
+        format!("LITE_FRONT_SUITE_{name}")
+    } else {
+        format!("LITE_FRONT_{name}")
+    }
+}
+
+fn floor(suite: bool, door: &str) -> usize {
     let wanted = format!("{door}-floor.txt");
-    let path = env("LITE_FRONT_FLOORS")
+    let path = env(&var(suite, "FLOORS"))
         .split_whitespace()
         .find(|p| p.ends_with(&wanted))
-        .unwrap_or_else(|| panic!("no {wanted} among LITE_FRONT_FLOORS"))
+        .unwrap_or_else(|| panic!("no {wanted} among the floors"))
         .to_owned();
     // its `#` lines are the floor's dated history (since the merge of main at 4dfbb5b76, 2026-11-23), as
     // rust/lite-dialect's floor files' are; the first other line is the floor
@@ -67,17 +78,35 @@ fn engine_door(pair: &[wire::Json]) -> Option<&'static str> {
     }
 }
 
-fn differential(door: &str) {
+/// Whether the suite inputs are left unasked: under a bare `cargo test -- --include-ignored` with only the saved set's
+/// variables (the runbooks' lines), a suite case prints that it asked nothing and passes. Under Bazel (`TEST_TARGET`
+/// is set) the suite's variables must be there: the lane always asks.
+fn suite_unasked(suite: bool, what: &str) -> bool {
+    if !suite || std::env::var_os("LITE_FRONT_SUITE_QUESTIONS").is_some() {
+        return false;
+    }
+    assert!(
+        std::env::var_os("TEST_TARGET").is_none(),
+        "LITE_FRONT_SUITE_QUESTIONS names the suite inputs: a Bazel lane always asks them"
+    );
+    println!("[front-suite-{what}] NOT ASKED: LITE_FRONT_SUITE_QUESTIONS is unset");
+    true
+}
+
+fn differential(suite: bool, door: &str) {
+    if suite_unasked(suite, door) {
+        return;
+    }
     // [door, the spans form's sha, the bare form's sha, A or E] per engine ask, in the questions file's order: walked
     // in lockstep with it
-    let mut java = BufReader::new(File::open(env("LITE_FRONT_ENGINE")).unwrap()).lines();
+    let mut java = BufReader::new(File::open(env(&var(suite, "ENGINE"))).unwrap()).lines();
     let dump = std::env::var("LITE_FRONT_MISMATCHES").ok();
     let mut counts: BTreeMap<String, (usize, usize, usize, usize)> = BTreeMap::new();
     let (mut asked, mut matched, mut listed) = (0usize, 0usize, 0usize);
     let mut differ: Vec<String> = Vec::new();
-    let deliberate = Deliberate::load();
+    let deliberate = Deliberate::load_from(&var(suite, "DELIBERATE"));
     let mut wrong: Vec<String> = Vec::new();
-    for line in BufReader::new(File::open(env("LITE_FRONT_QUESTIONS")).unwrap()).lines() {
+    for line in BufReader::new(File::open(env(&var(suite, "QUESTIONS"))).unwrap()).lines() {
         let line = line.unwrap();
         let q = wire::parse(&line, 64).unwrap();
         let sha = q.get("sha").and_then(wire::Json::as_string).unwrap();
@@ -184,7 +213,7 @@ fn differential(door: &str) {
         differ.len()
     );
     assert_eq!(matched + listed, asked, "{door}: identical + listed == total");
-    let floor = floor(door);
+    let floor = floor(suite, door);
     assert!(
         matched + listed >= floor,
         "{door}: {matched} identical and {listed} listed, below its floor of {floor}"
@@ -194,11 +223,23 @@ fn differential(door: &str) {
 #[test]
 #[ignore = "reads the front oracle and Java's engine answers named by LITE_FRONT_QUESTIONS and LITE_FRONT_ENGINE"]
 fn document() {
-    differential("document");
+    differential(false, "document");
 }
 
 #[test]
 #[ignore = "reads the front oracle and Java's engine answers named by LITE_FRONT_QUESTIONS and LITE_FRONT_ENGINE"]
 fn lambda_json() {
-    differential("lambdaJson");
+    differential(false, "lambdaJson");
+}
+
+#[test]
+#[ignore = "reads the suite inputs and Java's answers named by the LITE_FRONT_SUITE_ variables"]
+fn suite_document() {
+    differential(true, "document");
+}
+
+#[test]
+#[ignore = "reads the suite inputs and Java's answers named by the LITE_FRONT_SUITE_ variables"]
+fn suite_lambda_json() {
+    differential(true, "lambdaJson");
 }

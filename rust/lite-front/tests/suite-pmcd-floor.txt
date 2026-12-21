@@ -1,0 +1,5 @@
+# The suite inputs' pmcd floor (tests/front_parser_differential.rs, the suite_ tests): how many of the suite store's
+# pmcd questions (rust/oracles/front/suite-questions.jsonl.zst, its MANIFEST section) must be answered as main's Java
+# answers them or be listed (rust/oracles/front/suite-deliberate-differences.tsv). A floor only rises.
+# Measured 2026-12-21 (stage G, G5; main's Java from the tree at 561f81f9ec, flag unset): all 12381 (12355 identical, 26 listed).
+12381

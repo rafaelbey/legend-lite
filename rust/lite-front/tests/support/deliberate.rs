@@ -44,8 +44,14 @@ fn rows(variable: &str) -> Vec<Vec<String>> {
 
 impl Deliberate {
     pub fn load() -> Deliberate {
+        Deliberate::load_from("LITE_FRONT_DELIBERATE")
+    }
+
+    /// The list the environment variable `variable` names: the saved set's (`LITE_FRONT_DELIBERATE`) or the suite
+    /// inputs' own (`LITE_FRONT_SUITE_DELIBERATE`, rust/oracles/front/suite-deliberate-differences.tsv).
+    pub fn load_from(variable: &str) -> Deliberate {
         let mut expected = BTreeMap::new();
-        for r in rows("LITE_FRONT_DELIBERATE") {
+        for r in rows(variable) {
             assert_eq!(
                 r.len(),
                 8,

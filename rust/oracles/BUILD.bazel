@@ -493,6 +493,47 @@ zstd_decompress(
     ],
 )
 
+# THE SUITE INPUTS (stage G, G5, 2026-12-21; front/MANIFEST.tsv's section): every text main's test suite sends to the
+# parser's doors that the question set above does not hold, with main's Java's answers (the tree's, the flag
+# //core_rust:swap unset) in the same four files' forms; the front end's three differentials ask Rust each one
+# (their suite_ tests), against the suite's own list of listed differences.
+zstd_decompress(
+    name = "front_suite_questions",
+    testonly = True,
+    src = "front/suite-questions.jsonl.zst",
+    out = "front/suite-questions.jsonl",
+    visibility = ["//rust:__subpackages__"],
+)
+
+zstd_decompress(
+    name = "front_suite_tokens",
+    testonly = True,
+    src = "front/suite-tokens.tsv.zst",
+    out = "front/suite-tokens.tsv",
+    visibility = ["//rust:__subpackages__"],
+)
+
+zstd_decompress(
+    name = "front_suite_answers",
+    testonly = True,
+    src = "front/suite-answers.tsv.zst",
+    out = "front/suite-answers.tsv",
+    visibility = ["//rust:__subpackages__"],
+)
+
+zstd_decompress(
+    name = "front_suite_engine",
+    testonly = True,
+    src = "front/suite-engine.tsv.zst",
+    out = "front/suite-engine.tsv",
+    visibility = ["//rust:__subpackages__"],
+)
+
+exports_files(
+    ["front/suite-deliberate-differences.tsv"],
+    visibility = ["//rust:__subpackages__"],
+)
+
 # Java's door's answer to every model text of the front oracle, at every dialect asked (2026-11-12, phase 3 slice 1b;
 # model/MANIFEST.tsv): the canonical text's SHA-256 per ask, frozen before the Java goes; the model differential
 # (//rust/lite-builtin:model_differential_test) reads it.

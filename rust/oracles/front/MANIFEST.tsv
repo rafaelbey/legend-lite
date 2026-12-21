@@ -203,3 +203,78 @@ attribution-2026-11-30-stageB-front.tsv	the stage B re-freeze's moved keys, by t
 # listed), lambda 46,999 (46,986 + 13 listed), pmcd 87,630 (87,135 + 495 listed), document 29,210 (29,045 + 165 listed),
 # lambdaJson 901 (901), the lexer 52,261 texts: 0 differ; 4 + 13 + 495 + 165 = 677 listed, every row met. The floors
 # stand as they are (no file touched).
+# THE SUITE INPUTS (stage G, G5, the parser gate's items 1 and 2; 2026-12-21, the diff helper; the owner's rulings 63
+# to 65, docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; port-scratch/stageG/g5/diff). The question set above was
+# captured on 2026-11-05 and grown by hand since; this store is every text MAIN'S SUITE AS IT NOW STANDS sends to the
+# parser layer's text doors that the question set does not hold, with main's Java's answers, in the same four files'
+# forms and lockstep. lite-front's three differentials ask Rust each one (their suite_ cases, in the same three test
+# targets), against this store's own list, suite-deliberate-differences.tsv.
+# THE CAPTURE (MEASURED; run FULL2, 16:22-17:05, on AC, one heavy slot): a probe patch on main's parser layer, applied
+# in the helper's worktree at 561f81f9ec, UNCOMMITTED and taken out after the run (the worktree pristine before and
+# after; port-scratch/stageG/g5/diff/tap/parse-tap-FULL2.patch, SHA-256 3eadd446c7993200...): a wrapper on 32 public
+# static entries of com.legend.parser and com.legend.lexer (PmcdParser's parseDocument x3, parseModel, parse and
+# parseSections; SpecParser's parse, parseLambda x2, lambdaJson x2 and parseCodeBlock over a text, and its four token
+# entries; Lexer.tokenize; ElementParser's at, parseSingle and parseSingleImport; GqlParser.parseDocument;
+# QuotedSpecParser's fold x2, foldGrammar and parseTree; DatabaseProtocolParser.parse x2; MappingProtocolParser's parse
+# x3 and parseData x2) recording, per process, each OUTERMOST call (a thread's depth counter) and each nested call of a
+# PmcdParser or SpecParser text door: the door, the dialect, the text, each distinct (door, dialect, text) once, every
+# first sighting flushed, the call counts at the process's end. `bazel test //...` with every test run again and the
+# flag //core_rust:swap UNSET (cquery after the run: //core_rust:swap resolves to //core_rust:none; no flag on the
+# command line, no .bazelrc line names core_rust): 768 test targets = the baseline's 718 (rust/BASELINE.tsv) + 50 of
+# the port's. Of the 718: 614 executed (605 passed, 5 skipped as on every run of this host, 4 FAILED -- the guard
+# lanes //core:census, //core:guardrails, //core:guardrails_edge, //compatibility/test-runner:guardrails, every
+# failing case naming the probe's class, read from their test.xml); 104 NOT BUILT, 102 js_test and 2 py_test
+# (//python:notebook_test, //python:wheel_test), behind three TeaVM modules that refuse the probe's JDK calls (see NOT
+# COVERED). 264 probe files: 211 from 199 of main's test targets, 2 from //core_rust:typed_editions_line_test and its
+# _as_legend_engine twin (main's parser classes on their class path; their texts are kept as more questions), 51 from
+# build actions that run core outside a test (JUnitAction 34, the generators and judges; a directory made writable to
+# the sandbox). LOSE-NOTHING, MEASURED: in the 247 files with an end record, recorded calls 973,104 == the sum of the
+# keys' counts 973,104, first-sighting lines 607,542 == the end records' keys, 0 probe failures; 17 files have no end
+# record (16 of //python's tests' processes and //datacube:headless_test's: INFERRED hosts of the native library
+# //native:compiler, where the probe runs inside the native image and no shutdown hook fires): their 20,642 first
+# sightings are kept, their call counts are unknown. 14,331,728 entries of the 32 in all (inner ones counted).
+# 237,511 distinct captured keys over 136,267 texts. MAPPED (read from main's source at the pin): parseDocument(text)
+# and (text, bool), parseModel and parseSections -> pmcd at LEGEND_ENGINE (the engine-JSON door `document` follows a
+# pmcd ask at LEGEND_ENGINE, as above); parseDocument(text, bool, level) and parse(text, level) -> pmcd at the level;
+# SpecParser.parse -> spec; parseLambda(text) and lambdaJson(text, bool) -> lambda at LEGEND_ENGINE (and `lambdaJson`);
+# their level-taking forms -> lambda at the level (main's emitter over the records: not an engine-JSON ask);
+# parseCodeBlock(text, level) -> block; Lexer.tokenize(text) from outside the layer -> the text's tokens alone (25
+# lines with no ask). 156,277 distinct asks: 70,066 ALREADY SAVED in the question set above, 86,211 NEW (pmcd 12,381:
+# LEGEND_ENGINE 7,675, LEGEND_LITE 3,725, LEGEND_PLATFORM 981; spec 73,331: LEGEND_LITE 73,324, LEGEND_PLATFORM 7;
+# lambda 499: LEGEND_ENGINE 203, LEGEND_LITE 296; block 0); of the 136,267 texts 51,020 are saved, 85,247 new. The
+# store: 85,253 lines (a text with a new ask, or a new text), by sha, each with its NEW asks only.
+# MAIN'S ANSWERS (MEASURED): the tree's jars at 561f81f9ec by cquery (the confirm helper's five targets; 51 jars,
+# identical name by name, SHA-256, to its jars-mir of e4a93cf2cd; JDK 25.0.4+7-LTS), flag unset -- PmcdParser and
+# SpecParser from core_libparser.jar, Lexer from core_liblexer.jar, the probe's class ABSENT, com.legend.ffi.Lite and
+# com.legend.parser.RustParsers ABSENT, no core_rust jar, no -Dlegend.lite.library; the dumpers stage E's (FrontTokens,
+# FrontAnswers, the engine file by --engine --shim; the toy SectionGrammar the dumper's own service entry, as for the
+# set above) -- TWO RUNS, A and B, byte-identical (live and cut files). Answers: pmcd 10,355 A and 2,026 E, spec
+# 73,309 A and 22 E, lambda 495 A and 4 E; engine: document 5,819 A and 1,856 E, lambdaJson 201 A and 2 E. THE TOY
+# GRAMMAR: 1 of the 264 processes had it registered (//core:section_grammar_registry_test), the dumper registers it
+# for every ask; MEASURED: no text of this store holds a ###Toy header, so no stored answer depends on it.
+# RUST (MEASURED, cargo release at 561f81f9ec with an empty list, then with the list): the lexer 85,253 of 85,253
+# texts; block 0; lambda 499 identical; spec 73,330 identical + 1 listed; pmcd 12,355 identical + 26 listed; document
+# 7,661 identical + 14 listed; lambdaJson 203 identical; 0 different. THE 41 LISTED ASKS (27 texts' rows; each one a
+# refusal on BOTH sides, no answer on either): CRASH-TO-ERROR 2 (one text, pmcd at LEGEND_ENGINE and its document row:
+# main's raw java.lang.IllegalArgumentException "Less than 4 hex digits in unicode escape" is Rust's placed
+# ParseException, PARITY row 9, register S1302); LISTED 39 (same class; 37 the same words with the place moved, 2 the
+# words too -- `import ... nope` at the end of the input): Rust's place is 0 or 1 characters from the end of the input
+# on every one (main's 0 to 12), ruling 18's part A (register S1342, S1349), which stage J kept. The suite floors
+# (rust/lite-front/tests/suite-<door>-floor.txt) are the totals.
+# NOT COVERED (MEASURED unless marked): (1) the 104 targets not built under the probe (102 js_test, 2 py_test); a
+# js_test runs the parser compiled to WebAssembly, where no JVM probe can write (290 js_test in the workspace; INFERRED:
+# none sends a text through a JVM door); (2) the token entries, which the parser swap leaves to main's own Java
+# (JavaSpecParser, ElementParser): from outside the layer SpecParser.parse(tokens) 622 calls, parseCodeBlock(tokens)
+# 1,943, ElementParser.at 3,317, parseSingle 18, parseSingleImport 11, MappingProtocolParser.parse 9,
+# DatabaseProtocolParser.parse 5 -- counted, no text to re-ask; (3) PmcdParser.parseSections (13,709 calls, 8,445
+# texts) is asked as the model door at LEGEND_ENGINE: its own return shape (the section list) has no Rust door and no
+# shadow in the overlay; (4) a native image or a host outside `bazel test //...` (3 _native_image targets; the
+# native library's hosts among the tests DID write, the 17 files above; the 2 py_test not built would have been
+# such hosts, INFERRED); (5) 46 java_binary and 157 java_run targets are covered only where a test or a build action
+# of `bazel test //...` ran them (51 action processes wrote).
+suite-questions.jsonl.zst	{"sha","asks":[[door, dialect], ...],"text"} per text, by sha: the suite's texts with their NEW asks (85,253 lines, 86,211 asks; 25 lines a lexed text with no ask)	2226b14c0e126f298067d4a63f67e2132a1aa6837878d64cc83fd3eb5010bf5c
+suite-tokens.tsv.zst	FrontTokens over main's Java from the tree at 561f81f9ec: [the token stream's canonical form's sha, its token count] per text, 85,253 lines (live file 51b5b77bfe23296306ce6922c9ba1c37e615ded18f2b0ea512f09fdf066f2fcf)	e446880d1ff13dff547260ce50869747cf0b857f4d20c2909a8336fa877b0e7c
+suite-answers.tsv.zst	FrontAnswers over main's Java from the tree at 561f81f9ec: [door, dialect, the answer's canonical form's sha, A or E] per ask, 86,211 lines (live file 3c2569ed9768e8eb0d6152caf37b97a9602835eb8550ae09f1982e421e268370)	a2c15362595a27ad3525ade13eddd8bd6440f085461fee2717543e4a36f8baa5
+suite-engine.tsv.zst	the doors' engine JSON over main's Java from the tree at 561f81f9ec (FrontEngineAnswers.shimForms' calls): [door, the form with source information's sha, the bare form's sha, A or E] per engine ask, 7,878 lines (live file 99fc3337d9d5fce7105b26b8fe8b985e2734724fd5e76146df7716573e87e290)	51ca4d62f9b2e6051a0154a8e140ce33cf940f60f18adc02a22ed4956c8b25c0
+suite-deliberate-differences.tsv	the suite store's 41 listed asks, the saved list's eight columns (its header is the contract) (plain text: its own SHA-256)	b501ff573f871f4491e46f6895b1a32cb9c68ac27f3eddb8b3dde820b737b864
+suite-listed-2026-12-21-stageG.tsv	each listed ask's evidence: kind (crash-to-error, listed), cause, both sides' class, place and words (plain text: its own SHA-256)	b8fc2251010e3d77c1f15df11612917a0551d7d21e6c377cb9ddf63c435036bb
