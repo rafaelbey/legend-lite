@@ -222,8 +222,9 @@ attribution-2026-11-30-stageB-front.tsv	the stage B re-freeze's moved keys, by t
 # flag //core_rust:swap UNSET (cquery after the run: //core_rust:swap resolves to //core_rust:none; no flag on the
 # command line, no .bazelrc line names core_rust): 768 test targets = the baseline's 718 (rust/BASELINE.tsv) + 50 of
 # the port's. Of the 718: 614 executed (605 passed, 5 skipped as on every run of this host, 4 FAILED -- the guard
-# lanes //core:census, //core:guardrails, //core:guardrails_edge, //compatibility/test-runner:guardrails, every
-# failing case naming the probe's class, read from their test.xml); 104 NOT BUILT, 102 js_test and 2 py_test
+# lanes //core:census, //core:guardrails, //core:guardrails_edge, //compatibility/test-runner:guardrails: every
+# failing case names the probe's class, MEASURED from their test.xml on the rehearsal run of the same four lanes,
+# INFERRED for this run, whose logs were not kept); 104 NOT BUILT, 102 js_test and 2 py_test
 # (//python:notebook_test, //python:wheel_test), behind three TeaVM modules that refuse the probe's JDK calls (see NOT
 # COVERED). 264 probe files: 211 from 199 of main's test targets, 2 from //core_rust:typed_editions_line_test and its
 # _as_legend_engine twin (main's parser classes on their class path; their texts are kept as more questions), 51 from
@@ -259,7 +260,12 @@ attribution-2026-11-30-stageB-front.tsv	the stage B re-freeze's moved keys, by t
 # main's raw java.lang.IllegalArgumentException "Less than 4 hex digits in unicode escape" is Rust's placed
 # ParseException, PARITY row 9, register S1302); LISTED 39 (same class; 37 the same words with the place moved, 2 the
 # words too -- `import ... nope` at the end of the input): Rust's place is 0 or 1 characters from the end of the input
-# on every one (main's 0 to 12), ruling 18's part A (register S1342, S1349), which stage J kept. The suite floors
+# on every one (main's 0 to 12), ruling 18's part A (register S1342), which stage J kept: 32 asks where Rust stands
+# one past the input's last character and main before it; 7 asks (6 texts) where Rust stands on the last character --
+# a closer missing at the end (S1342's expect family, one column less: 5 asks; main is one past the end on 3, at
+# the same offset written on the line before on 1, at the last argument on 1) and a quote left open at the end,
+# refused at the quote (2 asks). The places are MEASURED; that these clauses of ruling 18 are the cause is INFERRED from them (no saved row was
+# re-asked for its shape). The suite floors
 # (rust/lite-front/tests/suite-<door>-floor.txt) are the totals.
 # NOT COVERED (MEASURED unless marked): (1) the 104 targets not built under the probe (102 js_test, 2 py_test); a
 # js_test runs the parser compiled to WebAssembly, where no JVM probe can write (290 js_test in the workspace; INFERRED:
@@ -277,4 +283,4 @@ suite-tokens.tsv.zst	FrontTokens over main's Java from the tree at 561f81f9ec: [
 suite-answers.tsv.zst	FrontAnswers over main's Java from the tree at 561f81f9ec: [door, dialect, the answer's canonical form's sha, A or E] per ask, 86,211 lines (live file 3c2569ed9768e8eb0d6152caf37b97a9602835eb8550ae09f1982e421e268370)	a2c15362595a27ad3525ade13eddd8bd6440f085461fee2717543e4a36f8baa5
 suite-engine.tsv.zst	the doors' engine JSON over main's Java from the tree at 561f81f9ec (FrontEngineAnswers.shimForms' calls): [door, the form with source information's sha, the bare form's sha, A or E] per engine ask, 7,878 lines (live file 99fc3337d9d5fce7105b26b8fe8b985e2734724fd5e76146df7716573e87e290)	51ca4d62f9b2e6051a0154a8e140ce33cf940f60f18adc02a22ed4956c8b25c0
 suite-deliberate-differences.tsv	the suite store's 41 listed asks, the saved list's eight columns (its header is the contract) (plain text: its own SHA-256)	b501ff573f871f4491e46f6895b1a32cb9c68ac27f3eddb8b3dde820b737b864
-suite-listed-2026-12-21-stageG.tsv	each listed ask's evidence: kind (crash-to-error, listed), cause, both sides' class, place and words (plain text: its own SHA-256)	b8fc2251010e3d77c1f15df11612917a0551d7d21e6c377cb9ddf63c435036bb
+suite-listed-2026-12-21-stageG.tsv	each listed ask's evidence: kind (crash-to-error, listed), cause, both sides' class, place and words (plain text: its own SHA-256)	48a823482afcd9ca125e9573771a887ef33b0abae46aacb7e58264c2b01501af
