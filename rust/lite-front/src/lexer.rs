@@ -24,6 +24,9 @@ macro_rules! token_types {
             /// Every type, by ordinal.
             pub const ALL: &'static [TokenType] = &[$(TokenType::$name),*];
 
+            /// Every type, by ordinal, under a name no type has (the variant `ALL` hides the constant above).
+            pub const BY_ORDINAL: &'static [TokenType] = &[$(TokenType::$name),*];
+
             /// Java's name for the type.
             pub fn name(self) -> &'static str {
                 match self { $(TokenType::$name => stringify!($name)),* }
@@ -342,6 +345,23 @@ impl<'a> TokenStream<'a> {
             skipped_sections: self.skipped_sections.clone(),
             input_end: if to == self.tokens.len() { self.input_end } else { None },
             line_starts,
+            positions: OnceCell::new(),
+        }
+    }
+
+    /// A stream over tokens its caller lexed (the shim's: main's Java `TokenStream`, whole or a `slice` of a file's,
+    /// handed to `SpecParser`'s token entries): the tokens as given, over the whole source their offsets index. It
+    /// carries no section header and no skipped section (an expression's parse reads neither), and it is a WINDOW
+    /// ([`TokenStream::input_end`] is `None`): Java's stream does not say whether it runs to the end of its input, and
+    /// an error past a window's last token is placed where Java's own cursor places it, at that token's end.
+    pub fn of_tokens(source: &'a [u16], tokens: Vec<Token>) -> TokenStream<'a> {
+        TokenStream {
+            source,
+            tokens,
+            section_headers: Vec::new(),
+            skipped_sections: Vec::new(),
+            input_end: None,
+            line_starts: OnceCell::new(),
             positions: OnceCell::new(),
         }
     }

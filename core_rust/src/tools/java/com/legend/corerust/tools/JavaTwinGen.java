@@ -12,10 +12,10 @@ import java.util.regex.Pattern;
 
 /**
  * A JAVA TWIN of one of main's classes, generated at build time: main's source file, read as text, with the class's
- * name changed and nothing else. It is how a shadow keeps the entries of main's class that Rust cannot answer because
- * their arguments are the layer's own live objects: the shadow of {@code SpecParser} hands a call that carries main's
- * {@code TokenStream} (from main's {@code ElementParser}, which main's prelude generator drives) to
- * {@code JavaSpecParser}, the twin. No copy of main's file is committed; main's file is not edited.
+ * name changed and nothing else. It puts main's own code beside a shadow of the same name: {@code JavaSpecParser},
+ * the twin of main's {@code SpecParser}, is the Java side of the token entries' differential
+ * ({@code //core_rust:parser_token_probe}; until stage G's step G5 it answered the shadow's four token entries, which
+ * Rust answers now). No copy of main's file is committed; main's file is not edited.
  *
  * <p>Usage: {@code JavaTwinGen <main's .java> <Name> <TwinName> <out .java>}. The name must be declared in the file
  * exactly once as a top-level class ({@code class Name}), or the build fails by name.

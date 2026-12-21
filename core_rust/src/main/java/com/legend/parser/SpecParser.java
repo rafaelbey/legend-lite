@@ -81,28 +81,32 @@ public final class SpecParser {
         return RustParsers.provider().block(source, dialect);
     }
 
-    // ── THE TOKEN ENTRIES: main's own Java, under the twin's name ────────────────────────────────────────────────────
-    // A call that carries main's TokenStream comes from inside the layer (main's ElementParser, MappingProtocolParser
-    // and section grammars, which stay on the class path and are driven by main's prelude generator and by the
-    // layer's own tests). Rust reads text, not a token stream, so these four are answered by JavaSpecParser: main's
-    // SpecParser, generated under that name at build time (//core_rust:java_spec_parser). They are NOT swapped, and
-    // are listed as such (core_rust/BUILD.bazel, NOT SWAPPED).
+    // ── THE TOKEN ENTRIES ────────────────────────────────────────────────────────────────────────────────────────────
+    // A call that carries main's TokenStream comes from inside the layer: main's ElementParser, MappingProtocolParser
+    // and section grammars, which stay on the class path (spec's PreludeGenerator, the ide package and the layer's own
+    // tests drive them) and hand an element's body over as a slice of the file's tokens. The Rust expression parser
+    // reads those tokens as Java lexed them -- their types and offsets, over the stream's whole source
+    // (RustParsers.tokenEntry; lite_front::probes::token_entry) -- so no Java of SpecParser's answers under the swap.
+    // A stream is a window: an error past its last token is placed at that token's end, as main's cursor places it.
 
     public static ValueSpecification parse(com.legend.lexer.TokenStream tokens, GrammarLevel dialect) {
-        return JavaSpecParser.parse(tokens, dialect);
+        return RustParsers.provider().tokenEntry("tokenSpec", Objects.requireNonNull(tokens, "tokens"), "", dialect)
+                .get(0);
     }
 
     public static List<ValueSpecification> parseCodeBlock(com.legend.lexer.TokenStream tokens, GrammarLevel dialect) {
-        return JavaSpecParser.parseCodeBlock(tokens, dialect);
+        return parseCodeBlock(tokens, "", dialect);
     }
 
     public static List<ValueSpecification> parseCodeBlock(com.legend.lexer.TokenStream tokens, String spanSourceId,
             GrammarLevel dialect) {
-        return JavaSpecParser.parseCodeBlock(tokens, spanSourceId, dialect);
+        return RustParsers.provider().tokenEntry("tokenBlock", Objects.requireNonNull(tokens, "tokens"), spanSourceId,
+                dialect);
     }
 
     public static List<ValueSpecification> parseInstanceData(com.legend.lexer.TokenStream tokens, String spanSourceId,
             GrammarLevel dialect) {
-        return JavaSpecParser.parseInstanceData(tokens, spanSourceId, dialect);
+        return RustParsers.provider().tokenEntry("tokenInstanceData", Objects.requireNonNull(tokens, "tokens"),
+                spanSourceId, dialect);
     }
 }

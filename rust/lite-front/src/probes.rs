@@ -17,6 +17,17 @@
 //! - [`known_sections`]: the sections the model parser reads with a grammar of its own -- `SectionGrammarRegistry`'s
 //!   built-in half (`SurfaceCensusTest`).
 //!
+//! What main's own callers ask of the shadows of `PmcdParser`, `SectionGrammarRegistry` and `SpecParser` beyond the
+//! doors (stage G, step G5: under `--//core_rust:swap=//core_rust:parser` main's bytecode links against main's class
+//! shapes, and each member answers from here):
+//!
+//! - [`sections`]: `PmcdParser.parseSections(text)` -- the records and each section's element paths;
+//! - [`built_in_sections`]: `SectionGrammarRegistry.all()`'s built-in half, in main's registration order, each with its
+//!   grammar's `lexable()`;
+//! - [`token_entry`]: `SpecParser`'s four entries over a caller's `TokenStream` (`parse`, `parseCodeBlock` twice,
+//!   `parseInstanceData`), which main's `ElementParser`, `MappingProtocolParser` and section grammars call with a
+//!   slice of a file's tokens -- the tokens as Java lexed them, read by this crate's expression parser.
+//!
 //! And one the prelude's generator asks (step 6b; spec/src/gen's `PreludeGenerator`, a build action that cut each
 //! declaration's verbatim text with the Java lexer and `ElementParser.at`):
 //!
@@ -28,9 +39,10 @@ use crate::database_parser::parse_database;
 use crate::doors::{Answer, Dialect, JavaError};
 use crate::emitter::emit_element;
 use crate::jcat;
-use crate::lexer::{TokenStream, TokenType, tokenize};
+use crate::jtypes::JStr;
+use crate::lexer::{LEXABLE_SECTIONS, Token, TokenStream, TokenType, tokenize};
 use crate::protocol::qualified_name;
-use crate::records::Element;
+use crate::records::{Element, PmcdParserParsed, ValueSpecification};
 
 use TokenType as T;
 
@@ -237,6 +249,100 @@ mod tests {
     use super::*;
     use crate::ustr::u;
 
+    /// A stream packed as the shim packs it ([`unpack_tokens`]).
+    fn packed(tokens: &[Token], span: &str, source: &[u16]) -> Vec<u16> {
+        let mut header = format!("{} {}", tokens.len(), span.encode_utf16().count());
+        for t in tokens {
+            header.push_str(&format!(" {} {} {}", t.ty as u16, t.start, t.end));
+        }
+        header.push('\n');
+        header.push_str(span);
+        let mut out: Vec<u16> = header.encode_utf16().collect();
+        out.extend_from_slice(source);
+        out
+    }
+
+    #[test]
+    fn the_built_in_sections_are_the_known_sections_in_mains_registration_order() {
+        let built = built_in_sections();
+        let mut names: Vec<&str> = built.iter().map(|(n, _)| *n).collect();
+        assert_eq!(&names[..4], ["Pure", "Mapping", "Relational", "Data"]);
+        assert_eq!(names.last(), Some(&"Diagram"));
+        let mut known = known_sections();
+        names.sort_unstable();
+        known.sort_unstable();
+        assert_eq!(names, known, "the registry's built-in half is the sections the walk reads itself");
+        // lexable() is the lexer's own list: the raw Diagram section is not on it
+        for (name, lexable) in built {
+            assert_eq!(lexable, LEXABLE_SECTIONS.contains(&name), "{name}");
+        }
+        assert!(!built_in_sections().iter().any(|(n, l)| *n == "Diagram" && *l));
+    }
+
+    #[test]
+    fn sections_cut_the_flat_records_by_each_sections_paths() {
+        let text = u("Class a::A {}\n###Relational\nDatabase a::D ()\n###Pure\nEnum a::E { X }\nClass a::A {}\nClass a::A {}\n");
+        let (parsed, paths) = sections(&text, Dialect::LegendEngine).expect("the text parses");
+        let shown: Vec<Vec<String>> = paths
+            .iter()
+            .map(|s| s.iter().map(|p| p.as_ref().map_or("null".to_owned(), JStr::lossy)).collect())
+            .collect();
+        // a path twice in a section is listed twice here (the section index lists it once)
+        assert_eq!(shown, [vec!["a::A"], vec!["a::D"], vec!["a::E", "a::A", "a::A"]]);
+        assert_eq!(paths.iter().map(Vec::len).sum::<usize>() + 1, parsed.model.elements.len());
+        // the door's error is the model door's
+        let refused = sections(&u("Class a::A {"), Dialect::LegendEngine).expect_err("an open class");
+        assert_eq!(Err(refused), crate::doors::pmcd(&u("Class a::A {"), Dialect::LegendEngine, &[]).parsed.map(|_| ()));
+    }
+
+    #[test]
+    fn a_token_entry_reads_a_callers_tokens_as_the_text_doors_read_the_text() {
+        let text = u("let x = 1 + 2; $x->toString();");
+        let ts = tokenize(&text);
+        let wire = packed(ts.tokens(), "", &text);
+        let (tokens, span, source) = unpack_tokens(&wire).expect("the packing");
+        assert_eq!(source, &text[..]);
+        let block = token_entry(source, tokens, span, Dialect::LegendEngine, TokenEntry::Block).expect("a block");
+        assert_eq!(block, crate::spec_parser::parse_code_block(&text, Dialect::LegendEngine).expect("a block"));
+
+        // a slice of a file's tokens, as main's ElementParser hands a body over: the offsets are the file's
+        let file = u("function a::f(): Integer[1]\n{\n  1 + 2\n}\n");
+        let ts = tokenize(&file);
+        let open = ts.tokens().iter().position(|t| t.ty == T::BRACE_OPEN).expect("the body opens");
+        let close = ts.tokens().iter().rposition(|t| t.ty == T::BRACE_CLOSE).expect("the body closes");
+        let body: Vec<Token> = ts.tokens()[open + 1..close].to_vec();
+        assert_eq!(body.len(), 3);
+        let wire = packed(&body, "", &file);
+        let (tokens, span, source) = unpack_tokens(&wire).expect("the packing");
+        let one = token_entry(source, tokens, span, Dialect::LegendEngine, TokenEntry::Spec).expect("an expression");
+        assert_eq!(one, vec![crate::spec_parser::parse_tokens(&ts.slice(open + 1, close), Dialect::LegendEngine).expect("it")]);
+    }
+
+    #[test]
+    fn a_token_entrys_error_is_placed_as_mains_cursor_places_it_and_stays_in_flight() {
+        // past a window's last token: at that token's end (TokenStreamCursor.throwAt), not one past the input
+        let text = u("1 +   ");
+        let ts = tokenize(&text);
+        let wire = packed(ts.tokens(), "", &text);
+        let (tokens, span, source) = unpack_tokens(&wire).expect("the packing");
+        let e = token_entry(source, tokens, span, Dialect::LegendEngine, TokenEntry::Spec).expect_err("an open sum");
+        assert!(e.is_parse_exception(), "{e:?}");
+        assert_eq!(e.position, Some((1, 4)), "{e:?}");
+    }
+
+    #[test]
+    fn a_packing_that_is_wrong_is_refused_by_what_is_wrong() {
+        assert!(unpack_tokens(&u("1 0 0 0 1")).is_err(), "no header line");
+        assert!(unpack_tokens(&u("1 0 0 0\nx")).is_err(), "a triple short");
+        assert!(unpack_tokens(&u("1 0 99999 0 1\nx")).is_err(), "no such ordinal");
+        assert!(unpack_tokens(&u("1 0 0 0 5\nx")).is_err(), "a token past the source");
+        assert!(unpack_tokens(&u("0 3\nx")).is_err(), "a span source id past the text");
+        let empty = u("0 2\nidx");
+        let (tokens, span, source) = unpack_tokens(&empty).expect("an empty stream");
+        assert!(tokens.is_empty());
+        assert_eq!((span.lossy().as_str(), source), ("id", &u("x")[..]));
+    }
+
     fn names(v: &[(Vec<u16>, usize)]) -> Vec<(String, usize)> {
         v.iter().map(|(n, o)| (String::from_utf16_lossy(n), *o)).collect()
     }
@@ -386,5 +492,130 @@ mod tests {
             assert!(known.contains(&s), "{s}");
         }
         assert!(!known.contains(&"Toy"));
+    }
+}
+
+/// `PmcdParser.parseSections(text)` at `dialect` (main's entry is the engine's): the records `PmcdParser.parse` answers
+/// -- every element in section order, then the section index -- and, for each section of that index in order, the
+/// path of every element it parsed (`DocElement.path`; `None` where the engine's walkers register null), from which
+/// the shim cuts the flat elements back into main's `DocSection`s. No overlay grammar is registered: at the engine's
+/// dialect the walk refuses an unknown section before any is consulted. The error is the model door's.
+pub fn sections(text: &[u16], dialect: Dialect) -> Answer<(PmcdParserParsed, Vec<Vec<Option<JStr>>>)> {
+    crate::model_parser::parse_with_section_paths(text, dialect).map_err(JavaError::placed)
+}
+
+/// `SectionGrammarRegistry.build()`'s built-in registrations, in main's order (the map `all()` answers is a
+/// `LinkedHashMap`): the four stand-ins, the real grammars, the activator family, the tail grammars, `Diagram`.
+const REGISTRY_ORDER: &[&str] = &[
+    "Pure",
+    "Mapping",
+    "Relational",
+    "Data",
+    "Connection",
+    "Runtime",
+    "Service",
+    "QueryPostProcessor",
+    "DataSpace",
+    "Persistence",
+    "Snowflake",
+    "MemSql",
+    "BigQuery",
+    "HostedService",
+    "FunctionJar",
+    "Text",
+    "GenerationSpecification",
+    "FileGeneration",
+    "Deephaven",
+    "MongoDB",
+    "DataQualityValidation",
+    "Elasticsearch",
+    "ExternalFormat",
+    "ServiceStore",
+    "Diagram",
+];
+
+/// `SectionGrammarRegistry.all()`'s built-in half: each section the walk reads with a grammar of its own
+/// ([`known_sections`]), in main's registration order, with its grammar's `lexable()` -- whether the lexer reads the
+/// section's content ([`LEXABLE_SECTIONS`]; main's `LexerRegistryAgreementTest` holds the two equal).
+pub fn built_in_sections() -> Vec<(&'static str, bool)> {
+    REGISTRY_ORDER.iter().map(|&name| (name, LEXABLE_SECTIONS.contains(&name))).collect()
+}
+
+/// Which of `SpecParser`'s token entries a call is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TokenEntry {
+    /// `SpecParser.parse(tokens, dialect)`: one value specification.
+    Spec,
+    /// `SpecParser.parseCodeBlock(tokens, spanSourceId, dialect)`.
+    Block,
+    /// `SpecParser.parseInstanceData(tokens, spanSourceId, dialect)`.
+    InstanceData,
+}
+
+/// A caller's token stream as the shim packs it into a door's text: a header line of decimal numbers separated by
+/// single spaces -- the token count `n`, the length of the span source id in UTF-16 units, then `n` triples of a token's
+/// type ordinal (Java's `TokenType.ordinal()`, this crate's [`TokenType::BY_ORDINAL`] index), start and end offsets -- a line
+/// feed, the span source id, and the stream's whole source. The tokens, the span source id and the source; or what is
+/// wrong with the packing.
+pub fn unpack_tokens(packed: &[u16]) -> Result<(Vec<Token>, JStr, &[u16]), String> {
+    let line_end = packed
+        .iter()
+        .position(|&c| c == u16::from(b'\n'))
+        .ok_or("the packed tokens have no header line")?;
+    let mut numbers = Vec::new();
+    for field in packed[..line_end].split(|&c| c == u16::from(b' ')) {
+        let mut n: usize = 0;
+        if field.is_empty() {
+            return Err("an empty number in the packed tokens' header".to_owned());
+        }
+        for &c in field {
+            let digit = (c as u32).wrapping_sub(u32::from(b'0'));
+            if digit > 9 {
+                return Err("the packed tokens' header holds a character that is no digit".to_owned());
+            }
+            n = n
+                .checked_mul(10)
+                .and_then(|n| n.checked_add(digit as usize))
+                .ok_or("a number of the packed tokens' header overflows")?;
+        }
+        numbers.push(n);
+    }
+    if numbers.len() < 2 || numbers.len() != 2 + 3 * numbers[0] {
+        return Err("the packed tokens' header does not hold its count's triples".to_owned());
+    }
+    let rest = &packed[line_end + 1..];
+    if numbers[1] > rest.len() {
+        return Err("the packed tokens' span source id runs past the text".to_owned());
+    }
+    let (span, source) = rest.split_at(numbers[1]);
+    let mut tokens = Vec::with_capacity(numbers[0]);
+    for t in numbers[2..].chunks_exact(3) {
+        let ty = *TokenType::BY_ORDINAL.get(t[0]).ok_or_else(|| format!("no token type has the ordinal {}", t[0]))?;
+        if t[1] > t[2] || t[2] > source.len() {
+            return Err(format!("a token [{}, {}) outside its source of {}", t[1], t[2], source.len()));
+        }
+        tokens.push(Token { ty, start: t[1], end: t[2] });
+    }
+    Ok((tokens, JStr(span.to_vec()), source))
+}
+
+/// One of `SpecParser`'s token entries: the tokens a Java caller lexed ([`TokenStream::of_tokens`]: a window over the
+/// source their offsets index), read by the expression parser exactly as the model walk reads an element's body --
+/// `SpecParser.parse(tokens, dialect)` as a one-statement list. The error is the parser's own, IN FLIGHT: a
+/// `ParseException` where Java raises one, and a refusal of what Java answers with a raw JDK exception left as the
+/// refusal it is (never placed as a `ParseException`), because main's callers recover from a `ParseException`
+/// (`catch (ParseException e)`) and must pass a refusal on as they pass the raw exception.
+pub fn token_entry(
+    source: &[u16],
+    tokens: Vec<Token>,
+    span_source_id: JStr,
+    dialect: Dialect,
+    entry: TokenEntry,
+) -> Answer<Vec<ValueSpecification>> {
+    let stream = TokenStream::of_tokens(source, tokens);
+    match entry {
+        TokenEntry::Spec => crate::spec_parser::parse_tokens(&stream, dialect).map(|v| vec![v]),
+        TokenEntry::Block => crate::spec_parser::parse_code_block_tokens(&stream, span_source_id, dialect),
+        TokenEntry::InstanceData => crate::spec_parser::parse_instance_data(&stream, span_source_id, dialect),
     }
 }

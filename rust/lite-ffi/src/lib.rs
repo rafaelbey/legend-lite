@@ -209,6 +209,14 @@ pub unsafe extern "C" fn lite_dialect(spec: *const c_char, op: *const c_char, ar
 /// generator's (step 6b), `declarationExtents` (`[[kind, start, end], ...]`: each top-level declaration's head and its
 /// extent in UTF-16 units).
 ///
+/// And what main's callers ask of the parser shadows beyond the doors (stage G, step G5): `sections`
+/// (`PmcdParser.parseSections`: `A\n[[path or null, ...], ...]\n<records>`, each section's element paths, then the
+/// model door's records), `builtInSections` (`[[name, lexable], ...]`, `SectionGrammarRegistry.all()`'s built-in half),
+/// `tokenTypes` (`[name, ...]` by ordinal) and `SpecParser`'s token entries `tokenSpec`, `tokenBlock` and
+/// `tokenInstanceData`, whose text is the caller's token stream packed (`lite_front::probes::unpack_tokens`) and whose
+/// answer is a list of tagged value specifications; their error is left in flight (class `lite.front.Refused` where
+/// Java answers with a raw JDK exception).
+///
 /// # Safety
 /// `door`, `dialect` and `text` are null or NUL-terminated strings the caller keeps alive for the call.
 #[unsafe(no_mangle)]
@@ -526,6 +534,79 @@ fn front_answer(door: &str, dialect: lite_front::doors::Dialect, text: &[u16]) -
             }
             w.raw("]");
             Ok(w.finish())
+        }
+        // what main's callers ask of the shadows beyond the doors (stage G, step G5; lite_front::probes)
+        "sections" => probes::sections(text, dialect).map(|(parsed, sections)| {
+            // [[path or null, ...], ...] on one line, then the records
+            let mut w = codec::Writer::new();
+            w.raw("[");
+            for (i, paths) in sections.iter().enumerate() {
+                w.raw(if i > 0 { ",[" } else { "[" });
+                for (k, path) in paths.iter().enumerate() {
+                    if k > 0 {
+                        w.raw(",");
+                    }
+                    match path {
+                        Some(path) => w.string(path),
+                        None => w.raw("null"),
+                    }
+                }
+                w.raw("]");
+            }
+            w.raw("]\n");
+            // the door's declared PmcdParser.Parsed fixes the class: no tag
+            w.raw(&codec::write(&parsed, true));
+            w.finish()
+        }),
+        "builtInSections" => {
+            // [[name, lexable], ...]: the text and the dialect are not read
+            let mut w = codec::Writer::new();
+            w.raw("[");
+            for (i, (name, lexable)) in probes::built_in_sections().into_iter().enumerate() {
+                w.raw(if i > 0 { ",[" } else { "[" });
+                w.string(&JStr::from(name));
+                w.raw(&format!(",{lexable}]"));
+            }
+            w.raw("]");
+            Ok(w.finish())
+        }
+        "tokenTypes" => {
+            // [name, ...] by ordinal: the shim holds Java's TokenType to it before it packs an ordinal
+            let mut w = codec::Writer::new();
+            w.raw("[");
+            for (i, t) in lite_front::lexer::TokenType::BY_ORDINAL.iter().enumerate() {
+                if i > 0 {
+                    w.raw(",");
+                }
+                w.string(&JStr::from(t.name()));
+            }
+            w.raw("]");
+            Ok(w.finish())
+        }
+        // SpecParser's token entries: the text is the caller's token stream, packed (probes::unpack_tokens); the
+        // answer a list of tagged value specifications (one for tokenSpec), the error left in flight
+        "tokenSpec" | "tokenBlock" | "tokenInstanceData" => {
+            let (tokens, span_source_id, source) = match probes::unpack_tokens(text) {
+                Ok(parts) => parts,
+                Err(why) => return Err(Refusal::invalid_argument(why)),
+            };
+            let entry = match door {
+                "tokenSpec" => probes::TokenEntry::Spec,
+                "tokenBlock" => probes::TokenEntry::Block,
+                _ => probes::TokenEntry::InstanceData,
+            };
+            probes::token_entry(source, tokens, span_source_id, dialect, entry).map(|vs| {
+                let mut w = codec::Writer::new();
+                w.raw("[");
+                for (i, v) in vs.iter().enumerate() {
+                    if i > 0 {
+                        w.raw(",");
+                    }
+                    v.write(&mut w, false);
+                }
+                w.raw("]");
+                w.finish()
+            })
         }
         "spec" => lite_front::doors::spec(text, dialect).map(|v| codec::write(&v, false)),
         "lambda" => lite_front::doors::lambda_at(text, dialect).map(|v| codec::write(&v, true)),

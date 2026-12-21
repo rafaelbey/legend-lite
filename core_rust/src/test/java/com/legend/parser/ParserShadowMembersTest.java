@@ -1,0 +1,178 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+package com.legend.parser;
+
+import com.legend.lexer.Lexer;
+import com.legend.lexer.TokenStream;
+import com.legend.lexer.TokenType;
+import com.legend.protocol.Protocol;
+import com.legend.protocol.spec.ValueSpecification;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * THE MEMBERS MAIN'S CALLERS LINK AGAINST BEYOND THE DOORS, ANSWERED BY RUST (stage G, step G5; the owner's ruling 65:
+ * a test that fails only because a shadow lacks a public member is not excluded, the shadow is fixed). This target
+ * carries the parser layer for itself, so the classes under test are the overlay's whatever the flag says:
+ * {@code PmcdParser.parseSections} and its records, {@code SectionGrammarRegistry.all()} and its built-ins,
+ * {@code SpecParser}'s four entries over a caller's {@link TokenStream}.
+ */
+class ParserShadowMembersTest {
+
+    private static final String MODEL = """
+            import a::*;
+            Class a::A { x: String[1]; }
+            ###Relational
+            Database a::D ()
+            ###Pure
+            Enum a::E { X }
+            Class a::A { x: String[1]; }
+            Class a::A { x: String[1]; }
+            function a::f(): Integer[1]
+            {
+              1 + 2
+            }
+            """;
+
+    @Test
+    void theShadowsAreTheOverlays() {
+        for (Class<?> c : List.of(PmcdParser.class, SpecParser.class, SectionGrammarRegistry.class)) {
+            String jar = c.getProtectionDomain().getCodeSource().getLocation().getPath();
+            assertTrue(jar.endsWith("libparser_doors.jar"), c.getName() + " was loaded from " + jar);
+        }
+    }
+
+    @Test
+    void parseSectionsCutsTheModelDoorsRecordsBackIntoSections() {
+        List<PmcdParser.DocSection> sections = PmcdParser.parseSections(MODEL);
+        assertEquals(List.of("Pure", "Relational", "Pure"), sections.stream().map(PmcdParser.DocSection::parserName)
+                .toList());
+        // every element, a path declared twice listed twice (the section index lists it once)
+        assertEquals(List.of(List.of("a::A"), List.of("a::D"), List.of("a::E", "a::A", "a::A", "a::f__Integer_1_")),
+                sections.stream().map(s -> s.elements().stream().map(PmcdParser.DocElement::path).toList()).toList());
+        assertEquals(List.of("a"), sections.get(0).imports());
+        assertEquals(List.of(), sections.get(1).imports());
+
+        // the sections are the model door's records, cut: flattened they are its elements, and each one's entry in
+        // the section index is built from the section (main's PmcdParser.parse builds the index so)
+        Protocol.PureModelContextData model = PmcdParser.parse(MODEL, GrammarLevel.LEGEND_ENGINE).model();
+        List<Protocol.Element> flat = new ArrayList<>();
+        sections.forEach(s -> s.elements().forEach(e -> flat.add(e.element())));
+        assertEquals(model.elements().subList(0, model.elements().size() - 1), flat);
+        Protocol.PSectionIndex index = (Protocol.PSectionIndex) model.elements().get(model.elements().size() - 1);
+        assertEquals(sections.size(), index.sections().size());
+        for (int i = 0; i < sections.size(); i++) {
+            PmcdParser.DocSection s = sections.get(i);
+            Protocol.PSection p = index.sections().get(i);
+            assertEquals(p.parserName(), s.parserName());
+            assertEquals(p.imports(), s.imports());
+            assertEquals(p.sourceInformation(), s.span());
+            assertEquals(p.elements(), s.elements().stream().map(PmcdParser.DocElement::path).distinct().toList());
+        }
+        // an element's record, its class and its wire JSON (the emitter over the record)
+        PmcdParser.DocElement first = sections.get(0).elements().get(0);
+        assertEquals(Protocol.PClass.class, first.kind());
+        assertEquals(com.legend.protocol.ProtocolEmitter.emitElement(first.element()), first.json());
+        assertTrue(first.json().startsWith("{\"_type\":\"class\""), first.json());
+
+        // the door's refusal is the model door's
+        ParseException sectioned = assertThrows(ParseException.class, () -> PmcdParser.parseSections("Class a::A {"));
+        ParseException whole = assertThrows(ParseException.class,
+                () -> PmcdParser.parse("Class a::A {", GrammarLevel.LEGEND_ENGINE));
+        assertEquals(whole.getMessage(), sectioned.getMessage());
+        // an unknown section is refused by name at the engine's dialect, before any grammar is asked
+        assertTrue(assertThrows(ParseException.class, () -> PmcdParser.parseSections("###NoSuchSection\nx"))
+                .getMessage().contains("'NoSuchSection' is not a known section parser"));
+    }
+
+    @Test
+    void theRegistryHoldsTheRustWalksSectionsAsItsBuiltIns() {
+        List<String> names = new ArrayList<>(SectionGrammarRegistry.all().keySet());
+        // main's registration order: the four stand-ins first
+        assertEquals(List.of("Pure", "Mapping", "Relational", "Data"), names.subList(0, 4));
+        assertTrue(names.containsAll(RustParsers.provider().knownSections(GrammarLevel.LEGEND_ENGINE)), names.toString());
+        for (String s : List.of("Pure", "Mapping", "Relational", "Connection", "Runtime", "Diagram", "Service",
+                "DataSpace", "Persistence")) {
+            assertTrue(SectionGrammarRegistry.lookup(s).isPresent(), s);
+            assertEquals(s, SectionGrammarRegistry.lookup(s).orElseThrow().name());
+        }
+        assertTrue(SectionGrammarRegistry.lookup("NoSuchSection").isEmpty());
+        // lexable(): what main's Java lexer reads (LexerRegistryAgreementTest's check, here on the built-ins alone)
+        java.util.Set<String> lexable = new java.util.TreeSet<>();
+        for (RustParsers.BuiltInSection s : RustParsers.provider().builtInSections()) {
+            if (s.lexable()) {
+                lexable.add(s.name());
+            }
+            assertEquals(s.lexable(), SectionGrammarRegistry.all().get(s.name()).lexable(), s.name());
+        }
+        assertEquals(new java.util.TreeSet<>(Lexer.lexableSections()), lexable);
+        assertFalse(SectionGrammarRegistry.lookup("Diagram").orElseThrow().lexable());
+        // a built-in is read by the walk, never through the SPI: main's words
+        IllegalStateException wiring = assertThrows(IllegalStateException.class,
+                () -> SectionGrammarRegistry.lookup("Pure").orElseThrow().parse(null, null));
+        assertEquals("built-in section 'Pure' parses through the main pipeline, not the SPI", wiring.getMessage());
+    }
+
+    @Test
+    void theTokenEntriesReadACallersTokensAsTheTextDoorsReadTheText() {
+        for (GrammarLevel dialect : GrammarLevel.values()) {
+            for (String text : List.of("1 + 2", "$x->filter(y | $y.name == 'a')->size()", "|a::A.all()->project(~[n: x | $x.name])")) {
+                assertEquals(SpecParser.parse(text, dialect), SpecParser.parse(Lexer.tokenize(text), dialect), text);
+            }
+            String block = "let x = 1 + 2; $x->toString();";
+            List<ValueSpecification> read = SpecParser.parseCodeBlock(block, dialect);
+            assertEquals(2, read.size());
+            assertEquals(read, SpecParser.parseCodeBlock(Lexer.tokenize(block), dialect));
+            assertEquals(read, SpecParser.parseCodeBlock(Lexer.tokenize(block), "", dialect));
+            assertEquals(read, SpecParser.parseInstanceData(Lexer.tokenize(block), "", dialect));
+        }
+    }
+
+    @Test
+    void aSliceOfAFilesTokensKeepsTheFilesPlaces() {
+        // as main's ElementParser hands a function's body over: the tokens between its braces, their offsets the file's
+        TokenStream file = Lexer.tokenize(MODEL);
+        int open = -1;
+        int close = -1;
+        for (int i = 0; i < file.count(); i++) {
+            if (file.type(i) == TokenType.BRACE_OPEN) {
+                open = i;
+            } else if (file.type(i) == TokenType.BRACE_CLOSE) {
+                close = i;
+            }
+        }
+        ValueSpecification body = SpecParser.parse(file.slice(open + 1, close), GrammarLevel.LEGEND_ENGINE);
+        // the function's body as the model door reads it: the same record, at the same place in the file
+        Protocol.PureModelContextData model = PmcdParser.parse(MODEL, GrammarLevel.LEGEND_ENGINE).model();
+        Protocol.PFunction f = model.elements().stream().filter(Protocol.PFunction.class::isInstance)
+                .map(Protocol.PFunction.class::cast).findFirst().orElseThrow();
+        assertEquals(f.body(), List.of(body));
+        // a span source id is carried into the spans
+        List<ValueSpecification> named = SpecParser.parseCodeBlock(file.slice(open + 1, close), "a::M",
+                GrammarLevel.LEGEND_ENGINE);
+        assertTrue(named.toString().contains("a::M"), named.toString());
+    }
+
+    @Test
+    void aTokenEntrysErrorIsMainsCursorsAndARawExceptionIsNeverAParseException() {
+        // past a stream's last token: at that token's end (TokenStreamCursor.throwAt), whatever blanks follow
+        ParseException open = assertThrows(ParseException.class,
+                () -> SpecParser.parse(Lexer.tokenize("1 +   "), GrammarLevel.LEGEND_ENGINE));
+        assertEquals(List.of(1, 4), List.of(open.line(), open.column()));
+        // what main's SpecParser lets out as a raw JDK exception (OffsetDateLiteralKnownDefectTest: a
+        // DateTimeException) is no ParseException here either: main's callers recover from a ParseException
+        // (catch (ParseException e)), and a text they pass on as refused must not become one they recover from
+        RuntimeException raw = assertThrows(RuntimeException.class,
+                () -> SpecParser.parse(Lexer.tokenize("%2024-02-30T10:00+0500"), GrammarLevel.LEGEND_ENGINE));
+        assertFalse(raw instanceof ParseException, raw.toString());
+        assertInstanceOf(IllegalArgumentException.class, raw);
+        assertThrows(NullPointerException.class, () -> SpecParser.parse((TokenStream) null, GrammarLevel.LEGEND_ENGINE));
+    }
+}
