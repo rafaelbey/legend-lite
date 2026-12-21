@@ -35,20 +35,29 @@ rust_test(
 # //rust/oracles:normalizer_answers; rust/oracles/normalizer/MANIFEST.tsv) -- buckets equal, mismatch and unported (an
 # ask that reaches a body not ported, counted per site). Every ask must be equal: 74,364 of 74,364 since the fill
 # (2026-11-14, the normalizer slice, step 5), 74,383 of 74,383 since stage A's supplement (2026-11-23). Large, and in
-# //gates:core, as the names differential (ruling 28).
+# //gates:core, as the names differential (ruling 28). Since stage G (2026-12-21, ruling 64) the frozen answers are
+# MAIN'S Java's, and the asks this crate refuses otherwise are the listed differences
+# (//rust/oracles:normalizer/listed-differences.tsv; tests/support/listed.rs): equal + listed == asks; an unlisted
+# difference, a listed hash Rust does not answer, a stale row or a row never met is red.
 rust_test(
     name = "normalizer_differential_test",
     size = "large",
-    srcs = ["tests/normalizer_differential.rs"],
+    srcs = [
+        "tests/normalizer_differential.rs",
+        "tests/support/listed.rs",
+    ],
     args = ["--ignored"],
+    crate_root = "tests/normalizer_differential.rs",
     data = [
         "//rust/oracles:front_questions",
+        "//rust/oracles:normalizer/listed-differences.tsv",
         "//rust/oracles:normalizer_answers",
         "//rust/oracles:normalizer_cases",
     ],
     edition = "2024",
     env = {
         "LITE_NORMALIZER_ANSWERS": "$(rootpath //rust/oracles:normalizer_answers)",
+        "LITE_NORMALIZER_LISTED": "$(rootpath //rust/oracles:normalizer/listed-differences.tsv)",
         "LITE_NORMALIZER_CASES": "$(rootpath //rust/oracles:normalizer_cases)",
         "LITE_NORMALIZER_QUESTIONS": "$(rootpath //rust/oracles:front_questions)",
     },

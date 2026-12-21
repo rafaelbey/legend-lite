@@ -36,6 +36,13 @@
 //! n asks' forms only); a summary grouping the mismatches by that path, indices erased, so causes cluster; every ask's
 //! verdict; the unported histogram. With the forms, the half of an unported ask that was answered is held to Java's
 //! half too (the strict D refusals, today). The commands: port-scratch's normalizer/fill/x/README.md.
+//!
+//! Since stage G (2026-12-21, the owner's ruling 64) the frozen answers are MAIN'S Java's, and the asks where this crate
+//! answers otherwise -- on purpose and only in an error: main refuses or crashes and Rust refuses too, or main's
+//! tolerant build crashes whole where Rust walls the element -- are THE LISTED DIFFERENCES (`LITE_NORMALIZER_LISTED`, or the
+//! repository's rust/oracles/normalizer/listed-differences.tsv; tests/support/listed.rs is the contract): an ask is equal
+//! or listed with exactly Rust's hash; an unlisted difference, a listed hash Rust does not answer, a stale row and a
+//! listed row the run's asks never met are mismatches. equal + listed == asks.
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -56,6 +63,11 @@ use lite_model::{JStr, NormalizedModel, ParsedModel};
 use lite_names::model_index::ModelIndex;
 use lite_names::{knowledge, resolver};
 use lite_normalizer::Thrown;
+
+#[path = "support/listed.rs"]
+mod listed;
+
+use listed::{Held, Listed};
 
 /// How many mismatches and unported asks a failure lists, and how many histogram rows it prints.
 const SHOWN: usize = 25;
@@ -891,6 +903,10 @@ struct Opts<'a> {
     report: Option<PathBuf>,
     /// How many mismatches' forms the report writes (`LITE_NORMALIZER_REPORT_FORMS`; every one by default).
     report_forms: usize,
+    /// The listed differences these asks are held to (tests/support/listed.rs).
+    listed: &'a Listed,
+    /// Whether the run asks every frozen key, so that every row of the list is met (the cases alone: only their rows).
+    every_row: bool,
 }
 
 /// The answered half of an unported ask, held to Java's.
@@ -920,6 +936,8 @@ struct AskOut {
 
 enum Verdict {
     Equal,
+    /// Not the frozen answer's, and listed with exactly this answer's hash (tests/support/listed.rs).
+    Listed,
     Mismatch(Locator),
     Unported,
 }
@@ -930,6 +948,7 @@ struct Shared<'a> {
     hashes: HashMap<Key, &'a str>,
     forms: Option<&'a Forms>,
     report: bool,
+    listed: &'a Listed,
 }
 
 /// Every ask of one questions line, in order.
@@ -1033,10 +1052,18 @@ fn one_ask(
     let rust = form(sl, tl);
     let hash = sha256_utf16le(&rust);
     let frozen = sh.hashes.get(&key).copied();
-    if frozen == Some(hash.as_str()) {
-        out.verdict = Verdict::Equal;
-        return out;
-    }
+    let breach = match frozen.map(|f| sh.listed.hold(&key, f, &hash)) {
+        Some(Ok(Held::Identical)) => {
+            out.verdict = Verdict::Equal;
+            return out;
+        }
+        Some(Ok(Held::Listed)) => {
+            out.verdict = Verdict::Listed;
+            return out;
+        }
+        Some(Err(why)) => why,
+        None => String::new(),
+    };
     let java = sh.forms.and_then(|f| f.form(java_file, &key));
     let mut locator = match (&java, frozen) {
         (_, None) => Locator {
@@ -1061,6 +1088,19 @@ fn one_ask(
         && sha256_utf16le(java) != h
     {
         locator.detail = format!("(the forms file's form is not the frozen answer's) {}", locator.detail);
+    }
+    if breach.starts_with("a stale") || breach.starts_with("listed") {
+        // a breach of the list itself, not of an answer: named in the group, whole in the detail
+        locator.group = format!(
+            "{}; {}",
+            if breach.starts_with("a stale") {
+                "a stale listed row"
+            } else {
+                "listed with another hash"
+            },
+            locator.group
+        );
+        locator.detail = format!("({breach}) {}", locator.detail);
     }
     out.verdict = Verdict::Mismatch(locator);
     if sh.report {
@@ -1092,6 +1132,9 @@ struct Tally {
     shown_mismatches: Vec<String>,
     shown_unported: Vec<String>,
     forms_written: usize,
+    /// The asks listed and answering exactly their listed hash, and their keys.
+    listed: usize,
+    met: HashSet<listed::Key>,
 }
 
 /// The report's per-ask files: the locators of the mismatches (and of the differing answered halves), and every ask's
@@ -1124,6 +1167,7 @@ fn differential(opts: &Opts<'_>) -> Tally {
             .collect(),
         forms: opts.forms,
         report: opts.report.is_some(),
+        listed: opts.listed,
     };
     let mut report = opts.report.as_ref().map(|dir| {
         std::fs::create_dir_all(dir.join("forms")).unwrap();
@@ -1195,6 +1239,18 @@ fn differential(opts: &Opts<'_>) -> Tally {
             opts.label
         );
     }
+    // every listed row among this run's asks was met (a run cut by a limit or to one text asks only a part)
+    if opts.only.is_none() && opts.limit == usize::MAX {
+        let unmet = opts
+            .listed
+            .unmet(&tally.met, |k| opts.every_row || shared.hashes.contains_key(k));
+        tally.mismatch += unmet.len();
+        for u in unmet {
+            if tally.shown_mismatches.len() < SHOWN {
+                tally.shown_mismatches.push(u);
+            }
+        }
+    }
     print_tally(opts, &tally, started.elapsed().as_secs_f64());
     if let Some(dir) = &opts.report {
         write_summary(dir, &tally);
@@ -1229,6 +1285,10 @@ fn collect(tally: &mut Tally, opts: &Opts<'_>, a: AskOut, mut report: Option<&mu
     let mut locator_line = None;
     match &a.verdict {
         Verdict::Equal => tally.equal += 1,
+        Verdict::Listed => {
+            tally.listed += 1;
+            tally.met.insert((a.sha.clone(), a.dialect.clone()));
+        }
         Verdict::Unported => {
             tally.unported += 1;
             if a.leaked {
@@ -1269,6 +1329,7 @@ fn collect(tally: &mut Tally, opts: &Opts<'_>, a: AskOut, mut report: Option<&mu
     if let Some(r) = report.as_deref_mut() {
         let verdict = match &a.verdict {
             Verdict::Equal => "equal",
+            Verdict::Listed => "listed",
             Verdict::Mismatch(_) => "mismatch",
             Verdict::Unported => "unported",
         };
@@ -1324,12 +1385,16 @@ fn collect(tally: &mut Tally, opts: &Opts<'_>, a: AskOut, mut report: Option<&mu
 fn print_tally(opts: &Opts<'_>, t: &Tally, seconds: f64) {
     let p = |s: String| println!("[normalizer-differential] {s}");
     p(format!(
-        "{}: {} asks ({} frozen) in {seconds:.1} s on {} threads: {} equal, {} mismatch, {} unported{}",
+        "{}: {} asks ({} frozen) in {seconds:.1} s on {} threads: {} equal, {} listed (of {} rows; equal + listed == \
+         asks: {}), {} mismatch, {} unported{}",
         opts.label,
         t.asked,
         opts.frozen.len(),
         opts.threads,
         t.equal,
+        t.listed,
+        opts.listed.len(),
+        t.equal + t.listed == t.asked,
         t.mismatch,
         t.unported,
         if t.leaked > 0 {
@@ -1423,9 +1488,11 @@ fn verdict(label: &str, t: &Tally) {
     let halves = t.halves[0].differ + t.halves[1].differ;
     assert!(
         t.mismatch == 0 && t.unported == 0 && halves == 0,
-        "{label}: of {} asks, {} equal, {} answer otherwise than Java's, {} reach a body not ported yet{}\n{}",
+        "{label}: of {} asks, {} equal, {} listed, {} neither Java's nor listed as they answer (or a listed row never \
+         met), {} reach a body not ported yet{}\n{}",
         t.asked,
         t.equal,
+        t.listed,
         t.mismatch,
         t.unported,
         if halves > 0 {
@@ -1468,11 +1535,23 @@ fn diagnosis(sub: &str) -> (Option<Forms>, Option<PathBuf>) {
     (forms, report)
 }
 
+/// The store's listed differences: the file `LITE_NORMALIZER_LISTED` names, or the repository's beside this crate.
+fn listed_differences() -> Listed {
+    let path = env_opt("LITE_NORMALIZER_LISTED").unwrap_or_else(|| {
+        format!(
+            "{}/../oracles/normalizer/listed-differences.tsv",
+            option_env!("CARGO_MANIFEST_DIR").unwrap_or(".")
+        )
+    });
+    Listed::read(&path, "answers.tsv")
+}
+
 #[test]
 #[ignore = "reads the front oracle's questions, the cases and the frozen answers (LITE_NORMALIZER_*): \
             //rust/lite-normalizer:normalizer_differential_test runs it"]
 fn what_step_e_hands_on_answers_as_javas() {
     let frozen = read_frozen(&env("LITE_NORMALIZER_ANSWERS"));
+    let listed = listed_differences();
     let (forms, report) = diagnosis("full");
     let opts = Opts {
         label: "full",
@@ -1485,6 +1564,8 @@ fn what_step_e_hands_on_answers_as_javas() {
         forms: forms.as_ref(),
         report,
         report_forms: report_forms(),
+        listed: &listed,
+        every_row: true,
     };
     let tally = differential(&opts);
     verdict("the normalizer differential", &tally);
@@ -1539,6 +1620,7 @@ fn the_slices_cases_answer_as_javas() {
         "the cases' asks are the frozen answers' last lines"
     );
     let (forms, report) = diagnosis("cases");
+    let listed = listed_differences();
     let opts = Opts {
         label: "cases",
         texts: vec![cases],
@@ -1549,6 +1631,8 @@ fn the_slices_cases_answer_as_javas() {
         forms: forms.as_ref(),
         report,
         report_forms: report_forms(),
+        listed: &listed,
+        every_row: false,
     };
     let tally = differential(&opts);
     verdict("the normalizer cases", &tally);

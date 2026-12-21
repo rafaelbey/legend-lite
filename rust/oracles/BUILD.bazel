@@ -29,6 +29,7 @@ exports_files(
         # identical + listed == total (names' list is compressed: :names_listed)
         "error/listed-differences.tsv",
         "model/listed-differences.tsv",
+        "normalizer/listed-differences.tsv",
     ],
     visibility = ["//rust:__subpackages__"],
 )
