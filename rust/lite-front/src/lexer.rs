@@ -597,6 +597,20 @@ fn is_ident_start(c: u16) -> bool {
     matches!(c, 0x41..=0x5A | 0x61..=0x7A | 0x5F | 0x30..=0x39)
 }
 
+/// How many units at the head of `units` are none of `a`, `b` and `c`: eight at a time (one test a chunk: a string,
+/// a comment or an island's content is mostly plain runs), then the unit.
+#[inline(always)]
+fn plain_run(units: &[u16], a: u16, b: u16, c: u16) -> usize {
+    let mut at = 0;
+    for chunk in units.chunks_exact(8) {
+        if chunk.iter().fold(false, |any, &x| any | (x == a) | (x == b) | (x == c)) {
+            break;
+        }
+        at += 8;
+    }
+    at + units[at..].iter().take_while(|&&x| x != a && x != b && x != c).count()
+}
+
 fn is_ident_part(c: u16) -> bool {
     matches!(c, 0x41..=0x5A | 0x61..=0x7A | 0x30..=0x39 | 0x5F | 0x24)
 }
@@ -753,9 +767,7 @@ impl<'a> Lexer<'a> {
 
     fn skip_line_comment(&mut self) {
         self.pos += 2;
-        while self.pos < self.length && self.at(self.pos) != u('\n') {
-            self.pos += 1;
-        }
+        self.pos += plain_run(&self.source[self.pos..self.length], 0x0A, 0x0A, 0x0A);
         if self.pos < self.length {
             self.pos += 1;
         }
@@ -887,6 +899,11 @@ impl<'a> Lexer<'a> {
         }
         self.pos += 1;
         while self.pos < self.length {
+            // the plain run first: the unit after it is a backslash, the quote, a `#`, or the end
+            self.pos += plain_run(&self.source[self.pos..self.length], 0x5C, 0x27, 0x23);
+            if self.pos >= self.length {
+                break;
+            }
             let c = self.at(self.pos);
             if c == u('\\') {
                 self.pos = (self.pos + 2).min(self.length);
@@ -907,6 +924,10 @@ impl<'a> Lexer<'a> {
         let start = self.pos;
         self.pos += 1;
         while self.pos < self.length {
+            self.pos += plain_run(&self.source[self.pos..self.length], 0x5C, 0x22, 0x23);
+            if self.pos >= self.length {
+                break;
+            }
             let c = self.at(self.pos);
             if c == u('\\') {
                 self.pos = (self.pos + 2).min(self.length);
@@ -1372,13 +1393,7 @@ impl<'a> Lexer<'a> {
         }
         let start = self.pos;
         // (Java's loop asks `atSectionBoundary` first at every unit: a boundary is a `#`, which ends the run anyway)
-        while self.pos < self.length {
-            let ic = self.at(self.pos);
-            if ic == u('{') || ic == u('}') || ic == u('#') {
-                break;
-            }
-            self.pos += 1;
-        }
+        self.pos += plain_run(&self.source[self.pos..self.length], 0x7B, 0x7D, 0x23);
         if self.pos > start {
             self.emit(T::ISLAND_CONTENT, start, self.pos);
         }
@@ -1435,6 +1450,55 @@ mod tests {
             let src = units(whole);
             let ts = tokenize(&src);
             assert_eq!((ts.count(), ts.end(0)), (1, src.len()), "{whole:?}");
+        }
+    }
+
+    #[test]
+    fn a_plain_run_ends_at_the_first_of_its_three_units_wherever_it_lies() {
+        // the run's definition, a unit at a time, at every length and every place of a stop across the 8-unit chunks
+        for len in 0..40usize {
+            for stop_at in 0..=len {
+                for stop in [0x5Cu16, 0x27, 0x23] {
+                    let mut text = vec![u16::from(b'a'); len];
+                    if stop_at < len {
+                        text[stop_at] = stop;
+                    }
+                    let want = text
+                        .iter()
+                        .take_while(|&&x| x != 0x5C && x != 0x27 && x != 0x23)
+                        .count();
+                    assert_eq!(
+                        plain_run(&text, 0x5C, 0x27, 0x23),
+                        want,
+                        "{len} units, a stop at {stop_at}"
+                    );
+                }
+            }
+        }
+        // and the tokens of a string, a quoted string, a comment and an island with their ends at every such place
+        for pad in 1..20usize {
+            let fill = "x".repeat(pad);
+            let text = format!(
+                "'{fill}\\'{fill}#{fill}' \"{fill}\\\"{fill}\" //{fill}\n#{{{fill}{{{fill}}}{fill}#{fill}}}# y"
+            );
+            let src = units(&text);
+            let ts = tokenize(&src);
+            let got: Vec<(TokenType, usize)> = (0..ts.count()).map(|i| (ts.ty(i), ts.end(i) - ts.start(i))).collect();
+            let want = vec![
+                (T::STRING, 3 * pad + 5),
+                (T::QUOTED_STRING, 2 * pad + 4),
+                (T::ISLAND_OPEN, 2),
+                (T::ISLAND_CONTENT, pad),
+                (T::ISLAND_BRACE_OPEN, 1),
+                (T::ISLAND_CONTENT, pad),
+                (T::ISLAND_BRACE_CLOSE, 1),
+                (T::ISLAND_CONTENT, pad),
+                (T::ISLAND_HASH, 1),
+                (T::ISLAND_CONTENT, pad),
+                (T::ISLAND_END, 2),
+                (T::VALID_STRING, 1),
+            ];
+            assert_eq!(got, want, "{text:?}");
         }
     }
 
