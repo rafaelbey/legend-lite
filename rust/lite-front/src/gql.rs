@@ -477,7 +477,7 @@ impl Gql<'_> {
     }
 
     fn selection_set(&mut self) -> R<Vec<GqlSelection>> {
-        crate::stack::check();
+        let _level = crate::stack::descend(|| self.fail_j(crate::stack::too_deep()));
         self.expect(b'{')?;
         let mut out = Vec::new();
         self.ws();
@@ -615,7 +615,7 @@ impl Gql<'_> {
     }
 
     fn type_reference(&mut self) -> R<GqlTypeRef> {
-        crate::stack::check();
+        let _level = crate::stack::descend(|| self.fail_j(crate::stack::too_deep()));
         self.ws();
         if self.peekc() == c(b'[') {
             self.pos += 1;
@@ -640,7 +640,7 @@ impl Gql<'_> {
     }
 
     fn value(&mut self) -> R<GqlValue> {
-        crate::stack::check();
+        let _level = crate::stack::descend(|| self.fail_j(crate::stack::too_deep()));
         self.ws();
         let ch = self.peekc();
         if ch == c(b'$') {

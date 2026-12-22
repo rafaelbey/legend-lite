@@ -1,0 +1,409 @@
+# Nesting capacity, main's Java against the Rust parser: 76 shapes x 7 or 3 doors = 404 rows (docs/rust-port/PARSER_FUZZ.md, "Nesting capacity").
+# main: jars of e4a93cf2cd (flag unset), JDK 25.0.4 macOS aarch64, warm JVM; per stack setting the deepest level not overflowing (its outcome: A answer, E:<class> refusal) / the first StackOverflowError found (- : none to the depth asked, a text of 8,000,000 units at most). default, main, virtual thread and -Xss1m are main's own settings (main sets no stack size); -Xss8m is NOT main's (a proxy for a native image on an 8 MB host thread).
+# rust: stageG5-deep2, cargo release, the doors' own stack; the deepest level not refused for depth (its outcome) / the first refusal for depth found by bisection to 1/32 (LIMIT: the counted limit, placed; STACK: the stack's, unplaced; -: none to the depth asked).
+# at main's depths: Rust asked at exactly main's deepest level on each of main's four own settings: "same x4" = the same outcome class as main on all four.
+shape	door	main default	main main	main virtual	main xss1m	main xss8m	rust	at main's depths
+paren	spec LITE	17221 (A) / 17687	15360 (A) / 15825	17221 (A) / 17687	7188 (A) / 7406	64062 (A) / 65625	64062 (A) / 65625 LIMIT	same x4
+paren	spec ENGINE	17500 (A) / 17812	15312 (A) / 15625	17500 (A) / 17812	7187 (A) / 7343	64062 (A) / 65625	64062 (A) / 65625 LIMIT	same x4
+paren	lambda LITE	17500 (A) / 17812	15312 (A) / 15625	17500 (A) / 17812	7187 (A) / 7343	64062 (A) / 65625	64062 (A) / 65625 LIMIT	same x4
+paren	block LITE	17500 (A) / 17812	15312 (A) / 15625	17500 (A) / 17812	7187 (A) / 7343	64062 (A) / 65625	64062 (A) / 65625 LIMIT	same x4
+paren	lambdaJson	17500 (A) / 17812	15312 (A) / 15625	17500 (A) / 17812	7187 (A) / 7343	64062 (A) / 65625	64062 (A) / 65625 LIMIT	same x4
+paren	pmcd LITE in a function	17500 (A) / 17812	15312 (A) / 15625	17500 (A) / 17812	7187 (A) / 7343	64062 (A) / 65625	64062 (A) / 65625 LIMIT	same x4
+paren	document in a function	17500 (A) / 17812	15312 (A) / 15625	17500 (A) / 17812	7187 (A) / 7343	64062 (A) / 65625	64062 (A) / 65625 LIMIT	same x4
+paren open	spec LITE	17164 (E:ParseException) / 17640	15257 (E:ParseException) / 15733	17164 (E:ParseException) / 17640	7054 (E:ParseException) / 7245	64062 (E:ParseException) / 65625	64062 (E:ParseException) / 65625 LIMIT	same x4
+paren open	spec ENGINE	17500 (E:ParseException) / 17812	15312 (E:ParseException) / 15625	17500 (E:ParseException) / 17812	7187 (E:ParseException) / 7343	64062 (E:ParseException) / 65625	64062 (E:ParseException) / 65625 LIMIT	same x4
+paren open	lambda LITE	17500 (E:ParseException) / 17812	15312 (E:ParseException) / 15625	17500 (E:ParseException) / 17812	7187 (E:ParseException) / 7343	64062 (E:ParseException) / 65625	64062 (E:ParseException) / 65625 LIMIT	same x4
+paren open	block LITE	17500 (E:ParseException) / 17812	15312 (E:ParseException) / 15625	17500 (E:ParseException) / 17812	7187 (E:ParseException) / 7343	64062 (E:ParseException) / 65625	64062 (E:ParseException) / 65625 LIMIT	same x4
+paren open	lambdaJson	17500 (E:ParseException) / 17812	15312 (E:ParseException) / 15625	17500 (E:ParseException) / 17812	7187 (E:ParseException) / 7343	64062 (E:ParseException) / 65625	64062 (E:ParseException) / 65625 LIMIT	same x4
+paren open	pmcd LITE in a function	17500 (E:ParseException) / 17812	15312 (E:ParseException) / 15625	17500 (E:ParseException) / 17812	7187 (E:ParseException) / 7343	64062 (E:ParseException) / 65625	64062 (E:ParseException) / 65625 LIMIT	same x4
+paren open	document in a function	17500 (E:ParseException) / 17812	15312 (E:ParseException) / 15625	17500 (E:ParseException) / 17812	7187 (E:ParseException) / 7343	64062 (E:ParseException) / 65625	64062 (E:ParseException) / 65625 LIMIT	same x4
+bracket	spec LITE	3693 (A) / 3788	3521 (A) / 3612	3671 (A) / 3785	1343 (A) / 1375	27098 (A) / 27831	64062 (A) / 65625 LIMIT	same x4
+bracket	spec ENGINE	3687 (A) / 3781	3500 (A) / 3593	7226 (A) / 7421	1625 (A) / 1656	27031 (A) / 27500	64062 (A) / 65625 LIMIT	same x4
+bracket	lambda LITE	7226 (A) / 7421	6480 (A) / 6660	7187 (A) / 7343	1625 (A) / 1656	27031 (A) / 27500	64062 (A) / 65625 LIMIT	same x4
+bracket	block LITE	7187 (A) / 7343	6406 (A) / 6562	7187 (A) / 7343	1625 (A) / 1656	27031 (A) / 27500	64062 (A) / 65625 LIMIT	same x4
+bracket	lambdaJson	3781 (A) / 3875	3781 (A) / 3875	3781 (A) / 3875	1781 (A) / 1812	26976 (A) / 27769	64062 (A) / 65625 LIMIT	same x4
+bracket	pmcd LITE in a function	7187 (A) / 7343	6406 (A) / 6562	7187 (A) / 7343	3031 (A) / 3125	27031 (A) / 27500	64062 (A) / 65625 LIMIT	same x4
+bracket	document in a function	7187 (A) / 7343	6406 (A) / 6562	7187 (A) / 7343	1781 (A) / 1812	27031 (A) / 27500	64062 (A) / 65625 LIMIT	same x4
+brace lambda	spec LITE	9347 (A) / 9600	3906 (A) / 4024	9383 (A) / 9637	1406 (A) / 1437	31250 (A) / 32226	64062 (A) / 65625 LIMIT	same x4
+brace lambda	spec ENGINE	9375 (A) / 9531	8788 (A) / 9032	9375 (A) / 9531	4117 (A) / 4231	25625 (A) / 26093	64062 (A) / 65625 LIMIT	same x4
+brace lambda	lambda LITE	9375 (A) / 9531	8750 (A) / 8906	9375 (A) / 9531	4062 (A) / 4156	25625 (A) / 26093	64062 (A) / 65625 LIMIT	same x4
+brace lambda	block LITE	9375 (A) / 9531	8750 (A) / 8906	9375 (A) / 9531	4062 (A) / 4156	25781 (A) / 26562	64062 (A) / 65625 LIMIT	same x4
+brace lambda	lambdaJson	9343 (A) / 9610	8543 (A) / 8809	9343 (A) / 9610	4088 (A) / 4212	25781 (A) / 26562	64062 (A) / 65625 LIMIT	same x4
+brace lambda	pmcd LITE in a function	9375 (A) / 9531	8750 (A) / 8906	9375 (A) / 9531	4062 (A) / 4156	25625 (A) / 26093	64062 (A) / 65625 LIMIT	same x4
+brace lambda	document in a function	9375 (A) / 9531	8750 (A) / 8906	9375 (A) / 9531	4062 (A) / 4156	25625 (A) / 26093	64062 (A) / 65625 LIMIT	same x4
+pipe lambda	spec LITE	8806 (A) / 9032	8057 (A) / 8269	8806 (A) / 9032	1968 (A) / 2000	34179 (A) / 35156	64062 (A) / 65625 LIMIT	same x4
+pipe lambda	spec ENGINE	8750 (A) / 8906	8125 (A) / 8281	8750 (A) / 8906	3808 (A) / 3906	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+pipe lambda	lambda LITE	8750 (A) / 8906	8125 (A) / 8281	8750 (A) / 8906	3781 (A) / 3875	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+pipe lambda	block LITE	8750 (A) / 8906	8125 (A) / 8281	8750 (A) / 8906	3781 (A) / 3875	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+pipe lambda	lambdaJson	8750 (A) / 8906	8125 (A) / 8281	8750 (A) / 8906	3781 (A) / 3875	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+pipe lambda	pmcd LITE in a function	8750 (A) / 8906	8125 (A) / 8281	8750 (A) / 8906	3781 (A) / 3875	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+pipe lambda	document in a function	8750 (A) / 8906	8125 (A) / 8281	8750 (A) / 8906	3781 (A) / 3875	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+paren lambda	spec LITE	5796 (A) / 5977	5023 (A) / 5155	5796 (A) / 5977	1563 (A) / 1606	21093 (A) / 21679	32187 (A) / 33125 LIMIT	same x4
+paren lambda	spec ENGINE	5781 (A) / 5937	5000 (A) / 5156	5781 (A) / 5937	2411 (A) / 2474	21406 (A) / 21875	32187 (A) / 33125 LIMIT	same x4
+paren lambda	lambda LITE	5781 (A) / 5937	5000 (A) / 5156	5781 (A) / 5937	2375 (A) / 2421	21406 (A) / 21875	32187 (A) / 33125 LIMIT	same x4
+paren lambda	block LITE	5781 (A) / 5937	5000 (A) / 5156	5781 (A) / 5937	2375 (A) / 2421	21406 (A) / 21875	32187 (A) / 33125 LIMIT	same x4
+paren lambda	lambdaJson	5781 (A) / 5937	5000 (A) / 5156	5781 (A) / 5937	2375 (A) / 2421	21406 (A) / 21875	32187 (A) / 33125 LIMIT	same x4
+paren lambda	pmcd LITE in a function	5781 (A) / 5937	5000 (A) / 5156	5781 (A) / 5937	2375 (A) / 2421	21406 (A) / 21875	32187 (A) / 33125 LIMIT	same x4
+paren lambda	document in a function	5781 (A) / 5937	5000 (A) / 5156	5781 (A) / 5937	2375 (A) / 2421	21406 (A) / 21875	32187 (A) / 33125 LIMIT	same x4
+not	spec LITE	30728 (A) / 31659	24582 (A) / 25327	30393 (A) / 31287	11320 (A) / 11673	100707 (A) / 103759	64062 (A) / 65625 LIMIT	same x4
+not	spec ENGINE	30312 (A) / 31250	24218 (A) / 24687	30312 (A) / 31250	11562 (A) / 11875	103125 (A) / 106250	64062 (A) / 65625 LIMIT	same x4
+not	lambda LITE	30312 (A) / 31250	24218 (A) / 24687	30312 (A) / 31250	11562 (A) / 11875	103125 (A) / 106250	64062 (A) / 65625 LIMIT	same x4
+not	block LITE	30312 (A) / 31250	24218 (A) / 24687	30312 (A) / 31250	11562 (A) / 11875	103125 (A) / 106250	64062 (A) / 65625 LIMIT	same x4
+not	lambdaJson	13602 (A) / 13991	13451 (A) / 13846	13517 (A) / 13927	1187 (A) / 1218	56455 (A) / 57981	64062 (A) / 65625 LIMIT	same x4
+not	pmcd LITE in a function	30312 (A) / 31250	24218 (A) / 24687	30312 (A) / 31250	11562 (A) / 11875	103125 (A) / 106250	64062 (A) / 65625 LIMIT	same x4
+not	document in a function	13437 (A) / 13750	13437 (A) / 13750	13437 (A) / 13750	6406 (A) / 6562	56250 (A) / 57812	64062 (A) / 65625 LIMIT	same x4
+minus	spec LITE	24582 (A) / 25350	13349 (A) / 13731	15257 (A) / 15733	2281 (A) / 2328	56250 (A) / 57812	64062 (A) / 65625 LIMIT	same x4
+minus	spec ENGINE	24687 (A) / 25156	13437 (A) / 13750	15312 (A) / 15625	11320 (A) / 11673	56250 (A) / 57812	64062 (A) / 65625 LIMIT	same x4
+minus	lambda LITE	24687 (A) / 25156	13437 (A) / 13750	15312 (A) / 15625	11562 (A) / 11875	56250 (A) / 57812	64062 (A) / 65625 LIMIT	same x4
+minus	block LITE	24218 (A) / 24687	13437 (A) / 13750	15312 (A) / 15625	11562 (A) / 11875	56250 (A) / 57812	64062 (A) / 65625 LIMIT	same x4
+minus	lambdaJson	13437 (A) / 13750	13437 (A) / 13750	13437 (A) / 13750	6406 (A) / 6562	56250 (A) / 57812	64062 (A) / 65625 LIMIT	same x4
+minus	pmcd LITE in a function	24218 (A) / 24687	13437 (A) / 13750	15312 (A) / 15625	11562 (A) / 11875	56250 (A) / 57812	64062 (A) / 65625 LIMIT	same x4
+minus	document in a function	13437 (A) / 13750	13437 (A) / 13750	13437 (A) / 13750	6406 (A) / 6562	56250 (A) / 57812	64062 (A) / 65625 LIMIT	same x4
+call	spec LITE	3732 (A) / 3848	3714 (A) / 3827	6040 (A) / 7550	1343 (A) / 1375	28563 (A) / 29296	64062 (A) / 65625 LIMIT	same x4
+call	spec ENGINE	6718 (A) / 6875	6718 (A) / 6875	6718 (A) / 6875	1718 (A) / 1771	28437 (A) / 28906	64062 (A) / 65625 LIMIT	same x4
+call	lambda LITE	6718 (A) / 6875	6718 (A) / 6875	6718 (A) / 6875	1750 (A) / 1781	28437 (A) / 28906	64062 (A) / 65625 LIMIT	same x4
+call	block LITE	6718 (A) / 6875	6718 (A) / 6875	6718 (A) / 6875	3125 (A) / 3218	28437 (A) / 28906	64062 (A) / 65625 LIMIT	same x4
+call	lambdaJson	6718 (A) / 6875	6718 (A) / 6875	6718 (A) / 6875	3125 (A) / 3218	28437 (A) / 28906	64062 (A) / 65625 LIMIT	same x4
+call	pmcd LITE in a function	6718 (A) / 6875	6718 (A) / 6875	6718 (A) / 6875	3125 (A) / 3218	28437 (A) / 28906	64062 (A) / 65625 LIMIT	same x4
+call	document in a function	6718 (A) / 6875	6718 (A) / 6875	6718 (A) / 6875	3125 (A) / 3218	28437 (A) / 28906	64062 (A) / 65625 LIMIT	same x4
+if	spec LITE	3458 (A) / 4322	1687 (A) / 1718	3629 (A) / 3736	781 (A) / 796	14952 (A) / 15379	32187 (A) / 33125 LIMIT	same x4
+if	spec ENGINE	3593 (A) / 3687	3544 (A) / 3651	3593 (A) / 3687	1149 (A) / 1179	15000 (A) / 15312	32187 (A) / 33125 LIMIT	same x4
+if	lambda LITE	3593 (A) / 3687	3593 (A) / 3687	3593 (A) / 3687	1687 (A) / 1718	15000 (A) / 15312	32187 (A) / 33125 LIMIT	same x4
+if	block LITE	3593 (A) / 3687	3593 (A) / 3687	3593 (A) / 3687	1687 (A) / 1718	15000 (A) / 15312	32187 (A) / 33125 LIMIT	same x4
+if	lambdaJson	3593 (A) / 3687	3593 (A) / 3687	3593 (A) / 3687	1687 (A) / 1718	15000 (A) / 15312	32187 (A) / 33125 LIMIT	same x4
+if	pmcd LITE in a function	3593 (A) / 3687	3593 (A) / 3687	3593 (A) / 3687	1687 (A) / 1718	15000 (A) / 15312	32187 (A) / 33125 LIMIT	same x4
+if	document in a function	3593 (A) / 3687	3593 (A) / 3687	3593 (A) / 3687	1687 (A) / 1718	15000 (A) / 15312	32187 (A) / 33125 LIMIT	same x4
+new	spec LITE	5326 (A) / 5463	1625 (A) / 1656	1656 (A) / 1687	1000 (A) / 1031	22312 (A) / 22885	64062 (A) / 65625 LIMIT	same x4
+new	spec ENGINE	2187 (A) / 2234	2733 (A) / 2818	2187 (A) / 2255	1006 (A) / 1037	20596 (A) / 21168	64062 (A) / 65625 LIMIT	same x4
+new	lambda LITE	4833 (A) / 4967	4803 (A) / 4936	5312 (A) / 5468	2515 (A) / 2562	20468 (A) / 20937	64062 (A) / 65625 LIMIT	same x4
+new	block LITE	4906 (A) / 5000	4906 (A) / 5000	5312 (A) / 5468	2515 (A) / 2562	20468 (A) / 20937	64062 (A) / 65625 LIMIT	same x4
+new	lambdaJson	4882 (A) / 5034	4882 (A) / 5034	5339 (A) / 5492	1000 (A) / 1031	20507 (A) / 21093	64062 (A) / 65625 LIMIT	same x4
+new	pmcd LITE in a function	4906 (A) / 5000	4906 (A) / 5000	5312 (A) / 5468	1000 (A) / 1031	20468 (A) / 20937	64062 (A) / 65625 LIMIT	same x4
+new	document in a function	4906 (A) / 5000	4906 (A) / 5000	5312 (A) / 5468	1000 (A) / 1031	20468 (A) / 20937	64062 (A) / 65625 LIMIT	same x4
+let	spec LITE	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+let	spec ENGINE	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+let	lambda LITE	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+let	block LITE	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+let	lambdaJson	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+let	pmcd LITE in a function	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+let	document in a function	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+collection list	spec LITE	6151 (A) / 6322	5819 (A) / 5986	3406 (A) / 3500	1562 (A) / 1593	24375 (A) / 25000	64062 (A) / 65625 LIMIT	same x4
+collection list	spec ENGINE	6093 (A) / 6250	5781 (A) / 5937	6093 (A) / 6250	2733 (A) / 2818	24218 (A) / 24687	64062 (A) / 65625 LIMIT	same x4
+collection list	lambda LITE	6093 (A) / 6250	5781 (A) / 5937	6093 (A) / 6250	2750 (A) / 2796	24218 (A) / 24687	64062 (A) / 65625 LIMIT	same x4
+collection list	block LITE	6093 (A) / 6250	5781 (A) / 5937	6093 (A) / 6250	2750 (A) / 2796	24218 (A) / 24687	64062 (A) / 65625 LIMIT	same x4
+collection list	lambdaJson	6093 (A) / 6250	5781 (A) / 5937	6093 (A) / 6250	2750 (A) / 2796	24218 (A) / 24687	64062 (A) / 65625 LIMIT	same x4
+collection list	pmcd LITE in a function	6093 (A) / 6250	5781 (A) / 5937	6093 (A) / 6250	2750 (A) / 2796	24218 (A) / 24687	64062 (A) / 65625 LIMIT	same x4
+collection list	document in a function	6093 (A) / 6250	5781 (A) / 5937	6093 (A) / 6250	2750 (A) / 2796	24218 (A) / 24687	64062 (A) / 65625 LIMIT	same x4
+arrow chain	spec LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+arrow chain	spec ENGINE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+arrow chain	lambda LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+arrow chain	block LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+arrow chain	lambdaJson	13437 (A) / 13750	13437 (A) / 13750	13437 (A) / 13750	6303 (A) / 6474	56250 (A) / 57812	984375 (A) / 1000000 STACK	same x4
+arrow chain	pmcd LITE in a function	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+arrow chain	document in a function	13437 (A) / 13750	13437 (A) / 13750	13437 (A) / 13750	6406 (A) / 6562	56250 (A) / 57812	984375 (A) / 1000000 STACK	same x4
+arrow lambda chain	spec LITE	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	same x4
+arrow lambda chain	spec ENGINE	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	same x4
+arrow lambda chain	lambda LITE	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	same x4
+arrow lambda chain	block LITE	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	same x4
+arrow lambda chain	lambdaJson	12319 (A) / 12643	3500 (A) / 3593	12319 (A) / 12643	1843 (A) / 1875	46250 (A) / 47187	200000 (A) / -	same x4
+arrow lambda chain	pmcd LITE in a function	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	same x4
+arrow lambda chain	document in a function	12187 (A) / 12500	10937 (A) / 11250	12187 (A) / 12500	5156 (A) / 5312	46250 (A) / 47187	200000 (A) / -	same x4
+dot chain	spec LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+dot chain	spec ENGINE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+dot chain	lambda LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+dot chain	block LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+dot chain	lambdaJson	24687 (A) / 25156	20468 (A) / 20937	24218 (A) / 24687	9531 (A) / 9687	85937 (A) / 87500	1593750 (A) / 1625000 STACK	same x4
+dot chain	pmcd LITE in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+dot chain	document in a function	24687 (A) / 25156	20468 (A) / 20937	24218 (A) / 24687	9531 (A) / 9687	85937 (A) / 87500	1593750 (A) / 1625000 STACK	same x4
+call dot chain	spec LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+call dot chain	spec ENGINE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+call dot chain	lambda LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+call dot chain	block LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+call dot chain	lambdaJson	24687 (A) / 25156	20468 (A) / 20937	24218 (A) / 24687	9531 (A) / 9687	85937 (A) / 87500	1000000 (A) / -	same x4
+call dot chain	pmcd LITE in a function	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+call dot chain	document in a function	24687 (A) / 25156	20468 (A) / 20937	24218 (A) / 24687	9531 (A) / 9687	85937 (A) / 87500	1000000 (A) / -	same x4
+index chain	spec LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+index chain	spec ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+index chain	lambda LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+index chain	block LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+index chain	lambdaJson	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+index chain	pmcd LITE in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+index chain	document in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+plus chain	spec LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+plus chain	spec ENGINE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+plus chain	lambda LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+plus chain	block LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+plus chain	lambdaJson	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+plus chain	pmcd LITE in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+plus chain	document in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+times chain	spec LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+times chain	spec ENGINE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+times chain	lambda LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+times chain	block LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+times chain	lambdaJson	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+times chain	pmcd LITE in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+times chain	document in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+minus chain	spec LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+minus chain	spec ENGINE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+minus chain	lambda LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+minus chain	block LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+minus chain	lambdaJson	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+minus chain	pmcd LITE in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+minus chain	document in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+eq chain	spec LITE	24687 (A) / 25156	24217 (A) / 24929	24315 (A) / 25030	1843 (A) / 1875	103125 (A) / 106250	64062 (A) / 65625 LIMIT	same x4
+eq chain	spec ENGINE	24687 (A) / 25156	24218 (A) / 24687	24218 (A) / 24687	1843 (A) / 1875	103125 (A) / 106250	64062 (A) / 65625 LIMIT	same x4
+eq chain	lambda LITE	24687 (A) / 25156	24218 (A) / 24687	24218 (A) / 24687	19062 (A) / 19375	103125 (A) / 106250	64062 (A) / 65625 LIMIT	same x4
+eq chain	block LITE	24687 (A) / 25156	24218 (A) / 24687	24218 (A) / 24687	19062 (A) / 19375	103125 (A) / 106250	64062 (A) / 65625 LIMIT	same x4
+eq chain	lambdaJson	12187 (A) / 12500	10937 (A) / 11250	12187 (A) / 12500	5156 (A) / 5312	46250 (A) / 47187	64062 (A) / 65625 LIMIT	same x4
+eq chain	pmcd LITE in a function	24218 (A) / 24687	24218 (A) / 24687	24218 (A) / 24687	19062 (A) / 19375	103125 (A) / 106250	64062 (A) / 65625 LIMIT	same x4
+eq chain	document in a function	12187 (A) / 12500	10937 (A) / 11250	12187 (A) / 12500	5156 (A) / 5312	46250 (A) / 47187	64062 (A) / 65625 LIMIT	same x4
+lt chain	spec LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+lt chain	spec ENGINE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+lt chain	lambda LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+lt chain	block LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+lt chain	lambdaJson	12187 (A) / 12500	10937 (A) / 11250	12187 (A) / 12500	5156 (A) / 5312	46250 (A) / 47187	984375 (A) / 1000000 STACK	same x4
+lt chain	pmcd LITE in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+lt chain	document in a function	12187 (A) / 12500	10937 (A) / 11250	12187 (A) / 12500	5156 (A) / 5312	46250 (A) / 47187	984375 (A) / 1000000 STACK	same x4
+and chain	spec LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+and chain	spec ENGINE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+and chain	lambda LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+and chain	block LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+and chain	lambdaJson	12187 (A) / 12500	10937 (A) / 11250	12187 (A) / 12500	5156 (A) / 5312	46250 (A) / 47187	984375 (A) / 1000000 STACK	same x4
+and chain	pmcd LITE in a function	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+and chain	document in a function	12187 (A) / 12500	10937 (A) / 11250	12187 (A) / 12500	5156 (A) / 5312	46250 (A) / 47187	984375 (A) / 1000000 STACK	same x4
+or chain	spec LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+or chain	spec ENGINE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+or chain	lambda LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+or chain	block LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+or chain	lambdaJson	12187 (A) / 12500	10937 (A) / 11250	12187 (A) / 12500	5156 (A) / 5312	46250 (A) / 47187	984375 (A) / 1000000 STACK	same x4
+or chain	pmcd LITE in a function	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+or chain	document in a function	12187 (A) / 12500	10937 (A) / 11250	12187 (A) / 12500	5156 (A) / 5312	46250 (A) / 47187	984375 (A) / 1000000 STACK	same x4
+statement chain	spec LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+statement chain	spec ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+statement chain	lambda LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+statement chain	block LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+statement chain	lambdaJson	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+statement chain	pmcd LITE in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+statement chain	document in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+comma chain	spec LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+comma chain	spec ENGINE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+comma chain	lambda LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+comma chain	block LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+comma chain	lambdaJson	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+comma chain	pmcd LITE in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+comma chain	document in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path chain	spec LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path chain	spec ENGINE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path chain	lambda LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path chain	block LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path chain	lambdaJson	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path chain	pmcd LITE in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path chain	document in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+cast generics	spec LITE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+cast generics	spec ENGINE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+cast generics	lambda LITE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+cast generics	block LITE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+cast generics	lambdaJson	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+cast generics	pmcd LITE in a function	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+cast generics	document in a function	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+graph fetch	spec LITE	20262 (A) / 20858	20421 (A) / 20958	20396 (A) / 20947	9419 (A) / 9674	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+graph fetch	spec ENGINE	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	9531 (A) / 9687	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+graph fetch	lambda LITE	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	9531 (A) / 9687	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+graph fetch	block LITE	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	9531 (A) / 9687	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+graph fetch	lambdaJson	13696 (A) / 14111	13696 (A) / 14111	13695 (A) / 14098	4812 (A) / 4906	56250 (A) / 57812	64062 (A) / 65625 LIMIT	same x4
+graph fetch	pmcd LITE in a function	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	9531 (A) / 9687	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+graph fetch	document in a function	13437 (A) / 13750	13437 (A) / 13750	13437 (A) / 13750	6406 (A) / 6562	56250 (A) / 57812	64062 (A) / 65625 LIMIT	same x4
+path literal	spec LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path literal	spec ENGINE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path literal	lambda LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path literal	block LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path literal	lambdaJson	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path literal	pmcd LITE in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+path literal	document in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+island in island	spec LITE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+island in island	spec ENGINE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+island in island	lambda LITE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+island in island	block LITE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+island in island	lambdaJson	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+island in island	pmcd LITE in a function	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+island in island	document in a function	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+column spec	spec LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+column spec	spec ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+column spec	lambda LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+column spec	block LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+column spec	lambdaJson	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+column spec	pmcd LITE in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+column spec	document in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+string concat	spec LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+string concat	spec ENGINE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+string concat	lambda LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+string concat	block LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+string concat	lambdaJson	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+string concat	pmcd LITE in a function	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+string concat	document in a function	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+comment	spec LITE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+comment	spec ENGINE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+comment	lambda LITE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+comment	block LITE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+comment	lambdaJson	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+comment	pmcd LITE in a function	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+comment	document in a function	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+line comments	spec LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+line comments	spec ENGINE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+line comments	lambda LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+line comments	block LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+line comments	lambdaJson	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+line comments	pmcd LITE in a function	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+line comments	document in a function	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+quotes	spec LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+quotes	spec ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+quotes	lambda LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+quotes	block LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+quotes	lambdaJson	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+quotes	pmcd LITE in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+quotes	document in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+class body parens	pmcd LITE	8125 (A) / 8281	8125 (A) / 8281	8125 (A) / 8281	3031 (A) / 3125	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+class body parens	pmcd ENGINE	8125 (A) / 8281	8125 (A) / 8281	8125 (A) / 8281	3031 (A) / 3125	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+class body parens	document	8125 (A) / 8281	8125 (A) / 8281	8125 (A) / 8281	3031 (A) / 3125	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+class property generics	pmcd LITE	24030 (A) / 24717	5000 (A) / 5156	24457 (A) / 25118	1687 (A) / 1718	85827 (A) / 88211	64062 (A) / 65625 LIMIT	same x4
+class property generics	pmcd ENGINE	24218 (A) / 24687	20468 (A) / 20937	24218 (A) / 24687	1687 (A) / 1718	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+class property generics	document	4718 (A) / 4812	4718 (A) / 4812	4718 (A) / 4812	2187 (A) / 2234	72476 (A) / 74383	64062 (A) / 65625 LIMIT	same x4
+class constraint	pmcd LITE	8125 (A) / 8281	8125 (A) / 8281	8125 (A) / 8281	3031 (A) / 3125	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+class constraint	pmcd ENGINE	8125 (A) / 8281	8125 (A) / 8281	8125 (A) / 8281	3031 (A) / 3125	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+class constraint	document	8125 (A) / 8281	8125 (A) / 8281	8125 (A) / 8281	3031 (A) / 3125	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+class derived	pmcd LITE	24218 (A) / 24687	24218 (A) / 24687	24218 (A) / 24687	11250 (A) / 11562	103125 (A) / 106250	64062 (A) / 65625 LIMIT	same x4
+class derived	pmcd ENGINE	24218 (A) / 24687	24218 (A) / 24687	24218 (A) / 24687	11250 (A) / 11562	103125 (A) / 106250	64062 (A) / 65625 LIMIT	same x4
+class derived	document	12187 (A) / 12500	10937 (A) / 11250	12187 (A) / 12500	5156 (A) / 5312	46250 (A) / 47187	64062 (A) / 65625 LIMIT	same x4
+class braces	pmcd LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+class braces	pmcd ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+class braces	document	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+class supers	pmcd LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+class supers	pmcd ENGINE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+class supers	document	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+class properties	pmcd LITE	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+class properties	pmcd ENGINE	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+class properties	document	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+enum values	pmcd LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+enum values	pmcd ENGINE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+enum values	document	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+stereotypes	pmcd LITE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+stereotypes	pmcd ENGINE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+stereotypes	document	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+tagged values	pmcd LITE	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+tagged values	pmcd ENGINE	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+tagged values	document	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+function params	pmcd LITE	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+function params	pmcd ENGINE	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+function params	document	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+function type	pmcd LITE	2984 (E:ParseException) / 3031	2984 (E:ParseException) / 3031	2984 (E:ParseException) / 3031	1406 (E:ParseException) / 1437	51134 (E:ParseException) / 52446	64062 (E:ParseException) / 65625 LIMIT	same x4
+function type	pmcd ENGINE	7514 (E:ParseException) / 7729	7503 (E:ParseException) / 7711	7514 (E:ParseException) / 7729	1500 (E:ParseException) / 1531	73757 (E:ParseException) / 75992	64062 (E:ParseException) / 65625 LIMIT	same x4
+function type	document	7656 (E:ParseException) / 7812	7656 (E:ParseException) / 7812	7656 (E:ParseException) / 7812	1500 (E:ParseException) / 1531	73437 (E:ParseException) / 75000	64062 (E:ParseException) / 65625 LIMIT	same x4
+elements	pmcd LITE	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+elements	pmcd ENGINE	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+elements	document	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+sections	pmcd LITE	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+sections	pmcd ENGINE	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+sections	document	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+imports	pmcd LITE	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	same x4
+imports	pmcd ENGINE	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	same x4
+imports	document	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	same x4
+mapping parens	pmcd LITE	8125 (A) / 8281	8125 (A) / 8281	8125 (A) / 8281	3031 (A) / 3125	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+mapping parens	pmcd ENGINE	8125 (A) / 8281	8125 (A) / 8281	8125 (A) / 8281	3031 (A) / 3125	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+mapping parens	document	8125 (A) / 8281	8125 (A) / 8281	8125 (A) / 8281	3031 (A) / 3125	34062 (A) / 35000	64062 (A) / 65625 LIMIT	same x4
+mapping includes	pmcd LITE	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+mapping includes	pmcd ENGINE	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+mapping includes	document	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+mapping embedded	pmcd LITE	3125 (A) / 3218	3125 (A) / 3218	3125 (A) / 3218	1468 (A) / 1500	51496 (A) / 52926	64062 (A) / 65625 LIMIT	same x4
+mapping embedded	pmcd ENGINE	12012 (A) / 12345	3125 (A) / 3218	12270 (A) / 12653	1468 (A) / 1500	51562 (A) / 53125	64062 (A) / 65625 LIMIT	same x4
+mapping embedded	document	12184 (A) / 12522	12272 (A) / 12587	4343 (A) / 4437	2050 (A) / 2109	50352 (A) / 51878	64062 (A) / 65625 LIMIT	same x4
+mapping join chain	pmcd LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+mapping join chain	pmcd ENGINE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+mapping join chain	document	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+relational join parens	pmcd LITE	2158 (A) / 2223	2562 (A) / 2609	2375 (A) / 2421	1218 (A) / 1256	63028 (A) / 64687	64062 (A) / 65625 LIMIT	same x4
+relational join parens	pmcd ENGINE	2140 (A) / 2187	1593 (A) / 1625	1593 (A) / 1625	734 (A) / 750	64062 (A) / 65625	64062 (A) / 65625 LIMIT	same x4
+relational join parens	document	17519 (A) / 18020	1593 (A) / 1625	1593 (A) / 1625	734 (A) / 750	64453 (A) / 66406	64062 (A) / 65625 LIMIT	same x4
+relational filter and	pmcd LITE	34452 (A) / 35383	20024 (A) / 20596	34452 (A) / 35383	3125 (A) / 3218	146875 (A) / 150000	500000 (A) / -	same x4
+relational filter and	pmcd ENGINE	35000 (A) / 35937	20468 (A) / 20937	35000 (A) / 35937	16250 (A) / 16562	146875 (A) / 150000	500000 (A) / -	same x4
+relational filter and	document	35000 (A) / 35937	20468 (A) / 20937	35000 (A) / 35937	16250 (A) / 16562	146875 (A) / 150000	500000 (A) / -	same x4
+relational function	pmcd LITE	2000 (A) / 2046	6826 (A) / 7021	2000 (A) / 2046	1500 (A) / 1531	27040 (A) / 27859	64062 (A) / 65625 LIMIT	same x4
+relational function	pmcd ENGINE	6835 (A) / 7031	6718 (A) / 6875	6671 (A) / 6879	718 (A) / 734	27031 (A) / 27500	64062 (A) / 65625 LIMIT	same x4
+relational function	document	6718 (A) / 6875	6718 (A) / 6875	6718 (A) / 6875	718 (A) / 734	27031 (A) / 27500	64062 (A) / 65625 LIMIT	same x4
+relational schemas	pmcd LITE	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	same x4
+relational schemas	pmcd ENGINE	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	same x4
+relational schemas	document	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	200000 (A) / -	same x4
+relational columns	pmcd LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+relational columns	pmcd ENGINE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+relational columns	document	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+relational view	pmcd LITE	8750 (A) / 8906	9375 (A) / 9531	8750 (A) / 8906	4062 (A) / 4156	36875 (A) / 37812	64062 (A) / 65625 LIMIT	same x4
+relational view	pmcd ENGINE	8750 (A) / 8906	9375 (A) / 9531	8750 (A) / 8906	4062 (A) / 4156	36875 (A) / 37812	64062 (A) / 65625 LIMIT	same x4
+relational view	document	8750 (A) / 8906	9375 (A) / 9531	8750 (A) / 8906	4062 (A) / 4156	36875 (A) / 37812	64062 (A) / 65625 LIMIT	same x4
+connection braces	pmcd LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+connection braces	pmcd ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+connection braces	document	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+runtime mappings	pmcd LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+runtime mappings	pmcd ENGINE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+runtime mappings	document	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+data json	pmcd LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+data json	pmcd ENGINE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+data json	document	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+service braces	pmcd LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+service braces	pmcd ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+service braces	document	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+diagram braces	pmcd LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+diagram braces	pmcd ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+diagram braces	document	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+toy section	pmcd LITE	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+toy section	pmcd ENGINE	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+toy section	document	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+unknown section	pmcd LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+unknown section	pmcd ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+unknown section	document	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+cypher list	spec LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+cypher list	spec ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+cypher list	lambda LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+cypher list	block LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+cypher list	lambdaJson	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+cypher list	pmcd LITE in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+cypher list	document in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+cypher parens	spec LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+cypher parens	spec ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+cypher parens	lambda LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+cypher parens	block LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+cypher parens	lambdaJson	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+cypher parens	pmcd LITE in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+cypher parens	document in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+cypher map	spec LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+cypher map	spec ENGINE	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+cypher map	lambda LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+cypher map	block LITE	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+cypher map	lambdaJson	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+cypher map	pmcd LITE in a function	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	1000000 (A) / -	same x4
+cypher map	document in a function	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	1000000 (E:ParseException) / -	same x4
+sql parens	spec LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+sql parens	spec ENGINE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+sql parens	lambda LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+sql parens	block LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+sql parens	lambdaJson	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+sql parens	pmcd LITE in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+sql parens	document in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+tds rows	spec LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+tds rows	spec ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+tds rows	lambda LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+tds rows	block LITE	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+tds rows	lambdaJson	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+tds rows	pmcd LITE in a function	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	2000000 (A) / -	same x4
+tds rows	document in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+date digits	spec LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+date digits	spec ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+date digits	lambda LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+date digits	block LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+date digits	lambdaJson	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+date digits	pmcd LITE in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+date digits	document in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+multiplicity	spec LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+multiplicity	spec ENGINE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+multiplicity	lambda LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+multiplicity	block LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+multiplicity	lambdaJson	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+multiplicity	pmcd LITE in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+multiplicity	document in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4

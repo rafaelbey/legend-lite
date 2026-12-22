@@ -1864,7 +1864,7 @@ impl MappingCursor<'_, '_> {
         scope_db: Option<&[u16]>,
         scope: Option<&ScopeCtx>,
     ) -> R<()> {
-        crate::stack::check();
+        let _level = self.descend();
         let owner = || target.map(|t| JStr(t.to_vec()));
         let mut p_s = self.pos;
         let mut local_prop = None;

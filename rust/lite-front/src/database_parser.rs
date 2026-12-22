@@ -1041,7 +1041,11 @@ impl<'t, 's> DbCursor<'t, 's> {
         };
         let op_tok = self.pos;
         self.advance()?;
-        let right = self.parse_comparison(schema_ctx)?;
+        // the right operand is a comparison again: the chain's one recursion, a level a link
+        let right = {
+            let _level = self.descend();
+            self.parse_comparison(schema_ctx)?
+        };
         let comp_span = self.span_of(op_tok, self.pos - 1);
         let left = with_span_end(left, &comp_span);
         Ok(PRelOp::PDynaFunc(Box::new(PDynaFunc {
@@ -1244,7 +1248,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// bracket-qualified navigation or reference or dynaFunc, an argument array, a navigation, a dynaFunc, or a
     /// dotted column reference -- the scope header's table where one is active.
     fn parse_atom(&mut self, schema_ctx: &[u16]) -> R<PRelOp> {
-        crate::stack::check();
+        let _level = self.descend();
         let s = self.pos;
         if self.peek() == T::PAREN_OPEN {
             let g_s = self.pos;

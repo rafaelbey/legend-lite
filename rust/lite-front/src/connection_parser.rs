@@ -1863,7 +1863,7 @@ fn parse_elasticsearch_body<'s>(c: &mut impl Cursor<'s>) -> R<PElasticsearchConn
 /// Default {} | Static {...}; }` or a single-field kind (`PropertiesFileSecret`, `SystemPropertiesSecret`,
 /// `EnvironmentSecret`), each `;`-terminated.
 fn parse_vault_secret(ic: &mut IslandCursor<'_, '_>) -> R<PVaultSecret> {
-    crate::stack::check();
+    let _level = ic.descend();
     let v_s = ic.pos;
     let sk = ic.parse_identifier()?;
     if eq(&sk, "AWSSecretsManagerSecret") {
@@ -1962,7 +1962,7 @@ fn parse_vault_secret(ic: &mut IslandCursor<'_, '_>) -> R<PVaultSecret> {
 /// `parseAwsCredentials`: `Default {}` (spanless), `Static { accessKeyId; secretAccessKey; }` or `STSAssumeRole {
 /// roleArn; roleSessionName; awsCredentials; }`, recursive; a span the kind through the close.
 fn parse_aws_credentials(ic: &mut IslandCursor<'_, '_>) -> R<PAwsCredentials> {
-    crate::stack::check();
+    let _level = ic.descend();
     let k_s = ic.pos;
     let ck = ic.parse_identifier()?;
     match key_name(&ck).as_str() {

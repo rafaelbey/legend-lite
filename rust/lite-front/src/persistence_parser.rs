@@ -758,7 +758,7 @@ fn parse_entries<'s>(
     close: Option<TokenType>,
     keys_are_the_grammars: bool,
 ) -> R<()> {
-    crate::stack::check();
+    let _level = c.descend();
     while !c.at_end() && close.is_none_or(|t| c.peek() != t) {
         let key_start = c.pos();
         let key = c.parse_identifier()?;

@@ -139,7 +139,7 @@ fn parse_tree_island<'s>(c: &mut impl Cursor<'s>) -> R<PDqTreeNode> {
 /// `parseTreeNode`: a class (the root) or a property, its constraints, a `->subType(@qn)`, its sub-trees; the span the
 /// name's alone.
 fn parse_tree_node<'s>(c: &mut impl Cursor<'s>, root: bool) -> R<PDqTreeNode> {
-    crate::stack::check();
+    let _level = c.descend();
     let s = c.pos();
     let qn = unquote_path_iae(&c.parse_qualified_name()?)?;
     let span = c.span(s, c.pos() - 1);

@@ -87,7 +87,7 @@ fn triple(kind: &[u16]) -> Option<[&'static str; 3]> {
 /// `parseProperty`: `name: Type`, a scalar's optional `{ fields: [...]; }`, a complex type's (`Object`, `Nested`)
 /// required `{ properties: [...]; }`; a nested list's duplicate name refused (the walker's `Collectors.toMap`).
 fn parse_property<'s>(c: &mut impl Cursor<'s>) -> R<Property> {
-    crate::stack::check();
+    let _level = c.descend();
     let prop_name = name_or_string(c)?;
     c.expect(T::COLON)?;
     let kind_tok = c.pos();
