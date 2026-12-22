@@ -495,6 +495,7 @@ pub struct ClassMappingAggregateView {
 
 impl Codec for ClassMappingAggregateView {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.ClassMapping$AggregateView\""); w.raw(","); }
         w.raw("\"index\":");
@@ -519,6 +520,7 @@ pub struct ClassMappingAggregationAware {
 
 impl Codec for ClassMappingAggregationAware {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.ClassMapping$AggregationAware\""); w.raw(","); }
         w.raw("\"views\":");
@@ -671,6 +673,7 @@ pub struct ClassMappingRelationFunctionCol {
 
 impl Codec for ClassMappingRelationFunctionCol {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.ClassMapping$RelationFunction$Col\""); w.raw(","); }
         w.raw("\"property\":");
@@ -711,6 +714,7 @@ pub struct ClassMappingRelational {
 
 impl Codec for ClassMappingRelational {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.ClassMapping$Relational\""); w.raw(","); }
         w.raw("\"className\":");
@@ -2942,6 +2946,7 @@ pub struct PropertyMappingEmbedded {
 
 impl Codec for PropertyMappingEmbedded {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.PropertyMapping$Embedded\""); w.raw(","); }
         w.raw("\"propertyName\":");
@@ -3109,6 +3114,7 @@ pub struct PropertyMappingLocalProperty {
 
 impl Codec for PropertyMappingLocalProperty {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.PropertyMapping$LocalProperty\""); w.raw(","); }
         w.raw("\"propertyName\":");
@@ -3134,6 +3140,7 @@ pub struct PropertyMappingOtherwiseEmbedded {
 
 impl Codec for PropertyMappingOtherwiseEmbedded {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.PropertyMapping$OtherwiseEmbedded\""); w.raw(","); }
         w.raw("\"propertyName\":");
@@ -3156,6 +3163,7 @@ pub struct RelationalDataTypeArray {
 
 impl Codec for RelationalDataTypeArray {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RelationalDataType$Array\""); w.raw(","); }
         w.raw("\"element\":");
@@ -3334,6 +3342,7 @@ pub struct RelationalDataTypeObject_ {
 
 impl Codec for RelationalDataTypeObject_ {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RelationalDataType$Object_\""); w.raw(","); }
         w.raw("\"keyType\":");
@@ -3488,6 +3497,7 @@ pub struct RelationalOperationArrayLiteral {
 
 impl Codec for RelationalOperationArrayLiteral {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RelationalOperation$ArrayLiteral\""); w.raw(","); }
         w.raw("\"elements\":");
@@ -3506,6 +3516,7 @@ pub struct RelationalOperationBooleanOp {
 
 impl Codec for RelationalOperationBooleanOp {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RelationalOperation$BooleanOp\""); w.raw(","); }
         w.raw("\"left\":");
@@ -3550,6 +3561,7 @@ pub struct RelationalOperationComparison {
 
 impl Codec for RelationalOperationComparison {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RelationalOperation$Comparison\""); w.raw(","); }
         w.raw("\"left\":");
@@ -3571,6 +3583,7 @@ pub struct RelationalOperationFunctionCall {
 
 impl Codec for RelationalOperationFunctionCall {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RelationalOperation$FunctionCall\""); w.raw(","); }
         w.raw("\"name\":");
@@ -3589,6 +3602,7 @@ pub struct RelationalOperationGroup {
 
 impl Codec for RelationalOperationGroup {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RelationalOperation$Group\""); w.raw(","); }
         w.raw("\"inner\":");
@@ -3605,6 +3619,7 @@ pub struct RelationalOperationIsNotNull {
 
 impl Codec for RelationalOperationIsNotNull {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RelationalOperation$IsNotNull\""); w.raw(","); }
         w.raw("\"operand\":");
@@ -3621,6 +3636,7 @@ pub struct RelationalOperationIsNull {
 
 impl Codec for RelationalOperationIsNull {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RelationalOperation$IsNull\""); w.raw(","); }
         w.raw("\"operand\":");
@@ -3639,6 +3655,7 @@ pub struct RelationalOperationJoinNavigation {
 
 impl Codec for RelationalOperationJoinNavigation {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RelationalOperation$JoinNavigation\""); w.raw(","); }
         w.raw("\"databaseName\":");
@@ -3660,6 +3677,7 @@ pub struct RelationalOperationLambda {
 
 impl Codec for RelationalOperationLambda {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RelationalOperation$Lambda\""); w.raw(","); }
         w.raw("\"parameters\":");
@@ -3731,6 +3749,7 @@ pub struct RuntimeDefinition {
 
 impl Codec for RuntimeDefinition {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RuntimeDefinition\""); w.raw(","); }
         w.raw("\"qualifiedName\":");

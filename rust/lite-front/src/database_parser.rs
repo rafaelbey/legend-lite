@@ -939,44 +939,61 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// `group`; each node spans its operator token through the right operand.
     pub fn parse_operation(&mut self, schema_ctx: &[u16]) -> R<PRelOp> {
         crate::stack::check();
-        let left = self.parse_comparison(schema_ctx)?;
-        let Some(op) = self.bool_op_here() else {
-            return Ok(left);
-        };
-        let op_tok = self.pos;
-        self.advance()?;
-        let mut rest = self.parse_operation(schema_ctx)?;
-        let span = self.span(op_tok, self.pos - 1);
-        if let PRelOp::PDynaFunc(df) = &rest
-            && eq(&df.func_name.0, op)
-        {
-            let PRelOp::PDynaFunc(mut df) = rest else {
-                unreachable!("matched above")
+        // Java recurses on the right operand and, on the way back, puts each left operand at the head of a run of
+        // the same operator. Here the chain is read by a loop -- the same reads in the same order, so the same
+        // refusals -- and folded from its right end, a run kept back to front until it closes, so that an operand
+        // is moved once and not once per operand before it (docs/rust-port/PARSER_FUZZ.md, "More than linear time").
+        // The first left operand has a place of its own: an operation of one operator allocates no list of them.
+        let mut first: Option<(PRelOp, &'static str, usize)> = None;
+        let mut more: Vec<(PRelOp, &'static str, usize)> = Vec::new();
+        let last = loop {
+            let operand = self.parse_comparison(schema_ctx)?;
+            let Some(op) = self.bool_op_here() else {
+                break operand;
             };
-            let mut params = Vec::with_capacity(df.parameters.len() + 1);
-            params.push(left);
-            params.extend(std::mem::take(&mut df.parameters));
-            return Ok(PRelOp::PDynaFunc(Box::new(PDynaFunc {
-                func_name: JStr::from(op),
-                parameters: params,
-                source_information: span,
-            })));
+            let op_tok = self.pos;
+            self.advance()?;
+            if first.is_none() {
+                first = Some((operand, op, op_tok));
+            } else {
+                more.push((operand, op, op_tok));
+            }
+        };
+        if first.is_none() {
+            return Ok(last);
         }
-        if let PRelOp::PDynaFunc(df) = &rest
-            && (eq(&df.func_name.0, "and") || eq(&df.func_name.0, "or"))
-        {
-            let si = df.source_information.clone();
-            rest = PRelOp::PDynaFunc(Box::new(PDynaFunc {
-                func_name: JStr::from("group"),
-                parameters: vec![rest],
-                source_information: si,
-            }));
+        let end = self.pos - 1;
+        let mut rest = RightOperand::Node(last);
+        for (left, op, op_tok) in more.into_iter().rev().chain(first) {
+            let span = self.span(op_tok, end);
+            rest = match rest {
+                RightOperand::Run(name, mut back_to_front, _) if name == op => {
+                    back_to_front.push(left);
+                    RightOperand::Run(op, back_to_front, span)
+                }
+                RightOperand::Node(PRelOp::PDynaFunc(mut df)) if eq(&df.func_name.0, op) => {
+                    let mut back_to_front = std::mem::take(&mut df.parameters);
+                    back_to_front.reverse();
+                    back_to_front.push(left);
+                    RightOperand::Run(op, back_to_front, span)
+                }
+                other => {
+                    let mut right = other.node();
+                    if let PRelOp::PDynaFunc(df) = &right
+                        && (eq(&df.func_name.0, "and") || eq(&df.func_name.0, "or"))
+                    {
+                        let si = df.source_information.clone();
+                        right = PRelOp::PDynaFunc(Box::new(PDynaFunc {
+                            func_name: JStr::from("group"),
+                            parameters: vec![right],
+                            source_information: si,
+                        }));
+                    }
+                    RightOperand::Run(op, vec![right, left], span)
+                }
+            };
         }
-        Ok(PRelOp::PDynaFunc(Box::new(PDynaFunc {
-            func_name: JStr::from(op),
-            parameters: vec![left, rest],
-            source_information: span,
-        })))
+        Ok(rest.node())
     }
 
     /// `boolOpHere`: `and` or `or` (their keyword tokens, or the plain words).
@@ -1024,7 +1041,11 @@ impl<'t, 's> DbCursor<'t, 's> {
         };
         let op_tok = self.pos;
         self.advance()?;
-        let right = self.parse_comparison(schema_ctx)?;
+        // the right operand is a comparison again: the chain's one recursion, a level a link
+        let right = {
+            let _level = self.descend();
+            self.parse_comparison(schema_ctx)?
+        };
         let comp_span = self.span_of(op_tok, self.pos - 1);
         let left = with_span_end(left, &comp_span);
         Ok(PRelOp::PDynaFunc(Box::new(PDynaFunc {
@@ -1227,7 +1248,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     /// bracket-qualified navigation or reference or dynaFunc, an argument array, a navigation, a dynaFunc, or a
     /// dotted column reference -- the scope header's table where one is active.
     fn parse_atom(&mut self, schema_ctx: &[u16]) -> R<PRelOp> {
-        crate::stack::check();
+        let _level = self.descend();
         let s = self.pos;
         if self.peek() == T::PAREN_OPEN {
             let g_s = self.pos;
@@ -1496,6 +1517,29 @@ fn literal(value: JValue, span: Option<Box<SourceInfo>>) -> PRelOp {
     }))
 }
 
+/// The right operand of a boolean operation while [`DbCursor::parse_operation`] folds a chain from its right end: a
+/// node, or a run of one operator still open, its operands back to front.
+enum RightOperand {
+    Node(PRelOp),
+    Run(&'static str, Vec<PRelOp>, Option<Box<SourceInfo>>),
+}
+
+impl RightOperand {
+    fn node(self) -> PRelOp {
+        match self {
+            RightOperand::Node(node) => node,
+            RightOperand::Run(op, mut parameters, source_information) => {
+                parameters.reverse();
+                PRelOp::PDynaFunc(Box::new(PDynaFunc {
+                    func_name: JStr::from(op),
+                    parameters,
+                    source_information,
+                }))
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1526,5 +1570,86 @@ mod tests {
             e.message,
             Some(JStr::from("[1:26] unsupported column datatype: WIBBLE"))
         );
+    }
+
+    /// `parseOperation` as Java writes it, a recursion on the right operand: what the loop's fold must build.
+    fn operation_by_recursion(c: &mut DbCursor<'_, '_>, schema_ctx: &[u16]) -> R<PRelOp> {
+        let left = c.parse_comparison(schema_ctx)?;
+        let Some(op) = c.bool_op_here() else {
+            return Ok(left);
+        };
+        let op_tok = c.pos;
+        c.advance()?;
+        let mut rest = operation_by_recursion(c, schema_ctx)?;
+        let span = c.span(op_tok, c.pos - 1);
+        if let PRelOp::PDynaFunc(df) = &mut rest
+            && eq(&df.func_name.0, op)
+        {
+            let mut params = vec![left];
+            params.append(&mut df.parameters);
+            return Ok(PRelOp::PDynaFunc(Box::new(PDynaFunc {
+                func_name: JStr::from(op),
+                parameters: params,
+                source_information: span,
+            })));
+        }
+        if let PRelOp::PDynaFunc(df) = &rest
+            && (eq(&df.func_name.0, "and") || eq(&df.func_name.0, "or"))
+        {
+            let si = df.source_information.clone();
+            rest = PRelOp::PDynaFunc(Box::new(PDynaFunc {
+                func_name: JStr::from("group"),
+                parameters: vec![rest],
+                source_information: si,
+            }));
+        }
+        Ok(PRelOp::PDynaFunc(Box::new(PDynaFunc {
+            func_name: JStr::from(op),
+            parameters: vec![left, rest],
+            source_information: span,
+        })))
+    }
+
+    #[test]
+    fn a_boolean_chain_folds_to_what_the_recursion_builds() {
+        // every chain of up to seven operands over `and` / `or`, the operands a comparison, a group, a function
+        // named as an operator, and a last operand that is missing (the refusal and its place)
+        let operands = [
+            "T.a = 1",
+            "(T.a = 1 or T.a = 2)",
+            "and(T.a = 1, T.a = 2)",
+            "or(T.a = 1)",
+            "",
+        ];
+        let (mut asked, mut answered) = (0, 0);
+        for length in 1..=7usize {
+            for ops in 0..(1u32 << (length - 1)) {
+                for pick in 0..operands.len() {
+                    let mut text = String::new();
+                    for i in 0..length {
+                        if i > 0 {
+                            text.push_str(if ops >> (i - 1) & 1 == 0 { " and " } else { " or " });
+                        }
+                        text.push_str(operands[(pick + i * (1 + ops as usize % 3)) % operands.len()]);
+                    }
+                    text.push_str(" )");
+                    let units = u(&text);
+                    let ts = tokenize(&units);
+                    let folded = DbCursor::new(&ts, 0, u("a::D"), None, Dialect::LegendLite).parse_operation(&[]);
+                    let recursed =
+                        operation_by_recursion(&mut DbCursor::new(&ts, 0, u("a::D"), None, Dialect::LegendLite), &[]);
+                    match (folded, recursed) {
+                        (Ok(a), Ok(b)) => {
+                            assert_eq!(a, b, "{text}");
+                            answered += 1;
+                        }
+                        (Err(a), Err(b)) => assert_eq!((a.class, a.message), (b.class, b.message), "{text}"),
+                        (a, b) => panic!("{text}: {} against {}", a.is_ok(), b.is_ok()),
+                    }
+                    asked += 1;
+                }
+            }
+        }
+        assert_eq!((asked, answered), (635, 186));
     }
 }

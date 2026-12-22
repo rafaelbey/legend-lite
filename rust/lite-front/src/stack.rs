@@ -1,20 +1,43 @@
 // Copyright 2026 Legend Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! The parse stack's floor (stage G, G5 item 4; docs/rust-port/PARSER_FUZZ.md): a text nested deeper than the stack
-//! holds is REFUSED, where it used to overflow the stack and abort the process -- the host JVM's, through `lite-ffi`.
-//! Java's parser raises `StackOverflowError` there, at whatever depth its thread's stack gives (measured on main's
-//! jars: a default thread refuses `(`*3,000, a 512 MB one answers `(`*1,000,000), so the depth was never a function of
-//! the text alone, and is not here: the refusal comes when the stack is spent, not at a counted depth. No text that
-//! parsed before is refused now: a door's budget is the whole stack it had ([`BUDGET`]), and the threads grew by a
-//! reserve ([`RESERVE`]) the refusal unwinds in.
+//! The parse's two bounds (stage G, G5 item 4; docs/rust-port/PARSER_FUZZ.md): a counted LIMIT on nesting, and
+//! under it the stack's FLOOR. A text nested too deep is REFUSED; it never overflows the stack, which would abort the
+//! process -- the host JVM's, through `lite-ffi`.
 //!
-//! How: the first door a thread enters sets the thread's floor, an address [`BUDGET`] below where it stands (a thread
-//! made by [`on_stack`] sets it from its own size); the heads of the recursive readers and writers call [`check`],
-//! which, below the floor, unwinds (`resume_unwind`: no panic hook, no message printed) to the door, whose
-//! [`guarded`] answers the refusal. The floor stays for the thread's life: it is the stack's, not the call's, so a
-//! writer called after the door (`codec::write`, by `lite-ffi`) is held to it too -- there the unwind is caught by the
-//! export, an `INTERNAL` refusal in [`SPENT`]'s words.
+//! Java's parser has neither bound: a nesting recurses until its thread's stack is spent and raises
+//! `StackOverflowError`. Main sets no stack size anywhere, so on its own settings (a default thread, the main thread,
+//! a virtual thread; `-Xss1m` asked beside them) its deepest answer is 718 to 81,250 levels by the shape, the door and
+//! the thread (measured on main's jars, 91 shapes at 7 or 3 doors: docs/rust-port/parser-fuzz/capacity.tsv), never a
+//! function of the text alone. Here it is one.
+//!
+//! THE LIMIT. The readers that every recursion of a grammar passes through -- an expression, a type, a relational
+//! operand, a graph fetch tree, an embedded value, a JSON value, a GraphQL selection and value, and the few other
+//! readers that call themselves -- open a [`Level`] ([`descend`]; a cursor's `descend()`), closed when the
+//! reader returns. [`LIMIT`] levels may be open; the reader that would open one more unwinds to the door, which
+//! answers a `com.legend.parser.ParseException` in [`TOO_DEEP`]'s words PLACED at the token that reader stood on.
+//! Every shape main nests is answered at more than twice main's deepest answer on any of its own settings (the least
+//! margin: `!` 30,728 levels in Java, 65,535 here; a level of `if(.., |.., |..)` or `(x|..)` opens two). A chain the
+//! parser reads in a loop (`1<1<1...`, `$x.b.b...`) opens no level and has no limit: main answers it at any length.
+//! Which readers count was measured, not guessed: every recursion the three differentials' questions and the
+//! mutation test's lane size enter (1,272 distinct sets of heads) passes through one of them, but for two that are
+//! left to the floor alone because main's Java runs them in 32-byte frames, too near the limit for it to stand
+//! between: GraphQL's list type (`[[[T]]]`: 49,171 levels on a virtual thread) and the declaration heads' walk over
+//! documentation literals in a row (81,250 on the main thread, each refused from the second).
+//!
+//! THE FLOOR, the backstop. The first door a thread enters sets the thread's floor, an address [`BUDGET`] below
+//! where it stands (a thread made by [`on_stack`] sets it from its own size); the heads of the recursive readers and
+//! writers call [`check`], which, below the floor, unwinds (`resume_unwind`: no panic hook, no message printed) to the
+//! door, whose [`guarded`] answers the refusal: a `ParseException` in [`SPENT`]'s words with no place (where the stack
+//! ran out is the build's, not the text's). On the doors' own stack the limit comes first on every shape measured
+//! (the hungriest, `if`, has used 0.34 of the stack at the limit); the floor is what a small stack meets, and a walk
+//! over a tree after the parse that no level counts (the JSON doors' emitters over a chain of 1,000,000 links, where
+//! Java overflows from 12,500 on a default thread). The floor stays for the thread's life: it is the stack's, not the
+//! call's, so a writer called after the door (`codec::write`, by `lite-ffi`) is held to it too -- `lite-ffi` runs the
+//! door and the writing inside one [`guarded`], so the refusal is the door's `E` answer there as well.
+//!
+//! No text that parsed before the floor is refused by it: a door's budget is the whole stack it had ([`BUDGET`]), and
+//! the threads grew by a reserve ([`RESERVE`]) the refusal unwinds in.
 //!
 //! The stack's position is read as the address of a local: a place on the stack, never an identity, never hashed or
 //! ordered against another object's (`lite-guards`' address rule is about those).
@@ -31,12 +54,26 @@ pub const BUDGET: usize = 512 << 20;
 /// The stack kept below the floor: what runs between two [`check`]s, the unwind, and the drops it runs.
 pub const RESERVE: usize = 64 << 20;
 
-/// The refusal's words, and the unwind's payload.
+/// The levels of nesting ([`Level`]) a text may open; one more is refused. See the module's head for where it stands
+/// against main's Java and against the stack.
+pub const LIMIT: u32 = 65_536;
+
+/// The counted refusal's words ([`LIMIT`] in them: `stack::tests` holds the two together).
+pub const TOO_DEEP: &str = "the text nests deeper than the parser's limit of 65536 levels";
+
+/// The stack's refusal's words, and its unwind's payload.
 pub const SPENT: &str = "the text nests deeper than the parser's stack holds";
 
-thread_local! {
+/// What a thread's parse stands on: one thread-local, so that a counted head pays one access for both.
+struct Stand {
     /// The thread's floor: the lowest address a recursive head may stand at; 0 until a door or [`on_stack`] sets it.
-    static FLOOR: Cell<usize> = const { Cell::new(0) };
+    floor: Cell<usize>,
+    /// The [`Level`]s open on the thread.
+    depth: Cell<u32>,
+}
+
+thread_local! {
+    static STAND: Stand = const { Stand { floor: Cell::new(0), depth: Cell::new(0) } };
     /// Whether a [`guarded`] call is open on this thread: the outermost one answers the refusal.
     static GUARDED: Cell<bool> = const { Cell::new(false) };
 }
@@ -51,7 +88,7 @@ pub(crate) fn here() -> usize {
 /// The thread's floor, for a writer that keeps it beside its buffer (one thread-local read per answer).
 #[inline]
 pub fn floor() -> usize {
-    FLOOR.with(Cell::get)
+    STAND.with(|s| s.floor.get())
 }
 
 /// Unwinds to the door when the stack stands below `floor`.
@@ -85,6 +122,47 @@ fn spent() -> ! {
     resume_unwind(Box::new(SPENT))
 }
 
+/// One level of nesting, open from [`descend`] until it is dropped (the reader's return, an error's `?`, an unwind).
+#[must_use = "the level closes when this is dropped: bind it for the reader's whole body"]
+pub struct Level(std::marker::PhantomData<*const ()>);
+
+impl Drop for Level {
+    #[inline]
+    fn drop(&mut self) {
+        STAND.with(|s| s.depth.set(s.depth.get() - 1));
+    }
+}
+
+/// Opens a level of nesting at the head of a reader that every recursion of its grammar passes through, and checks
+/// the stack as [`check`] does. Past [`LIMIT`] open levels it unwinds to the door, which answers `place()`: the
+/// refusal [`too_deep`] words, at the token the reader stands on.
+#[inline]
+pub fn descend(place: impl FnOnce() -> JavaError) -> Level {
+    STAND.with(|s| {
+        check_against(s.floor.get());
+        let depth = s.depth.get() + 1;
+        if depth > LIMIT {
+            past_limit(place())
+        }
+        s.depth.set(depth);
+    });
+    Level(std::marker::PhantomData)
+}
+
+#[cold]
+#[inline(never)]
+fn past_limit(place: JavaError) -> ! {
+    resume_unwind(Box::new(PastLimit(place)))
+}
+
+/// The unwind's payload past [`LIMIT`]: the refusal, already placed.
+struct PastLimit(JavaError);
+
+/// The counted refusal's words.
+pub fn too_deep() -> JStr {
+    JStr::from(TOO_DEEP)
+}
+
 /// Whether a caught unwind is the floor's.
 pub fn is_spent(payload: &(dyn std::any::Any + Send)) -> bool {
     payload.downcast_ref::<&'static str>().is_some_and(|m| *m == SPENT)
@@ -98,9 +176,9 @@ pub fn refusal() -> JavaError {
 
 /// Sets this thread's floor for a stack of `budget` bytes below where the caller stands, if none is set.
 pub fn set_floor(budget: usize) {
-    FLOOR.with(|f| {
-        if f.get() == 0 {
-            f.set(here().saturating_sub(budget).max(1));
+    STAND.with(|s| {
+        if s.floor.get() == 0 {
+            s.floor.set(here().saturating_sub(budget).max(1));
         }
     });
 }
@@ -117,7 +195,10 @@ pub fn guarded<T>(work: impl FnOnce() -> T, refused: impl FnOnce(JavaError) -> T
     match answer {
         Ok(v) => v,
         Err(payload) if is_spent(payload.as_ref()) => refused(refusal()),
-        Err(payload) => resume_unwind(payload),
+        Err(payload) => match payload.downcast::<PastLimit>() {
+            Ok(past) => refused(past.0),
+            Err(payload) => resume_unwind(payload),
+        },
     }
 }
 
@@ -139,4 +220,71 @@ pub fn on_stack<T: Send>(budget: usize, reserve: usize, work: impl FnOnce() -> T
             Err(panic) => resume_unwind(panic),
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::doors::{self, Dialect};
+
+    /// The `spec` door on the doors' own stack, and the levels left open on that thread after it.
+    fn spec(text: &str) -> (Result<(), JavaError>, u32) {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        doors::on_parse_stack(|| {
+            let answer = doors::spec(&units, Dialect::LegendLite).map(drop);
+            (answer, STAND.with(|s| s.depth.get()))
+        })
+    }
+
+    #[test]
+    fn the_words_name_the_limit() {
+        assert!(TOO_DEEP.ends_with(&format!("limit of {LIMIT} levels")));
+    }
+
+    #[test]
+    fn the_levels_close() {
+        // an error's `?` and a return close their levels: the count is back where it was after each door
+        for text in ["((1))", "((1)", "[1, [2, (3]]", "1 + (2 * 3)"] {
+            assert_eq!(spec(text).1, 0, "{text}");
+        }
+    }
+
+    // The two tests below need the optimized frames: an unoptimized build spends the stack before 65,536 levels, and
+    // answers the stack's refusal there (the backstop). Bazel's lane and `cargo test --release` run them.
+    #[test]
+    #[cfg_attr(
+        debug_assertions,
+        ignore = "an unoptimized build's frames spend the stack before the limit"
+    )]
+    fn a_nesting_at_the_limit_answers() {
+        // the expression is level 1, each parenthesis opens one more
+        let n = LIMIT as usize - 1;
+        assert_eq!(spec(&format!("{}1{}", "(".repeat(n), ")".repeat(n))), (Ok(()), 0));
+        assert_eq!(spec(&format!("{}true", "!".repeat(n))), (Ok(()), 0));
+    }
+
+    #[test]
+    #[cfg_attr(
+        debug_assertions,
+        ignore = "an unoptimized build's frames spend the stack before the limit"
+    )]
+    fn a_nesting_past_the_limit_is_refused_at_the_token_that_passes_it() {
+        let n = LIMIT as usize;
+        for text in [
+            format!("{}1{}", "(".repeat(n), ")".repeat(n)),
+            format!("{}1{}", "(".repeat(4 * n), ")".repeat(4 * n)),
+            format!("{}true", "!".repeat(n)),
+        ] {
+            let (answer, open) = spec(&text);
+            let refused = answer.expect_err("past the limit");
+            assert_eq!(refused.class, crate::doors::PARSE_EXCEPTION);
+            assert_eq!(refused.position, Some((1, LIMIT as i32 + 1)));
+            assert_eq!(
+                refused.message,
+                Some(JStr::from(format!("[1:{}] {TOO_DEEP}", LIMIT + 1).as_str()))
+            );
+            // the unwind closed every level it passed
+            assert_eq!(open, 0);
+        }
+    }
 }

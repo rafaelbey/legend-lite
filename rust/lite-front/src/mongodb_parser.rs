@@ -268,7 +268,7 @@ fn inner<'s>(raw: &[u16], c: &impl Cursor<'s>, at: usize) -> R<Vec<u16>> {
 /// `parseJsonValue`: an object, an array, a `"string"`, an integer (`Long.valueOf`, unguarded), a negative one, a
 /// boolean or `null`.
 fn parse_json_value<'s>(c: &mut impl Cursor<'s>, past_long: &mut Option<JStr>) -> R<Json> {
-    crate::stack::check();
+    let _level = c.descend();
     match c.peek() {
         T::BRACE_OPEN => {
             c.advance()?;

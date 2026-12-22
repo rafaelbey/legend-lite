@@ -523,7 +523,7 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// The postfix loop (`.`, `->`, `[`), then one `==`/`!=`/`<>`.
     fn parse_expression(&mut self) -> R<ValueSpecification> {
-        crate::stack::check();
+        let _level = self.descend();
         let mut expr = self.parse_unary_and_primary()?;
         while !self.at_end() {
             match self.peek() {
@@ -3143,7 +3143,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         &mut self,
         mut sub_types: Option<&mut Vec<Box<GraphFetchLiteralSubTypeNode>>>,
     ) -> R<Vec<Box<GraphFetchLiteralNode>>> {
-        crate::stack::check();
+        let _level = self.descend();
         self.expect_msg(T::BRACE_OPEN, "expected '{' to open graph-fetch body")?;
         let mut nodes = Vec::new();
         let mut any = false;

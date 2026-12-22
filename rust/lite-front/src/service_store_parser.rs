@@ -92,7 +92,7 @@ pub fn parse_service_store<'s>(c: &mut impl Cursor<'s>) -> R<PServiceStoreDefini
 
 /// `parseGroup`: `ServiceGroup id ( path: '..'; Service ... ServiceGroup ... )`, a path required.
 fn parse_group<'s>(c: &mut impl Cursor<'s>) -> R<PSsServiceGroup> {
-    crate::stack::check();
+    let _level = c.descend();
     let start = c.pos();
     c.advance()?;
     let id = c.parse_identifier()?;

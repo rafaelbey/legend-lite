@@ -593,6 +593,13 @@ pub trait Cursor<'s> {
         self.error(JStr::from(message))
     }
 
+    /// Opens a level of nesting at the cursor ([`crate::stack::descend`]): the head of a reader that every recursion
+    /// of its grammar passes through. Past the limit the door refuses the text at this token.
+    #[inline]
+    fn descend(&self) -> crate::stack::Level {
+        crate::stack::descend(|| self.error(crate::stack::too_deep()))
+    }
+
     // ---------------------------------------------------------------- identifiers and qualified names
 
     /// The index of the `~` that ends a unit path (`RomanLength~Pes`) starting at token `i`.
@@ -719,7 +726,7 @@ pub trait Cursor<'s> {
 
     /// `parseType`: a function type, a relation type, or a name with its unit, type-variable values and arguments.
     fn parse_type(&mut self) -> R<TypeExpression> {
-        crate::stack::check();
+        let _level = self.descend();
         if self.peek() == T::BRACE_OPEN {
             return self.parse_function_type();
         }

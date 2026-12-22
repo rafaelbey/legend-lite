@@ -207,7 +207,7 @@ impl<'t, 's> MappingCursor<'t, 's> {
     /// `parseEmbeddedValue`: one embedded-data value -- `Relational`, `ExternalFormat`, `Reference` /
     /// `DataspaceTestData`, `Relation`, `ModelStore` or `ServiceStore`, each `Kind #{...}#`.
     pub fn parse_embedded_value(&mut self) -> R<PEmbeddedDataValue> {
-        crate::stack::check();
+        let _level = self.descend();
         if self.peek() == T::RELATIONAL {
             return Ok(PEmbeddedDataValue::PRelationalCsvData(Box::new(
                 self.parse_relational_csv()?,

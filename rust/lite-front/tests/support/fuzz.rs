@@ -35,12 +35,17 @@ pub const FULL_ROUNDS: usize = 16;
 /// Phase 2's uncommitted run (docs/rust-port/PHASE2.md): the full size asks at least as many door answers.
 pub const PHASE2_DOOR_ANSWERS: u64 = 1_530_080;
 /// The nesting depths of the fixed shapes: the lane's, and those the full size adds.
-pub const LANE_DEPTHS: &[usize] = &[200, 5_000, 50_000];
+/// 100,000 is past the parser's limit (`lite_front::stack::LIMIT`, 65,536 levels) on every shape that nests.
+pub const LANE_DEPTHS: &[usize] = &[200, 5_000, 50_000, 100_000];
 pub const FULL_DEPTHS: &[usize] = &[300_000, 1_000_000];
-/// The deepest nesting asked on the small stack too ([`Case::nested`]).
-pub const SMALL_STACK_DEPTH: usize = 50_000;
-/// The longest text a mutation makes, in UTF-16 units.
+/// The longest text a mutation makes, and the longest nesting of the fixed shapes, in UTF-16 units.
 pub const MAX_UNITS: usize = 4_000_000;
+/// The chains the parser reads in a loop, asked longer than [`MAX_UNITS`] allows (main's Java answers them at any
+/// length, and so must the port: docs/rust-port/PARSER_FUZZ.md): their names in [`SHAPES`], and the links asked at the
+/// lane size and at the full size.
+pub const LONG_CHAINS: &[&str] = &["lt chain", "dot chain"];
+pub const LANE_CHAIN: usize = 1_000_000;
+pub const FULL_CHAIN: usize = 4_000_000;
 /// The mutation kinds ([`mutate`]).
 pub const KINDS: usize = 17;
 
@@ -496,12 +501,7 @@ pub fn mutate(corpus: &[Source], t: usize, round: usize, seed: u64) -> (String, 
             let times = *rng.pick(&[16usize, 1_000, 20_000, 200_000]);
             let times = times.min(MAX_UNITS / 4 / opener.len());
             units = splice(&units, at, at, &repeat(&u(opener), times));
-            // the small stack holds the DROP of a tree some 100,000 deep, not of the 200,000 a flood of `<` or `.` can
-            // chain (docs/rust-port/PARSER_FUZZ.md, "Open"): the deepest flood is asked on the doors' own stack alone
-            (
-                format!("flood of {opener:?} x{times} at {at}"),
-                times <= SMALL_STACK_DEPTH,
-            )
+            (format!("flood of {opener:?} x{times} at {at}"), true)
         }
         14 => {
             let (name, literal) = huge(&mut rng);
@@ -553,55 +553,52 @@ pub fn mutate(corpus: &[Source], t: usize, round: usize, seed: u64) -> (String, 
     )
 }
 
-/// A nesting shape: its name, what opens a level, the innermost text, what closes a level, a text around it all
-/// (`@` where the nesting goes), and the deepest it is asked: a shape the parser reads in more than linear time
-/// (measured, docs/rust-port/PARSER_FUZZ.md: `if`, `call`, `new`, the arrow, call-dot, index and statement chains, a
-/// relational filter's `and`) is asked no deeper than the time bound allows.
-const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
-    ("paren", "(", "1", ")", "@", usize::MAX),
-    ("paren open", "(", "1", "", "@", usize::MAX),
-    ("bracket", "[", "1", "]", "@", usize::MAX),
-    ("brace lambda", "{|", "1", "}", "@", usize::MAX),
-    ("pipe lambda", "x|", "1", "", "@", usize::MAX),
-    ("paren lambda", "(x|", "1", ")", "@", usize::MAX),
-    ("not", "!", "true", "", "@", usize::MAX),
-    ("minus", "-", "1", "", "@", usize::MAX),
-    ("call", "f(", "1", ")", "@", 50_000),
-    ("if", "if(true, |1, |", "2", ")", "@", 5_000),
-    ("new", "^A(a=", "1", ")", "@", 50_000),
-    ("let", "let x = ", "1", "", "@", usize::MAX),
-    ("collection list", "[1, ", "2", "]", "@", usize::MAX),
-    ("arrow chain", "", "1", "->f()", "@", 20_000),
-    ("arrow lambda chain", "", "$x", "->filter(y|$y.a == 1)", "@", 5_000),
-    ("dot chain", "", "$x", ".b", "@", usize::MAX),
-    ("call dot chain", "", "$x", ".b()", "@", 50_000),
-    ("index chain", "", "$x", "[0]", "@", 50_000),
-    ("plus chain", "", "1", "+1", "@", usize::MAX),
-    ("times chain", "", "1", "*1", "@", usize::MAX),
-    ("minus chain", "", "1", "-1", "@", usize::MAX),
-    ("eq chain", "", "1", "==1", "@", usize::MAX),
-    ("lt chain", "", "1", "<1", "@", usize::MAX),
-    ("and chain", "", "true", "&&true", "@", usize::MAX),
-    ("or chain", "", "true", "||false", "@", usize::MAX),
-    ("statement chain", "", "1", ";1", "@", 50_000),
-    ("comma chain", "", "f(1", ",1", "@)", usize::MAX),
-    ("path chain", "", "a", "::a", "@", usize::MAX),
-    ("cast generics", "List<", "String", ">", "$x->cast(@@)", usize::MAX),
-    ("graph fetch", "a{", "b", "}", "#{A{@}}#", usize::MAX),
-    ("path literal", "", "#/A", "/b", "@#", usize::MAX),
-    ("island in island", "#>{", "a.b", "}#", "@", usize::MAX),
-    ("column spec", "~[", "a", "]", "@", usize::MAX),
-    ("string concat", "", "'a'", "+'a'", "@", usize::MAX),
-    ("comment", "/*", "1", "*/", "@", usize::MAX),
-    ("line comments", "//x\n", "1", "", "@", usize::MAX),
-    ("quotes", "'", "", "'", "@", usize::MAX),
+/// A nesting shape: its name, what opens a level, the innermost text, what closes a level, and a text around it all
+/// (`@` where the nesting goes). Every shape is asked at every depth of the size.
+const SHAPES: &[(&str, &str, &str, &str, &str)] = &[
+    ("paren", "(", "1", ")", "@"),
+    ("paren open", "(", "1", "", "@"),
+    ("bracket", "[", "1", "]", "@"),
+    ("brace lambda", "{|", "1", "}", "@"),
+    ("pipe lambda", "x|", "1", "", "@"),
+    ("paren lambda", "(x|", "1", ")", "@"),
+    ("not", "!", "true", "", "@"),
+    ("minus", "-", "1", "", "@"),
+    ("call", "f(", "1", ")", "@"),
+    ("if", "if(true, |1, |", "2", ")", "@"),
+    ("new", "^A(a=", "1", ")", "@"),
+    ("let", "let x = ", "1", "", "@"),
+    ("collection list", "[1, ", "2", "]", "@"),
+    ("arrow chain", "", "1", "->f()", "@"),
+    ("arrow lambda chain", "", "$x", "->filter(y|$y.a == 1)", "@"),
+    ("dot chain", "", "$x", ".b", "@"),
+    ("call dot chain", "", "$x", ".b()", "@"),
+    ("index chain", "", "$x", "[0]", "@"),
+    ("plus chain", "", "1", "+1", "@"),
+    ("times chain", "", "1", "*1", "@"),
+    ("minus chain", "", "1", "-1", "@"),
+    ("eq chain", "", "1", "==1", "@"),
+    ("lt chain", "", "1", "<1", "@"),
+    ("and chain", "", "true", "&&true", "@"),
+    ("or chain", "", "true", "||false", "@"),
+    ("statement chain", "", "1", ";1", "@"),
+    ("comma chain", "", "f(1", ",1", "@)"),
+    ("path chain", "", "a", "::a", "@"),
+    ("cast generics", "List<", "String", ">", "$x->cast(@@)"),
+    ("graph fetch", "a{", "b", "}", "#{A{@}}#"),
+    ("path literal", "", "#/A", "/b", "@#"),
+    ("island in island", "#>{", "a.b", "}#", "@"),
+    ("column spec", "~[", "a", "]", "@"),
+    ("string concat", "", "'a'", "+'a'", "@"),
+    ("comment", "/*", "1", "*/", "@"),
+    ("line comments", "//x\n", "1", "", "@"),
+    ("quotes", "'", "", "'", "@"),
     (
         "class body parens",
         "(",
         "1",
         ")",
         "Class a::A { p: String[1]; }\nfunction a::f(): Any[*] { @ }",
-        usize::MAX,
     ),
     (
         "class property generics",
@@ -609,7 +606,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "String",
         ">",
         "Class a::A { p: @[1]; }",
-        usize::MAX,
     ),
     (
         "class constraint",
@@ -617,7 +613,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "true",
         ")",
         "Class a::A [ @ ] { p: String[1]; }",
-        usize::MAX,
     ),
     (
         "class derived",
@@ -625,35 +620,19 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "true",
         "",
         "Class a::A { p() { @ }: Boolean[1]; }",
-        usize::MAX,
     ),
-    ("class braces", "{", "", "}", "Class a::A @", usize::MAX),
-    ("class supers", "", "B", ", B", "Class a::A extends @ { }", usize::MAX),
-    (
-        "class properties",
-        "",
-        "",
-        "p: String[1];\n",
-        "Class a::A { @ }",
-        usize::MAX,
-    ),
-    ("enum values", "", "A", ", A", "Enum a::E { @ }", usize::MAX),
-    ("stereotypes", "<<", "a.b", ">>", "Class @ a::A { }", usize::MAX),
-    (
-        "tagged values",
-        "",
-        "a.b = 'c'",
-        ", a.b = 'c'",
-        "Class {@} a::A { }",
-        usize::MAX,
-    ),
+    ("class braces", "{", "", "}", "Class a::A @"),
+    ("class supers", "", "B", ", B", "Class a::A extends @ { }"),
+    ("class properties", "", "", "p: String[1];\n", "Class a::A { @ }"),
+    ("enum values", "", "A", ", A", "Enum a::E { @ }"),
+    ("stereotypes", "<<", "a.b", ">>", "Class @ a::A { }"),
+    ("tagged values", "", "a.b = 'c'", ", a.b = 'c'", "Class {@} a::A { }"),
     (
         "function params",
         "",
         "a: String[1]",
         ", a: String[1]",
         "function a::f(@): Any[*] { 1 }",
-        usize::MAX,
     ),
     (
         "function type",
@@ -661,18 +640,16 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "String[1]",
         "}",
         "function a::f(a: @[1]): Any[*] { 1 }",
-        usize::MAX,
     ),
-    ("elements", "", "", "Class a::A { }\n", "@", usize::MAX),
-    ("sections", "", "", "###Pure\n", "@", usize::MAX),
-    ("imports", "", "", "import a::b::*;\n", "@Class a::A { }", usize::MAX),
+    ("elements", "", "", "Class a::A { }\n", "@"),
+    ("sections", "", "", "###Pure\n", "@"),
+    ("imports", "", "", "import a::b::*;\n", "@Class a::A { }"),
     (
         "mapping parens",
         "(",
         "1",
         ")",
         "###Mapping\nMapping a::M ( a::A: Pure { ~src a::B\n p: @ } )",
-        usize::MAX,
     ),
     (
         "mapping includes",
@@ -680,7 +657,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "",
         "include a::M;\n",
         "###Mapping\nMapping a::M ( @ )",
-        usize::MAX,
     ),
     (
         "mapping embedded",
@@ -688,7 +664,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "q: [d]T.c",
         " )",
         "###Mapping\nMapping a::M ( a::A: Relational { @ } )",
-        usize::MAX,
     ),
     (
         "mapping join chain",
@@ -696,7 +671,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "[d]@J",
         " > @J",
         "###Mapping\nMapping a::M ( a::A: Relational { p: @ | T.c } )",
-        usize::MAX,
     ),
     (
         "relational join parens",
@@ -704,7 +678,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "T.a = U.a",
         ")",
         "###Relational\nDatabase a::D ( Table T (a INT) Table U (a INT) Join J(@) )",
-        usize::MAX,
     ),
     (
         "relational filter and",
@@ -712,7 +685,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "T.a = 1",
         " and T.a = 1",
         "###Relational\nDatabase a::D ( Table T (a INT) Filter F(@) )",
-        50_000,
     ),
     (
         "relational function",
@@ -720,7 +692,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "T.a",
         ")",
         "###Relational\nDatabase a::D ( Table T (a INT) Filter F(@ = 1) )",
-        usize::MAX,
     ),
     (
         "relational schemas",
@@ -728,7 +699,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "",
         "Schema S ( Table T (a INT) )\n",
         "###Relational\nDatabase a::D ( @ )",
-        usize::MAX,
     ),
     (
         "relational columns",
@@ -736,7 +706,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "a INT",
         ", a INT",
         "###Relational\nDatabase a::D ( Table T (@) )",
-        usize::MAX,
     ),
     (
         "relational view",
@@ -744,7 +713,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "T.a",
         ")",
         "###Relational\nDatabase a::D ( Table T (a INT) View V ( a: @ ) )",
-        usize::MAX,
     ),
     (
         "connection braces",
@@ -752,7 +720,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "",
         "}",
         "###Connection\nRelationalDatabaseConnection a::C @",
-        usize::MAX,
     ),
     (
         "runtime mappings",
@@ -760,7 +727,6 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "a::M",
         ", a::M",
         "###Runtime\nRuntime a::R { mappings: [@]; }",
-        usize::MAX,
     ),
     (
         "data json",
@@ -768,40 +734,97 @@ const SHAPES: &[(&str, &str, &str, &str, &str, usize)] = &[
         "1",
         "]",
         "###Data\nData a::D { ExternalFormat #{ contentType: 'application/json'; data: '@'; }# }",
-        usize::MAX,
     ),
-    ("service braces", "{", "", "}", "###Service\nService a::S @", usize::MAX),
-    ("diagram braces", "{", "", "}", "###Diagram\nDiagram a::D @", usize::MAX),
-    ("toy section", "", "", "Toy a::T;\n", "###Toy\n@", usize::MAX),
-    ("unknown section", "(", "", ")", "###Nope\n@", usize::MAX),
+    ("service braces", "{", "", "}", "###Service\nService a::S @"),
+    ("diagram braces", "{", "", "}", "###Diagram\nDiagram a::D @"),
+    ("toy section", "", "", "Toy a::T;\n", "###Toy\n@"),
+    ("unknown section", "(", "", ")", "###Nope\n@"),
+    ("cypher list", "[", "1", "]", "#Cypher{USE g::Graph RETURN @}#"),
+    ("cypher parens", "(", "1", ")", "#Cypher{USE g::Graph RETURN @}#"),
+    ("cypher map", "{a: ", "1", "}", "#Cypher{USE g::Graph RETURN @}#"),
+    ("sql parens", "(", "1", ")", "#SQL{SELECT @}#"),
+    ("tds rows", "", "a\n1", "\n1", "#TDS\n@#"),
+    ("date digits", "", "%2020", "-01", "@"),
+    ("multiplicity", "", "$x->cast(@String", "[1]", "@)"),
+    // the readers that call themselves in the grammars the shapes above do not nest (G5 round 3: each measured against
+    // main's Java beside the others, docs/rust-port/parser-fuzz/capacity.tsv)
     (
-        "cypher list",
+        "relational comparison chain",
+        "",
+        "T.a = 1",
+        " = T.a",
+        "###Relational\nDatabase a::D ( Table T (a INT) Filter F(@) )",
+    ),
+    (
+        "relational is null chain",
+        "",
+        "T.a",
+        " is null",
+        "###Relational\nDatabase a::D ( Table T (a INT) Filter F(@) )",
+    ),
+    ("doc strings", "'''d''' ", "", "", "@Class a::A { }"),
+    (
+        "doc strings in a mapping section",
+        "'''d''' ",
+        "",
+        "",
+        "###Mapping\n@Mapping a::M ( )",
+    ),
+    (
+        "service group",
+        "ServiceGroup g ( path: '/a'; ",
+        "",
+        ")",
+        "###ServiceStore\nServiceStore a::S ( @ )",
+    ),
+    (
+        "elasticsearch nested",
+        "p: Nested { properties: [ ",
+        "q: Keyword",
+        " ]; }",
+        "###Elasticsearch\nElasticsearch7Cluster a::S { indices: [ i: { properties: [ @ ]; } ]; }",
+    ),
+    (
+        "data quality tree",
+        "p{",
+        "q",
+        "}",
+        "###DataQualityValidation\nDataQualityValidation a::C { context: fromMappingAndRuntime(a::M, a::R); validationTree: $[ a::P{ @ } ]$; }",
+    ),
+    (
+        "persistence entries",
+        "persister: Streaming { ",
+        "",
+        "}",
+        "###Persistence\nPersistence a::P { doc: 'd'; trigger: Manual; service: a::S; @ }",
+    ),
+    (
+        "mongo json object",
+        "{\"a\": ",
+        "1",
+        "}",
+        "###MongoDB\nDatabase a::S ( Collection c ( jsonSchema: @; ) )",
+    ),
+    (
+        "mongo json array",
         "[",
         "1",
         "]",
-        "#Cypher{USE g::Graph RETURN @}#",
-        usize::MAX,
+        "###MongoDB\nDatabase a::S ( Collection c ( jsonSchema: {\"a\": @}; ) )",
     ),
     (
-        "cypher parens",
-        "(",
-        "1",
-        ")",
-        "#Cypher{USE g::Graph RETURN @}#",
-        usize::MAX,
+        "aws sts role",
+        "STSAssumeRole { roleArn: 'r'; roleSessionName: 's'; awsCredentials: ",
+        "Default { }",
+        " }",
+        "###Connection\nMongoDBConnection a::C { database: db; store: a::S; serverURLs: [localhost:27017]; \
+         authentication: # GCPWIFWithAWSIdP { serviceAccountEmail: 'a@b.com'; idP: AWSIdP { accountId: 'a'; \
+         region: 'r'; role: 'o'; awsCredentials: @ } workload: GCPWorkload { projectNumber: 'p'; providerId: 'q'; poolId: 'l'; } }#; }",
     ),
-    (
-        "cypher map",
-        "{a: ",
-        "1",
-        "}",
-        "#Cypher{USE g::Graph RETURN @}#",
-        usize::MAX,
-    ),
-    ("sql parens", "(", "1", ")", "#SQL{SELECT @}#", usize::MAX),
-    ("tds rows", "", "a\n1", "\n1", "#TDS\n@#", usize::MAX),
-    ("date digits", "", "%2020", "-01", "@", usize::MAX),
-    ("multiplicity", "", "$x->cast(@String", "[1]", "@)", 5_000),
+    ("gql selection", "a { ", "b", " }", "#GQL{ query Q { @ } }#"),
+    ("gql list type", "[", "String", "]", "#GQL{ type Foo { n: @ } }#"),
+    ("gql list value", "[", "1", "]", "#GQL{ query Q { a(x: @) } }#"),
+    ("gql object value", "{a: ", "1", "}", "#GQL{ query Q { a(x: @) } }#"),
 ];
 
 /// The fixed texts no oracle text makes: empty and blank texts, texts of one odd unit, huge literals, and each shape
@@ -911,17 +934,18 @@ pub fn fixed(full: bool) -> Vec<(String, Vec<u16>, bool)> {
         .chain(if full { FULL_DEPTHS } else { &[] })
         .copied()
         .collect();
-    for &(name, open, core, close, around, deepest) in SHAPES {
-        for &depth in &depths {
-            if depth > deepest || (open.len() + close.len()) * depth > MAX_UNITS {
+    for &(name, open, core, close, around) in SHAPES {
+        let mut depths = depths.clone();
+        if LONG_CHAINS.contains(&name) {
+            depths.push(if full { FULL_CHAIN } else { LANE_CHAIN });
+        }
+        for depth in depths {
+            // a text of the size's longest (the long chains apart): 2,000,000 levels of a two-unit shape
+            if (open.len() + close.len()) * depth > MAX_UNITS && !LONG_CHAINS.contains(&name) {
                 continue;
             }
             let nest = format!("{}{core}{}", open.repeat(depth), close.repeat(depth));
-            out.push((
-                format!("{name} x{depth}"),
-                u(&around.replace('@', &nest)),
-                depth <= SMALL_STACK_DEPTH,
-            ));
+            out.push((format!("{name} x{depth}"), u(&around.replace('@', &nest)), true));
         }
     }
     out
@@ -995,6 +1019,8 @@ pub enum Out {
     Answer(u64),
     /// The door's refusal of the text (an error of the parser's): its hash.
     Refusal(u64),
+    /// The door's refusal of a text nested past the parser's limit (`lite_front::stack::TOO_DEEP`, placed): its hash.
+    Limit(u64),
     /// The boundary's refusal of a call that is no call (an argument that is no text): its hash.
     Boundary(u64),
     /// What must not happen (a panic caught by an export, an answer that is none of the door's): why.
@@ -1010,7 +1036,11 @@ pub struct Rec {
     refusals: u64,
     boundary: u64,
     fails: u64,
+    /// the refusals that are the stack's, and those of them on the small stack
     spent: u64,
+    spent_small: u64,
+    /// the refusals at the parser's limit
+    limit: u64,
     hash: u64,
 }
 
@@ -1042,6 +1072,12 @@ impl Rec {
             Out::Refusal(h) => {
                 self.refusals += 1;
                 self.spent += u64::from(h == SPENT_HASH);
+                self.spent_small += u64::from(h == SPENT_HASH && label.starts_with("small-stack "));
+                ('E', h)
+            }
+            Out::Limit(h) => {
+                self.refusals += 1;
+                self.limit += 1;
                 ('E', h)
             }
             Out::Boundary(h) => {
@@ -1085,6 +1121,8 @@ fn ask_case(plan: &Plan, index: usize, trace: bool, ask: &(dyn Fn(&Case, &mut Re
         boundary: 0,
         fails: 0,
         spent: 0,
+        spent_small: 0,
+        limit: 0,
         hash: fnv_units(&case.text),
     };
     ask(&case, &mut rec);
@@ -1104,7 +1142,7 @@ fn child(spec: &str, ask: &(dyn Fn(&Case, &mut Rec) + Sync)) {
         let started = Instant::now();
         let (rec, units) = ask_case(&plan, index, false, ask);
         say(&format!(
-            "@@r {index} {} {} {} {} {} {:016x} {units} {} {}",
+            "@@r {index} {} {} {} {} {} {:016x} {units} {} {} {} {}",
             rec.doors,
             rec.answers,
             rec.refusals,
@@ -1112,7 +1150,9 @@ fn child(spec: &str, ask: &(dyn Fn(&Case, &mut Rec) + Sync)) {
             rec.fails,
             rec.hash,
             started.elapsed().as_millis(),
-            rec.spent
+            rec.spent,
+            rec.spent_small,
+            rec.limit
         ));
     }
     say("@@done");
@@ -1126,8 +1166,10 @@ struct Totals {
     answers: u64,
     refusals: u64,
     boundary: u64,
-    /// the refusals that are the stack's
+    /// the refusals that are the stack's, those of them on the small stack, and the refusals at the parser's limit
     spent: u64,
+    spent_small: u64,
+    limit: u64,
     hash: u64,
     failures: Vec<(usize, String)>,
     /// the slowest cases (milliseconds, index): printed, never judged (the time bound judges)
@@ -1192,6 +1234,8 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
                             totals.hash = totals.hash.wrapping_add(u64::from_str_radix(n[7], 16).unwrap());
                             totals.units += num(8);
                             totals.spent += num(10);
+                            totals.spent_small += num(11);
+                            totals.limit += num(12);
                             totals.slowest.push((num(9), num(1) as usize));
                             totals.slowest.sort_unstable_by(|a, b| b.cmp(a));
                             totals.slowest.truncate(8);
@@ -1288,6 +1332,8 @@ pub fn run(name: &str, test: &str, ask: &(dyn Fn(&Case, &mut Rec) + Sync)) {
         all.refusals += t.refusals;
         all.boundary += t.boundary;
         all.spent += t.spent;
+        all.spent_small += t.spent_small;
+        all.limit += t.limit;
         all.hash = all.hash.wrapping_add(t.hash);
         all.failures.extend(t.failures);
         all.slowest.extend(t.slowest);
@@ -1314,8 +1360,8 @@ pub fn run(name: &str, test: &str, ask: &(dyn Fn(&Case, &mut Rec) + Sync)) {
         all.units
     );
     println!(
-        "[{name}] {} door answers: {} answers, {} refusals of the text ({} of them the stack's: nested too deep), {} refusals at the boundary",
-        all.doors, all.answers, all.refusals, all.spent, all.boundary
+        "[{name}] {} door answers: {} answers, {} refusals of the text ({} of them at the parser's limit, placed; {} the stack's, {} of those on the small stack), {} refusals at the boundary",
+        all.doors, all.answers, all.refusals, all.limit, all.spent, all.spent_small, all.boundary
     );
     println!(
         "[{name}] panics {panics}, aborts (stack overflows) {aborts}, hangs {hangs}, other failures {}; digest {:016x}; {} inputs answered whole; {:.1} s on {jobs} jobs",

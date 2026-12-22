@@ -578,12 +578,14 @@ junit_test(
 
 # the parser's error-only fixes (register S1164: a placed refusal where main's parser throws raw), and the members of
 # the parser's shadows that main's callers link against beyond the doors, each answered by Rust (stage G, step G5:
-# PmcdParser.parseSections, SectionGrammarRegistry's built-ins and all(), SpecParser's token entries)
+# PmcdParser.parseSections, SectionGrammarRegistry's built-ins and all(), SpecParser's token entries); and the nesting
+# limit's placed refusal where main's parser overflows the stack, with the chains that have no limit (G5 item 4)
 junit_test(
     name = "parser_error_tests",
     size = "small",
     memory_mb = 512,
     select = ["--select-class=" + c for c in [
+        "com.legend.parser.NestingLimitRefusalTest",
         "com.legend.parser.OffsetDateLiteralRefusalTest",
         "com.legend.parser.ParserShadowMembersTest",
     ]],

@@ -72,6 +72,7 @@ fn judge(answer: Result<String, String>, well_formed: bool, forms: &[&str]) -> O
     if let Some(rest) = text.strip_prefix("OK\n") {
         return match forms.iter().find(|f| rest.starts_with(**f)) {
             Some(&"E\n") if rest.contains(lite_front::stack::SPENT) => Out::Refusal(fuzz::SPENT_HASH),
+            Some(&"E\n") if rest.contains(lite_front::stack::TOO_DEEP) => Out::Limit(hash),
             Some(&"E\n") => Out::Refusal(hash),
             Some(_) => Out::Answer(hash),
             None => Out::Fail(format!(
