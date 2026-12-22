@@ -1,0 +1,3 @@
+# The 10% regression test's allowances (bench.py regress; docs/rust-port/PARSER_BENCH.md): not measured yet -- every
+# ratio and peak row is red until `bench.py spread` writes its rows here.
+# class	door	metric	allowance
