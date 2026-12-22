@@ -435,13 +435,17 @@ the owner's ruling of 2026-12-22 on the parser gate's item 4 (docs/rust-port/PAR
     this is a character of U+0100..U+FFFF outside the surrogates; the engine-JSON doors write every character raw.
 - **Where it is decided.** In `lite-ffi`, on the answer's text as Rust holds it, BEFORE any copy across (the door's
   prefix, the fold, the C string, Java's `byte[]`): `held`, and before each door's prefixing copy. A deep answer is
-  cut short where it passes the limit (`lite_front::codec::capped`: looked at where the writer goes on on another
-  stack, never on its hot path), so a chain of 20,000,000 links does not write its 8.8 GB to be refused (inferred from
-  the code; measured to 7,000,000 links); an answer that is large and not deep is written once, in Rust, and refused
-  on its length. No streamed reader (the ruling).
-- **The measured threshold** (measured 2026-12-22 at `167590e3ad`, `port-scratch/stageG/g5/large/runs/t1.thr.txt`;
-  `1<1<1...`, the chain of item 4, through `lite-ffi`'s exports with the JVM's own limits; text bytes are UTF-8;
-  the last text answered / the first refused):
+  cut short a step after it passes the limit (`lite_front::codec::capped`: a capped writer looks at its length every
+  64 MB of stack it goes down, never on its hot path; `bcff3977ac`). Measured at the tip `dcd5e018e4`
+  (docs/rust-port/PARSER_FUZZ.md, "6"): under a cap of 200,000 bytes the chains of 1,200,000 to 8,000,000 links are
+  cut by the writer itself; through the JVM on a 512 MB heap a chain of 20,000,000 links -- main's measured ceiling
+  at every door -- is the placed refusal in 9.5 s. That its writer stopped a step past the limit and did not write
+  the 8.8 GB is inferred from the code and that probe, not read off the run. An answer that is large and not deep
+  is written once, in Rust, and refused on its length. No streamed reader (the ruling).
+- **The measured threshold** (measured 2026-12-22 at `167590e3ad`, `port-scratch/stageG/g5/large/runs/t1.thr.txt`,
+  and again at the tip `dcd5e018e4`, `port-scratch/stageG/g5/large2/runs/t2.thr.txt`: the same six rows to the link
+  and the byte; `1<1<1...`, the chain of item 4, through `lite-ffi`'s exports with the JVM's own limits; text bytes
+  are UTF-8; the last text answered / the first refused):
 
   | door | text | last answered: links / text bytes / answer bytes | first refused: links / text bytes | limit, bytes |
   |---|---|---|---|---|
