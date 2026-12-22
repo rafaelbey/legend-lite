@@ -52,6 +52,10 @@ pub fn too_large(limit: usize) -> JavaError {
     )
 }
 
+/// The stack a CAPPED writer ([`capped`]) goes down between two looks at its cap: 64 MB, some hundreds of thousands
+/// of levels of a deep answer (a `<` chain: measured, docs/rust-port/PARSER_FUZZ.md), so megabytes of answer.
+const CAPPED_STEP: usize = 64 << 20;
+
 /// A value the codec writes; `exact` is whether its slot's declared type fixes its class (no tag then).
 pub trait Codec {
     fn write(&self, w: &mut Writer, exact: bool);
@@ -75,11 +79,24 @@ impl Default for Writer {
 
 impl Writer {
     pub fn new() -> Writer {
+        let cap = CAP.with(Cell::get);
         Writer {
             out: String::new(),
-            floor: crate::stack::floor(),
-            cap: CAP.with(Cell::get),
+            floor: Writer::floor_under(cap),
+            cap,
         }
+    }
+
+    /// The floor a writer capped at `cap` holds itself to on the stack it stands on: the thread's -- or, when it is
+    /// capped, [`CAPPED_STEP`] below where it stands if that is higher, so that it goes on on another stack
+    /// ([`Writer::on_more_stack`], where the cap is looked at) that often and a deep answer is cut within a step of
+    /// its cap. An uncapped writer (every native answer) has the thread's floor alone, as before.
+    fn floor_under(cap: usize) -> usize {
+        let floor = crate::stack::floor();
+        if cap == usize::MAX || floor == 0 {
+            return floor;
+        }
+        floor.max(crate::stack::here().saturating_sub(CAPPED_STEP))
     }
 
     pub fn finish(self) -> String {
@@ -111,7 +128,7 @@ impl Writer {
         }
         let floor = self.floor;
         crate::stack::on_stack(crate::stack::BUDGET, crate::stack::RESERVE, || {
-            self.floor = crate::stack::floor();
+            self.floor = Writer::floor_under(self.cap);
             write(self);
         });
         self.floor = floor;

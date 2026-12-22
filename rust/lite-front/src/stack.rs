@@ -276,6 +276,59 @@ mod tests {
     }
 
     #[test]
+    fn a_deep_answer_past_its_callers_cap_is_cut_short_by_the_writer() {
+        use crate::codec;
+        let chain = |links: usize| -> Vec<u16> { format!("1{}", "<1".repeat(links)).encode_utf16().collect() };
+        let (deep, shallow) = (chain(300_000), chain(5_000));
+        // on a small stack (the parser reads a chain in a loop) the writer goes on on another stack after some
+        // thousands of links, and looks at the cap there; on the doors' own it does so after millions
+        let (cut, whole) = on_stack(6 << 20, 6 << 20, || {
+            let parsed = doors::spec(&deep, Dialect::LegendLite).expect("the chain parses");
+            // no caller judges a length here: the size's refusal can only be the writer's unwind, at the door
+            let cut = guarded(
+                || Ok(codec::capped(200_000, || codec::write(&parsed, false).len())),
+                Err,
+            );
+            // the cap is the capped work's alone: after it the same tree is written whole
+            let whole = guarded(|| Ok(codec::write(&parsed, false).len()), Err::<usize, JavaError>);
+            (cut, whole)
+        });
+        assert_eq!(cut, Err(codec::too_large(200_000)));
+        assert_eq!(codec::too_large(200_000).position, Some(WHOLE_TEXT));
+        assert!(matches!(whole, Ok(bytes) if bytes > 100_000_000), "{whole:?}");
+        // an answer past the cap that is not deep is written whole (its caller decides on its length)
+        let not_deep = doors::on_parse_stack(|| {
+            let parsed = doors::spec(&shallow, Dialect::LegendLite).expect("the chain parses");
+            guarded(
+                || Ok(codec::capped(200_000, || codec::write(&parsed, false).len())),
+                Err::<usize, JavaError>,
+            )
+        });
+        assert!(matches!(not_deep, Ok(bytes) if bytes > 2_000_000), "{not_deep:?}");
+    }
+
+    // Needs the optimized build for its time (the chain's parse and write take half a minute unoptimized).
+    #[test]
+    #[cfg_attr(debug_assertions, ignore = "an unoptimized build takes half a minute over the chain")]
+    fn a_capped_writer_looks_at_its_cap_every_step_of_the_doors_own_stack() {
+        use crate::codec;
+        // a capped writer looks at its cap every 64 MB of stack, not every 512: the chain of 1,200,000 links, which
+        // an uncapped writer writes on one stack of the doors' own, is cut
+        let deep: Vec<u16> = format!("1{}", "<1".repeat(1_200_000)).encode_utf16().collect();
+        let (cut, whole) = doors::on_parse_stack(|| {
+            let parsed = doors::spec(&deep, Dialect::LegendLite).expect("the chain parses");
+            let cut = guarded(
+                || Ok(codec::capped(200_000, || codec::write(&parsed, false).len())),
+                Err,
+            );
+            let whole = guarded(|| Ok(codec::write(&parsed, false).len()), Err::<usize, JavaError>);
+            (cut, whole)
+        });
+        assert_eq!(cut, Err(codec::too_large(200_000)));
+        assert!(matches!(whole, Ok(bytes) if bytes > 500_000_000), "{whole:?}");
+    }
+
+    #[test]
     fn the_levels_close() {
         // an error's `?` and a return close their levels: the count is back where it was after each door
         for text in ["((1))", "((1)", "[1, [2, (3]]", "1 + (2 * 3)"] {
