@@ -4,108 +4,113 @@
 # java.security.MessageDigest are not in TeaVM's class library); native: a GraalVM native image; server: an unswapped java_binary;
 # run: a java_run build action, which carries the swap (the three but //wasm:zone_jvm wrote a probe file in the capture: their
 # texts are in the store). swapped: the target's status in core_rust/swap/parser/SWAP_REFERENCE.tsv (the full swapped run).
-# target	rule	teavm	native	server	run	swapped
-//datacube:adhoc_query_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:app_dom_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:calc_fix_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:chart_queries_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:child_groups_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:class_source_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:column_editor_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:column_kind_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:config_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:cube_open_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:cube_page_shell_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:cypher_spike_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:dist_imports_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:drill_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:escaping_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:examples_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:filter_editor_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:fuzz_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:group_derived_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:infer_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:join_open_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:json_read_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:json_shape_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:jupyterlab_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler	-	-	PASSED
-//datacube:live_snap_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//warehouse:server_native	-	-	PASSED
-//datacube:marimo_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler	-	-	PASSED
-//datacube:model_join_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:model_route_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:offer_facts_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:one_api_gestures_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:package_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//warehouse:server_native	-	-	PASSED
-//datacube:parity_screen_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:pivot_rows_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:pivot_total_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:plane_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:pure_library_spike_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:python_engine_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler //native:engine //warehouse:server_native	-	-	PASSED
-//datacube:python_execute_test	js_test	//wasm:planner //wasm:engine_planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler //native:engine	-	-	PASSED
-//datacube:python_model_home_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler //native:engine	-	-	PASSED
-//datacube:python_saved_pages_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler //native:engine	-	-	PASSED
-//datacube:python_saved_queries_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler //native:engine	-	-	PASSED
-//datacube:query_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:remote_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:run_stress_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:sample_trades_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:saved_queries_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:sorting_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:stress_markets_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:table_output_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:timeseries_builder_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:timeseries_code_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:timeseries_queries_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:timeseries_ts_parity_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:timeseries_view_dom_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:treeview_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:two_column_aggregates_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:type_columns_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:typed_values_new_york_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:typed_values_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:typed_values_tokyo_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:upload_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:value_filter_test	js_test	//wasm:planner	-	-	-	PASSED
-//datacube:verify_app_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//warehouse:server_native	//datacube:app_postgres	-	PASSED
-//datacube:verify_charts_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:verify_class_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:verify_cubes_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:verify_features_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:verify_flow_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:verify_join_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:verify_layout_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:verify_page_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:verify_remote_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:verify_smoke_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:verify_upload_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:verify_wasm_browser_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//datacube:wasm_differential_test	js_test	//wasm:planner	-	-	//datacube:cube_jvm_answers	PASSED
-//datacube:window_columns_test	js_test	//wasm:planner	-	-	-	PASSED
-//depot-client:wasm_test	js_test	//sdlc-server:page	-	-	-	PASSED
-//engine-client:engine_module_test	js_test	//wasm:engine_planner	-	-	-	PASSED
-//engine-client:model_data_test	js_test	//wasm:planner	-	-	-	PASSED
-//engine-client:plan_runner_test	js_test	//wasm:planner //wasm:engine_planner	-	-	-	PASSED
-//engine-client:snap_test	js_test	//wasm:planner	-	-	-	PASSED
-//pure-protocol:twins_test	js_test	//wasm:engine_planner	-	-	-	PASSED
-//python:notebook_test	py_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler	-	-	PASSED
-//python:wheel_test	py_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler //native:engine	-	-	PASSED
-//query:build_test	js_test	//wasm:planner	-	-	-	PASSED
-//query:load_test	js_test	//wasm:planner	-	-	-	PASSED
-//query:saved_queries_test	js_test	//wasm:planner	-	-	-	PASSED
-//query:verify_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//warehouse:server_native	//core:server	-	PASSED
-//sdlc-client:wasm_test	js_test	//sdlc-server:page	-	-	-	PASSED
-//site:verify_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED
-//studio:demo_test	js_test	//wasm:planner //sdlc-server:page	-	-	-	PASSED
-//studio:engine_test	js_test	//wasm:planner //wasm:engine_planner //sdlc-server:page	-	-	-	PASSED
-//studio:query_builder_test	js_test	//wasm:planner //sdlc-server:page	-	-	-	PASSED
-//studio:rename_test	js_test	//wasm:planner //sdlc-server:page	-	-	-	PASSED
-//studio:run_test	js_test	//wasm:planner //sdlc-server:page	-	-	-	PASSED
-//studio:split_test	js_test	//wasm:planner //sdlc-server:page	-	-	-	PASSED
-//studio:verify_test	js_test	//wasm:planner //sdlc-server:page	-	//sdlc-server:server	-	PASSED
-//studio:workspace_test	js_test	//wasm:planner //sdlc-server:page	-	-	-	PASSED
-//wasm:differential_test	js_test	//wasm:planner	-	-	//wasm:jvm_answers	PASSED
-//wasm:engine_routes_test	js_test	//wasm:engine_planner	-	-	-	PASSED
-//wasm:product_module_test	js_test	//wasm:planner	-	-	-	PASSED
-//wasm:round_trip_test	js_test	//wasm:engine_planner	-	-	//parser-equivalence:tab_round_trip	FAILED
-//wasm:zone_test	js_test	//wasm:planner	-	-	//wasm:zone_jvm	PASSED
+# reason: ACCEPTED AS LISTED (ruling 4 of stage G's G5 round 4; the coordinator, 2026-12-22). Every row is TeaVM-bound: the test
+# runs the wasm module(s) of its `teavm` column, which are main's Java compiled by TeaVM -- out of the swap's reach (the flag
+# //core_rust:swap is carried by junit_test and java_run alone), so no text of the test reaches the Rust parser at test time.
+# The reason column says so row by row, and names what else of main's Java the row holds (native image, server) or what of
+# it the swap does reach (a java_run action at build time).
+# target	rule	teavm	native	server	run	swapped	reason
+//datacube:adhoc_query_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:app_dom_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:calc_fix_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:chart_queries_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:child_groups_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:class_source_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:column_editor_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:column_kind_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:config_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:cube_open_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:cube_page_shell_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:cypher_spike_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:dist_imports_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:drill_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:escaping_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:examples_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:filter_editor_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:fuzz_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:group_derived_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:infer_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:join_open_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:json_read_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:json_shape_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:jupyterlab_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag)
+//datacube:live_snap_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//warehouse:server_native	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag)
+//datacube:marimo_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag)
+//datacube:model_join_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:model_route_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:offer_facts_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:one_api_gestures_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:package_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//warehouse:server_native	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag)
+//datacube:parity_screen_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:pivot_rows_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:pivot_total_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:plane_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:pure_library_spike_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:python_engine_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler //native:engine //warehouse:server_native	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag)
+//datacube:python_execute_test	js_test	//wasm:planner //wasm:engine_planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler //native:engine	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag)
+//datacube:python_model_home_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler //native:engine	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag)
+//datacube:python_saved_pages_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler //native:engine	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag)
+//datacube:python_saved_queries_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler //native:engine	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag)
+//datacube:query_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:remote_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:run_stress_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:sample_trades_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:saved_queries_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:sorting_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:stress_markets_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:table_output_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:timeseries_builder_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:timeseries_code_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:timeseries_queries_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:timeseries_ts_parity_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:timeseries_view_dom_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:treeview_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:two_column_aggregates_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:type_columns_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:typed_values_new_york_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:typed_values_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:typed_values_tokyo_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:upload_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:value_filter_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:verify_app_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//warehouse:server_native	//datacube:app_postgres	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag); so is the java_binary server (main's Java, unswapped)
+//datacube:verify_charts_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:verify_class_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:verify_cubes_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:verify_features_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:verify_flow_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:verify_join_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:verify_layout_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:verify_page_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:verify_remote_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:verify_smoke_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:verify_upload_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:verify_wasm_browser_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//datacube:wasm_differential_test	js_test	//wasm:planner	-	-	//datacube:cube_jvm_answers	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; the java_run action under it is a build action and carries the swap (MANIFEST.tsv: which of the four wrote a probe file in the capture)
+//datacube:window_columns_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//depot-client:wasm_test	js_test	//sdlc-server:page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//engine-client:engine_module_test	js_test	//wasm:engine_planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//engine-client:model_data_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//engine-client:plan_runner_test	js_test	//wasm:planner //wasm:engine_planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//engine-client:snap_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//pure-protocol:twins_test	js_test	//wasm:engine_planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//python:notebook_test	py_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag)
+//python:wheel_test	py_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//native:compiler //native:engine	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag)
+//query:build_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//query:load_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//query:saved_queries_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//query:verify_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	//warehouse:server_native	//core:server	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the GraalVM native image (main's Java, built without the flag); so is the java_binary server (main's Java, unswapped)
+//sdlc-client:wasm_test	js_test	//sdlc-server:page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//site:verify_test	js_test	//wasm:planner //sdlc-server:page //query-store:page //warehouse:sqlapi_page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//studio:demo_test	js_test	//wasm:planner //sdlc-server:page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//studio:engine_test	js_test	//wasm:planner //wasm:engine_planner //sdlc-server:page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//studio:query_builder_test	js_test	//wasm:planner //sdlc-server:page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//studio:rename_test	js_test	//wasm:planner //sdlc-server:page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//studio:run_test	js_test	//wasm:planner //sdlc-server:page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//studio:split_test	js_test	//wasm:planner //sdlc-server:page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//studio:verify_test	js_test	//wasm:planner //sdlc-server:page	-	//sdlc-server:server	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; so is the java_binary server (main's Java, unswapped)
+//studio:workspace_test	js_test	//wasm:planner //sdlc-server:page	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//wasm:differential_test	js_test	//wasm:planner	-	-	//wasm:jvm_answers	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; the java_run action under it is a build action and carries the swap (MANIFEST.tsv: which of the four wrote a probe file in the capture)
+//wasm:engine_routes_test	js_test	//wasm:engine_planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//wasm:product_module_test	js_test	//wasm:planner	-	-	-	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach
+//wasm:round_trip_test	js_test	//wasm:engine_planner	-	-	//parser-equivalence:tab_round_trip	FAILED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; the java_run action under it is a build action and carries the swap (MANIFEST.tsv: which of the four wrote a probe file in the capture)
+//wasm:zone_test	js_test	//wasm:planner	-	-	//wasm:zone_jvm	PASSED	listed, accepted (ruling 4, 2026-12-22): TeaVM-bound -- the module is main's Java, out of the swap's reach; the java_run action under it is a build action and carries the swap (MANIFEST.tsv: which of the four wrote a probe file in the capture)
