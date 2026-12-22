@@ -24,7 +24,8 @@ BENCH_BAZEL (the bazel command, default `bazel`), BENCH_BAZEL_ARGS (its cache fl
 through-the-hand-off view), BENCH_FORCE=1 (a record on a machine whose load average is above 3), BENCH_RECORD (another results file for
 `regress` to hold a run to, e.g. a trial's results.tsv), BENCH_ALLOCATOR (the allocator of the Rust side: `mimalloc`,
 the library's and the default; `own`, the hand-written one, lite-ffi's cargo feature own-alloc; `system`),
-BENCH_ALLOWANCE (another allowance file for `regress`).
+BENCH_ALLOWANCE (another allowance file for `regress`), BENCH_REPS (how often each throughput step is taken; the best
+is kept: 1 for a record and a trial, 2 for a comparison, which takes a third when two disagree by over 10%).
 """
 
 import datetime
@@ -83,7 +84,8 @@ def sh(cmd, **kw):
 
 
 def log(msg):
-    print(f"[{datetime.datetime.now():%H:%M:%S}] {msg}", flush=True)
+    # the 1-minute load average beside each step: a step taken while something else ran can be told afterwards
+    print(f"[{datetime.datetime.now():%H:%M:%S} load {os.getloadavg()[0]:.1f}] {msg}", flush=True)
 
 
 def performance_cores():
@@ -284,6 +286,14 @@ class Run:
                 self.emit(side, klass, "all", "peak_footprint_bytes", f.group(1), round_)
         return lines
 
+    def disagree(self, seen):
+        """Whether any side and door's two takes of a throughput step differ by over 10% (then a third is taken)."""
+        apart = [k for k, v in seen.items() if len(v) == 2 and min(v) > 0 and max(v) / min(v) > 1.10]
+        if apart:
+            self.note("throughput taken a third time: two takes over 10% apart for "
+                      + ", ".join(f"{s_} {door}" for s_, door in apart))
+        return bool(apart)
+
     def sides(self):
         """Java, then Rust under the gate's allocator; `compare` adds Rust under the other two, in the same run."""
         out = [("java", self.java_cmd), ("rust", [self.rust])]
@@ -357,14 +367,23 @@ class Run:
             self.measure([self.rust_alloc, "mem", self.file(klass)])
             if not regress:
                 self.measure(self.java_cmd + ["mem", self.file(klass), warm_args[1]])
-            # the regression test takes each throughput row once a round (its rule reads the best round)
-            for r in range(self.len["rounds"] if regress else 1):
-                for threads in (1, self.threads):
+            # the regression test takes each throughput row once a round (its rule reads the best round); a
+            # comparison takes it BENCH_REPS times (2) and a third time when any two disagree by over 10% -- ten
+            # seconds of one process are exposed to whatever else the machine does -- and the tables keep the best
+            reps = self.len["rounds"] if regress else int(os.environ.get("BENCH_REPS", "2" if self.mode == "compare" else "1"))
+            for threads in (1, self.threads):
+                seen = {}
+                r = 0
+                while r < reps or (r == reps and reps == 2 and not regress and self.disagree(seen)):
                     for side, cmd in sides:
-                        log(f"throughput {klass} {side} {threads} threads" + (f" round {r + 1}" if regress else ""))
-                        self.measure(cmd + ["throughput", self.file(klass), f"threads={threads}",
-                                            f"seconds={self.len['seconds']}", warm_args[1]], r, side=side,
-                                     rename=(f"_{threads}t", "_Nt") if threads != 1 else None)
+                        log(f"throughput {klass} {side} {threads} threads" + (f" take {r + 1}" if reps > 1 else ""))
+                        got = self.measure(cmd + ["throughput", self.file(klass), f"threads={threads}",
+                                                  f"seconds={self.len['seconds']}", warm_args[1]], r, side=side,
+                                           rename=(f"_{threads}t", "_Nt") if threads != 1 else None)
+                        for s_, _, door, metric, value in got or ():
+                            if metric.startswith("calls_per_s"):
+                                seen.setdefault((s_, door), []).append(float(value))
+                    r += 1
             for side, cmd in sides:
                 if regress and side == "java":
                     continue
@@ -387,7 +406,8 @@ class Run:
 
 
 def load(raw):
-    """(side, class, door, metric) -> the median over the rounds; of a `_min_ns` metric, the minimum."""
+    """(side, class, door, metric) -> the median over the rounds; of a `_min_ns` metric, the minimum; of a throughput
+    taken more than once (a comparison's takes), the best."""
     seen = {}
     with open(raw, encoding="utf-8") as f:
         for line in f:
@@ -396,7 +416,8 @@ def load(raw):
                 seen.setdefault((side, klass, door, metric), []).append(float(value))
             except ValueError:
                 pass
-    return {k: (min(v) if k[3].endswith("_min_ns") else statistics.median(v)) for k, v in seen.items()}
+    return {k: (min(v) if k[3].endswith("_min_ns") else max(v) if k[3].startswith(("calls_per_s", "mb_per_s"))
+                else statistics.median(v)) for k, v in seen.items()}
 
 
 def results(raw, label, threads):
