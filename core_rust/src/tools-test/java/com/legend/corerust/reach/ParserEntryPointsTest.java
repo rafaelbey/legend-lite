@@ -127,10 +127,14 @@ class ParserEntryPointsTest {
             }
         }
         assertEquals(inJars, inTable, "the reach table and the classes of main's parser layer");
-        // a member is `shared` exactly when its class is one of the hand-off's own types
+        // a member is `shared` only when its class is one of the hand-off's own types; a member of such a class
+        // that is not `shared` says why (its body runs main's parser Java) and is main's tests' alone
         for (String[] row : rows("parser.entry_points")) {
-            if (!row[5].equals("twin")) {
-                assertEquals(shared.contains(row[0]), row[5].equals("shared"), "shared or not: " + key(row));
+            if (row[5].equals("shared")) {
+                assertTrue(shared.contains(row[0]), "shared, of a class that is not: " + key(row));
+            } else if (shared.contains(row[0]) && !row[5].equals("twin")) {
+                assertTrue(row[5].equals("out-of-scope") && row[6].startsWith("test-direct: its body calls main's"),
+                        "a shared type's member that is not shared, without its reason: " + key(row));
             }
         }
     }

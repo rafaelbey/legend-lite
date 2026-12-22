@@ -18,9 +18,9 @@ path for 8 of them: `PmcdParser` with its four records, `SpecParser`, `SectionGr
 | disposition | members | what it means |
 |---|---|---|
 | `twin` | 48 | the overlay has the member under main's name and descriptor; the row names the Rust door that answers it (`RustParsers.<method>` -> lite-ffi's door -> `lite_front::doors` / `probes`) |
-| `shared` | 182 | a member of one of the hand-off's own types (below): main's class, loaded from main's jar by design |
+| `shared` | 181 | a member of one of the hand-off's own types (below): main's class, loaded from main's jar by design |
 | `out-of-scope`, `no-outside-caller` | 218 | no class outside main's layer links it (public for the layer's own packages) |
-| `out-of-scope`, `test-direct` | 14 | linked from outside the layer by main's tests only: they test main's Java itself (ruling 65's kind) |
+| `out-of-scope`, `test-direct` | 15 | linked from outside the layer by main's tests only: they test main's Java itself (ruling 65's kind). One is `TokenStream.lexRange`, a shared type's member whose body calls main's `Lexer.tokenizeRange` (javap over the 8 shared classes: the only such link) |
 | `out-of-scope`, `generator` | 6 | linked by spec's `PreludeGenerator`, a build action, and tests |
 | `OPEN` | 10 | **main's product code reaches it under the swap and it has no Rust twin** (below) |
 
@@ -65,6 +65,18 @@ that links it. The Rust port's phase 2 deleted the package with the Java lexer (
 docs/rust-port/PHASE2.md section 5: "read tokens and have no main caller"), so `lite-front` has no door for
 `ElementParser.parseSingle`; since stage O main's Java, the package included, is main's again.
 
+**Item 5 is therefore not met**, and what closes it is a decision this step does not take: ruling 3's two options
+again (the package out of the swapped product, or ported onto Rust's tokens), or shadows of `Lexer` and
+`ElementParser`. For the shadows, measured: `Lexer`'s link surface is `tokenize`, `lexableSections` and the
+package-private `tokenizeRange`; `ElementParser`'s members linked outside the shadowed classes are `at`, `pos`,
+`parseSingle`, `parseSingleImport`, `looksLikeTaggedValueBlock`, `topLevelIndexes`, five `parse*Definition`s and
+the package-private `linesOf` and `pathColonOf`; Rust has each but `parseSingle` / `parseSingleImport` (the nearest
+is `model_parser::parse_one_at`, private, which takes a site and kind the section walk already found, not a bare
+token position). Inferred, not measured: `TokenStreamCursor` (an interface whose default methods main's unshadowed
+parsers inherit) and `ElementKind` (an enum) cannot answer from Rust without a copy of main's Java, so `ModelIndexer`
+would stay listed either way; and such shadows would also swap `PreludeGenerator`, whose output must stay byte for
+byte.
+
 ## The guards
 
 - `//core_rust:parser_entry_points_test` (lane `core`): table A names every public class and member of the layer in
@@ -75,7 +87,9 @@ docs/rust-port/PHASE2.md section 5: "read tokens and have no main caller"), so `
   more is a new product path into main's Java, a class fewer is a row to delete; (3) one deliberate call from the
   test into main's `GqlParser` must be in the record (the guard cannot pass by seeing nothing). With the flag unset
   it says "the parser is NOT swapped in this build" and passes after a small sample (main's Java answers, under the
-  agent). Negative check (uncommitted, restored): `SpecParser` taken out of the overlay's doors -> red, naming
+  agent). **The guard is green while item 5 is open**: for the ide package it is a ratchet on the 26 listed rows, not
+  "no class reached". Its doors phase does not run an overlay section grammar: the `OverlayElementSink` hand-off is
+  measured by the suite run alone (`SectionGrammarRegistryTest`). Negative check (uncommitted, restored): `SpecParser` taken out of the overlay's doors -> red, naming
   `SpecParser.lambdaJson` entered from `com.legend.door.Parse`.
 
 ## Re-measuring (at each merge of main)

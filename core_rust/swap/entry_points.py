@@ -97,6 +97,11 @@ def door(cls, name, desc):
         if c == simple and (name + desc).startswith(n): return d
     return None
 
+# members of a shared type whose bodies link a class of the layer that is not shared (javap over the 8 shared classes)
+SHARED_BUT_MAINS = {
+    ('com.legend.lexer.TokenStream', 'lexRange'):
+        "its body calls main's Lexer.tokenizeRange; linked outside the layer by main's tests only (LexRangeTest, PlantedParse)",
+}
 rows = []; counts = collections.Counter(); faults = []
 for cls, kind, name, desc, static in main:
     if kind == 'internal': continue
@@ -107,6 +112,11 @@ for cls, kind, name, desc, static in main:
         d = 'the class' if kind == 'class' else door(cls, name, desc)
         if d is None: faults.append('no Rust door named for the overlay member %s#%s%s' % (cls, name, desc)); d = '?'
         disp, why = 'twin', "overlay %s%s: %s" % (cls.split('.')[-1], '' if kind == 'class' else '.' + name, d)
+    elif (cls, name) in SHARED_BUT_MAINS:
+        # a shared type's member whose body calls into main's parser Java: it is not the hand-off's
+        if any(l.get(k) or e.get(k) for k in ('product', 'generator', 'overlay')):
+            faults.append("%s#%s runs main's parser Java and is reached from %s" % (cls, name, summary(l) + ' / ' + summary(e)))
+        disp, why = 'out-of-scope', "test-direct: " + SHARED_BUT_MAINS[(cls, name)]
     elif cls in SHARED:
         disp, why = 'shared', SHARED[cls]
     elif l.get('product') or e.get('product'):
