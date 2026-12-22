@@ -176,6 +176,7 @@ pub struct TypeColumn {
 
 impl Codec for TypeColumn {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"compiler.element.type.Type$Column\""); w.raw(","); }
         w.raw("\"name\":");
@@ -213,6 +214,7 @@ pub struct TypeFunctionType {
 
 impl Codec for TypeFunctionType {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"compiler.element.type.Type$FunctionType\""); w.raw(","); }
         w.raw("\"params\":");
@@ -233,6 +235,7 @@ pub struct TypeGenericType {
 
 impl Codec for TypeGenericType {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"compiler.element.type.Type$GenericType\""); w.raw(","); }
         w.raw("\"rawFqn\":");
@@ -254,6 +257,7 @@ pub struct TypeParam {
 
 impl Codec for TypeParam {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"compiler.element.type.Type$Param\""); w.raw(","); }
         w.raw("\"type\":");
@@ -292,6 +296,7 @@ pub struct TypeRelationType {
 
 impl Codec for TypeRelationType {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"compiler.element.type.Type$RelationType\""); w.raw(","); }
         w.raw("\"columns\":");
@@ -312,6 +317,7 @@ pub struct TypeSchemaAlgebra {
 
 impl Codec for TypeSchemaAlgebra {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"compiler.element.type.Type$SchemaAlgebra\""); w.raw(","); }
         w.raw("\"left\":");
