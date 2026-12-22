@@ -4,8 +4,10 @@ The parser gate's seventh item (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10,
 parser (`rust/lite-front`), called natively, must beat main's Java parser (`com.legend.lexer`, `com.legend.parser` in
 `//core`) on a warm JVM on latency, throughput and memory; a test holds later runs within 10% of the committed record.
 
-The record is `docs/rust-port/parser-bench/record.tsv` (machine-readable) and `record.md` (the table). Until a record
-run is committed, `record.tsv` says so and the regression test has nothing to hold a run to.
+The records are in `docs/rust-port/parser-bench/`: `record.tsv` (machine-readable) and `record.md` (the table) are
+the first one, of 2026-12-21, before the parser was tuned (Rust lost 27 of the 57 gated rows); every later record is
+written beside it as `record-<yyyymmdd-hhmm>.tsv` and `.md` and none is ever overwritten. The regression test holds a
+run to the newest.
 
 ## One command
 
@@ -17,8 +19,8 @@ on a quiet machine (AC power, nothing else running: it refuses when the 1-minute
 the Rust harness with cargo (release), builds `//core:parser` with the flag `//core_rust:swap` unset and takes its
 runtime jars by cquery, compiles the Java harness against them with the build's own JDK, runs both sides in turn, and
 writes the run's directory (`rust/target/parser-bench/record-<time>`: `head.txt`, `raw.tsv`, `results.tsv`,
-`table.md`) and the two record files, which are then committed. `BENCH_BAZEL` and `BENCH_BAZEL_ARGS` name the bazel
-command and its cache flags; `BENCH_JARS` names a jar snapshot instead of a build (a directory with `cp.txt` and a
+`table.md`) and the record's two dated files, which are then committed. `BENCH_BAZEL` and `BENCH_BAZEL_ARGS` name
+the bazel command and its cache flags; `BENCH_JARS` names a jar snapshot instead of a build (a directory with `cp.txt` and a
 `head.txt` whose `JDK` line names the java binary; the hand-off view is then skipped). The driver stops if the Java
 side's parser classes come from the overlay's jars, or the hand-off side's `PmcdParser` does not.
 
@@ -76,7 +78,9 @@ mode, peak RSS included. No JMH: the repository's pinned Maven sets hold none, a
 
 **Rust.** `rust/lite-front/benches/parser_bench.rs`, built by cargo's release profile (opt-level 3, as Bazel's
 shipped library is). A fixed harness with no dependency: criterion would be the workspace's first crates.io crate and
-bring Bazel's crate universe into `MODULE.bazel`. The benches are cargo-only (no Bazel target).
+bring Bazel's crate universe into `MODULE.bazel`. The benches are cargo-only (no Bazel target). `only=DOOR` narrows
+a warm or throughput run to one door and the `items` mode prints each door's slowest items: tuning aids, in no
+record.
 
 **Through the hand-off** (reported, not gating): the same Java harness with the parser overlay's jars
 (`//core_rust:parser` under `--//core_rust:swap=//core_rust:parser`) ahead of main's and

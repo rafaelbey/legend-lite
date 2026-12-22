@@ -4,9 +4,10 @@
 """The parser benchmark's driver (docs/rust-port/PARSER_BENCH.md): native Rust against warm Java, bar item 7.
 
   bench.py record     the record: everything, at full length, on a quiet machine; writes OUT and, when it ends,
-                      docs/rust-port/parser-bench/record.tsv and record.md (commit them)
+                      docs/rust-port/parser-bench/record-<time>.tsv and .md beside the earlier records, which it
+                      never overwrites (commit them)
   bench.py trial      the same steps at a fraction of the length: proves the harnesses, is never a record
-  bench.py regress    the 10% regression test: Rust alone, against the committed record (exit 1 when red)
+  bench.py regress    the 10% regression test: Rust alone, against the newest committed record (exit 1 when red)
   bench.py selftest   the regression rule held to doctored records: 11% worse is red, 9% worse is green
   bench.py table RAW [RESULTS.tsv]  the tables again from a run's raw.tsv
   bench.py probe      the Bazel steps alone (main's jars by cquery, the hand-off's overlay), one second of each view
@@ -29,8 +30,17 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "../../.."))
-RECORD = os.environ.get("BENCH_RECORD") or os.path.join(ROOT, "docs/rust-port/parser-bench/record.tsv")
-RECORD_MD = os.path.join(ROOT, "docs/rust-port/parser-bench/record.md")
+RECORDS = os.path.join(ROOT, "docs/rust-port/parser-bench")
+
+
+def newest_record():
+    """The record a fresh run is held to: the newest dated one (record-<time>.tsv), else the first (record.tsv)."""
+    dated = sorted(f for f in (os.listdir(RECORDS) if os.path.isdir(RECORDS) else [])
+                   if re.fullmatch(r"record-\d{8}-\d{4}\.tsv", f))
+    return os.path.join(RECORDS, dated[-1] if dated else "record.tsv")
+
+
+RECORD = os.environ.get("BENCH_RECORD") or newest_record()
 CLASSES = ("small", "medium", "large")
 JVM = ["-Xss512m", "-Xmx8g", "-XX:+UseG1GC", "-Duser.timezone=GMT"]
 LENGTH = {
@@ -470,11 +480,14 @@ def main():
         with open(os.path.join(run.out, name), "w", encoding="utf-8") as f:
             f.write(text)
     if mode == "record":
-        os.makedirs(os.path.dirname(RECORD), exist_ok=True)
-        with open(RECORD, "w", encoding="utf-8") as f:
+        # beside the earlier records, never over one: a record is the evidence of its day
+        os.makedirs(RECORDS, exist_ok=True)
+        stem = os.path.join(RECORDS, f"record-{datetime.datetime.now():%Y%m%d-%H%M}")
+        with open(stem + ".tsv", "x", encoding="utf-8") as f:
             f.write(tsv)
-        with open(RECORD_MD, "w", encoding="utf-8") as f:
+        with open(stem + ".md", "x", encoding="utf-8") as f:
             f.write(md + "\n```\n" + "\n".join(head) + "\n```\n")
+        log(f"record {stem}.tsv and .md")
     print(md)
     log(f"out {run.out}; gated rows Rust loses: {len(losses)}")
 
