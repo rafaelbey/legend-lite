@@ -1,3 +1,46 @@
-# The 10% regression test's allowances (bench.py regress; docs/rust-port/PARSER_BENCH.md): not measured yet -- every
-# ratio and peak row is red until `bench.py spread` writes its rows here.
+# The 10% regression test's allowances (bench.py regress; docs/rust-port/PARSER_BENCH.md): per ratio and peak row, the
+# most a clean take's test number was measured past the record's (record-20261222-1421), added to the 10%.
+# MEASURED 2026-12-22 15:36-18:05 by `bench.py spread OUT <the record's raw.tsv> fresh=<take>...` over three takes the
+# disturbance screen passed: two comparisons at record length (15:36, 16:16) and one regress take (17:47); two more
+# regress takes were disturbed and left out. A MACHINE IN USE (the owner at it: load 3 to 8 with no run of the
+# benchmark's), so these are wider than a quiet machine's; three takes are few: a clean row that goes red on a
+# quiet machine is a reason to measure again (the same command over more takes), not to edit a number here.
 # class	door	metric	allowance
+small	all	peak_rss_bytes	0.0000
+small	lambda	calls_per_s_1t	0.0135
+small	lambda	calls_per_s_Nt	0.0099
+small	lambda	p50_ns	0.0388
+small	lambda	p95_ns	0.0679
+small	lambda	p99_ns	0.1571
+small	lex	calls_per_s_1t	0.0237
+small	lex	calls_per_s_Nt	0.0713
+small	lex	p50_ns	0.1107
+small	lex	p95_ns	0.1063
+small	lex	p99_ns	0.1621
+small	spec	calls_per_s_1t	0.0148
+small	spec	calls_per_s_Nt	0.0627
+small	spec	p50_ns	0.0338
+small	spec	p95_ns	0.0176
+small	spec	p99_ns	0.1026
+medium	all	peak_rss_bytes	0.0000
+medium	lex	calls_per_s_1t	0.0000
+medium	lex	calls_per_s_Nt	0.0000
+medium	lex	p50_ns	0.0000
+medium	lex	p95_ns	0.0000
+medium	lex	p99_ns	0.0000
+medium	pmcd	calls_per_s_1t	0.0026
+medium	pmcd	calls_per_s_Nt	0.0000
+medium	pmcd	p50_ns	0.0000
+medium	pmcd	p95_ns	0.0000
+medium	pmcd	p99_ns	0.0000
+large	all	peak_rss_bytes	0.0001
+large	lex	calls_per_s_1t	0.0000
+large	lex	calls_per_s_Nt	0.0921
+large	lex	p50_ns	0.0000
+large	lex	p95_ns	0.0000
+large	lex	p99_ns	0.0000
+large	pmcd	calls_per_s_1t	0.0000
+large	pmcd	calls_per_s_Nt	0.0000
+large	pmcd	p50_ns	0.0000
+large	pmcd	p95_ns	0.0933
+large	pmcd	p99_ns	0.0000
