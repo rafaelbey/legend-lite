@@ -28,8 +28,11 @@
 //! THE FLOOR, the backstop. The first door a thread enters sets the thread's floor, an address [`BUDGET`] below
 //! where it stands (a thread made by [`on_stack`] sets it from its own size); the heads of the recursive readers and
 //! writers call [`check`], which, below the floor, unwinds (`resume_unwind`: no panic hook, no message printed) to the
-//! door, whose [`guarded`] answers the refusal: a `ParseException` in [`SPENT`]'s words with no place (where the stack
-//! ran out is the build's, not the text's). On the doors' own stack the limit comes first on every shape measured
+//! door, whose [`guarded`] answers the refusal: a `ParseException` in [`SPENT`]'s words PLACED AT THE TEXT'S START,
+//! line 1, column 1 ([`WHOLE_TEXT`]): where the stack ran out is the build's, not the text's, so no token of the text
+//! is the one at fault, and the refusal is of the text as a whole -- the place `JavaError::placed` gives a refusal
+//! that no token holds. (Until stage G round 4 it had no place: the owner's ruling of 2026-12-22, no unplaced refusal
+//! of the port's own may remain.) On the doors' own stack the limit comes first on every shape measured
 //! (the hungriest, `if`, has used 0.34 of the stack at the limit); the floor is what a small stack meets, and a walk
 //! over a tree after the parse that no level counts (the JSON doors' emitters over a chain of 1,000,000 links, where
 //! Java overflows from 12,500 on a default thread). The floor stays for the thread's life: it is the stack's, not the
@@ -63,6 +66,12 @@ pub const TOO_DEEP: &str = "the text nests deeper than the parser's limit of 655
 
 /// The stack's refusal's words, and its unwind's payload.
 pub const SPENT: &str = "the text nests deeper than the parser's stack holds";
+
+/// The place of a refusal of the text as a whole, which no token of it is at fault for ([`SPENT`], and an answer
+/// larger than the caller takes, `codec::TOO_LARGE`): the text's start, line 1, column 1 -- the start of the whole
+/// text's extent, the one place a `ParseException` (a line and a column, no extent) can state it by, and what
+/// `JavaError::placed` gives a refusal no token holds.
+pub const WHOLE_TEXT: (i32, i32) = (1, 1);
 
 /// What a thread's parse stands on: one thread-local, so that a counted head pays one access for both.
 struct Stand {
@@ -168,11 +177,22 @@ pub fn is_spent(payload: &(dyn std::any::Any + Send)) -> bool {
     payload.downcast_ref::<&'static str>().is_some_and(|m| *m == SPENT)
 }
 
-/// The refusal a door answers: a `ParseException` with no place (the place the stack ran out at is the build's, not
-/// the text's).
+/// The refusal a door answers: a `ParseException` at the text's start ([`WHOLE_TEXT`]: the place the stack ran out
+/// at is the build's, not the text's).
 pub fn refusal() -> JavaError {
-    JavaError::parse_unplaced(JStr::from(SPENT))
+    JavaError::parse_at(SPENT, WHOLE_TEXT.0, WHOLE_TEXT.1)
 }
+
+/// Unwinds to the door from a writer whose answer has passed `cap` bytes (`codec::Writer`, where it goes on on
+/// another stack): the door's [`guarded`] answers `codec::too_large(cap)`.
+#[cold]
+#[inline(never)]
+pub(crate) fn past_cap(cap: usize) -> ! {
+    resume_unwind(Box::new(PastCap(cap)))
+}
+
+/// The unwind's payload past a writer's cap: the cap.
+struct PastCap(usize);
 
 /// Sets this thread's floor for a stack of `budget` bytes below where the caller stands, if none is set.
 pub fn set_floor(budget: usize) {
@@ -197,7 +217,10 @@ pub fn guarded<T>(work: impl FnOnce() -> T, refused: impl FnOnce(JavaError) -> T
         Err(payload) if is_spent(payload.as_ref()) => refused(refusal()),
         Err(payload) => match payload.downcast::<PastLimit>() {
             Ok(past) => refused(past.0),
-            Err(payload) => resume_unwind(payload),
+            Err(payload) => match payload.downcast::<PastCap>() {
+                Ok(past) => refused(crate::codec::too_large(past.0)),
+                Err(payload) => resume_unwind(payload),
+            },
         },
     }
 }
@@ -239,6 +262,17 @@ mod tests {
     #[test]
     fn the_words_name_the_limit() {
         assert!(TOO_DEEP.ends_with(&format!("limit of {LIMIT} levels")));
+    }
+
+    #[test]
+    fn the_stacks_refusal_is_placed_at_the_texts_start() {
+        let refused = refusal();
+        assert_eq!(refused.class, crate::doors::PARSE_EXCEPTION);
+        assert_eq!(refused.position, Some(WHOLE_TEXT));
+        assert_eq!(refused.message, Some(JStr::from(format!("[1:1] {SPENT}").as_str())));
+        // and it is what a door answers when the floor's unwind reaches it
+        let answered = guarded(|| -> Result<(), JavaError> { spent() }, Err);
+        assert_eq!(answered, Err(refused));
     }
 
     #[test]

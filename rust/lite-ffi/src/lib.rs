@@ -22,7 +22,7 @@ use std::any::Any;
 use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Sender};
 
 pub mod alloc;
@@ -34,6 +34,67 @@ static ALLOCATOR: alloc::LiteAlloc = alloc::LiteAlloc;
 
 /// The answers handed out and not yet given back to [`lite_free`].
 static UNFREED: AtomicI64 = AtomicI64::new(0);
+
+/// THE LARGEST ANSWER THE HOST TAKES, in bytes of the whole folded answer (`OK\n...`, without its NUL): the JVM's.
+/// The shim reads an answer with `MemorySegment.getString`, which refuses a C string of more than
+/// `ArraysSupport.SOFT_MAX_ARRAY_LENGTH` = `Integer.MAX_VALUE - 8` bytes (`IllegalArgumentException` "String too
+/// large": read in the JDK's sources, 25.0.4, `jdk.internal.foreign.StringSupport.requireWithinStringSize`).
+pub const ANSWER_MAX: usize = i32::MAX as usize - 8;
+
+/// The largest answer the host takes when the answer holds a character above U+00FF: such a Java `String` is UTF-16,
+/// and `new String(bytes, UTF_8)` sizes it by the BYTES it decodes -- `StringUTF16.newBytesFor(length)`, an
+/// `OutOfMemoryError` "UTF16 String size is .., should be less than 1073741823" from `Integer.MAX_VALUE >> 1` bytes
+/// (the same sources: `java.lang.String`'s UTF-8 constructor, `StringUTF16.newBytesLength`). An answer of ASCII and
+/// U+0080..U+00FF alone stays one byte a character and has [`ANSWER_MAX`] alone.
+pub const WIDE_ANSWER_MAX: usize = (i32::MAX as usize >> 1) - 1;
+
+/// The two limits in force ([`lite_answer_limit`] lowers them, for a test; never above the JVM's).
+static ANSWER_LIMIT: AtomicUsize = AtomicUsize::new(ANSWER_MAX);
+static WIDE_ANSWER_LIMIT: AtomicUsize = AtomicUsize::new(WIDE_ANSWER_MAX);
+
+/// The limit an answer of `total` bytes passes, when it passes one: `parts` are the answer's texts as far as they
+/// can hold a character above U+00FF (read only when `total` is past the wide limit: in UTF-8 such a character
+/// starts with a byte of 0xC4 or more, and no other byte is that high).
+fn passes(total: usize, parts: &[&[u8]]) -> Option<usize> {
+    let any = ANSWER_LIMIT.load(Ordering::Relaxed);
+    if total > any {
+        return Some(any);
+    }
+    let wide = WIDE_ANSWER_LIMIT.load(Ordering::Relaxed);
+    if total > wide && parts.iter().any(|part| part.iter().any(|&byte| byte >= 0xC4)) {
+        return Some(wide);
+    }
+    None
+}
+
+/// The bytes [`fold`] puts before an answer's text: `OK\n`.
+const OK_BYTES: usize = 3;
+
+/// A parser export's answer `body` (`A\n..`, `E\n..`, ...), or -- when the folded answer would pass what the host
+/// takes ([`passes`]) -- the door's refusal of the text in its place: `refused(the error)`, the `E` answer of
+/// `lite_front::codec::too_large`, a `ParseException` at the text's start (the owner's ruling of 2026-12-22,
+/// docs/rust-port/PARSER_FUZZ.md: through the JVM hand-off a text whose answer no Java `String` holds is REFUSED,
+/// where the shim's `getString` threw a raw `IllegalArgumentException`; main's own parser answers such a text, so
+/// this is a listed difference from main, not an error-only one). Decided here, on the text as Rust holds it, before
+/// the fold's copy, the C string's and the JVM's.
+fn held(body: String, refused: impl FnOnce(&lite_front::doors::JavaError) -> String) -> String {
+    match passes(OK_BYTES + body.len(), &[body.as_bytes()]) {
+        None => body,
+        Some(limit) => refused(&lite_front::codec::too_large(limit)),
+    }
+}
+
+/// A parser export's work, its writers capped at the host's limit (`lite_front::codec::capped`: a deep answer is cut
+/// short where it passes the limit, not written whole to be refused), behind the stack's floor
+/// (`lite_front::stack::guarded`), the answer held to the limit ([`held`]): the stack's refusal, the nesting limit's
+/// and the size's are each the door's `E` answer as `refused` writes it.
+fn front_work(work: impl FnOnce() -> String, refused: impl Fn(&lite_front::doors::JavaError) -> String) -> String {
+    let body = lite_front::stack::guarded(
+        || lite_front::codec::capped(ANSWER_LIMIT.load(Ordering::Relaxed), work),
+        |error| refused(&error),
+    );
+    held(body, &refused)
+}
 
 /// What an export answers, before it is folded into text.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -253,10 +314,18 @@ pub unsafe extern "C" fn lite_front(door: *const c_char, dialect: *const c_char,
         // the stack's refusal (lite_front::stack) is the door's E answer wherever it is raised: in the door, or after
         // it, where the door's records are written
         match on_big_stack(move || {
-            lite_front::stack::guarded(
-                || front_answer(&door, dialect, &units),
-                |refused| Ok(format!("E\n{}", front_error(&refused))),
-            )
+            // a call that is no call (no such door) leaves the work with its refusal
+            let mut no_call = None;
+            let body = front_work(
+                || {
+                    front_answer(&door, dialect, &units).unwrap_or_else(|refusal| {
+                        no_call = Some(refusal);
+                        String::new()
+                    })
+                },
+                |refused| format!("E\n{}", front_error(refused)),
+            );
+            no_call.map_or(Ok(body), Err)
         }) {
             Ok(Ok(answer)) => Answer::Ok(answer),
             Ok(Err(r)) => Answer::Err(r),
@@ -313,10 +382,10 @@ pub unsafe extern "C" fn lite_front_model(
             _ => return Answer::Err(Refusal::invalid_argument("the text is not one JSON string")),
         };
         match on_big_stack(move || {
-            // the stack's refusal as the model door answers it: no overlay section, no further error
-            lite_front::stack::guarded(
+            // the stack's refusal, and the size's, as the model door answers it: no overlay section, no further error
+            front_work(
                 || model_answer(dialect, &grammars, &units),
-                |refused| format!("E\n[]\n{}", front_error(&refused)),
+                |refused| format!("E\n[]\n{}", front_error(refused)),
             )
         }) {
             Ok(answer) => Answer::Ok(answer),
@@ -387,9 +456,9 @@ pub unsafe extern "C" fn lite_front_engine(
         };
         let door = door.to_owned();
         match on_big_stack(move || {
-            lite_front::stack::guarded(
+            front_work(
                 || engine_answer(&door, spans, &grammars, &units),
-                |refused| format!("E\n{}", front_error(&refused)),
+                |refused| format!("E\n{}", front_error(refused)),
             )
         }) {
             Ok(answer) => Answer::Ok(answer),
@@ -413,6 +482,11 @@ fn engine_answer(door: &str, spans: bool, grammars: &[(Vec<u16>, bool)], text: &
     };
     match answer {
         None => "O\n".to_owned(),
+        // an answer whose UTF-16 units alone pass the limit (its UTF-8 is no shorter) is refused before it is decoded
+        Some(Ok(json)) if passes(OK_BYTES + 2 + json.len(), &[]).is_some() => format!(
+            "E\n{}",
+            front_error(&lite_front::codec::too_large(ANSWER_LIMIT.load(Ordering::Relaxed)))
+        ),
         Some(Ok(json)) => match String::from_utf16(&json) {
             Ok(utf8) => {
                 let mut out = String::with_capacity(utf8.len() + 2);
@@ -474,7 +548,15 @@ fn model_answer(dialect: lite_front::doors::Dialect, grammars: &[(Vec<u16>, bool
     let sections = w.finish();
     match answer.parsed {
         // the door's declared PmcdParser.Parsed fixes the class: no tag
-        Ok(parsed) => format!("A\n{sections}\n{}", codec::write(&parsed, true)),
+        Ok(parsed) => {
+            let json = codec::write(&parsed, true);
+            // decided before the copy that joins the two (the export's `held` judges the same sum)
+            let total = OK_BYTES + 2 + sections.len() + 1 + json.len();
+            match passes(total, &[sections.as_bytes(), json.as_bytes()]) {
+                None => format!("A\n{sections}\n{json}"),
+                Some(limit) => format!("E\n[]\n{}", front_error(&codec::too_large(limit))),
+            }
+        }
         Err(e) => format!("E\n{sections}\n{}", front_errors(&e, &rest)),
     }
 }
@@ -651,7 +733,11 @@ fn front_answer(door: &str, dialect: lite_front::doors::Dialect, text: &[u16]) -
         _ => return Err(Refusal::invalid_argument(format!("no parser door {door}"))),
     };
     Ok(match written {
-        Ok(json) => format!("A\n{json}"),
+        // decided before the copy that prefixes it (the export's `held` judges the same sum)
+        Ok(json) => match passes(OK_BYTES + 2 + json.len(), &[json.as_bytes()]) {
+            None => format!("A\n{json}"),
+            Some(limit) => format!("E\n{}", front_error(&codec::too_large(limit))),
+        },
         Err(e) => format!("E\n{}", front_error(&e)),
     })
 }
@@ -687,6 +773,16 @@ fn front_error(e: &lite_front::doors::JavaError) -> String {
 
 /// A C string the caller owns. Text holding a NUL cannot be one, so such an answer is refused instead.
 fn into_c(text: String) -> *mut c_char {
+    // the net under every export: an answer the host cannot take is never handed to it. The parser exports decide
+    // their own before this (`held`: the door's placed refusal of the text), so this is a dialect's, the echo's or a
+    // probe's answer, which has no parsed text to place it in
+    let text = match passes(text.len(), &[text.as_bytes()]) {
+        None => text,
+        Some(limit) => fold(&Answer::Err(Refusal::invalid_argument(format!(
+            "{}: the call's answer is more than the {limit} bytes its caller takes",
+            lite_front::codec::TOO_LARGE
+        )))),
+    };
     let c = CString::new(text).unwrap_or_else(|_| {
         CString::new(fold(&Answer::Err(Refusal::new(
             "INTERNAL",
@@ -881,6 +977,47 @@ pub unsafe extern "C" fn lite_probe_record(spec: *const c_char) -> *mut c_char {
             Ok(e) => Answer::Ok(format!("E\n{}", compile_error_json(&e))),
             Err(r) => Answer::Err(r),
         }
+    })
+}
+
+/// The largest answer the host takes ([`ANSWER_MAX`], [`WIDE_ANSWER_MAX`]: the JVM's, the library's own until told
+/// otherwise), read or LOWERED: `limits` is empty (read alone) or `<any>,<wide>`, two decimal byte counts, neither
+/// above the JVM's -- an answer of more than `any` bytes, or of more than `wide` bytes with a character above U+00FF
+/// in it, is refused ([`held`]). Answers `OK\n<any>,<wide>`, the limits in force BEFORE the call, so a caller puts
+/// them back with its answer. For the tests that hold the refusal without a 2 GiB answer (the mutation test at the C
+/// boundary, `com.legend.parser.AnswerTooLargeRefusalTest`): the limits are the process's, so such a test asks alone.
+///
+/// # Safety
+/// `limits` is null or a NUL-terminated string the caller keeps alive for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lite_answer_limit(limits: *const c_char) -> *mut c_char {
+    respond(|| {
+        let asked = match unsafe { text(limits, "limits") } {
+            Ok(asked) => asked,
+            Err(r) => return Answer::Err(r),
+        };
+        let before = format!(
+            "{},{}",
+            ANSWER_LIMIT.load(Ordering::SeqCst),
+            WIDE_ANSWER_LIMIT.load(Ordering::SeqCst)
+        );
+        if !asked.is_empty() {
+            let parsed = asked
+                .split_once(',')
+                .and_then(|(any, wide)| Some((any.parse::<usize>().ok()?, wide.parse::<usize>().ok()?)));
+            match parsed {
+                Some((any, wide)) if any <= ANSWER_MAX && wide <= WIDE_ANSWER_MAX => {
+                    ANSWER_LIMIT.store(any, Ordering::SeqCst);
+                    WIDE_ANSWER_LIMIT.store(wide, Ordering::SeqCst);
+                }
+                _ => {
+                    return Answer::Err(Refusal::invalid_argument(format!(
+                        "the limits are not <any>,<wide> in bytes, at most {ANSWER_MAX},{WIDE_ANSWER_MAX}"
+                    )));
+                }
+            }
+        }
+        Answer::Ok(before)
     })
 }
 
@@ -1325,5 +1462,184 @@ mod tests {
             &answer[..answer.len().min(200)]
         );
         assert_eq!(answer.matches("NOT").count(), nots);
+    }
+
+    /// The answer limits lowered for a test, put back when this is dropped (a failed assertion too).
+    struct Limits(String);
+
+    fn limits(asked: &str) -> String {
+        take(unsafe { lite_answer_limit(c(asked).as_ptr()) })
+    }
+
+    impl Limits {
+        fn lowered(any: usize, wide: usize) -> Limits {
+            let before = limits(&format!("{any},{wide}"));
+            Limits(before.strip_prefix("OK\n").expect("the limits before").to_owned())
+        }
+    }
+
+    impl Drop for Limits {
+        fn drop(&mut self) {
+            limits(&self.0);
+        }
+    }
+
+    fn front(door: &str, text: &str) -> String {
+        let quoted = format!(
+            "\"{}\"",
+            text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n")
+        );
+        take(unsafe { lite_front(c(door).as_ptr(), c("LEGEND_LITE").as_ptr(), c(&quoted).as_ptr()) })
+    }
+
+    fn model(text: &str) -> String {
+        let quoted = format!("\"{}\"", text.replace('\n', "\\n"));
+        take(unsafe { lite_front_model(c("LEGEND_LITE").as_ptr(), c("[]").as_ptr(), c(&quoted).as_ptr()) })
+    }
+
+    fn engine(door: &str, text: &str) -> String {
+        let quoted = format!("\"{}\"", text.replace('\n', "\\n"));
+        take(unsafe {
+            lite_front_engine(
+                c(door).as_ptr(),
+                c("true").as_ptr(),
+                c("[]").as_ptr(),
+                c(&quoted).as_ptr(),
+            )
+        })
+    }
+
+    /// The `E` answer of an answer past `limit`: a ParseException at the text's start.
+    fn too_large(limit: usize) -> String {
+        format!(
+            "{{\"class\":\"com.legend.parser.ParseException\",\"message\":\"answer too large: the text's answer is \
+             more than the {limit} bytes its caller takes\",\"line\":1,\"column\":1}}"
+        )
+    }
+
+    #[test]
+    fn the_limits_are_the_jvms_and_only_lowered() {
+        let _serial = serial();
+        // Integer.MAX_VALUE - 8 bytes for any answer; under Integer.MAX_VALUE >> 1 for one with a char above U+00FF
+        assert_eq!((ANSWER_MAX, WIDE_ANSWER_MAX), (2_147_483_639, 1_073_741_822));
+        assert_eq!(limits(""), "OK\n2147483639,1073741822");
+        {
+            let _lowered = Limits::lowered(1000, 500);
+            assert_eq!(limits(""), "OK\n1000,500");
+        }
+        assert_eq!(limits(""), "OK\n2147483639,1073741822");
+        for no_limits in ["2147483640,1", "1,1073741823", "1", "a,b", "1,2,3", "-1,1"] {
+            assert!(limits(no_limits).starts_with("ERR\nINVALID_ARGUMENT\n"), "{no_limits}");
+        }
+        assert_eq!(limits(""), "OK\n2147483639,1073741822");
+    }
+
+    #[test]
+    fn an_answer_at_the_limit_answers_and_one_byte_past_it_is_the_doors_placed_refusal() {
+        let _serial = serial();
+        let chain = format!("1{}", "<1".repeat(2000));
+        let function = format!("function a::f(): Any[*]\n{{\n{chain}\n}}");
+        type Ask<'a> = (&'a str, Box<dyn Fn() -> String + 'a>, &'a str);
+        let asks: Vec<Ask<'_>> = vec![
+            ("spec", Box::new(|| front("spec", &chain)), "E\n"),
+            ("lambda", Box::new(|| front("lambda", &chain)), "E\n"),
+            ("block", Box::new(|| front("block", &chain)), "E\n"),
+            ("sections", Box::new(|| front("sections", &function)), "E\n"),
+            ("pmcd", Box::new(|| model(&function)), "E\n[]\n"),
+            ("document", Box::new(|| engine("document", &function)), "E\n"),
+            ("lambdaJson", Box::new(|| engine("lambdaJson", &chain)), "E\n"),
+        ];
+        for (door, ask, error_head) in &asks {
+            let whole = ask();
+            assert!(
+                whole.starts_with("OK\nA\n"),
+                "{door}: {}",
+                &whole[..whole.len().min(120)]
+            );
+            let bytes = whole.len();
+            {
+                // the limit is on the folded answer's bytes: exactly at it, the same answer
+                let _lowered = Limits::lowered(bytes, bytes);
+                assert_eq!(ask(), whole, "{door} at the limit");
+            }
+            {
+                let _lowered = Limits::lowered(bytes - 1, bytes - 1);
+                assert_eq!(
+                    ask(),
+                    format!("OK\n{error_head}{}", too_large(bytes - 1)),
+                    "{door} one byte past the limit"
+                );
+            }
+            {
+                // the wide limit is for an answer with a character above U+00FF: this one has none
+                let _lowered = Limits::lowered(bytes, 1);
+                assert_eq!(ask(), whole, "{door} past the wide limit, all of it Latin-1");
+            }
+        }
+        assert_eq!(lite_unfreed(), 0);
+    }
+
+    #[test]
+    fn the_wide_limit_is_for_an_answer_with_a_character_above_u00ff() {
+        let _serial = serial();
+        // U+00E9 is two bytes of UTF-8 and one of a Latin-1 Java String; U+20AC makes the String UTF-16; a character
+        // past the BMP is two surrogates, which the record codec writes as escapes (ASCII) and the engine's JSON raw
+        for (literal, wide_records, wide_json) in [
+            ("'\u{e9}'", false, false),
+            ("'\u{20ac}'", true, true),
+            ("'\u{1F600}'", false, true),
+        ] {
+            let chain = format!("{literal}{}", "<1".repeat(500));
+            for door in ["spec", "lambda", "block"] {
+                let whole = front(door, &chain);
+                assert!(whole.starts_with("OK\nA\n"), "{door} {literal}");
+                let bytes = whole.len();
+                let _lowered = Limits::lowered(bytes, bytes - 1);
+                let asked = front(door, &chain);
+                if wide_records {
+                    assert!(
+                        asked == format!("OK\nE\n{}", too_large(bytes - 1)),
+                        "{door} {literal}: not refused"
+                    );
+                } else {
+                    assert!(asked == whole, "{door} {literal}: not answered");
+                }
+            }
+            let lambda = format!("|{chain}");
+            let whole = engine("lambdaJson", &lambda);
+            assert!(whole.starts_with("OK\nA\n"), "lambdaJson {literal}");
+            let _lowered = Limits::lowered(whole.len(), whole.len() - 1);
+            assert_eq!(
+                engine("lambdaJson", &lambda).starts_with("OK\nE\n"),
+                wide_json,
+                "lambdaJson {literal}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_error_and_a_probe_past_the_limit_are_refused_too_and_another_exports_answer_at_the_boundary() {
+        let _serial = serial();
+        // a refusal's own text can pass the limit (its message quotes the text): the size's refusal takes its place
+        let text = format!("1 + '{}", "x".repeat(4000));
+        let refused = front("spec", &text);
+        assert!(refused.starts_with("OK\nE\n"), "{}", &refused[..refused.len().min(120)]);
+        {
+            let _lowered = Limits::lowered(300, 300);
+            let asked = front("spec", &format!("{}{}", "tokenA ".repeat(200), "'"));
+            assert!(asked.len() <= 300, "{}", asked.len());
+            assert_eq!(front("elementSites", &"Class a::A {}\n".repeat(1)), "OK\nA\n1");
+            let sites = front("sectionHeaders", &"###Pure\n".repeat(60));
+            assert_eq!(sites, format!("OK\nE\n{}", too_large(300)));
+            // an export that is no parser door has no text to place a refusal in: the boundary's own
+            let echoed = take(unsafe { lite_echo(c(&"e".repeat(400)).as_ptr()) });
+            assert_eq!(
+                echoed,
+                "ERR\nINVALID_ARGUMENT\n-\n-\nanswer too large: the call's answer is more than the 300 bytes its \
+                 caller takes"
+            );
+            assert_eq!(take(unsafe { lite_echo(c(&"e".repeat(297)).as_ptr()) }).len(), 300);
+        }
+        assert_eq!(lite_unfreed(), 0);
     }
 }

@@ -70,9 +70,20 @@ fn judge(answer: Result<String, String>, well_formed: bool, forms: &[&str]) -> O
     };
     let hash = fnv(text.bytes());
     if let Some(rest) = text.strip_prefix("OK\n") {
+        // the port's own refusals (the stack's, the nesting limit's, the answer's size) are each placed
+        let own = rest.contains(lite_front::stack::SPENT)
+            || rest.contains(lite_front::stack::TOO_DEEP)
+            || rest.contains(TOO_LARGE_WORDS);
+        if rest.starts_with("E\n") && own && !placed(rest) {
+            return Out::Fail(format!(
+                "a refusal of the port's own with no place: {}",
+                rest.chars().take(200).collect::<String>()
+            ));
+        }
         return match forms.iter().find(|f| rest.starts_with(**f)) {
             Some(&"E\n") if rest.contains(lite_front::stack::SPENT) => Out::Refusal(fuzz::SPENT_HASH),
             Some(&"E\n") if rest.contains(lite_front::stack::TOO_DEEP) => Out::Limit(hash),
+            Some(&"E\n") if rest.contains(TOO_LARGE_WORDS) => Out::TooLarge(hash),
             Some(&"E\n") => Out::Refusal(hash),
             Some(_) => Out::Answer(hash),
             None => Out::Fail(format!(
@@ -90,6 +101,115 @@ fn judge(answer: Result<String, String>, well_formed: bool, forms: &[&str]) -> O
         Out::Fail(format!("a refusal the call does not explain: {head}"))
     }
 }
+
+/// What only the size's refusal says (`lite_front::codec::too_large`): a text can quote "answer too large" itself.
+const TOO_LARGE_WORDS: &str = "answer too large: the text's answer is more than the ";
+
+/// Whether an `E` answer's error has a line above 0 (a quote inside its message is escaped, so `,"line":` is the key).
+fn placed(error: &str) -> bool {
+    error.split(",\"line\":").nth(1).is_some_and(|after| {
+        let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+        digits.parse::<u64>().is_ok_and(|line| line > 0)
+    })
+}
+
+/// The answer limits in force, lowered to `asked` (`<any>,<wide>`) or read (`""`): the limits before.
+fn answer_limit(asked: &str) -> String {
+    let asked = c(&arg(asked));
+    // SAFETY: a NUL-terminated string alive for the call
+    let before = take(unsafe { lite_ffi::lite_answer_limit(ptr(&asked)) }).expect("the limits");
+    before.strip_prefix("OK\n").expect("the limits before").to_owned()
+}
+
+/// The size's refusal, held where a 2 GiB answer is not asked: the chains of [`CAPPED`] asked again at every parser
+/// export with the host's limit LOWERED to [`CAP`] bytes (`lite_answer_limit`), where each must be the door's `E`
+/// answer in the size's words, a `ParseException` at line 1, column 1 -- and, the limits back, the same call must
+/// answer. The 1,000,000-link chain is cut short where its writer goes on on another stack
+/// (`lite_front::codec::capped`). At the full size the longest `<` chain (5,000,000 links) is asked once more as the
+/// shim asks it, the limits the JVM's own: its records are more than 2^31 bytes, and the refusal must be the same.
+fn ask_capped(case: &Case, rec: &mut Rec) {
+    let real = case.what == format!("fixed text: lt chain x{}", fuzz::FULL_CHAIN);
+    if !real && !CAPPED.contains(&case.what.as_str()) {
+        return;
+    }
+    let chain = String::from_utf16(&case.text).expect("a chain is ASCII");
+    let function = format!("function a::f(): Any[*]\n{{\n{chain}\n}}");
+    let (chain, function) = (
+        Some(literal(&chain.encode_utf16().collect::<Vec<u16>>(), false)),
+        Some(literal(&function.encode_utf16().collect::<Vec<u16>>(), false)),
+    );
+    let lite = arg("LEGEND_LITE");
+    type Ask<'a> = (&'a str, Box<dyn Fn() -> Result<String, String> + 'a>, &'a [&'a str]);
+    let records: &[&str] = &["A\n", "E\n"];
+    let json: &[&str] = &["A\n", "U\n", "E\n", "O\n"];
+    let mut asks: Vec<Ask<'_>> = vec![("spec", Box::new(|| front(&arg("spec"), &lite, &chain)), records)];
+    if !real {
+        asks.push(("lambda", Box::new(|| front(&arg("lambda"), &lite, &chain)), records));
+        asks.push(("block", Box::new(|| front(&arg("block"), &lite, &chain)), records));
+        asks.push((
+            "sections",
+            Box::new(|| front(&arg("sections"), &lite, &function)),
+            records,
+        ));
+        asks.push(("pmcd", Box::new(|| model(&lite, &arg("[]"), &function)), records));
+        asks.push((
+            "document",
+            Box::new(|| engine(&arg("document"), &arg("true"), &arg("[]"), &function)),
+            json,
+        ));
+        asks.push((
+            "lambdaJson",
+            // with its spans: without them `stripAll` refuses a JSON nested past 4096, as main's does
+            Box::new(|| engine(&arg("lambdaJson"), &arg("true"), &arg("[]"), &chain)),
+            json,
+        ));
+    }
+    for (door, ask, forms) in &asks {
+        let before = if real {
+            None
+        } else {
+            Some(answer_limit(&format!("{CAP},{CAP}")))
+        };
+        let capped = ask();
+        if let Some(before) = &before {
+            answer_limit(before);
+        }
+        let label = if real { "the JVM's limit" } else { "capped" };
+        rec.door(&format!("{label} {door}"), || {
+            // the stack's refusal comes first where a walk over the chain spends the stack before the answer is
+            // written (the engine doors' emitters, from about 1,000,000 links)
+            match judge(capped, true, forms) {
+                Out::TooLarge(hash) => Out::TooLarge(hash),
+                Out::Refusal(fuzz::SPENT_HASH) if forms.len() == 4 => Out::Refusal(fuzz::SPENT_HASH),
+                Out::Fail(why) => Out::Fail(why),
+                _ => Out::Fail(format!("{label}: {door} did not refuse its answer as too large")),
+            }
+        });
+        if !real {
+            rec.door(&format!("uncapped {door}"), || match judge(ask(), true, forms) {
+                Out::Answer(hash) => Out::Answer(hash),
+                Out::Refusal(fuzz::SPENT_HASH) if forms.len() == 4 => Out::Refusal(fuzz::SPENT_HASH),
+                Out::Fail(why) => Out::Fail(why),
+                _ => Out::Fail(format!("uncapped: {door} did not answer")),
+            });
+        }
+    }
+    assert_eq!(
+        answer_limit(""),
+        format!("{},{}", lite_ffi::ANSWER_MAX, lite_ffi::WIDE_ANSWER_MAX)
+    );
+}
+
+/// The host's limit while [`ask_capped`] asks, in bytes: under every answer it asks (the shortest, 5,000 links of
+/// `.b`, is more than a megabyte of records).
+const CAP: usize = 200_000;
+
+/// The fixed texts [`ask_capped`] asks again under [`CAP`].
+const CAPPED: &[&str] = &[
+    "fixed text: lt chain x5000",
+    "fixed text: dot chain x5000",
+    "fixed text: lt chain x1000000",
+];
 
 fn front(door: &Arg, dialect: &Arg, text: &Arg) -> Result<String, String> {
     let (d, l, t) = (c(door), c(dialect), c(text));
@@ -394,6 +514,7 @@ fn ask(case: &Case, rec: &mut Rec) {
             });
         }
     }
+    ask_capped(case, rec);
     assert_eq!(
         lite_ffi::lite_unfreed(),
         unfreed,
