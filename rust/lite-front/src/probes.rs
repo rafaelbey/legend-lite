@@ -274,10 +274,7 @@ mod tests {
         let mut known = known_sections();
         names.sort_unstable();
         known.sort_unstable();
-        assert_eq!(
-            names, known,
-            "the registry's built-in half is the sections the walk reads itself"
-        );
+        assert_eq!(names, known, "the registry's built-in half is the sections the walk reads itself");
         // lexable() is the lexer's own list: the raw Diagram section is not on it
         for (name, lexable) in built {
             assert_eq!(lexable, LEXABLE_SECTIONS.contains(&name), "{name}");
@@ -287,32 +284,18 @@ mod tests {
 
     #[test]
     fn sections_cut_the_flat_records_by_each_sections_paths() {
-        let text = u(
-            "Class a::A {}\n###Relational\nDatabase a::D ()\n###Pure\nEnum a::E { X }\nClass a::A {}\nClass a::A {}\n",
-        );
+        let text = u("Class a::A {}\n###Relational\nDatabase a::D ()\n###Pure\nEnum a::E { X }\nClass a::A {}\nClass a::A {}\n");
         let (parsed, paths) = sections(&text, Dialect::LegendEngine).expect("the text parses");
         let shown: Vec<Vec<String>> = paths
             .iter()
-            .map(|s| {
-                s.iter()
-                    .map(|p| p.as_ref().map_or("null".to_owned(), JStr::lossy))
-                    .collect()
-            })
+            .map(|s| s.iter().map(|p| p.as_ref().map_or("null".to_owned(), JStr::lossy)).collect())
             .collect();
         // a path twice in a section is listed twice here (the section index lists it once)
         assert_eq!(shown, [vec!["a::A"], vec!["a::D"], vec!["a::E", "a::A", "a::A"]]);
-        assert_eq!(
-            paths.iter().map(Vec::len).sum::<usize>() + 1,
-            parsed.model.elements.len()
-        );
+        assert_eq!(paths.iter().map(Vec::len).sum::<usize>() + 1, parsed.model.elements.len());
         // the door's error is the model door's
         let refused = sections(&u("Class a::A {"), Dialect::LegendEngine).expect_err("an open class");
-        assert_eq!(
-            Err(refused),
-            crate::doors::pmcd(&u("Class a::A {"), Dialect::LegendEngine, &[])
-                .parsed
-                .map(|_| ())
-        );
+        assert_eq!(Err(refused), crate::doors::pmcd(&u("Class a::A {"), Dialect::LegendEngine, &[]).parsed.map(|_| ()));
     }
 
     #[test]
@@ -323,33 +306,19 @@ mod tests {
         let (tokens, span, source) = unpack_tokens(&wire).expect("the packing");
         assert_eq!(source, &text[..]);
         let block = token_entry(source, tokens, span, Dialect::LegendEngine, TokenEntry::Block).expect("a block");
-        assert_eq!(
-            block,
-            crate::spec_parser::parse_code_block(&text, Dialect::LegendEngine).expect("a block")
-        );
+        assert_eq!(block, crate::spec_parser::parse_code_block(&text, Dialect::LegendEngine).expect("a block"));
 
         // a slice of a file's tokens, as main's ElementParser hands a body over: the offsets are the file's
         let file = u("function a::f(): Integer[1]\n{\n  1 + 2\n}\n");
         let ts = tokenize(&file);
-        let open = ts
-            .tokens()
-            .iter()
-            .position(|t| t.ty == T::BRACE_OPEN)
-            .expect("the body opens");
-        let close = ts
-            .tokens()
-            .iter()
-            .rposition(|t| t.ty == T::BRACE_CLOSE)
-            .expect("the body closes");
+        let open = ts.tokens().iter().position(|t| t.ty == T::BRACE_OPEN).expect("the body opens");
+        let close = ts.tokens().iter().rposition(|t| t.ty == T::BRACE_CLOSE).expect("the body closes");
         let body: Vec<Token> = ts.tokens()[open + 1..close].to_vec();
         assert_eq!(body.len(), 3);
         let wire = packed(&body, "", &file);
         let (tokens, span, source) = unpack_tokens(&wire).expect("the packing");
         let one = token_entry(source, tokens, span, Dialect::LegendEngine, TokenEntry::Spec).expect("an expression");
-        assert_eq!(
-            one,
-            vec![crate::spec_parser::parse_tokens(&ts.slice(open + 1, close), Dialect::LegendEngine).expect("it")]
-        );
+        assert_eq!(one, vec![crate::spec_parser::parse_tokens(&ts.slice(open + 1, close), Dialect::LegendEngine).expect("it")]);
     }
 
     #[test]
@@ -362,6 +331,47 @@ mod tests {
         let e = token_entry(source, tokens, span, Dialect::LegendEngine, TokenEntry::Spec).expect_err("an open sum");
         assert!(e.is_parse_exception(), "{e:?}");
         assert_eq!(e.position, Some((1, 4)), "{e:?}");
+    }
+
+    /// The texts main's `SpecParser` answers with a raw JDK exception, at its text door and its token entries alike
+    /// (measured on main's jars, 2026-12-21: `DateTimeException`, `NumberFormatException`,
+    /// `IllegalArgumentException`, `StringIndexOutOfBoundsException`, `IndexOutOfBoundsException`, at every dialect):
+    /// PARITY rows 3, 6, 8, 9, 83, 84, 86. `ParserShadowMembersTest` holds the same list through the hand-off.
+    const MAIN_CRASHES_ON: [&str; 17] = [
+        "%2024-02-30T10:00+0500",
+        "%2023-02-29T10:30+0100",
+        "@Varchar(99999999999999999999)",
+        "1.5ed",
+        "1.5e+d",
+        "1.5ef",
+        "1.5e",
+        "1.5e99999999999d",
+        "1.ed",
+        "1.e+",
+        "1.e",
+        "'x\\u12'::f()",
+        "'''\\u12'''",
+        "'''\nDo",
+        "'''",
+        "#{",
+        "#/",
+    ];
+
+    #[test]
+    fn a_token_entry_places_every_refusal_of_what_main_crashes_on_as_the_text_door_does() {
+        for t in MAIN_CRASHES_ON {
+            let text = u(t);
+            let ts = tokenize(&text);
+            for dialect in [Dialect::LegendEngine, Dialect::LegendLite, Dialect::LegendPlatform] {
+                let door = crate::doors::spec(&text, dialect).expect_err("the text door refuses it");
+                assert!(door.is_parse_exception() && door.position.is_some(), "{t}: {door:?}");
+                for entry in [TokenEntry::Spec, TokenEntry::Block, TokenEntry::InstanceData] {
+                    let e = token_entry(&text, ts.tokens().to_vec(), JStr::default(), dialect, entry)
+                        .expect_err("a refusal");
+                    assert_eq!(e, door, "{t}: {entry:?} at {dialect:?}");
+                }
+            }
+        }
     }
 
     #[test]
@@ -607,10 +617,7 @@ const REGISTRY_ORDER: &[&str] = &[
 /// ([`known_sections`]), in main's registration order, with its grammar's `lexable()` -- whether the lexer reads the
 /// section's content ([`LEXABLE_SECTIONS`]; main's `LexerRegistryAgreementTest` holds the two equal).
 pub fn built_in_sections() -> Vec<(&'static str, bool)> {
-    REGISTRY_ORDER
-        .iter()
-        .map(|&name| (name, LEXABLE_SECTIONS.contains(&name)))
-        .collect()
+    REGISTRY_ORDER.iter().map(|&name| (name, LEXABLE_SECTIONS.contains(&name))).collect()
 }
 
 /// Which of `SpecParser`'s token entries a call is.
@@ -662,22 +669,11 @@ pub fn unpack_tokens(packed: &[u16]) -> Result<(Vec<Token>, JStr, &[u16]), Strin
     let (span, source) = rest.split_at(numbers[1]);
     let mut tokens = Vec::with_capacity(numbers[0]);
     for t in numbers[2..].chunks_exact(3) {
-        let ty = *TokenType::BY_ORDINAL
-            .get(t[0])
-            .ok_or_else(|| format!("no token type has the ordinal {}", t[0]))?;
+        let ty = *TokenType::BY_ORDINAL.get(t[0]).ok_or_else(|| format!("no token type has the ordinal {}", t[0]))?;
         if t[1] > t[2] || t[2] > source.len() {
-            return Err(format!(
-                "a token [{}, {}) outside its source of {}",
-                t[1],
-                t[2],
-                source.len()
-            ));
+            return Err(format!("a token [{}, {}) outside its source of {}", t[1], t[2], source.len()));
         }
-        tokens.push(Token {
-            ty,
-            start: t[1],
-            end: t[2],
-        });
+        tokens.push(Token { ty, start: t[1], end: t[2] });
     }
     Ok((tokens, JStr(span.to_vec()), source))
 }
@@ -686,10 +682,11 @@ pub fn unpack_tokens(packed: &[u16]) -> Result<(Vec<Token>, JStr, &[u16]), Strin
 /// source their offsets index), read by the expression parser exactly as the model walk reads an element's body --
 /// `SpecParser.parse(tokens, dialect)` as a one-statement list. The error is the one the text doors answer
 /// ([`JavaError::placed`]): a `ParseException` where Java raises one, and a refusal of what Java answers with a raw
-/// JDK exception (PARITY row 3: an impossible date with a zone, main's `java.time.DateTimeException`) PLACED as the
+/// JDK exception (PARITY row 3: an impossible date with a zone, main's `java.time.DateTimeException`; and rows 6, 8,
+/// 9, 83, 84 and 86, main's `NumberFormatException`, `IllegalArgumentException` and index exceptions) PLACED as the
 /// `ParseException` `SpecParser.parse(String)` gives for the same text (the coordinator's call 3 on the parser gate,
-/// 2026-12-21; a crash-to-error difference, listed in rust/lite-front/PARITY.md row 3). No caller of main's recovers
-/// from a `ParseException` around a token entry (measured at main's pin 5947f98e7b: `ElementParser`,
+/// 2026-12-21; crash-to-error differences, listed in rust/lite-front/PARITY.md under its table). No caller of main's
+/// recovers from a `ParseException` around a token entry (measured at main's pin 5947f98e7b: `ElementParser`,
 /// `MappingProtocolParser`, the section grammars and the ide package hold no such catch; spec's `PreludeGenerator`
 /// rethrows it as an `IllegalStateException`), so no text main crashes on becomes one a caller reads on.
 pub fn token_entry(

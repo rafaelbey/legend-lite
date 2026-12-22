@@ -261,7 +261,7 @@ input. Those rows say so. Their questions in the frozen oracle are listed in
 |---|---|---|---|
 | 1 | `1 < 2 + 3 * 4` | `lessThan(1, times[Collection[plus[Collection[2,3]], 4]])` | the engine's arithmetic mis-association after a comparison (`EngineQuirks.RELATIONAL_ARITH_MISASSOCIATION`, decided 2026-08-06) |
 | 2 | any error after a non-ASCII character on its line | the column counts code points; every span column counts UTF-16 units | pinned as a known defect (`Utf16ColumnKnownDefectTest`) |
-| 3 | `%2023-02-29T10:30+0100`, at every dialect | `java.time.DateTimeException: Invalid date 'February 29' as '2023' is not a leap year`, unplaced. **Since 2026-11-09 (the user's ruling 11), a `ParseException` at every dialect and door, deliberately stricter than legend-engine, which keeps the literal as text (`{"_type":"dateTime","value":"2023-02-29T10:30+0100"}`):** `invalid date literal '%2023-02-29T10:30+0100': Invalid date 'February 29' as '2023' is not a leap year` at the literal (`[1:1]`, `[3:3]` in a function). The frozen oracle's question `672e812e` is a listed difference. Register S1323. **`SpecParser`'s four entries over a caller's `TokenStream` too (the coordinator's call 3 on the parser gate, 2026-12-21; crash-to-error, LISTED HERE: no question of the oracle carries a token stream, so no row of `deliberate-differences.tsv` can):** main's `parse(TokenStream)`, `parseCodeBlock(TokenStream[, spanSourceId])` and `parseInstanceData` let the same raw `DateTimeException` out; the overlay's entries (`lite_front::probes::token_entry`) answer the placed `ParseException` of the text door, at the literal's place in the stream's source (`[3:3]` for a function body's slice). Measured 2026-12-21 by the token-entry differential (`//core_rust:parser_token_probe`, the shadows' run P2): 10 calls, all this literal, main `java.time.DateTimeException: Invalid date 'FEBRUARY 30'` against the overlay's refusal -- the only error-only difference of the entries; no caller of main's recovers from a `ParseException` around a token entry (`ElementParser`, `MappingProtocolParser`, the section grammars, the ide package: no catch; spec's `PreludeGenerator` rethrows it), held by `ParserShadowMembersTest` in `//core_rust:parser_error_tests` and `probes::tests::a_token_entry_refuses_an_impossible_date_with_a_zone_as_the_text_door_does`. | the time-zone shift builds a `LocalDateTime` before the components are validated, so an impossible date with a zone escapes as java.time's exception rather than the parser's `invalid date literal` (without a zone: `%2024-02-30` is that `ParseException` at lite's and the platform's dialects, a date at the engine's) |
+| 3 | `%2023-02-29T10:30+0100`, at every dialect | `java.time.DateTimeException: Invalid date 'February 29' as '2023' is not a leap year`, unplaced. **Since 2026-11-09 (the user's ruling 11), a `ParseException` at every dialect and door, deliberately stricter than legend-engine, which keeps the literal as text (`{"_type":"dateTime","value":"2023-02-29T10:30+0100"}`):** `invalid date literal '%2023-02-29T10:30+0100': Invalid date 'February 29' as '2023' is not a leap year` at the literal (`[1:1]`, `[3:3]` in a function). The frozen oracle's question `672e812e` is a listed difference. Register S1323. **`SpecParser`'s four entries over a caller's `TokenStream` too: "The token entries" under this table.** | the time-zone shift builds a `LocalDateTime` before the components are validated, so an impossible date with a zone escapes as java.time's exception rather than the parser's `invalid date literal` (without a zone: `%2024-02-30` is that `ParseException` at lite's and the platform's dialects, a date at the engine's) |
 | 4 | `#/P/f(99999999999999999999)#`, a bad escape in a dated segment's string | the `ParseException` is placed at the token after the path literal (or the input's end) | `IslandScan` reports through the parser's cursor, already past the literal |
 | 5 | `#/P/f(1 + )#` | the error's position is in the text `|1 +`, not in the source | a dated segment's argument is re-parsed as a fresh `"|" + arg` text |
 | 6 | `@Varchar(99999999999999999999)` | `java.lang.NumberFormatException: For input string: "99999999999999999999"`, unplaced. **Since 2026-11-09 (the user's ruling 4), a `ParseException`:** in a model, the JDK's words at the section's start, where the engine's section catch-all answers (`[1:1] For input string: "99999999999999999999"`, a `###X` section's `[2:8]`); an expression, which has no section and where the engine raises the raw `NumberFormatException`, at the integer's token (`[1:10]`). Register S1300. | `parseTypeVariableValues` calls `Long.parseLong` unguarded |
@@ -360,6 +360,47 @@ date; each is a placed refusal since.
 | 85 | a mapping test's `assert` or `data` string left open by the end of the input (`assert: '`) | a `StringIndexOutOfBoundsException` from `raw.substring(1, raw.length() - 1)`, a panic in the Rust that replaced it. **Since 2026-11-09, a `ParseException`:** `Unexpected token '''` at the quote, the engine's place (`[8:15]`). Register S1320 | as row 52, with a single quote |
 | 86 | a `'''` literal the lexer leaves open (`'''hello''`, `'''\nDo` at the end of the input) | `java.lang.StringIndexOutOfBoundsException: Range [34, 31) ...`, unplaced. **Since 2026-11-09, a `ParseException`:** `unterminated ''' literal` at its third quote, the engine's place (`[3:21]`). Register S1321 | the literal's closing delimiter is cut without being there |
 | 87 | schema algebra as a type argument (`List<Pers-on>`) | `java.lang.UnsupportedOperationException: ProtocolEmitter has no rule for type expression SchemaAlgebra`, unplaced. **Since 2026-11-09, at the two engine-JSON doors, a `ParseException`:** `Unexpected token '<'` at the bracket, the engine's place (`[3:14]`). Register S1322 **Since 2026-11-09 (ruling 18, S1341) refused at the `<` by every door at the engine's dialect, a supertype's arguments included; a unit name's `<` likewise.** | the grammar's lite extension has no engine wire |
+
+## The token entries (2026-12-21; the coordinator's call 3 on the parser gate)
+
+`SpecParser`'s four entries over a caller's `TokenStream` (`parse(TokenStream)`, `parseCodeBlock(TokenStream[,
+spanSourceId])`, `parseInstanceData`; `lite_front::probes::token_entry` under the swap) answer a refusal as the text
+door answers it: PLACED, the `ParseException` `SpecParser.parse(String)` gives for the same text, at the place in the
+stream's source (a function body's slice: `[3:3]`). Until this date the overlay rethrew such a refusal as an
+`IllegalArgumentException`. So every row of the table above where main's expression parser lets a raw JDK exception
+out is a crash-to-error difference AT THE TOKEN ENTRIES TOO. LISTED HERE: no question of the front oracle carries a
+token stream, so `deliberate-differences.tsv` cannot hold them.
+
+Measured 2026-12-21 on main's jars (flag unset; `SpecParser.parse(Lexer.tokenize(text), level)`, `parseCodeBlock`,
+`parseInstanceData`, each at the three dialects) against `probes::token_entry`, 17 texts drawn from the expression
+grammar's refusal sites, 153 calls, every one main's raw exception against the overlay's placed `ParseException`:
+
+| row | texts | main's token entries (every dialect) |
+|---|---|---|
+| 3 | `%2024-02-30T10:00+0500`, `%2023-02-29T10:30+0100` | `java.time.DateTimeException` |
+| 6 | `@Varchar(99999999999999999999)` | `java.lang.NumberFormatException` |
+| 8 | `1.5ed`, `1.5e+d`, `1.5ef`, `1.5e`, `1.5e99999999999d`, `1.ed`, `1.e+`, `1.e` | `java.lang.NumberFormatException` |
+| 9 | `'x\u12'::f()`, `'''\u12'''` | `java.lang.IllegalArgumentException` |
+| 83 | `#{` | `java.lang.IndexOutOfBoundsException` |
+| 84 | `#/` | `java.lang.StringIndexOutOfBoundsException` |
+| 86 | `'''` then a line break and `Do`; `'''` alone | `java.lang.StringIndexOutOfBoundsException` |
+
+In the same measure, 20 more texts of the table's rows (among them `1e999`, rows 4, 5, 10, 11, 63 to 65, 68, 69 and
+81's examples, `1 +   `, `[1, 2`): both sides answer, or both raise a `ParseException` with the same place and words
+-- no answer against an error either way. Where both refuse, the entry keeps main's cursor's place (`1 +   `:
+`[1:4]`, the last token's end), which the text door moved (`[1:7]`). That the 17 are every such text is INFERRED from
+the refusal sites of `spec_parser.rs` and `cursor.rs`; the answers over a whole stream are held on every `spec` and
+`block` question of both stores (`token_spec`, `token_block` and their suite cases in
+`tests/front_parser_differential.rs`).
+
+No caller of main's recovers from a `ParseException` around a token entry into an answer (every `catch` of the class
+in main's Java outside tests, 2026-12-21: `QuotedSpecParser` wraps the text doors; spec's `PreludeGenerator` rethrows
+it as an `IllegalStateException`; `LiteV1Api` only words an error's response by the class), so no text main crashes
+on becomes one a caller reads on. Held by `ParserShadowMembersTest` (`//core_rust:parser_error_tests`, the 17 texts at
+the four entries and main's `ElementParser` over a function holding the date) and
+`probes::tests::a_token_entry_places_every_refusal_of_what_main_crashes_on_as_the_text_door_does`. The token-entry
+differential (`--//core_rust:swap=//core_rust:parser_token_probe`) answers with main's twin, so those cases of
+`ParserShadowMembersTest` fail under it by construction and it reports each as an error-only difference.
 
 ## What the rulings left (2026-11-09)
 

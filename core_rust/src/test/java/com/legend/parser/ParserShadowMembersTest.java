@@ -186,6 +186,37 @@ class ParserShadowMembersTest {
 
     private static final String OFFSET_DATE = "%2024-02-30T10:00+0500";
 
+    /** The texts main's SpecParser answers with a raw JDK exception at its text door and its token entries alike
+     *  (measured on main's jars, 2026-12-21: DateTimeException, NumberFormatException, IllegalArgumentException,
+     *  StringIndexOutOfBoundsException, IndexOutOfBoundsException, at every dialect): rust/lite-front/PARITY.md rows
+     *  3, 6, 8, 9, 83, 84, 86. lite_front::probes::tests holds the same list. */
+    private static final List<String> MAIN_CRASHES_ON = List.of(
+            OFFSET_DATE, "%2023-02-29T10:30+0100", "@Varchar(99999999999999999999)", "1.5ed", "1.5e+d", "1.5ef",
+            "1.5e", "1.5e99999999999d", "1.ed", "1.e+", "1.e", "'x\\u12'::f()", "'''\\u12'''", "'''\nDo", "'''", "#{",
+            "#/");
+
+    @Test
+    void whatMainCrashesOnIsThePlacedRefusalOfTheTextDoorAtEveryTokenEntry() {
+        // each a crash-to-error difference of the text door's (PARITY.md, "The token entries"): the entries answer
+        // the text door's own ParseException, class, place and words
+        for (String text : MAIN_CRASHES_ON) {
+            for (GrammarLevel dialect : GrammarLevel.values()) {
+                ParseException door = assertThrows(ParseException.class, () -> SpecParser.parse(text, dialect), text);
+                TokenStream tokens = Lexer.tokenize(text);
+                List<org.junit.jupiter.api.function.Executable> entries = List.of(
+                        () -> SpecParser.parse(tokens, dialect),
+                        () -> SpecParser.parseCodeBlock(tokens, dialect),
+                        () -> SpecParser.parseCodeBlock(tokens, "a::M", dialect),
+                        () -> SpecParser.parseInstanceData(tokens, "a::M", dialect));
+                for (org.junit.jupiter.api.function.Executable entry : entries) {
+                    ParseException refused = assertThrows(ParseException.class, entry, text);
+                    assertEquals(door.getMessage(), refused.getMessage(), text + " at " + dialect);
+                    assertEquals(List.of(door.line(), door.column()), List.of(refused.line(), refused.column()), text);
+                }
+            }
+        }
+    }
+
     @Test
     void anImpossibleDateWithAnOffsetIsThePlacedRefusalOfTheTextDoorAtEveryTokenEntry() {
         // rust/lite-front/PARITY.md row 3, the coordinator's call 3 on the parser gate (2026-12-21): main's token

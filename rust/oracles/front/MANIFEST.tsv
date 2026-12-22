@@ -340,8 +340,11 @@ suite-listed-2026-12-21-stageG.tsv	each listed ask's evidence: kind (crash-to-er
 # probe file with an end record in the capture (their texts are in this store), and //wasm:zone_jvm
 # (planner.ZoneMain, a time-zone probe), which wrote none (INFERRED: it calls no parser entry). That a test of the
 # 104 sends no text to a swapped JVM at test time is INFERRED from those dependency kinds (no junit_test, no java_run
-# at test time), not observed in a run. In the swapped full run the 104 run and pass but for //wasm:round_trip_test,
-# whose 61 inputs are core_rust/swap/parser/SWAP_DIFFERENCES.tsv's listed row.
+# at test time), not observed in a run. core_rust/swap/parser/SWAP_REFERENCE.tsv (the swapped full run) has the 104:
+# 103 PASSED, //wasm:round_trip_test FAILED, whose inputs are core_rust/swap/parser/SWAP_DIFFERENCES.tsv's listed
+# row. The table, target by target: suite-uncovered-targets.tsv. STILL OPEN, LISTED: 90 of the 104 hold main's parser
+# as a wasm module alone; 14 also hold it in a server or a native image at test time, whose texts a tap that TeaVM's
+# class library compiles (no shutdown hook, no MessageDigest) would capture -- not built here.
 # (2) THE TOKEN ENTRIES, the two counts reconciled: the capture's 5,925 are OUTERMOST calls, flag unset, of seven
 # entries that take a TokenStream (SpecParser.parse 622 + parseCodeBlock 1,943 = 2,565; ElementParser.at 3,317,
 # parseSingle 18, parseSingleImport 11; MappingProtocolParser.parse 9; DatabaseProtocolParser.parse 5 = 3,360 of
@@ -358,6 +361,9 @@ suite-listed-2026-12-21-stageG.tsv	each listed ask's evidence: kind (crash-to-er
 # extent, not its body's records; LISTED, held by no lane: the value of a slice's answer call by call, which only the
 # token-entry differential measures (--//core_rust:swap=//core_rust:parser_token_probe, a flag value, re-run when
 # main's SpecParser moves: 2,601 calls, 0 answer differences at the shadows' run; 42 calls over the three targets
-# that reach the entries in tests at this commit, error-only differences alone, the offset date's).
+# that reach the entries in tests at the commit before this one, error-only differences alone: main's raw exception
+# against the overlay's placed refusal, and a null stream's NullPointerException in other words; the texts main
+# crashes on are rust/lite-front/PARITY.md's "The token entries").
 sections.tsv.zst	FrontSections over main's Java from the tree (jars-e4a93cf2cd == the tree at 311217c1be outside the port's directories): [the question's sha, the sections form's sha, A or E] per question of questions.jsonl.zst with the ask ["pmcd","LEGEND_ENGINE"], in its order, 29,210 lines	b5a7db91ff952e87c9666e9a52948d678c0a72b072861100ebe80ae989663af4
 suite-sections.tsv.zst	the same over suite-questions.jsonl.zst, 7,675 lines	99a51f25f087d0e6819188c8b73fafa5765ede3a62b53b276902f599b146a150
+suite-uncovered-targets.tsv	the 104 targets the suite-inputs capture did not cover: rule, the TeaVM modules, native images, java_binary servers and java_run actions under each, its status in the swapped reference (plain text: its own SHA-256)	c0c0f98624ea9437026a83cf39fa1653bd9ca77b2e0f5818c11b8d6ab0b3cf02

@@ -180,8 +180,10 @@ public final class SpecParser {
             } else {
                 c[3]++;
                 String kind = jt && rt ? "ERROR-DIFF" : jt != rt ? "ANSWER-VS-ERROR" : "ANSWER-DIFF";
-                int n = tokens.count();
-                String text = n == 0 ? "" : tokens.source().substring(tokens.start(0), tokens.end(n - 1));
+                // a null stream is a call too (both sides raise; the words differ): written, not dereferenced
+                int n = tokens == null ? 0 : tokens.count();
+                String text = tokens == null ? "<null stream>"
+                        : n == 0 ? "" : tokens.source().substring(tokens.start(0), tokens.end(n - 1));
                 write("diffs-" + RUN + ".txt", kind + "\t" + entry + "\t" + dialect + "\t" + caller() + "\n  TEXT "
                         + text.replace("\n", "\\n") + "\n  JAVA " + show(j).replace("\n", "\\n") + "\n  RUST "
                         + show(r).replace("\n", "\\n") + "\n", true);
