@@ -269,9 +269,11 @@ public final class RustParserProvider implements RustParsers {
             case "com.legend.parser.ParseException" -> withFurther(new ParseException(
                     java.util.Objects.requireNonNull(message, "the Rust parser raised a ParseException with no message"),
                     (int) ((Json.Num) e.get("line")).longValue(), (int) ((Json.Num) e.get("column")).longValue()), e);
-            // a refusal IN FLIGHT (the token entries alone answer one: lite_front::doors::JavaError's REFUSED) -- what
-            // Java's parser answers with a raw JDK exception. Main's callers recover from a ParseException and pass a
-            // raw exception on, so this is never a ParseException: its place and words, as an IllegalArgumentException
+            // a refusal IN FLIGHT (lite_front::doors::JavaError's REFUSED) -- what Java's parser answers with a raw
+            // JDK exception. NO DOOR ANSWERS ONE: every door places it as the ParseException it is, the token entries
+            // too since the coordinator's call 3 on the parser gate (2026-12-21; PARITY row 3). Should one cross, it
+            // is no ParseException (main's callers recover from that class): its place and words, as an
+            // IllegalArgumentException
             case "lite.front.Refused", "lite.front.RefusedAtSection" -> new IllegalArgumentException(
                     e.getOr("line", null) instanceof Json.Num line && line.longValue() > 0
                             && !cls.equals("lite.front.RefusedAtSection")

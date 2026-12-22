@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -161,18 +160,74 @@ class ParserShadowMembersTest {
     }
 
     @Test
-    void aTokenEntrysErrorIsMainsCursorsAndARawExceptionIsNeverAParseException() {
+    void aTokenEntrysErrorIsMainsCursors() {
         // past a stream's last token: at that token's end (TokenStreamCursor.throwAt), whatever blanks follow
         ParseException open = assertThrows(ParseException.class,
                 () -> SpecParser.parse(Lexer.tokenize("1 +   "), GrammarLevel.LEGEND_ENGINE));
         assertEquals(List.of(1, 4), List.of(open.line(), open.column()));
-        // what main's SpecParser lets out as a raw JDK exception (OffsetDateLiteralKnownDefectTest: a
-        // DateTimeException) is no ParseException here either: main's callers recover from a ParseException
-        // (catch (ParseException e)), and a text they pass on as refused must not become one they recover from
-        RuntimeException raw = assertThrows(RuntimeException.class,
-                () -> SpecParser.parse(Lexer.tokenize("%2024-02-30T10:00+0500"), GrammarLevel.LEGEND_ENGINE));
-        assertFalse(raw instanceof ParseException, raw.toString());
-        assertInstanceOf(IllegalArgumentException.class, raw);
         assertThrows(NullPointerException.class, () -> SpecParser.parse((TokenStream) null, GrammarLevel.LEGEND_ENGINE));
+    }
+
+    /** What the four token entries answer for {@code date} where it stands in {@code tokens}: the placed
+     *  {@link ParseException} the text door answers. */
+    private static void refusedAt(int line, int column, TokenStream tokens, GrammarLevel dialect) {
+        List<org.junit.jupiter.api.function.Executable> entries = List.of(
+                () -> SpecParser.parse(tokens, dialect),
+                () -> SpecParser.parseCodeBlock(tokens, dialect),
+                () -> SpecParser.parseCodeBlock(tokens, "a::M", dialect),
+                () -> SpecParser.parseInstanceData(tokens, "a::M", dialect));
+        for (org.junit.jupiter.api.function.Executable entry : entries) {
+            ParseException refused = assertThrows(ParseException.class, entry);
+            assertEquals(List.of(line, column), List.of(refused.line(), refused.column()), refused.getMessage());
+            assertEquals("[" + line + ":" + column + "] invalid date literal '" + OFFSET_DATE
+                    + "': Invalid date 'FEBRUARY 30'", refused.getMessage());
+        }
+    }
+
+    private static final String OFFSET_DATE = "%2024-02-30T10:00+0500";
+
+    @Test
+    void anImpossibleDateWithAnOffsetIsThePlacedRefusalOfTheTextDoorAtEveryTokenEntry() {
+        // rust/lite-front/PARITY.md row 3, the coordinator's call 3 on the parser gate (2026-12-21): main's token
+        // entries let a raw java.time.DateTimeException out (OffsetDateLiteralKnownDefectTest pins it at the text
+        // door); the overlay's answer is the ParseException SpecParser.parse(String) gives, at the literal
+        for (GrammarLevel dialect : GrammarLevel.values()) {
+            ParseException door = assertThrows(ParseException.class, () -> SpecParser.parse(OFFSET_DATE, dialect));
+            assertEquals("[1:1] invalid date literal '" + OFFSET_DATE + "': Invalid date 'FEBRUARY 30'",
+                    door.getMessage());
+            refusedAt(1, 1, Lexer.tokenize(OFFSET_DATE), dialect);
+            // a slice of a file's tokens: the literal's place in the file
+            TokenStream file = Lexer.tokenize("function a::f(): Any[1]\n{\n  " + OFFSET_DATE + "\n}");
+            int at = -1;
+            for (int i = 0; i < file.count(); i++) {
+                if (file.text(i).equals(OFFSET_DATE)) {
+                    at = i;
+                }
+            }
+            assertTrue(at > 0, "the literal's token");
+            refusedAt(3, 3, file.slice(at, at + 1), dialect);
+        }
+    }
+
+    @Test
+    void mainsCallersOfTheTokenEntriesPassThePlacedRefusalOn() {
+        // No caller of main's recovers from a ParseException around a token entry (measured at main's pin
+        // 5947f98e7b: no catch in ElementParser, MappingProtocolParser, the section grammars or the ide package), so
+        // the text main crashes on is refused, never read on: main's ElementParser, driven as the ide package and
+        // spec's PreludeGenerator drive it, over a function whose body holds the date
+        String model = "function a::f(): Any[1]\n{\n  " + OFFSET_DATE + "\n}";
+        for (GrammarLevel dialect : GrammarLevel.values()) {
+            TokenStream file = Lexer.tokenize(model);
+            ParseException at = assertThrows(ParseException.class,
+                    () -> ElementParser.at(file, 0, dialect).parseFunctionProtocol());
+            assertEquals(List.of(3, 3), List.of(at.line(), at.column()), at.getMessage());
+            ParseException single = assertThrows(ParseException.class, () -> ElementParser.parseSingle(file, dialect));
+            assertEquals(List.of(3, 3), List.of(single.line(), single.column()), single.getMessage());
+            // and the model door, Rust's whole walk, answers the same refusal for the same text
+            ParseException door = assertThrows(ParseException.class, () -> PmcdParser.parse(model, dialect));
+            assertEquals(at.getMessage(), door.getMessage());
+        }
+        String jar = ElementParser.class.getProtectionDomain().getCodeSource().getLocation().getPath();
+        assertFalse(jar.contains("core_rust"), "ElementParser is main's: " + jar);
     }
 }

@@ -88,6 +88,8 @@ public final class SpecParser {
     // reads those tokens as Java lexed them -- their types and offsets, over the stream's whole source
     // (RustParsers.tokenEntry; lite_front::probes::token_entry) -- so no Java of SpecParser's answers under the swap.
     // A stream is a window: an error past its last token is placed at that token's end, as main's cursor places it.
+    // ONE LISTED DIFFERENCE, crash-to-error (rust/lite-front/PARITY.md row 3): an impossible date with a zone, which
+    // main's entries answer with a raw java.time.DateTimeException, is the placed ParseException parse(String) gives.
 
     public static ValueSpecification parse(com.legend.lexer.TokenStream tokens, GrammarLevel dialect) {
         return RustParsers.provider().tokenEntry("tokenSpec", Objects.requireNonNull(tokens, "tokens"), "", dialect)
