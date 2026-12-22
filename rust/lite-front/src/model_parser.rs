@@ -240,12 +240,7 @@ fn parse_into_with(
     let mut p_sections = Vec::new();
     let mut overlay_at = 0;
     for (i, s) in sections.into_iter().enumerate() {
-        let mut paths: Vec<Option<JStr>> = Vec::new();
-        for e in &s.elements {
-            if !paths.contains(&e.path) {
-                paths.push(e.path.clone());
-            }
-        }
+        let paths = first_of_each(s.elements.iter().map(|e| &e.path), s.elements.len());
         if let Some(all) = section_paths.as_deref_mut() {
             all.push(s.elements.iter().map(|e| e.path.clone()).collect());
         }
@@ -278,6 +273,28 @@ fn parse_into_with(
     })
 }
 
+/// Each distinct path once, in the order of its first occurrence (Java's `LinkedHashSet` of a section's element
+/// paths). Past a handful, by a set of the paths seen: looking each path up in the list built so far made a section of
+/// thousands of elements quadratic (6% of the large model texts' parse, stage G5's profile).
+fn first_of_each<'a>(paths: impl Iterator<Item = &'a Option<JStr>>, count: usize) -> Vec<Option<JStr>> {
+    let mut out: Vec<Option<JStr>> = Vec::new();
+    if count <= 16 {
+        for path in paths {
+            if !out.contains(path) {
+                out.push(path.clone());
+            }
+        }
+        return out;
+    }
+    let mut seen = std::collections::HashSet::with_capacity(count);
+    for path in paths {
+        if seen.insert(path) {
+            out.push(path.clone());
+        }
+    }
+    out
+}
+
 /// One section's bounds (`parseSections`' `Bounds`): its name, where its `###` starts (-1 for the implicit leading
 /// `Pure`), where its content starts, where its name starts.
 struct Bounds {
@@ -303,7 +320,7 @@ fn parse_sections(
         content_start: 0,
         name_offset: -1,
     }];
-    for h in &ts.section_headers {
+    for h in ts.section_headers.iter() {
         require_clean_header(h)?;
         bounds.push(Bounds {
             name: h.name.clone(),
@@ -1083,7 +1100,7 @@ pub(crate) fn further_errors(
         _ => return Vec::new(),
     };
     let ts = tokenize(text);
-    for h in &ts.section_headers {
+    for h in ts.section_headers.iter() {
         if require_clean_header(h).is_err() {
             return Vec::new();
         }
@@ -1095,7 +1112,7 @@ pub(crate) fn further_errors(
         content_start: 0,
         name_offset: -1,
     }];
-    for h in &ts.section_headers {
+    for h in ts.section_headers.iter() {
         bounds.push(Bounds {
             name: h.name.clone(),
             header_start: h.name_offset as isize - 3,
@@ -1388,6 +1405,29 @@ mod tests {
         let mut known: Vec<&str> = known_sections().into_iter().filter(|s| *s != "Diagram").collect();
         known.sort_unstable();
         assert_eq!(lexable, known);
+        // the paths of a section, each once and first kept, by the list (few) and by the set (many) alike
+        for count in [0usize, 1, 5, 16, 17, 400] {
+            let mut x = 0x9E37_79B9_7F4A_7C15u64;
+            let paths: Vec<Option<JStr>> = (0..count)
+                .map(|_| {
+                    x ^= x << 13;
+                    x ^= x >> 7;
+                    x ^= x << 17;
+                    match x % 7 {
+                        0 => None,
+                        n => Some(JStr::from(format!("p::E{}", (x >> 8) % (n * 9)).as_str())),
+                    }
+                })
+                .collect();
+            let mut listed: Vec<Option<JStr>> = Vec::new();
+            for path in &paths {
+                if !listed.contains(path) {
+                    listed.push(path.clone());
+                }
+            }
+            assert_eq!(first_of_each(paths.iter(), paths.len()), listed, "{count} paths");
+            assert!(count < 17 || listed.len() < count, "the many hold duplicates");
+        }
         assert!(known_sections().contains(&"Diagram"));
         assert!(!crate::lexer::LEXABLE_SECTIONS.contains(&"Diagram"));
     }

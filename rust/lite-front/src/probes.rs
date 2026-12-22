@@ -51,8 +51,8 @@ use TokenType as T;
 pub fn section_headers(text: &[u16]) -> Vec<(Vec<u16>, usize)> {
     tokenize(text)
         .section_headers
-        .into_iter()
-        .map(|h| (h.name, h.content_start_offset))
+        .iter()
+        .map(|h| (h.name.clone(), h.content_start_offset))
         .collect()
 }
 
@@ -256,7 +256,7 @@ mod tests {
     fn packed(tokens: &[Token], span: &str, source: &[u16]) -> Vec<u16> {
         let mut header = format!("{} {}", tokens.len(), span.encode_utf16().count());
         for t in tokens {
-            header.push_str(&format!(" {} {} {}", t.ty as u16, t.start, t.end));
+            header.push_str(&format!(" {} {} {}", t.ty as u16, t.start(), t.end()));
         }
         header.push('\n');
         header.push_str(span);
@@ -274,7 +274,10 @@ mod tests {
         let mut known = known_sections();
         names.sort_unstable();
         known.sort_unstable();
-        assert_eq!(names, known, "the registry's built-in half is the sections the walk reads itself");
+        assert_eq!(
+            names, known,
+            "the registry's built-in half is the sections the walk reads itself"
+        );
         // lexable() is the lexer's own list: the raw Diagram section is not on it
         for (name, lexable) in built {
             assert_eq!(lexable, LEXABLE_SECTIONS.contains(&name), "{name}");
@@ -284,18 +287,32 @@ mod tests {
 
     #[test]
     fn sections_cut_the_flat_records_by_each_sections_paths() {
-        let text = u("Class a::A {}\n###Relational\nDatabase a::D ()\n###Pure\nEnum a::E { X }\nClass a::A {}\nClass a::A {}\n");
+        let text = u(
+            "Class a::A {}\n###Relational\nDatabase a::D ()\n###Pure\nEnum a::E { X }\nClass a::A {}\nClass a::A {}\n",
+        );
         let (parsed, paths) = sections(&text, Dialect::LegendEngine).expect("the text parses");
         let shown: Vec<Vec<String>> = paths
             .iter()
-            .map(|s| s.iter().map(|p| p.as_ref().map_or("null".to_owned(), JStr::lossy)).collect())
+            .map(|s| {
+                s.iter()
+                    .map(|p| p.as_ref().map_or("null".to_owned(), JStr::lossy))
+                    .collect()
+            })
             .collect();
         // a path twice in a section is listed twice here (the section index lists it once)
         assert_eq!(shown, [vec!["a::A"], vec!["a::D"], vec!["a::E", "a::A", "a::A"]]);
-        assert_eq!(paths.iter().map(Vec::len).sum::<usize>() + 1, parsed.model.elements.len());
+        assert_eq!(
+            paths.iter().map(Vec::len).sum::<usize>() + 1,
+            parsed.model.elements.len()
+        );
         // the door's error is the model door's
         let refused = sections(&u("Class a::A {"), Dialect::LegendEngine).expect_err("an open class");
-        assert_eq!(Err(refused), crate::doors::pmcd(&u("Class a::A {"), Dialect::LegendEngine, &[]).parsed.map(|_| ()));
+        assert_eq!(
+            Err(refused),
+            crate::doors::pmcd(&u("Class a::A {"), Dialect::LegendEngine, &[])
+                .parsed
+                .map(|_| ())
+        );
     }
 
     #[test]
@@ -306,19 +323,33 @@ mod tests {
         let (tokens, span, source) = unpack_tokens(&wire).expect("the packing");
         assert_eq!(source, &text[..]);
         let block = token_entry(source, tokens, span, Dialect::LegendEngine, TokenEntry::Block).expect("a block");
-        assert_eq!(block, crate::spec_parser::parse_code_block(&text, Dialect::LegendEngine).expect("a block"));
+        assert_eq!(
+            block,
+            crate::spec_parser::parse_code_block(&text, Dialect::LegendEngine).expect("a block")
+        );
 
         // a slice of a file's tokens, as main's ElementParser hands a body over: the offsets are the file's
         let file = u("function a::f(): Integer[1]\n{\n  1 + 2\n}\n");
         let ts = tokenize(&file);
-        let open = ts.tokens().iter().position(|t| t.ty == T::BRACE_OPEN).expect("the body opens");
-        let close = ts.tokens().iter().rposition(|t| t.ty == T::BRACE_CLOSE).expect("the body closes");
+        let open = ts
+            .tokens()
+            .iter()
+            .position(|t| t.ty == T::BRACE_OPEN)
+            .expect("the body opens");
+        let close = ts
+            .tokens()
+            .iter()
+            .rposition(|t| t.ty == T::BRACE_CLOSE)
+            .expect("the body closes");
         let body: Vec<Token> = ts.tokens()[open + 1..close].to_vec();
         assert_eq!(body.len(), 3);
         let wire = packed(&body, "", &file);
         let (tokens, span, source) = unpack_tokens(&wire).expect("the packing");
         let one = token_entry(source, tokens, span, Dialect::LegendEngine, TokenEntry::Spec).expect("an expression");
-        assert_eq!(one, vec![crate::spec_parser::parse_tokens(&ts.slice(open + 1, close), Dialect::LegendEngine).expect("it")]);
+        assert_eq!(
+            one,
+            vec![crate::spec_parser::parse_tokens(&ts.slice(open + 1, close), Dialect::LegendEngine).expect("it")]
+        );
     }
 
     #[test]
@@ -399,7 +430,7 @@ mod tests {
         let at = fts
             .tokens()
             .iter()
-            .position(|t| file[t.start..t.end] == text[..])
+            .position(|t| file[t.start()..t.end()] == text[..])
             .expect("the literal's token");
         let window = &fts.tokens()[at..at + 1];
         let wire = packed(window, "", &file);
@@ -617,7 +648,10 @@ const REGISTRY_ORDER: &[&str] = &[
 /// ([`known_sections`]), in main's registration order, with its grammar's `lexable()` -- whether the lexer reads the
 /// section's content ([`LEXABLE_SECTIONS`]; main's `LexerRegistryAgreementTest` holds the two equal).
 pub fn built_in_sections() -> Vec<(&'static str, bool)> {
-    REGISTRY_ORDER.iter().map(|&name| (name, LEXABLE_SECTIONS.contains(&name))).collect()
+    REGISTRY_ORDER
+        .iter()
+        .map(|&name| (name, LEXABLE_SECTIONS.contains(&name)))
+        .collect()
 }
 
 /// Which of `SpecParser`'s token entries a call is.
@@ -669,11 +703,18 @@ pub fn unpack_tokens(packed: &[u16]) -> Result<(Vec<Token>, JStr, &[u16]), Strin
     let (span, source) = rest.split_at(numbers[1]);
     let mut tokens = Vec::with_capacity(numbers[0]);
     for t in numbers[2..].chunks_exact(3) {
-        let ty = *TokenType::BY_ORDINAL.get(t[0]).ok_or_else(|| format!("no token type has the ordinal {}", t[0]))?;
-        if t[1] > t[2] || t[2] > source.len() {
-            return Err(format!("a token [{}, {}) outside its source of {}", t[1], t[2], source.len()));
+        let ty = *TokenType::BY_ORDINAL
+            .get(t[0])
+            .ok_or_else(|| format!("no token type has the ordinal {}", t[0]))?;
+        if t[1] > t[2] || t[2] > source.len() || t[2] > u32::MAX as usize {
+            return Err(format!(
+                "a token [{}, {}) outside its source of {}",
+                t[1],
+                t[2],
+                source.len()
+            ));
         }
-        tokens.push(Token { ty, start: t[1], end: t[2] });
+        tokens.push(Token::new(ty, t[1], t[2]));
     }
     Ok((tokens, JStr(span.to_vec()), source))
 }

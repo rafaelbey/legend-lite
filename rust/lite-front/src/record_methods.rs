@@ -84,17 +84,16 @@ impl IslandLanguage {
     /// `named(discriminator)`: the language an island's discriminator (`SQL`, `IQ`, `IQ:iq16-odbc`) names, or `None`
     /// when it names none of these (a graph-fetch tree, a table reference, another island).
     pub fn named(discriminator: &[u16]) -> Option<IslandLanguage> {
-        IslandLanguage::VALUES.into_iter().find(|l| {
-            eq(discriminator, l.opener()) || l.profiled() && starts_with(discriminator, &format!("{}:", l.opener()))
-        })
+        IslandLanguage::VALUES
+            .into_iter()
+            .find(|l| eq(discriminator, l.opener()) || l.profiled() && opens_a_profile(discriminator, l.opener()))
     }
 
     /// `profileOf(discriminator)`: the profile `discriminator` names after its language's opener and a colon; `None`
     /// when it names none.
     pub fn profile_of(self, discriminator: &[u16]) -> Option<&[u16]> {
         let opener = self.opener();
-        (self.profiled() && starts_with(discriminator, &format!("{opener}:")))
-            .then(|| &discriminator[opener.len() + 1..])
+        (self.profiled() && opens_a_profile(discriminator, opener)).then(|| &discriminator[opener.len() + 1..])
     }
 
     /// `unknownProfile(profile)`: why `profile` is not one of this language's profiles, or `None` when it is (the IQ
@@ -265,6 +264,11 @@ impl GraphFetchLiteral {
             pos: self.pos.clone(),
         })
     }
+}
+
+/// Whether `discriminator` is `opener`, a colon, and a profile (Java's `startsWith(opener + ":")`).
+fn opens_a_profile(discriminator: &[u16], opener: &str) -> bool {
+    starts_with(discriminator, opener) && discriminator.get(opener.len()) == Some(&u16::from(b':'))
 }
 
 #[allow(clippy::vec_box)] // the record's own list type (generated: a node held as a Box)

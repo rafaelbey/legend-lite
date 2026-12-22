@@ -19,7 +19,9 @@
 // The generated records hold their record-typed list elements boxed (`Vec<Box<T>>`), so the readers build that.
 #![allow(clippy::vec_box)]
 
-use crate::cursor::{Cursor, ElementCursor, R, is_fqn_segment_token, is_identifier_token, refused_at, throw_at};
+use crate::cursor::{
+    Cursor, ElementCursor, R, is_fqn_segment_token, is_identifier_token, place_at, refused_at, throw_at,
+};
 use crate::doors::{Answer, Dialect, JavaError};
 use crate::jcat;
 use crate::jnum::{parse_double, parse_long};
@@ -877,7 +879,7 @@ impl<'t, 's> SpecParser<'t, 's> {
             // an exponent past an int: the engine's `new BigDecimal` raises it uncaught too, so its section catch-all
             // answers (PARITY row 8), in the JDK's words
             Err(Some(message)) => {
-                let at = throw_at(self.tokens, tok, JStr::default()).position.unwrap_or((0, 0));
+                let at = place_at(self.tokens, tok);
                 return Err(JavaError::refused_at_section(message, at));
             }
             Err(None) => return Err(self.refused_number(tok)),
@@ -913,7 +915,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         let tok = self.pos;
         let raw = self.text();
         self.pos += 1;
-        let at = throw_at(self.tokens, tok, JStr::default()).position.unwrap_or((0, 0));
+        let at = place_at(self.tokens, tok);
         let value = crate::cursor::doc_string_value(raw, at)?;
         Ok(VS::CString(Arc::new(CString {
             value: JStr(value),
@@ -1189,12 +1191,9 @@ impl<'t, 's> SpecParser<'t, 's> {
         }
         if !self.at_end() && self.peek() == T::PAREN_OPEN {
             let args = self.parse_arg_list()?;
-            let at = throw_at(self.tokens, fqn_start, JStr::default())
-                .position
-                .unwrap_or((0, 0));
             // one node, which a quoted form's original aliases as Java's does
             let call = Arc::new(applied(
-                unquoted(&fqn).map_err(|e| e.held_at(at))?,
+                unquoted(&fqn).map_err(|e| e.held_at(place_at(self.tokens, fqn_start)))?,
                 args,
                 self.span(fqn_start, fqn_end),
             ));
@@ -1408,11 +1407,8 @@ impl<'t, 's> SpecParser<'t, 's> {
         let args = self.parse_arg_list()?;
         // the receiver and the arguments, straight into the call's list, its length known
         let params = list_of(once(receiver).chain(args));
-        let at = throw_at(self.tokens, fn_start, JStr::default())
-            .position
-            .unwrap_or((0, 0));
         Ok(applied(
-            unquoted(&f).map_err(|e| e.held_at(at))?,
+            unquoted(&f).map_err(|e| e.held_at(place_at(self.tokens, fn_start)))?,
             params,
             self.span(fn_start, fn_end),
         ))
@@ -2155,7 +2151,7 @@ impl<'t, 's> SpecParser<'t, 's> {
                         function1: None,
                         function2: None,
                         alias: None,
-                        args: Arc::default(),
+                        args: crate::nodes::empty(),
                         qualified: false,
                         pos: self.col_spec_span(name_tok_idx, self.pos - 1, start_col_shift),
                         col_type: Some(col_type),
@@ -2182,7 +2178,7 @@ impl<'t, 's> SpecParser<'t, 's> {
             function1: function1.map(Arc::new),
             function2: function2.map(Arc::new),
             alias: None,
-            args: Arc::default(),
+            args: crate::nodes::empty(),
             qualified: false,
             pos,
             col_type: None,
@@ -3062,7 +3058,11 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// store alone legal. A damaged island's junk is the engine's `Unexpected token`.
     fn parse_table_reference(&self, content: &[u16], span: SourceInfo) -> R<AppliedFunction> {
         crate::stack::check();
-        if content.iter().any(|&c| u("()|;={}\n").contains(&c)) {
+        // one of `()|;={}` or a line break (compared as units: no string is built to look a unit up in)
+        if content
+            .iter()
+            .any(|&c| matches!(c, 0x28 | 0x29 | 0x7C | 0x3B | 0x3D | 0x7B | 0x7D | 0x0A))
+        {
             return Err(JavaError::parse(
                 JStr::from("Unexpected token"),
                 span.start_line,
@@ -3229,9 +3229,7 @@ impl<'t, 's> SpecParser<'t, 's> {
             // an argument the engine's grammar has no rule for, at every door at the engine's dialect (the user's rulings 13
             // and 16 of 2026-11-09, docs/rust-port/PHASE2.md section 6; PARITY row 63)
             if self.dialect.holds_to_the_engines_walk() {
-                let first_argument = throw_at(self.tokens, open + 1, JStr::default())
-                    .position
-                    .unwrap_or((0, 0));
+                let first_argument = place_at(self.tokens, open + 1);
                 if let Some(refusal) = args
                     .iter()
                     .find_map(|a| crate::protocol::graph_fetch_argument_refused(a, first_argument))

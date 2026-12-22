@@ -9,7 +9,7 @@
 //! Held to Java's every token stream by `front_lexer_differential_test`.
 
 use lite_javacompat::character::{is_digit, is_letter_or_digit, is_whitespace};
-use std::cell::OnceCell;
+use std::cell::{Cell, OnceCell};
 use std::rc::Rc;
 
 macro_rules! token_types {
@@ -54,80 +54,114 @@ token_types! {
 
 use TokenType as T;
 
-/// The keywords: Java's `KEYWORDS` map, an identifier that is one of these lexes to its type.
-fn keyword(text: &str) -> Option<TokenType> {
-    Some(match text {
-        "all" => T::ALL,
-        "let" => T::LET,
-        "allVersions" => T::ALL_VERSIONS,
-        "allVersionsInRange" => T::ALL_VERSIONS_IN_RANGE,
-        "import" => T::IMPORT,
-        "Class" => T::CLASS,
-        "Association" => T::ASSOCIATION,
-        "Profile" => T::PROFILE,
-        "Enum" => T::ENUM,
-        "function" => T::FUNCTION,
-        "extends" => T::EXTENDS,
-        "stereotypes" => T::STEREOTYPES,
-        "tags" => T::TAGS,
-        "native" => T::NATIVE,
-        "as" => T::AS,
-        "true" => T::TRUE,
-        "false" => T::FALSE,
-        "Mapping" => T::MAPPING,
-        "include" => T::INCLUDE,
-        "testSuites" => T::MAPPING_TESTABLE_SUITES,
-        "query" => T::MAPPING_TESTS_QUERY,
-        "Service" => T::SERVICE,
-        "pattern" => T::SERVICE_PATTERN,
-        "owners" => T::SERVICE_OWNERS,
-        "documentation" => T::SERVICE_DOCUMENTATION,
-        "autoActivateUpdates" => T::SERVICE_AUTO_ACTIVATE_UPDATES,
-        "execution" => T::SERVICE_EXEC,
-        "Single" => T::SERVICE_SINGLE,
-        "mapping" => T::SERVICE_MAPPING,
-        "runtime" => T::SERVICE_RUNTIME,
-        "Runtime" => T::RUNTIME,
-        "SingleConnectionRuntime" => T::SINGLE_CONNECTION_RUNTIME,
-        "mappings" => T::MAPPINGS,
-        "connections" => T::CONNECTIONS,
-        "connection" => T::CONNECTION,
-        "Database" => T::DATABASE,
-        "Table" => T::TABLE,
-        "Schema" => T::SCHEMA,
-        "View" => T::VIEW,
-        "Filter" => T::FILTER,
-        "MultiGrainFilter" => T::MULTIGRAIN_FILTER,
-        "Join" => T::JOIN,
-        "and" => T::RELATIONAL_AND,
-        "or" => T::RELATIONAL_OR,
-        "Relational" => T::RELATIONAL,
-        "Pure" => T::PURE_MAPPING,
-        "AssociationMapping" => T::ASSOCIATION_MAPPING,
-        "EnumerationMapping" => T::ENUMERATION_MAPPING,
-        "Otherwise" => T::OTHERWISE,
-        "Inline" => T::INLINE,
-        "RelationalDatabaseConnection" => T::RELATIONAL_DATABASE_CONNECTION,
-        "store" => T::STORE,
-        "type" => T::TYPE,
-        "specification" => T::RELATIONAL_DATASOURCE_SPEC,
-        "auth" => T::RELATIONAL_AUTH_STRATEGY,
-        "H2" => T::H2,
-        _ => return None,
-    })
+/// The longest word the lexer knows by name (a keyword, a tilde command): a longer identifier is none of them.
+const WORD: usize = 32;
+
+/// A table of words, as a function over the word's ASCII bytes (a match on byte strings compiles to a decision on
+/// the length and then the bytes: no decoded `String`, no comparison with every word in turn) and, for the tests,
+/// the list of them.
+macro_rules! words {
+    ($(#[$doc:meta])* fn $name:ident, $all:ident: $($text:literal => $ty:ident),* $(,)?) => {
+        $(#[$doc])*
+        fn $name(text: &[u8]) -> Option<TokenType> {
+            Some(match text {
+                $($text => T::$ty,)*
+                _ => return None,
+            })
+        }
+
+        #[allow(dead_code)]
+        const $all: &[&[u8]] = &[$($text),*];
+    };
 }
 
-/// Java's `TILDE_COMMANDS`.
-fn tilde_command(text: &str) -> Option<TokenType> {
-    Some(match text {
-        "~filter" => T::FILTER_CMD,
-        "~distinct" => T::DISTINCT_CMD,
-        "~groupBy" => T::GROUP_BY_CMD,
-        "~mainTable" => T::MAIN_TABLE_CMD,
-        "~primaryKey" => T::PRIMARY_KEY_CMD,
-        "~src" => T::SRC_CMD,
-        _ => return None,
-    })
+/// By an identifier's first byte, the lengths of the words that start with it (bit `n`: a word of `n` bytes) -- the
+/// keywords and the heads of the multi-word tokens (`PRIMARY KEY`, `NOT NULL`, `is [not] null`): an identifier of no
+/// such first byte and length is a plain one, with no copy and no lookup. Nearly every identifier of a text is.
+const WORD_SHAPES: [u32; 128] = {
+    let mut shapes = [0u32; 128];
+    let mut i = 0;
+    while i < KEYWORDS.len() {
+        let word = KEYWORDS[i];
+        shapes[word[0] as usize] |= 1 << word.len();
+        i += 1;
+    }
+    shapes[b'P' as usize] |= 1 << "PRIMARY".len();
+    shapes[b'N' as usize] |= 1 << "NOT".len();
+    shapes[b'i' as usize] |= 1 << "is".len();
+    shapes
+};
+
+words! {
+    /// The keywords: Java's `KEYWORDS` map, an identifier that is one of these lexes to its type.
+    fn keyword, KEYWORDS:
+    b"all" => ALL,
+    b"let" => LET,
+    b"allVersions" => ALL_VERSIONS,
+    b"allVersionsInRange" => ALL_VERSIONS_IN_RANGE,
+    b"import" => IMPORT,
+    b"Class" => CLASS,
+    b"Association" => ASSOCIATION,
+    b"Profile" => PROFILE,
+    b"Enum" => ENUM,
+    b"function" => FUNCTION,
+    b"extends" => EXTENDS,
+    b"stereotypes" => STEREOTYPES,
+    b"tags" => TAGS,
+    b"native" => NATIVE,
+    b"as" => AS,
+    b"true" => TRUE,
+    b"false" => FALSE,
+    b"Mapping" => MAPPING,
+    b"include" => INCLUDE,
+    b"testSuites" => MAPPING_TESTABLE_SUITES,
+    b"query" => MAPPING_TESTS_QUERY,
+    b"Service" => SERVICE,
+    b"pattern" => SERVICE_PATTERN,
+    b"owners" => SERVICE_OWNERS,
+    b"documentation" => SERVICE_DOCUMENTATION,
+    b"autoActivateUpdates" => SERVICE_AUTO_ACTIVATE_UPDATES,
+    b"execution" => SERVICE_EXEC,
+    b"Single" => SERVICE_SINGLE,
+    b"mapping" => SERVICE_MAPPING,
+    b"runtime" => SERVICE_RUNTIME,
+    b"Runtime" => RUNTIME,
+    b"SingleConnectionRuntime" => SINGLE_CONNECTION_RUNTIME,
+    b"mappings" => MAPPINGS,
+    b"connections" => CONNECTIONS,
+    b"connection" => CONNECTION,
+    b"Database" => DATABASE,
+    b"Table" => TABLE,
+    b"Schema" => SCHEMA,
+    b"View" => VIEW,
+    b"Filter" => FILTER,
+    b"MultiGrainFilter" => MULTIGRAIN_FILTER,
+    b"Join" => JOIN,
+    b"and" => RELATIONAL_AND,
+    b"or" => RELATIONAL_OR,
+    b"Relational" => RELATIONAL,
+    b"Pure" => PURE_MAPPING,
+    b"AssociationMapping" => ASSOCIATION_MAPPING,
+    b"EnumerationMapping" => ENUMERATION_MAPPING,
+    b"Otherwise" => OTHERWISE,
+    b"Inline" => INLINE,
+    b"RelationalDatabaseConnection" => RELATIONAL_DATABASE_CONNECTION,
+    b"store" => STORE,
+    b"type" => TYPE,
+    b"specification" => RELATIONAL_DATASOURCE_SPEC,
+    b"auth" => RELATIONAL_AUTH_STRATEGY,
+    b"H2" => H2,
+}
+
+words! {
+    /// Java's `TILDE_COMMANDS`.
+    fn tilde_command, TILDE_COMMANDS:
+    b"~filter" => FILTER_CMD,
+    b"~distinct" => DISTINCT_CMD,
+    b"~groupBy" => GROUP_BY_CMD,
+    b"~mainTable" => MAIN_TABLE_CMD,
+    b"~primaryKey" => PRIMARY_KEY_CMD,
+    b"~src" => SRC_CMD,
 }
 
 /// The section kinds whose content the lexer understands (Java's `LEXABLE_SECTIONS`); any other kind is an opaque
@@ -181,12 +215,34 @@ pub struct SkippedSection {
     pub end_offset: usize,
 }
 
-/// One token: its type and its `[start, end)` offsets into the source.
+/// One token: its type and its `[start, end)` offsets into the source. Twelve bytes: the offsets are held as `u32`
+/// (a Java `String` indexes with an `int`; [`tokenize_range`] and [`Token::new`] refuse a longer source), where two
+/// `usize` made a token twenty-four -- 1.54 times the bytes Java's lexer allocates for a large text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Token {
     pub ty: TokenType,
-    pub start: usize,
-    pub end: usize,
+    start: u32,
+    end: u32,
+}
+
+impl Token {
+    /// A token of `[start, end)`. Panics when an offset is past `u32::MAX` (no text Java can hold is that long).
+    pub fn new(ty: TokenType, start: usize, end: usize) -> Token {
+        let narrow = |offset: usize| u32::try_from(offset).expect("a token offset within u32");
+        Token {
+            ty,
+            start: narrow(start),
+            end: narrow(end),
+        }
+    }
+
+    pub fn start(&self) -> usize {
+        self.start as usize
+    }
+
+    pub fn end(&self) -> usize {
+        self.end as usize
+    }
 }
 
 /// The lexer's result (Java's `TokenStream`): the tokens over a borrowed source, the section headers and skipped
@@ -194,15 +250,79 @@ pub struct Token {
 #[derive(Debug)]
 pub struct TokenStream<'a> {
     source: &'a [u16],
-    tokens: Vec<Token>,
-    pub section_headers: Vec<SectionHeader>,
-    pub skipped_sections: Vec<SkippedSection>,
+    /// The lexed tokens, shared by every slice of the stream, and this stream's window `[lo, hi)` of them (a whole
+    /// stream's: all). A slice copied its tokens and both section lists, name by name, for every expression body a
+    /// model text's elements hand to the expression parser.
+    all: Rc<Vec<Token>>,
+    lo: usize,
+    hi: usize,
+    pub section_headers: Rc<Vec<SectionHeader>>,
+    pub skipped_sections: Rc<Vec<SkippedSection>>,
     /// Where this stream's input ends, one past its last character, trailing blanks and line breaks counted: a whole
     /// text's length, a range's end. `None` for a window that stops short of its stream's last token, whose end is no
     /// end of the input (the user's ruling 18 of 2026-11-09, docs/rust-port/PHASE2.md section 6).
     input_end: Option<usize>,
-    line_starts: OnceCell<Rc<Vec<usize>>>,
-    positions: OnceCell<Vec<[usize; 4]>>,
+    line_index: OnceCell<Rc<LineIndex>>,
+    /// The line the last [`TokenStream::line_of`] answered (0-based): a position's line and column are asked as a
+    /// pair, and a parse asks them in the text's order, so the next ask is most often of the same line.
+    last_line: Cell<usize>,
+    positions: OnceCell<Vec<[u32; 4]>>,
+}
+
+/// A source's line index (Java's `lineStarts`), with what a column needs beside it: built in one pass over the source,
+/// once, and shared by every slice and range of the stream.
+#[derive(Debug)]
+struct LineIndex {
+    /// The offset at which each line starts.
+    starts: Vec<usize>,
+    /// The offset of every surrogate PAIR's high unit (a high surrogate with a low one right after it), ascending:
+    /// what [`code_point_count`] counts once. Empty for a text of the basic plane, which is nearly every text.
+    pairs: Vec<usize>,
+}
+
+impl LineIndex {
+    fn of(source: &[u16]) -> LineIndex {
+        let mut starts = vec![0];
+        let mut pairs = Vec::new();
+        let mut unit = |i: usize, c: u16| {
+            if c == u16::from(b'\n') {
+                starts.push(i + 1);
+            } else if is_high_surrogate(c) && source.get(i + 1).is_some_and(|&d| is_low_surrogate(d)) {
+                pairs.push(i);
+            }
+        };
+        // eight units at a time: most hold neither a line break nor a surrogate, and are passed over in one
+        // comparison of the eight (a unit-by-unit scan was 5-8% of a model text's parse, stage G5's profile)
+        let mut at = 0;
+        let mut chunks = source.chunks_exact(8);
+        for chunk in &mut chunks {
+            let any = chunk
+                .iter()
+                .fold(false, |any, &c| any | (c == u16::from(b'\n')) | (c & 0xF800 == 0xD800));
+            if any {
+                for (k, &c) in chunk.iter().enumerate() {
+                    unit(at + k, c);
+                }
+            }
+            at += 8;
+        }
+        for (k, &c) in chunks.remainder().iter().enumerate() {
+            unit(at + k, c);
+        }
+        LineIndex { starts, pairs }
+    }
+
+    /// [`code_point_count`]`(source, begin, end)` without the scan: the units, less one for every pair that lies
+    /// whole in `[begin, end)` (a pair `end` cuts counts its high unit alone there, as a scan that stops at `end`
+    /// does; a pair is always a high unit and the low one after it, wherever a scan starts).
+    fn code_point_count(&self, begin: usize, end: usize) -> usize {
+        if self.pairs.is_empty() {
+            return end - begin;
+        }
+        let from = self.pairs.partition_point(|&p| p < begin);
+        let to = self.pairs.partition_point(|&p| p + 1 < end);
+        (end - begin) - to.saturating_sub(from)
+    }
 }
 
 impl<'a> TokenStream<'a> {
@@ -217,51 +337,49 @@ impl<'a> TokenStream<'a> {
     }
 
     pub fn count(&self) -> usize {
-        self.tokens.len()
+        self.hi - self.lo
     }
 
     pub fn tokens(&self) -> &[Token] {
-        &self.tokens
+        &self.all[self.lo..self.hi]
     }
 
     pub fn ty(&self, i: usize) -> TokenType {
-        self.tokens[i].ty
+        self.tokens()[i].ty
     }
 
     pub fn start(&self, i: usize) -> usize {
-        self.tokens[i].start
+        self.tokens()[i].start()
     }
 
     pub fn end(&self, i: usize) -> usize {
-        self.tokens[i].end
+        self.tokens()[i].end()
     }
 
     /// The token's verbatim text, as UTF-16 units.
     pub fn text(&self, i: usize) -> &'a [u16] {
-        &self.source[self.tokens[i].start..self.tokens[i].end]
+        let t = self.tokens()[i];
+        &self.source[t.start()..t.end()]
     }
 
     /// Offsets at which each line starts (Java's `lineStarts`): over the whole source, whatever range was lexed.
     fn line_starts(&self) -> &[usize] {
-        self.shared_line_starts()
+        &self.shared_line_index().starts
     }
 
     /// The line index, built once and shared by every slice of this stream (Java's slices share the parent's).
-    fn shared_line_starts(&self) -> &Rc<Vec<usize>> {
-        self.line_starts.get_or_init(|| {
-            let mut ls = vec![0];
-            for (i, &c) in self.source.iter().enumerate() {
-                if c == u16::from(b'\n') {
-                    ls.push(i + 1);
-                }
-            }
-            Rc::new(ls)
-        })
+    fn shared_line_index(&self) -> &Rc<LineIndex> {
+        self.line_index.get_or_init(|| Rc::new(LineIndex::of(self.source)))
     }
 
     /// 1-based line of a source offset (Java's `lineOf`: a binary search over the line index).
     pub fn line_of(&self, offset: usize) -> usize {
         let ls = self.line_starts();
+        // the line last answered, when the offset is on it still: the search's own answer, without the search
+        let last = self.last_line.get();
+        if ls[last] <= offset && ls.get(last + 1).is_none_or(|&next| offset < next) {
+            return last + 1;
+        }
         let (mut lo, mut hi) = (0usize, ls.len() - 1);
         while lo < hi {
             let mid = (lo + hi + 1) >> 1;
@@ -271,6 +389,7 @@ impl<'a> TokenStream<'a> {
                 hi = mid - 1;
             }
         }
+        self.last_line.set(lo);
         lo + 1
     }
 
@@ -278,73 +397,80 @@ impl<'a> TokenStream<'a> {
     /// a surrogate pair one column, a lone surrogate one each) -- the column an error names.
     pub fn column_of(&self, offset: usize) -> usize {
         let line_start = self.line_starts()[self.line_of(offset) - 1];
-        code_point_count(self.source, line_start, offset) + 1
+        if offset > self.source.len() {
+            // no offset of a text: the scan itself answers (it stops the parse, as it always has)
+            return code_point_count(self.source, line_start, offset) + 1;
+        }
+        // not a scan from the line's start at every ask: a text of one long line asked the column of each of its
+        // tokens made the parse quadratic (25% of the large model texts' parse, stage G5's profile)
+        self.shared_line_index().code_point_count(line_start, offset) + 1
     }
 
     /// Each token's start line, start column, end line and end column (Java's `tokenPositions`): 1-based, columns
     /// in UTF-16 units, the end column inclusive (the last character's, an empty token's its start's).
-    fn positions(&self) -> &[[usize; 4]] {
+    fn positions(&self) -> &[[u32; 4]] {
         self.positions.get_or_init(|| {
             let ls = self.line_starts();
-            let n = self.tokens.len();
+            let tokens = self.tokens();
+            let n = tokens.len();
             let mut out = Vec::with_capacity(n);
-            let mut line = if n > 0 {
-                self.line_of(self.tokens[0].start) - 1
-            } else {
-                0
-            };
-            for t in &self.tokens {
-                let s = t.start;
+            let mut line = if n > 0 { self.line_of(tokens[0].start()) - 1 } else { 0 };
+            for t in tokens {
+                let (s, end) = (t.start(), t.end());
                 while line + 1 < ls.len() && ls[line + 1] <= s {
                     line += 1;
                 }
                 let sl = line + 1;
                 let sc = s - ls[line] + 1;
                 // Java: Math.max(s, ends[i] - 1), in ints (an end of 0 gives -1, below any start)
-                let e = if t.end == 0 { s } else { s.max(t.end - 1) };
+                let e = if end == 0 { s } else { s.max(end - 1) };
                 let mut eline = line;
                 while eline + 1 < ls.len() && ls[eline + 1] <= e {
                     eline += 1;
                 }
-                out.push([sl, sc, eline + 1, e - ls[eline] + 1]);
+                // a line, a column: at most the source's length and one, which is within u32 (`tokenize_range`)
+                out.push([sl as u32, sc as u32, (eline + 1) as u32, (e - ls[eline] + 1) as u32]);
             }
             out
         })
     }
 
     pub fn start_line(&self, i: usize) -> usize {
-        self.positions()[i][0]
+        self.positions()[i][0] as usize
     }
 
     pub fn start_column(&self, i: usize) -> usize {
-        self.positions()[i][1]
+        self.positions()[i][1] as usize
     }
 
     pub fn end_line(&self, i: usize) -> usize {
-        self.positions()[i][2]
+        self.positions()[i][2] as usize
     }
 
     pub fn end_column(&self, i: usize) -> usize {
-        self.positions()[i][3]
+        self.positions()[i][3] as usize
     }
 
     /// The tokens `[from, to)` of this stream as a stream of their own (Java's `slice`): a window over the same file,
     /// its offsets the source's, its section headers and skipped sections the file's, its line index this stream's.
     pub fn slice(&self, from: usize, to: usize) -> TokenStream<'a> {
         assert!(
-            from <= to && to <= self.tokens.len(),
+            from <= to && to <= self.count(),
             "slice({from}, {to}) out of bounds for count={}",
             self.count()
         );
-        let line_starts = OnceCell::new();
-        let _ = line_starts.set(Rc::clone(self.shared_line_starts()));
+        let line_index = OnceCell::new();
+        let _ = line_index.set(Rc::clone(self.shared_line_index()));
         TokenStream {
             source: self.source,
-            tokens: self.tokens[from..to].to_vec(),
-            section_headers: self.section_headers.clone(),
-            skipped_sections: self.skipped_sections.clone(),
-            input_end: if to == self.tokens.len() { self.input_end } else { None },
-            line_starts,
+            all: Rc::clone(&self.all),
+            lo: self.lo + from,
+            hi: self.lo + to,
+            section_headers: Rc::clone(&self.section_headers),
+            skipped_sections: Rc::clone(&self.skipped_sections),
+            input_end: if to == self.count() { self.input_end } else { None },
+            line_index,
+            last_line: Cell::new(0),
             positions: OnceCell::new(),
         }
     }
@@ -355,13 +481,20 @@ impl<'a> TokenStream<'a> {
     /// ([`TokenStream::input_end`] is `None`): Java's stream does not say whether it runs to the end of its input, and
     /// an error past a window's last token is placed where Java's own cursor places it, at that token's end.
     pub fn of_tokens(source: &'a [u16], tokens: Vec<Token>) -> TokenStream<'a> {
+        assert!(
+            source.len() < u32::MAX as usize,
+            "a source of u32::MAX UTF-16 units or more: longer than any Java String"
+        );
         TokenStream {
             source,
-            tokens,
-            section_headers: Vec::new(),
-            skipped_sections: Vec::new(),
+            lo: 0,
+            hi: tokens.len(),
+            all: Rc::new(tokens),
+            section_headers: Rc::new(Vec::new()),
+            skipped_sections: Rc::new(Vec::new()),
             input_end: None,
-            line_starts: OnceCell::new(),
+            line_index: OnceCell::new(),
+            last_line: Cell::new(0),
             positions: OnceCell::new(),
         }
     }
@@ -370,7 +503,7 @@ impl<'a> TokenStream<'a> {
     /// every header of that name (Java's `sectionContentLine`).
     pub fn section_content_line(&self, name: &str, offset: usize) -> i64 {
         let mut best: Option<usize> = None;
-        for h in &self.section_headers {
+        for h in self.section_headers.iter() {
             if crate::ustr::eq(&h.name, name) && h.name_offset < offset {
                 best = Some(h.content_start_offset);
             }
@@ -385,7 +518,7 @@ impl<'a> TokenStream<'a> {
             return Err(format!("lexRange({from}, {to}) outside the source"));
         }
         let s = tokenize_range(self.source, from, to);
-        let _ = s.line_starts.set(Rc::clone(self.shared_line_starts()));
+        let _ = s.line_index.set(Rc::clone(self.shared_line_index()));
         Ok(s)
     }
 }
@@ -420,6 +553,11 @@ pub fn tokenize(source: &[u16]) -> TokenStream<'_> {
 
 /// Lex `source`'s characters `[from, to)` only, every offset the source's own (Java's `Lexer.tokenizeRange`).
 pub fn tokenize_range(source: &[u16], from: usize, to: usize) -> TokenStream<'_> {
+    // a token holds its offsets as u32, and a line or a column is at most the length and one
+    assert!(
+        source.len() < u32::MAX as usize,
+        "a source of u32::MAX UTF-16 units or more: longer than any Java String"
+    );
     let mut lexer = Lexer {
         source,
         length: to,
@@ -432,11 +570,14 @@ pub fn tokenize_range(source: &[u16], from: usize, to: usize) -> TokenStream<'_>
     lexer.run();
     TokenStream {
         source,
-        tokens: lexer.tokens,
-        section_headers: lexer.section_headers,
-        skipped_sections: lexer.skipped_sections,
+        lo: 0,
+        hi: lexer.tokens.len(),
+        all: Rc::new(lexer.tokens),
+        section_headers: Rc::new(lexer.section_headers),
+        skipped_sections: Rc::new(lexer.skipped_sections),
         input_end: Some(to),
-        line_starts: OnceCell::new(),
+        line_index: OnceCell::new(),
+        last_line: Cell::new(0),
         positions: OnceCell::new(),
     }
 }
@@ -456,6 +597,20 @@ fn is_ident_start(c: u16) -> bool {
     matches!(c, 0x41..=0x5A | 0x61..=0x7A | 0x5F | 0x30..=0x39)
 }
 
+/// How many units at the head of `units` are none of `a`, `b` and `c`: eight at a time (one test a chunk: a string,
+/// a comment or an island's content is mostly plain runs), then the unit.
+#[inline(always)]
+fn plain_run(units: &[u16], a: u16, b: u16, c: u16) -> usize {
+    let mut at = 0;
+    for chunk in units.chunks_exact(8) {
+        if chunk.iter().fold(false, |any, &x| any | (x == a) | (x == b) | (x == c)) {
+            break;
+        }
+        at += 8;
+    }
+    at + units[at..].iter().take_while(|&&x| x != a && x != b && x != c).count()
+}
+
 fn is_ident_part(c: u16) -> bool {
     matches!(c, 0x41..=0x5A | 0x61..=0x7A | 0x30..=0x39 | 0x5F | 0x24)
 }
@@ -471,12 +626,30 @@ impl<'a> Lexer<'a> {
 
     /// Java's `source.startsWith(prefix, offset)`, over the WHOLE source (not the range's bound).
     fn starts_with(&self, offset: usize, prefix: &str) -> bool {
-        let p: Vec<u16> = prefix.encode_utf16().collect();
-        offset + p.len() <= self.source.len() && self.source[offset..offset + p.len()] == p[..]
+        // unit by unit, no copy of the prefix (a `{` asks this of `{target}`, a `%` of `latest`, a TDS scan of `}#`
+        // at every unit)
+        let mut at = offset;
+        for unit in prefix.encode_utf16() {
+            if self.source.get(at) != Some(&unit) {
+                return false;
+            }
+            at += 1;
+        }
+        true
     }
 
-    fn ascii(&self, from: usize, to: usize) -> String {
-        String::from_utf16_lossy(&self.source[from..to])
+    /// The units `[from, to)` -- an identifier's or a tilde word's, ASCII by the scan that found them -- as bytes in
+    /// `buf`, for the word tables; `None` when longer than any word they hold. No `String` is decoded: the lexer
+    /// decoded one for every identifier of a text (14% of a large text's lex, stage G5's profile).
+    fn word<'b>(&self, from: usize, to: usize, buf: &'b mut [u8; WORD]) -> Option<&'b [u8]> {
+        let units = &self.source[from..to];
+        if units.len() > WORD {
+            return None;
+        }
+        for (b, &c) in buf.iter_mut().zip(units) {
+            *b = c as u8;
+        }
+        Some(&buf[..units.len()])
     }
 
     fn run(&mut self) {
@@ -490,13 +663,24 @@ impl<'a> Lexer<'a> {
     }
 
     fn emit(&mut self, ty: TokenType, start: usize, end: usize) {
-        self.tokens.push(Token { ty, start, end });
+        // within u32: `tokenize_range` refused a longer source
+        self.tokens.push(Token {
+            ty,
+            start: start as u32,
+            end: end as u32,
+        });
     }
 
     fn scan_normal_token(&mut self) {
         let c = self.at(self.pos);
         if c == u(' ') || c == u('\t') || c == u('\r') || c == u('\n') {
             self.skip_whitespace();
+            return;
+        }
+        // a letter or an underscore: most tokens, so asked before Java's chain of rarer tests below, none of which
+        // such a unit passes (a digit is not asked here: it is a number before it is an identifier's start)
+        if matches!(c, 0x41..=0x5A | 0x61..=0x7A | 0x5F) {
+            self.scan_identifier_or_keyword();
             return;
         }
         if c == u('/') {
@@ -515,7 +699,7 @@ impl<'a> Lexer<'a> {
             self.pos += 1;
             return;
         }
-        if self.at_section_boundary(self.pos) {
+        if c == u('#') && self.at_section_boundary(self.pos) {
             self.skip_section_header();
             return;
         }
@@ -583,9 +767,7 @@ impl<'a> Lexer<'a> {
 
     fn skip_line_comment(&mut self) {
         self.pos += 2;
-        while self.pos < self.length && self.at(self.pos) != u('\n') {
-            self.pos += 1;
-        }
+        self.pos += plain_run(&self.source[self.pos..self.length], 0x0A, 0x0A, 0x0A);
         if self.pos < self.length {
             self.pos += 1;
         }
@@ -666,8 +848,7 @@ impl<'a> Lexer<'a> {
             residue_line: r_line,
             residue_col: r_col,
         });
-        let kind_text = String::from_utf16_lossy(&kind);
-        if !kind.is_empty() && !LEXABLE_SECTIONS.contains(&kind_text.as_str()) {
+        if !kind.is_empty() && !LEXABLE_SECTIONS.iter().any(|name| crate::ustr::eq(&kind, name)) {
             let skip_start = self.pos;
             while self.pos < self.length {
                 if self.at(self.pos) == u('#')
@@ -696,8 +877,13 @@ impl<'a> Lexer<'a> {
         let start = self.pos;
         if self.pos + 2 < self.length && self.at(self.pos + 1) == u('\'') && self.at(self.pos + 2) == u('\'') {
             self.pos += 3;
-            while self.pos < self.length && !self.at_section_boundary(self.pos) {
-                if self.at(self.pos) == u('\'')
+            // a section's header ends it (Java's loop asks `atSectionBoundary` at every unit; only a `#` can be one)
+            while self.pos < self.length {
+                let c = self.at(self.pos);
+                if c == u('#') && self.at_section_boundary(self.pos) {
+                    break;
+                }
+                if c == u('\'')
                     && self.pos + 2 < self.length
                     && self.at(self.pos + 1) == u('\'')
                     && self.at(self.pos + 2) == u('\'')
@@ -712,7 +898,12 @@ impl<'a> Lexer<'a> {
             return;
         }
         self.pos += 1;
-        while self.pos < self.length && !self.at_section_boundary(self.pos) {
+        while self.pos < self.length {
+            // the plain run first: the unit after it is a backslash, the quote, a `#`, or the end
+            self.pos += plain_run(&self.source[self.pos..self.length], 0x5C, 0x27, 0x23);
+            if self.pos >= self.length {
+                break;
+            }
             let c = self.at(self.pos);
             if c == u('\\') {
                 self.pos = (self.pos + 2).min(self.length);
@@ -720,6 +911,8 @@ impl<'a> Lexer<'a> {
                 self.pos += 1;
                 self.emit(T::STRING, start, self.pos);
                 return;
+            } else if c == u('#') && self.at_section_boundary(self.pos) {
+                break;
             } else {
                 self.pos += 1;
             }
@@ -730,7 +923,11 @@ impl<'a> Lexer<'a> {
     fn scan_quoted_string(&mut self) {
         let start = self.pos;
         self.pos += 1;
-        while self.pos < self.length && !self.at_section_boundary(self.pos) {
+        while self.pos < self.length {
+            self.pos += plain_run(&self.source[self.pos..self.length], 0x5C, 0x22, 0x23);
+            if self.pos >= self.length {
+                break;
+            }
             let c = self.at(self.pos);
             if c == u('\\') {
                 self.pos = (self.pos + 2).min(self.length);
@@ -738,6 +935,8 @@ impl<'a> Lexer<'a> {
                 self.pos += 1;
                 self.emit(T::QUOTED_STRING, start, self.pos);
                 return;
+            } else if c == u('#') && self.at_section_boundary(self.pos) {
+                break;
             } else {
                 self.pos += 1;
             }
@@ -936,7 +1135,8 @@ impl<'a> Lexer<'a> {
             while id_end < self.length && is_ident_part(self.at(id_end)) {
                 id_end += 1;
             }
-            if let Some(ty) = tilde_command(&self.ascii(start, id_end)) {
+            let mut buf = [0u8; WORD];
+            if let Some(ty) = self.word(start, id_end, &mut buf).and_then(tilde_command) {
                 self.pos = id_end;
                 self.emit(ty, start, self.pos);
                 return;
@@ -986,11 +1186,21 @@ impl<'a> Lexer<'a> {
         while self.pos < self.length && is_ident_part(self.at(self.pos)) {
             self.pos += 1;
         }
-        let text = self.ascii(start, self.pos);
-        if self.check_multi_word_token(&text, start) {
+        // an identifier's first unit is ASCII, by the scan that came here
+        let (first, n) = (self.source[start] as usize & 127, self.pos - start);
+        if n >= WORD || WORD_SHAPES[first] & (1 << n) == 0 {
+            self.emit(T::VALID_STRING, start, self.pos);
             return;
         }
-        let ty = keyword(&text).unwrap_or(T::VALID_STRING);
+        let mut buf = [0u8; WORD];
+        let Some(text) = self.word(start, self.pos, &mut buf) else {
+            self.emit(T::VALID_STRING, start, self.pos);
+            return;
+        };
+        if self.check_multi_word_token(text, start) {
+            return;
+        }
+        let ty = keyword(text).unwrap_or(T::VALID_STRING);
         self.emit(ty, start, self.pos);
     }
 
@@ -1003,9 +1213,9 @@ impl<'a> Lexer<'a> {
             && (self.pos + n >= self.length || !is_ident_part(self.at(self.pos + n)))
     }
 
-    fn check_multi_word_token(&mut self, text: &str, start: usize) -> bool {
+    fn check_multi_word_token(&mut self, text: &[u8], start: usize) -> bool {
         match text {
-            "PRIMARY" => {
+            b"PRIMARY" => {
                 let saved = self.pos;
                 self.skip_whitespace_only();
                 if self.word_at("KEY") {
@@ -1015,7 +1225,7 @@ impl<'a> Lexer<'a> {
                 }
                 self.pos = saved;
             }
-            "NOT" => {
+            b"NOT" => {
                 let saved = self.pos;
                 self.skip_whitespace_only();
                 if self.word_at("NULL") {
@@ -1025,7 +1235,7 @@ impl<'a> Lexer<'a> {
                 }
                 self.pos = saved;
             }
-            "is" => {
+            b"is" => {
                 let saved = self.pos;
                 self.skip_whitespace_only();
                 if self.word_at("not") {
@@ -1182,13 +1392,8 @@ impl<'a> Lexer<'a> {
             return;
         }
         let start = self.pos;
-        while self.pos < self.length && !self.at_section_boundary(self.pos) {
-            let ic = self.at(self.pos);
-            if ic == u('{') || ic == u('}') || ic == u('#') {
-                break;
-            }
-            self.pos += 1;
-        }
+        // (Java's loop asks `atSectionBoundary` first at every unit: a boundary is a `#`, which ends the run anyway)
+        self.pos += plain_run(&self.source[self.pos..self.length], 0x7B, 0x7D, 0x23);
         if self.pos > start {
             self.emit(T::ISLAND_CONTENT, start, self.pos);
         }
@@ -1218,6 +1423,86 @@ mod tests {
     }
 
     #[test]
+    fn a_section_header_ends_an_open_string_and_no_other_hash_does() {
+        // an open string, doc string, quoted string and island: each ends where a line-anchored `###` starts
+        for (open, ty) in [
+            ("'abc # d ## e", T::STRING),
+            ("'''doc # ' '' x", T::DOC_STRING),
+            ("\"q # \\\" r", T::QUOTED_STRING),
+            ("#{ a # b", T::ISLAND_OPEN),
+        ] {
+            let text = format!("{open}\n###Pure\nx");
+            let src = units(&text);
+            let ts = tokenize(&src);
+            let cut = text.find("\n###").unwrap() + 1;
+            assert_eq!(ts.ty(0), ty, "{text:?}");
+            let last_before = (0..ts.count()).rev().find(|&i| ts.start(i) < cut).unwrap();
+            assert_eq!(ts.end(last_before), cut, "{text:?}: the open token ends at the header");
+        }
+        // a `#`, a `##`, and a `###` that is not at a line's start, are the string's
+        for whole in [
+            "'a#b'",
+            "'a\n##b'",
+            "'a ###Pure b'",
+            "\"a\n#\n## ###\"",
+            "'''a ### b\n## c'''",
+        ] {
+            let src = units(whole);
+            let ts = tokenize(&src);
+            assert_eq!((ts.count(), ts.end(0)), (1, src.len()), "{whole:?}");
+        }
+    }
+
+    #[test]
+    fn a_plain_run_ends_at_the_first_of_its_three_units_wherever_it_lies() {
+        // the run's definition, a unit at a time, at every length and every place of a stop across the 8-unit chunks
+        for len in 0..40usize {
+            for stop_at in 0..=len {
+                for stop in [0x5Cu16, 0x27, 0x23] {
+                    let mut text = vec![u16::from(b'a'); len];
+                    if stop_at < len {
+                        text[stop_at] = stop;
+                    }
+                    let want = text
+                        .iter()
+                        .take_while(|&&x| x != 0x5C && x != 0x27 && x != 0x23)
+                        .count();
+                    assert_eq!(
+                        plain_run(&text, 0x5C, 0x27, 0x23),
+                        want,
+                        "{len} units, a stop at {stop_at}"
+                    );
+                }
+            }
+        }
+        // and the tokens of a string, a quoted string, a comment and an island with their ends at every such place
+        for pad in 1..20usize {
+            let fill = "x".repeat(pad);
+            let text = format!(
+                "'{fill}\\'{fill}#{fill}' \"{fill}\\\"{fill}\" //{fill}\n#{{{fill}{{{fill}}}{fill}#{fill}}}# y"
+            );
+            let src = units(&text);
+            let ts = tokenize(&src);
+            let got: Vec<(TokenType, usize)> = (0..ts.count()).map(|i| (ts.ty(i), ts.end(i) - ts.start(i))).collect();
+            let want = vec![
+                (T::STRING, 3 * pad + 5),
+                (T::QUOTED_STRING, 2 * pad + 4),
+                (T::ISLAND_OPEN, 2),
+                (T::ISLAND_CONTENT, pad),
+                (T::ISLAND_BRACE_OPEN, 1),
+                (T::ISLAND_CONTENT, pad),
+                (T::ISLAND_BRACE_CLOSE, 1),
+                (T::ISLAND_CONTENT, pad),
+                (T::ISLAND_HASH, 1),
+                (T::ISLAND_CONTENT, pad),
+                (T::ISLAND_END, 2),
+                (T::VALID_STRING, 1),
+            ];
+            assert_eq!(got, want, "{text:?}");
+        }
+    }
+
+    #[test]
     fn a_lone_surrogate_is_one_unit_and_one_code_point() {
         let src = vec![
             u16::from(b'\''),
@@ -1235,6 +1520,134 @@ mod tests {
         let lone = [0xDC00];
         let alone = tokenize(&lone);
         assert_eq!((alone.ty(0), alone.start(0), alone.end(0)), (T::INVALID, 0, 1));
+    }
+
+    #[test]
+    fn a_column_is_the_scan_s_count_at_every_offset() {
+        // pairs, lone surrogates of both kinds, a pair cut by a line break's neighbours, a low before a high, a
+        // high at the very end: the index's count is `code_point_count` from the line's start, offset by offset,
+        // asked in order, in reverse and across lines (the line memo)
+        let texts: Vec<Vec<u16>> = vec![
+            units("a\u{1F600}b\n\u{1F600}\u{1F600}x\ny"),
+            vec![
+                0xD83D, 0xDE00, 0xD83D, 0x0A, 0xDE00, 0xDE00, 0xD83D, 0xD83D, 0xDE00, 0x41, 0xD83D,
+            ],
+            vec![0xDE00, 0xD83D, 0x0A, 0x0A, 0xD83D, 0xDE00],
+            units("plain\nlines only\n\n"),
+            Vec::new(),
+        ];
+        for src in &texts {
+            let ts = tokenize(src);
+            let want = |offset: usize| {
+                let line_start = (0..offset).rev().find(|&i| src[i] == 0x0A).map_or(0, |i| i + 1);
+                code_point_count(src, line_start, offset) + 1
+            };
+            for offset in (0..=src.len()).chain((0..=src.len()).rev()) {
+                assert_eq!(ts.column_of(offset), want(offset), "offset {offset} of {src:?}");
+                let line = 1 + src[..offset].iter().filter(|&&c| c == 0x0A).count();
+                assert_eq!(ts.line_of(offset), line, "offset {offset} of {src:?}");
+            }
+            for offset in [0, src.len(), src.len() / 2, 1.min(src.len()), src.len()] {
+                assert_eq!(ts.column_of(offset), want(offset));
+            }
+        }
+    }
+
+    #[test]
+    fn every_word_the_lexer_knows_fits_the_word_buffer_and_lexes_to_its_type() {
+        for (table, lookup) in [
+            (KEYWORDS, keyword as fn(&[u8]) -> Option<TokenType>),
+            (TILDE_COMMANDS, tilde_command),
+        ] {
+            for word in table {
+                assert!(
+                    word.len() <= WORD,
+                    "{:?} is longer than the word buffer",
+                    std::str::from_utf8(word)
+                );
+                let ty = lookup(word).expect("a word of its own table");
+                let src: Vec<u16> = word.iter().map(|&b| u16::from(b)).collect();
+                let ts = tokenize(&src);
+                assert_eq!(
+                    (ts.count(), ts.ty(0), ts.end(0)),
+                    (1, ty, src.len()),
+                    "{:?}",
+                    std::str::from_utf8(word)
+                );
+                // one more identifier character and it is a plain identifier (a tilde word: a tilde and one)
+                let mut longer = src.clone();
+                longer.push(u16::from(b'_'));
+                let ts = tokenize(&longer);
+                assert_ne!(ts.ty(0), ty);
+            }
+        }
+        // an identifier longer than every word
+        let long = units(&"a".repeat(WORD + 1));
+        let ts = tokenize(&long);
+        assert_eq!((ts.count(), ts.ty(0), ts.end(0)), (1, T::VALID_STRING, WORD + 1));
+        let exact = units(&"a".repeat(WORD));
+        assert_eq!(tokenize(&exact).ty(0), T::VALID_STRING);
+        // the multi-word tokens, whose heads are no keywords, and their heads alone
+        for (text, ty, count) in [
+            ("PRIMARY KEY", T::PRIMARY_KEY, 1),
+            ("NOT  NULL", T::NOT_NULL, 1),
+            ("is null", T::IS_NULL, 1),
+            ("is not\tnull", T::IS_NOT_NULL, 1),
+            ("PRIMARY x", T::VALID_STRING, 2),
+            ("NOT x", T::VALID_STRING, 2),
+            ("is x", T::VALID_STRING, 2),
+            ("is not x", T::VALID_STRING, 3),
+        ] {
+            let src = units(text);
+            let ts = tokenize(&src);
+            assert_eq!((ts.ty(0), ts.count()), (ty, count), "{text}");
+        }
+        // every shape a word has is in the table, and the table holds no bit past the word buffer
+        for word in KEYWORDS {
+            assert_ne!(WORD_SHAPES[word[0] as usize] & (1 << word.len()), 0);
+        }
+    }
+
+    #[test]
+    fn a_slice_is_a_window_of_its_stream_and_a_slice_of_a_slice_of_the_window() {
+        let src = units("###Pure\nClass a::B { x: Integer[1]; }\n###Mapping\nMapping a::M ()");
+        let ts = tokenize(&src);
+        let n = ts.count();
+        let slice = ts.slice(2, n - 1);
+        assert_eq!(slice.count(), n - 3);
+        assert_eq!(slice.tokens(), &ts.tokens()[2..n - 1]);
+        assert_eq!(slice.input_end(), None);
+        assert_eq!(ts.slice(2, n).input_end(), ts.input_end());
+        for i in 0..slice.count() {
+            assert_eq!(
+                (slice.ty(i), slice.start(i), slice.end(i)),
+                (ts.ty(i + 2), ts.start(i + 2), ts.end(i + 2))
+            );
+            assert_eq!(slice.text(i), ts.text(i + 2));
+            assert_eq!(
+                (
+                    slice.start_line(i),
+                    slice.start_column(i),
+                    slice.end_line(i),
+                    slice.end_column(i)
+                ),
+                (
+                    ts.start_line(i + 2),
+                    ts.start_column(i + 2),
+                    ts.end_line(i + 2),
+                    ts.end_column(i + 2)
+                )
+            );
+        }
+        let inner = slice.slice(1, 4);
+        assert_eq!(inner.tokens(), &ts.tokens()[3..6]);
+        assert_eq!(inner.slice(3, 3).count(), 0);
+        assert_eq!(slice.slice(0, slice.count()).input_end(), None);
+        assert_eq!(
+            (slice.section_headers.len(), slice.skipped_sections.len()),
+            (ts.section_headers.len(), 0)
+        );
+        assert_eq!(slice.section_headers, ts.section_headers);
     }
 
     #[test]

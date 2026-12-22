@@ -500,8 +500,8 @@ fn fold_col_spec(cs: &Arc<ColSpec>) -> R<(Arc<ColSpec>, bool)> {
             whole.function1 = function1;
             whole.function2 = function2;
             whole.args = args;
-            whole.stereotypes = Arc::default();
-            whole.tagged_values = Arc::default();
+            whole.stereotypes = crate::nodes::empty();
+            whole.tagged_values = crate::nodes::empty();
             whole
         }),
         true,

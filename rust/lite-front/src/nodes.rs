@@ -10,26 +10,24 @@
 use std::sync::Arc;
 
 /// A node's list frozen into its `Arc<[T]>` (2026-11-11, docs/rust-port/PHASE3.md step 1, the flip's cost won back): an
-/// empty list is the one shared empty list, `Arc::<[T]>::default()`, which allocates nothing, as Java's `List.of()` is
-/// one object; an array goes straight in, its length known, with no `Vec` first (one allocation); a `Vec` built by the
-/// parser is moved into one (its own buffer then freed).
+/// array goes straight in, its length known, with no `Vec` first (one allocation); a `Vec` built by the parser is
+/// moved into one (its own buffer then freed). An empty list is its own block too ([`empty`]), never
+/// `Arc::<[T]>::default()`: that one allocates nothing because it is ONE static for the whole process, and its count,
+/// written at every empty list made and dropped, is a cache line every parsing thread writes -- 12 threads parsed
+/// fewer small lambdas a second than 4 did (2026-12-21, docs/rust-port/PARSER_BENCH.md).
 pub trait IntoList<T> {
     fn into_list(self) -> Arc<[T]>;
 }
 
 impl<T> IntoList<T> for Vec<T> {
     fn into_list(self) -> Arc<[T]> {
-        if self.is_empty() {
-            Arc::default()
-        } else {
-            Arc::from(self)
-        }
+        if self.is_empty() { empty() } else { Arc::from(self) }
     }
 }
 
 impl<T, const N: usize> IntoList<T> for [T; N] {
     fn into_list(self) -> Arc<[T]> {
-        if N == 0 { Arc::default() } else { Arc::from(self) }
+        Arc::from(self)
     }
 }
 
@@ -41,13 +39,14 @@ impl<T> IntoList<T> for Arc<[T]> {
 }
 
 /// An iterator's items as a node's list, its length known before it is read (a `Vec`'s, a slice's, an array's, `once`,
-/// and their maps and chains): one allocation, none for an empty one (the shared empty list).
+/// and their maps and chains): one allocation.
 pub fn list_of<T>(items: impl Iterator<Item = T>) -> Arc<[T]> {
-    if items.size_hint().1 == Some(0) {
-        Arc::default()
-    } else {
-        items.collect()
-    }
+    items.collect()
+}
+
+/// An empty list of a node: a block of its own (two counts, no items), which no other thread writes.
+pub fn empty<T>() -> Arc<[T]> {
+    Arc::from([])
 }
 
 use crate::jtypes::JStr;
@@ -72,7 +71,7 @@ pub fn applied_full(
     AppliedFunction {
         function,
         parameters: parameters.into_list(),
-        referents: Arc::default(),
+        referents: empty(),
         pos,
         property_call,
         grouped,
@@ -179,19 +178,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_empty_list_is_the_one_shared_list() {
-        // 2026-11-11: every empty list, however it is built, holds the one shared empty list (its count says it is
-        // held more than once), so none allocates; a full one is its own
-        let empties: [Arc<[ValueSpecification]>; 4] = [
+    fn an_empty_list_is_its_own_and_no_shared_static() {
+        // 2026-12-21: every empty list, however it is built, is held ONCE -- std's default empty `Arc<[T]>` is one
+        // static whose count every thread would write, and a handle on it never counts one (the static holds one too)
+        let empties: [Arc<[ValueSpecification]>; 5] = [
             Vec::new().into_list(),
             [].into_list(),
             list_of(std::iter::empty()),
+            empty(),
             std::mem::take(&mut applied(JStr::from("f"), Vec::new(), None).parameters),
         ];
-        for e in &empties {
+        for (i, e) in empties.iter().enumerate() {
             assert!(e.is_empty());
-            assert!(Arc::strong_count(e) >= empties.len(), "{}", Arc::strong_count(e));
+            assert_eq!(Arc::strong_count(e), 1, "list {i}");
         }
+        assert_eq!(
+            Arc::strong_count(&applied(JStr::from("f"), Vec::new(), None).referents),
+            1
+        );
+        let shared: Arc<[ValueSpecification]> = Arc::default();
+        assert!(
+            Arc::strong_count(&shared) >= 2,
+            "std's empty list is no longer the shared static"
+        );
         let full = [cstring(JStr::from("a"), None)].into_list();
         assert_eq!((full.len(), Arc::strong_count(&full)), (1, 1));
         let lam = lambda([variable(JStr::from("x"))], vec![ptr(JStr::from("a::B"), None)], None);

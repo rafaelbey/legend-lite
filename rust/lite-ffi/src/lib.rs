@@ -25,6 +25,13 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::mpsc::{self, Sender};
 
+pub mod alloc;
+
+/// The library's allocator ([`alloc`]): every allocation of the Rust side, on whichever thread -- the parse on a
+/// calling thread's worker, [`lite_free`] on the caller's. The parser benchmark's native binary sets the same one.
+#[global_allocator]
+static ALLOCATOR: alloc::LiteAlloc = alloc::LiteAlloc;
+
 /// The answers handed out and not yet given back to [`lite_free`].
 static UNFREED: AtomicI64 = AtomicI64::new(0);
 

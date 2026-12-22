@@ -91,14 +91,15 @@ pub fn eq(h: &[u16], s: &str) -> bool {
 
 /// Java's `startsWith`.
 pub fn starts_with(h: &[u16], p: &str) -> bool {
-    let p: Vec<u16> = u(p);
-    h.len() >= p.len() && h[..p.len()] == p[..]
+    // unit by unit against the literal's own encoding: no string is built to compare with
+    let mut units = h.iter();
+    p.encode_utf16().all(|c| units.next() == Some(&c))
 }
 
 /// Java's `endsWith`.
 pub fn ends_with(h: &[u16], p: &str) -> bool {
-    let p: Vec<u16> = u(p);
-    h.len() >= p.len() && h[h.len() - p.len()..] == p[..]
+    let n = p.encode_utf16().count();
+    h.len() >= n && eq(&h[h.len() - n..], p)
 }
 
 /// Java's `indexOf(char, from)`.
@@ -125,11 +126,11 @@ pub fn last_index_of(h: &[u16], c: u16) -> Option<usize> {
 
 /// Java's `lastIndexOf(String)`.
 pub fn last_index_of_str(h: &[u16], needle: &str) -> Option<usize> {
-    let n = u(needle);
-    if n.len() > h.len() {
+    let n = needle.encode_utf16().count();
+    if n > h.len() {
         return None;
     }
-    (0..=h.len() - n.len()).rev().find(|&i| h[i..i + n.len()] == n[..])
+    (0..=h.len() - n).rev().find(|&i| eq(&h[i..i + n], needle))
 }
 
 /// Java's `String.trim`: every unit at most `' '` off both ends.
@@ -180,6 +181,28 @@ mod tests {
         assert_eq!(strip(&u("\u{2003}a\u{3000}")), &u("a")[..]);
         assert_eq!(index_of_units(&u("abc"), &[], 7), Some(3));
         assert_eq!(last_index_of_str(&u("a::b::c"), "::"), Some(4));
+        assert_eq!(last_index_of_str(&u("a::b::c"), ""), Some(7));
+        assert_eq!(last_index_of_str(&u(":"), "::"), None);
+        assert_eq!(last_index_of_str(&u("a\u{1F600}b\u{1F600}"), "\u{1F600}"), Some(4));
+        for (h, p, starts, ends) in [
+            ("abc", "", true, true),
+            ("abc", "ab", true, false),
+            ("abc", "bc", false, true),
+            ("abc", "abc", true, true),
+            ("abc", "abcd", false, false),
+            ("", "a", false, false),
+            ("", "", true, true),
+            ("\u{1F600}x", "\u{1F600}", true, false),
+            ("x\u{1F600}", "\u{1F600}", false, true),
+            ("\u{e9}t\u{e9}", "\u{e9}", true, true),
+        ] {
+            assert_eq!(starts_with(&u(h), p), starts, "{h:?} starts with {p:?}");
+            assert_eq!(ends_with(&u(h), p), ends, "{h:?} ends with {p:?}");
+            // the definitions these replaced: the literal's units built and compared
+            let (hu, pu) = (u(h), u(p));
+            assert_eq!(starts, hu.len() >= pu.len() && hu[..pu.len()] == pu[..]);
+            assert_eq!(ends, hu.len() >= pu.len() && hu[hu.len() - pu.len()..] == pu[..]);
+        }
         assert!(substring(&u("abc"), 2, 1).is_err());
         assert_eq!(jcat!("x", 3, TokenType::EOF), JStr::from("x3EOF"));
     }
