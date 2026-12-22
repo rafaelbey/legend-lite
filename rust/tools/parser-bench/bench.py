@@ -8,7 +8,8 @@
                       never overwrites (commit them)
   bench.py trial      the same steps at a fraction of the length: proves the harnesses, is never a record
   bench.py regress    the 10% regression test: Rust beside Java in one run, against the newest committed record
-                      (exit 1 when red); the rows and their allowances: regress-allowance.tsv
+                      (exit 1 when red, 2 when the take was disturbed and gives no verdict); the rows and their
+                      allowances: regress-allowance.tsv
   bench.py selftest   the regression rule held to doctored records, each kind of row: over its line red, under it green
   bench.py compare    a record-length run with the Rust side under each allocator in turn (the library's, the
                       system's) beside one Java side; writes OUT/compare.md, never a record
@@ -485,6 +486,42 @@ def fresh_cost(rounds, klass, door, metric):
     return min(both) if both else None
 
 
+# A take is DISTURBED when a side's median latency of a class and door in one round is over this many times its least
+# round's: something else had the machine for a round. Measured 2026-12-22: at most 1.11 in the record and two
+# comparisons, 5.57 in a regress take during which another program ran.
+DISTURBED = 1.5
+
+
+def disturbed(rounds):
+    """The (side, class, door, worst round / least round) of every p50 whose rounds are over DISTURBED apart. Such a
+    take gives no verdict: the ratio rule reads the best round, and a round in which JAVA was held up flatters Rust
+    (a real loss would pass), as one in which Rust was held up could turn a clean row red."""
+    out = []
+    for (side, klass, door, metric), by_round in sorted(rounds.items()):
+        if metric == "p50_ns" and side in ("java", "rust") and klass != "refusal" and len(by_round) > 1:
+            least = min(by_round.values())
+            if least > 0 and max(by_round.values()) / least > DISTURBED:
+                out.append((side, klass, door, max(by_round.values()) / least))
+    return out
+
+
+def held(record_path, rounds, allowance):
+    """The regression rule over a take, after the disturbance screen: prints, and returns the exit code -- 0 green,
+    1 red, 2 no verdict (a disturbed take: run it again on a quiet machine)."""
+    red, checked = regress_check(record_path, rounds, allowance)
+    upset = disturbed(rounds)
+    for side, klass, door, apart in upset:
+        print(f"DISTURBED\t{side}\t{klass}\t{door}\tp50_ns\tits rounds are {apart:.2f}x apart (the line: {DISTURBED}x)")
+    print(f"{checked} numbers held to the record ({os.path.basename(record_path)}; allocator {ALLOCATOR}), {len(red)} red "
+          "(worse by more than 10% plus the row's allowance, or not measured)"
+          + (f"; NO VERDICT: the take was disturbed ({len(upset)} latencies over {DISTURBED}x apart between rounds): "
+             "run it again on a quiet machine" if upset else ""))
+    if not checked:
+        print(f"no record to hold a fresh run to: {record_path} holds no number yet (`bench.py record` writes it)")
+        return 1
+    return 2 if upset else 1 if red else 0
+
+
 def read_allowance(path):
     """regress-allowance.tsv: (class, door, metric) -> the fraction a clean run was measured to move past a clean
     record, added to the 10%."""
@@ -606,6 +643,18 @@ def selftest():
         ("Java's side not measured", run(drop=[("java", "small", "spec", "p99_ns")]), allowance, 1),
         ("everything 20% worse", run(pass_=1.2, alloc=1.2, p99=(1.2, 1.2, 1.2), nt=(1.2, 1.2, 1.2), rss=1.2), allowance, 5),
     )
+    # the screen: Java held up in one round would hide a Rust p50 60% worse in every round; the take gives no verdict
+    upset = run()
+    upset[("java", "small", "spec", "p50_ns")] = {"0": 3000.0, "1": 1000.0, "2": 1000.0}
+    upset[("rust", "small", "spec", "p50_ns")] = {"0": 320.0, "1": 320.0, "2": 320.0}
+    calm = dict(upset)
+    calm[("java", "small", "spec", "p50_ns")] = {"0": 1100.0, "1": 1000.0, "2": 1000.0}
+    for name, rounds, want in (("Java held up threefold in one round: the take is disturbed", upset, 1),
+                               ("Java's rounds 10% apart: not disturbed", calm, 0)):
+        ok = len(disturbed(rounds)) == want
+        print(f"{'ok  ' if ok else 'FAIL'} {name}: {len(disturbed(rounds))} flagged, wanted {want}")
+        if not ok:
+            fails.append(name)
     for name, rounds, allow, want_red in cases:
         red, checked = regress_check(f.name, rounds, allow)
         ok = len(red) == want_red and checked == 5
@@ -613,7 +662,7 @@ def selftest():
         if not ok:
             fails.append(name)
     os.unlink(f.name)
-    print(f"selftest: {len(cases) - len(fails)} of {len(cases)} cases hold")
+    print(f"selftest: {len(cases) + 2 - len(fails)} of {len(cases) + 2} cases hold")
     sys.exit(1 if fails else 0)
 
 
@@ -674,6 +723,10 @@ def spread(out_path, raws):
         only_fresh = raw.startswith("fresh=")
         path = raw.split("=", 1)[1] if only_fresh else raw
         entry = (path, load(path), load_rounds(path))
+        if disturbed(entry[2]):
+            print(f"# LEFT OUT, a disturbed take: {path}: "
+                  + ", ".join(f"{s} {k} {d} {q:.2f}x" for s, k, d, q in disturbed(entry[2])))
+            continue
         fresh.append(entry)
         if not only_fresh:
             records.append(entry)
@@ -746,9 +799,7 @@ def main():
         sys.exit(0)
     if mode == "check":
         # the regression rule again over a finished run's raw.tsv (no measuring)
-        red, checked = regress_check(RECORD, load_rounds(sys.argv[2]), read_allowance(ALLOWANCE))
-        print(f"{checked} numbers held to the record {RECORD}, {len(red)} red")
-        sys.exit(1 if red or not checked else 0)
+        sys.exit(held(RECORD, load_rounds(sys.argv[2]), read_allowance(ALLOWANCE)))
     if mode not in LENGTH:
         sys.exit(__doc__)
     if mode == "regress" and not os.path.isfile(RECORD):
@@ -757,12 +808,7 @@ def main():
     raw = run.run()
     if mode == "regress":
         run.note(f"held to the record {RECORD}; allowances {ALLOWANCE}")
-        red, checked = regress_check(RECORD, load_rounds(raw), read_allowance(ALLOWANCE))
-        if not checked:
-            sys.exit(f"no record to hold a fresh run to: {RECORD} holds no number yet (`bench.py record` writes it)")
-        print(f"{checked} numbers held to the record ({os.path.basename(RECORD)}; allocator {ALLOCATOR}), {len(red)} red "
-              "(worse by more than 10% plus the row's allowance, or not measured)")
-        sys.exit(1 if red or not checked else 0)
+        sys.exit(held(RECORD, load_rounds(raw), read_allowance(ALLOWANCE)))
     head = open(os.path.join(run.out, "head.txt"), encoding="utf-8").read().splitlines()
     if mode == "compare":
         md, tsv, lost = compare_tables(raw, "COMPARISON (not a record) -- " + head[0] + "; " + head[1] + "; " + head[2])
