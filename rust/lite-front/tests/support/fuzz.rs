@@ -45,7 +45,9 @@ pub const MAX_UNITS: usize = 4_000_000;
 /// lane size and at the full size.
 pub const LONG_CHAINS: &[&str] = &["lt chain", "dot chain"];
 pub const LANE_CHAIN: usize = 1_000_000;
-pub const FULL_CHAIN: usize = 4_000_000;
+/// 5,000,000 links of `<1` are a 10 MB text whose records are more than 2^31 bytes of JSON: the doors answer it, and
+/// the C boundary -- the JVM's hand-off -- refuses it as too large for its caller (`lite_front::codec::TOO_LARGE`).
+pub const FULL_CHAIN: usize = 5_000_000;
 /// The mutation kinds ([`mutate`]).
 pub const KINDS: usize = 17;
 
@@ -1010,7 +1012,7 @@ impl Plan {
 }
 
 /// The hash a door's refusal has when it is the stack's (`lite_front::stack::SPENT`: the text nests deeper than the
-/// parser's stack holds): counted apart.
+/// parser's stack holds; placed at the text's start): counted apart.
 pub const SPENT_HASH: u64 = 0x5350_454E_5421_0001;
 
 /// What a door answered.
@@ -1021,6 +1023,9 @@ pub enum Out {
     Refusal(u64),
     /// The door's refusal of a text nested past the parser's limit (`lite_front::stack::TOO_DEEP`, placed): its hash.
     Limit(u64),
+    /// The C boundary's refusal of a text whose answer is larger than the host takes (`lite_front::codec::TOO_LARGE`,
+    /// placed at the text's start): its hash.
+    TooLarge(u64),
     /// The boundary's refusal of a call that is no call (an argument that is no text): its hash.
     Boundary(u64),
     /// What must not happen (a panic caught by an export, an answer that is none of the door's): why.
@@ -1041,6 +1046,8 @@ pub struct Rec {
     spent_small: u64,
     /// the refusals at the parser's limit
     limit: u64,
+    /// the refusals of an answer too large for the host
+    too_large: u64,
     hash: u64,
 }
 
@@ -1078,6 +1085,11 @@ impl Rec {
             Out::Limit(h) => {
                 self.refusals += 1;
                 self.limit += 1;
+                ('E', h)
+            }
+            Out::TooLarge(h) => {
+                self.refusals += 1;
+                self.too_large += 1;
                 ('E', h)
             }
             Out::Boundary(h) => {
@@ -1123,6 +1135,7 @@ fn ask_case(plan: &Plan, index: usize, trace: bool, ask: &(dyn Fn(&Case, &mut Re
         spent: 0,
         spent_small: 0,
         limit: 0,
+        too_large: 0,
         hash: fnv_units(&case.text),
     };
     ask(&case, &mut rec);
@@ -1142,7 +1155,7 @@ fn child(spec: &str, ask: &(dyn Fn(&Case, &mut Rec) + Sync)) {
         let started = Instant::now();
         let (rec, units) = ask_case(&plan, index, false, ask);
         say(&format!(
-            "@@r {index} {} {} {} {} {} {:016x} {units} {} {} {} {}",
+            "@@r {index} {} {} {} {} {} {:016x} {units} {} {} {} {} {}",
             rec.doors,
             rec.answers,
             rec.refusals,
@@ -1152,7 +1165,8 @@ fn child(spec: &str, ask: &(dyn Fn(&Case, &mut Rec) + Sync)) {
             started.elapsed().as_millis(),
             rec.spent,
             rec.spent_small,
-            rec.limit
+            rec.limit,
+            rec.too_large
         ));
     }
     say("@@done");
@@ -1170,6 +1184,8 @@ struct Totals {
     spent: u64,
     spent_small: u64,
     limit: u64,
+    /// the refusals of an answer too large for the host
+    too_large: u64,
     hash: u64,
     failures: Vec<(usize, String)>,
     /// the slowest cases (milliseconds, index): printed, never judged (the time bound judges)
@@ -1236,6 +1252,7 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
                             totals.spent += num(10);
                             totals.spent_small += num(11);
                             totals.limit += num(12);
+                            totals.too_large += num(13);
                             totals.slowest.push((num(9), num(1) as usize));
                             totals.slowest.sort_unstable_by(|a, b| b.cmp(a));
                             totals.slowest.truncate(8);
@@ -1334,6 +1351,7 @@ pub fn run(name: &str, test: &str, ask: &(dyn Fn(&Case, &mut Rec) + Sync)) {
         all.spent += t.spent;
         all.spent_small += t.spent_small;
         all.limit += t.limit;
+        all.too_large += t.too_large;
         all.hash = all.hash.wrapping_add(t.hash);
         all.failures.extend(t.failures);
         all.slowest.extend(t.slowest);
@@ -1360,8 +1378,8 @@ pub fn run(name: &str, test: &str, ask: &(dyn Fn(&Case, &mut Rec) + Sync)) {
         all.units
     );
     println!(
-        "[{name}] {} door answers: {} answers, {} refusals of the text ({} of them at the parser's limit, placed; {} the stack's, {} of those on the small stack), {} refusals at the boundary",
-        all.doors, all.answers, all.refusals, all.limit, all.spent, all.spent_small, all.boundary
+        "[{name}] {} door answers: {} answers, {} refusals of the text ({} of them at the parser's limit, placed; {} the stack's, placed at the text's start, {} of those on the small stack; {} of an answer too large for the host, placed at the text's start), {} refusals at the boundary",
+        all.doors, all.answers, all.refusals, all.limit, all.spent, all.spent_small, all.too_large, all.boundary
     );
     println!(
         "[{name}] panics {panics}, aborts (stack overflows) {aborts}, hangs {hangs}, other failures {}; digest {:016x}; {} inputs answered whole; {:.1} s on {jobs} jobs",

@@ -58,6 +58,7 @@ public final class Lite {
     private final MethodHandle probeRefusal;
     private final MethodHandle probePanic;
     private final MethodHandle probeRecord;
+    private final MethodHandle answerLimit;
     private final MethodHandle free;
     private final MethodHandle unfreed;
 
@@ -71,6 +72,7 @@ public final class Lite {
         probeRefusal = downcall(library, "lite_probe_refusal", REFUSAL_PROBE);
         probePanic = downcall(library, "lite_probe_panic", UNARY);
         probeRecord = downcall(library, "lite_probe_record", UNARY);
+        answerLimit = downcall(library, "lite_answer_limit", UNARY);
         free = downcall(library, "lite_free", FREE);
         unfreed = downcall(library, "lite_unfreed", COUNT);
     }
@@ -316,6 +318,23 @@ public final class Lite {
         }
     }
 
+    /**
+     * The largest answer the library hands this JVM ({@code lite_answer_limit}), read ({@code ""}) or lowered
+     * ({@code "<any>,<wide>"}, bytes): the limits in force before the call, in that form. The library's own limits are
+     * this JVM's -- {@code Integer.MAX_VALUE - 8} bytes for any answer ({@link #take}'s {@code getString} refuses a
+     * longer one), and under {@code Integer.MAX_VALUE >> 1} bytes for an answer with a character above U+00FF (a
+     * UTF-16 {@code String}) -- and a parser door whose answer would pass them refuses the text instead: a
+     * {@code ParseException} at the text's start, "answer too large" (the owner's ruling of 2026-12-22,
+     * docs/rust-port/PARSER_FUZZ.md). A test lowers them to hold that refusal without a 2 GiB answer, and puts back
+     * what this returned; they are the process's.
+     */
+    public String answerLimit(String limits) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment l = utf8(arena, limits);
+            return answer(take(guarded(() -> (MemorySegment) answerLimit.invokeExact(l))));
+        }
+    }
+
     /** The answers the library handed out and were not yet freed: 0 between calls. */
     public long unfreed() {
         return guarded(() -> (long) unfreed.invokeExact());
@@ -337,9 +356,10 @@ public final class Lite {
         try {
             return answer.reinterpret(Long.MAX_VALUE).getString(0);
         } finally {
-            // freed also when the text cannot be taken (an answer longer than a String holds, 2^31 bytes of UTF-8,
-            // is an IllegalArgumentException of getString's): a void downcall through the one guarded site; the
-            // value it hands back is unused
+            // freed also when the text cannot be taken (the heap: an OutOfMemoryError). The library hands no answer
+            // longer than a String holds (answerLimit: a parser door refuses such a text, placed), so getString's
+            // IllegalArgumentException "String too large" is not reached. A void downcall through the one guarded
+            // site; the value it hands back is unused
             guarded(() -> {
                 free.invokeExact(answer);
                 return answer;

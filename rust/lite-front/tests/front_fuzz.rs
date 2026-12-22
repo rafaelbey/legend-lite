@@ -32,7 +32,25 @@ use lite_front::{canonical_tokens, lexer, probes, stack};
 const SMALL_STACK: (usize, usize) = (6 << 20, 6 << 20);
 
 fn refusal(e: &JavaError) -> Out {
-    if e.message.as_ref().is_some_and(|m| *m == stack::SPENT) {
+    let has = |words: &str| {
+        let words: Vec<u16> = words.encode_utf16().collect();
+        e.message
+            .as_ref()
+            .is_some_and(|m| m.units().windows(words.len()).any(|w| w == words))
+    };
+    // the port's own refusals -- the stack's, the nesting limit's, an answer too large -- are no refusal of main's:
+    // each is placed (the owner's ruling of 2026-12-22: no unplaced refusal of the port's may remain), and natively
+    // no answer is too large
+    if (has(stack::SPENT) || has(stack::TOO_DEEP)) && !e.position.is_some_and(|(line, _)| line > 0) {
+        return Out::Fail(format!("a refusal of the port's own with no place: {:?}", e.position));
+    }
+    if has(codec::TOO_LARGE) && e.class == doors::PARSE_EXCEPTION {
+        let said: String = e.message.as_ref().map(|m| m.lossy()).unwrap_or_default();
+        if said.contains("bytes its caller takes") {
+            return Out::Fail("a door refused its answer as too large: natively every answer is written".to_owned());
+        }
+    }
+    if has(stack::SPENT) {
         return Out::Refusal(fuzz::SPENT_HASH);
     }
     let mut bytes: Vec<u8> = e.class.bytes().collect();

@@ -551,6 +551,8 @@ legend_java_library(
     nullaway = False,
     visibility = [":__pkg__"],
     deps = [
+        # com.legend.ffi.Lite, named by AnswerTooLargeRefusalTest (the host's limit, lowered for the test)
+        ":ffi",
         ":front_codegen",
         ":rust_dialect",
         ":rust_parser",
@@ -585,12 +587,16 @@ junit_test(
 # the parser's error-only fixes (register S1164: a placed refusal where main's parser throws raw), and the members of
 # the parser's shadows that main's callers link against beyond the doors, each answered by Rust (stage G, step G5:
 # PmcdParser.parseSections, SectionGrammarRegistry's built-ins and all(), SpecParser's token entries); and the nesting
-# limit's placed refusal where main's parser overflows the stack, with the chains that have no limit (G5 item 4)
+# limit's placed refusal where main's parser overflows the stack, with the chains that have no limit (G5 item 4); and
+# the placed refusal of a text whose answer no Java String holds (the owner's ruling of 2026-12-22: a listed
+# difference from main through the hand-off), held with the hand-off's limit lowered -- the real 2 GiB answer is the
+# test's -Dlegend.lite.answerTooLarge=full case, outside the lane
 junit_test(
     name = "parser_error_tests",
     size = "small",
     memory_mb = 512,
     select = ["--select-class=" + c for c in [
+        "com.legend.parser.AnswerTooLargeRefusalTest",
         "com.legend.parser.NestingLimitRefusalTest",
         "com.legend.parser.OffsetDateLiteralRefusalTest",
         "com.legend.parser.ParserShadowMembersTest",
