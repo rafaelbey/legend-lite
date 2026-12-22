@@ -7,6 +7,7 @@ of these too.
 """
 
 load("@rules_java//java/common:java_common.bzl", "java_common")
+load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 
 def _no_overlay_impl(ctx):
     return [java_common.merge([])]
@@ -25,4 +26,26 @@ swap_name = rule(
     implementation = _swap_name_impl,
     attrs = {"_swap": attr.label(default = "//core_rust:swap")},
     doc = "A file naming the overlay target the flag //core_rust:swap names in this build: `none` when unset.",
+)
+
+def _package_jars_impl(ctx):
+    jars = [
+        jar
+        for dep in ctx.attr.deps
+        for jar in dep[JavaInfo].transitive_runtime_jars.to_list()
+        if jar.owner != None and jar.owner.package == ctx.attr.package and jar.owner.repo_name == ""
+    ]
+    out = ctx.actions.declare_file(ctx.label.name + ".txt")
+    ctx.actions.write(out, "".join([jar.short_path + "\n" for jar in jars]))
+    return [DefaultInfo(files = depset([out]), runfiles = ctx.runfiles(files = [out] + jars))]
+
+package_jars = rule(
+    implementation = _package_jars_impl,
+    attrs = {
+        "deps": attr.label_list(providers = [JavaInfo], mandatory = True),
+        "package": attr.string(mandatory = True),
+    },
+    doc = "A file listing, by runfiles path, the runtime jars of `deps` that the Bazel package `package` builds, " +
+          "with those jars as its runfiles: main's own jars as FILES for a test that reads class files " +
+          "(under a swap a class loaded by name may be the overlay's shadow).",
 )

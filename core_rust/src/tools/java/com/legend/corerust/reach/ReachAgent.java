@@ -23,7 +23,7 @@ import java.security.ProtectionDomain;
  * of {@code com.legend.parser.**} and {@code com.legend.lexer.**} a JVM defines FROM MAIN'S OWN JARS
  * ({@code core/libparser.jar}, {@code core/liblexer.jar}; never the overlay's shadows of the same names, never a
  * test's class in those packages), records the stack that loaded it, and puts one call at the head of each of its
- * methods and constructors so that every entry is recorded with the caller that is not itself the layer
+ * methods and constructors that another class can call so that every entry is recorded with the caller that is not itself the layer
  * ({@link ReachLog}).
  *
  * <pre>
@@ -66,8 +66,8 @@ public final class ReachAgent {
         }, false);
     }
 
-    /** The class with {@code ReachLog.enter("<class>#<method><descriptor>")} first in every method that has code
-     *  (a static initialiser excepted: the class's load says it). */
+    /** The class with {@code ReachLog.enter("<class>#<method><descriptor>")} first in every method that has code and
+     *  is not private (a static initialiser excepted: the class's load says it). */
     static byte[] instrument(ClassLoader loader, String className, byte[] bytes) {
         ClassLoader resources = loader == null ? ClassLoader.getSystemClassLoader() : loader;
         // the frames are computed again; a type's ancestors are read from class FILES, never by loading a class
@@ -75,7 +75,9 @@ public final class ReachAgent {
                 ClassHierarchyResolver.ofResourceParsing(resources).cached()));
         ClassModel model = file.parse(bytes);
         ClassTransform transform = (builder, element) -> {
+            // a private method is only ever entered from its own class (or nest): the layer itself
             if (element instanceof MethodModel method && method.code().isPresent()
+                    && !method.flags().has(java.lang.reflect.AccessFlag.PRIVATE)
                     && !method.methodName().equalsString("<clinit>")) {
                 String tag = className + "#" + method.methodName().stringValue() + method.methodType().stringValue();
                 builder.transformMethod(method, MethodTransform.transformingCode(new CodeTransform() {
