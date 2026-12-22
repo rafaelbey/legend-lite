@@ -95,7 +95,7 @@ Native Rust here means Rust as the library ships it, and the library (`rust/lite
 lite-front into a process) sets its own global allocator: `rust/lite-ffi/src/alloc.rs`, no dependency, the same file
 the timed bench binary sets. Chosen because the platform's allocator was the parse: on macOS 58% of the on-CPU
 samples of the small set's expressions were in `libsystem_malloc` and the clock it reads (a 100-byte expression makes
-about 75 allocations, a 4 KB model text about 1,000), and it does not scale across threads.
+about 22 allocations, a 4 KB model text about 900: `parser_bench_alloc`), and it does not scale across threads.
 
 - A block of at most 1,024 bytes (aligned to at most 16) comes off the calling thread's free list for its size class
   (20 classes) and goes back onto the freeing thread's; lists move between threads a batch at a time through a
@@ -109,6 +109,16 @@ about 75 allocations, a 4 KB model text about 1,000), and it does not scale acro
   two of them its own: blocks never overlap and a realloc keeps its bytes, over every class edge and alignment; blocks
   freed on another thread and threads ending lose nothing. The three front differentials and the mutation test were
   run once under it (stage G5) with the same counts and digest as under the system allocator.
+
+## Threads
+
+The N-thread rows found one thing no one-thread row can (2026-12-21): a write every thread makes to the same cache
+line. Every empty list of a node was `Arc::<[T]>::default()`, which is one static for the whole process whose count
+is written when an empty list is made and when it is dropped: the small set's lambdas parsed 6.5 million a second on
+4 threads and 4.6 million on 12. An empty list is now a block of its own (`nodes::empty`, a lib test holds it), and 12
+threads parse 21 million (a quick run on a shared machine: direction, not a record). When an N-thread row falls
+behind its one-thread row times the cores, look for such a write first: `sample` at 12 threads shows it as own time
+in the functions that touch it. lite-front holds no other process-wide state that a parse writes.
 
 ## The verdict
 
