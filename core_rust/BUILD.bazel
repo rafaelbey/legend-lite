@@ -545,6 +545,8 @@ legend_java_library(
     nullaway = False,
     visibility = [":__pkg__"],
     deps = [
+        # com.legend.ffi.Lite, named by AnswerTooLargeRefusalTest (the host's limit, lowered for the test)
+        ":ffi",
         ":front_codegen",
         ":rust_dialect",
         ":rust_parser",

@@ -25,9 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * behaviour-through-the-hand-off), not an error-only difference.
  *
  * <p>THE LANE'S CASES LOWER THE LIMIT ({@link Lite#answerLimit}) so that an answer of a megabyte is past it, and put
- * it back: this target's heap (512 MB) holds no 2 GiB string, and the native side of the real case holds some 6 GB.
- * THE REAL CASE, the JVM's own limits and the 10 MB text, runs with {@code -Dlegend.lite.answerTooLarge=full} and a
- * heap for it (measured outside the lane: docs/rust-port/PARSER_FUZZ.md). This target carries the parser layer for
+ * it back: an answer of 2 GiB is not a lane's input (the real case's process holds 7 GB, measured, its heap 512 MB).
+ * THE REAL CASE, the JVM's own limits and the 10 MB text, runs with {@code -Dlegend.lite.answerTooLarge=full}
+ * ({@code --jvmopt} under Bazel; measured: docs/rust-port/PARSER_FUZZ.md). This target carries the parser layer for
  * itself, so the parser under test is Rust's whatever the flag says.
  */
 class AnswerTooLargeRefusalTest {
@@ -100,7 +100,7 @@ class AnswerTooLargeRefusalTest {
     }
 
     /** The real case: no limit lowered. 5,000,000 links' records are more than 2^31 bytes; 2,600,000 links' with a
-     *  character above U+00FF are more than 2^30. Needs some 8 GB beside the heap. */
+     *  character above U+00FF are more than 2^30. The process holds 7 GB (measured), nearly all of it Rust's. */
     @Test
     @EnabledIfSystemProperty(named = "legend.lite.answerTooLarge", matches = "full")
     void theRealAnswersPastTheJvmsLimitsAreRefused() {
