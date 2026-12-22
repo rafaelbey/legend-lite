@@ -605,8 +605,10 @@
 //rust/lite-element:update_generated_test	PASSED	
 //rust/lite-error:catalog_differential_test	PASSED	
 //rust/lite-error:lite_error_test	PASSED	
+//rust/lite-ffi:ffi_fuzz_test	PASSED	
 //rust/lite-ffi:lite_ffi_test	PASSED	
 //rust/lite-front:front_engine_differential_test	PASSED	
+//rust/lite-front:front_fuzz_test	PASSED	
 //rust/lite-front:front_lexer_differential_test	PASSED	
 //rust/lite-front:front_parser_differential_test	PASSED	
 //rust/lite-front:lite_front_test	PASSED	
