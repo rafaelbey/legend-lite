@@ -739,7 +739,9 @@ def main():
     head = open(os.path.join(run.out, "head.txt"), encoding="utf-8").read().splitlines()
     if mode == "compare":
         md, tsv, lost = compare_tables(raw, "COMPARISON (not a record) -- " + head[0] + "; " + head[1] + "; " + head[2])
-        for name, text in (("compare.md", md), ("compare.tsv", tsv)):
+        # the gate side's own table too, in a record's form (so `regress` can be held to this run: BENCH_RECORD)
+        results_tsv, _, _ = results(raw, "COMPARISON (not a record) -- " + head[0] + f"; allocator {ALLOCATOR}", run.threads)
+        for name, text in (("compare.md", md), ("compare.tsv", tsv), ("results.tsv", results_tsv)):
             with open(os.path.join(run.out, name), "w", encoding="utf-8") as f:
                 f.write(text)
         print(md)
