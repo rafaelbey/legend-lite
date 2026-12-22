@@ -702,7 +702,8 @@ pub fn unpack_tokens(packed: &[u16]) -> Result<(Vec<Token>, JStr, &[u16]), Strin
     }
     let (span, source) = rest.split_at(numbers[1]);
     let mut tokens = Vec::with_capacity(numbers[0]);
-    for t in numbers[2..].chunks_exact(3) {
+    // (the header's check above: the triples are whole)
+    for t in numbers[2..].as_chunks::<3>().0 {
         let ty = *TokenType::BY_ORDINAL
             .get(t[0])
             .ok_or_else(|| format!("no token type has the ordinal {}", t[0]))?;

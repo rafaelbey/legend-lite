@@ -43,6 +43,8 @@ fn rows(variable: &str) -> Vec<Vec<String>> {
 }
 
 impl Deliberate {
+    // (not every test crate that includes this module reads the saved set's list by this name)
+    #[allow(dead_code)]
     pub fn load() -> Deliberate {
         Deliberate::load_from("LITE_FRONT_DELIBERATE")
     }
