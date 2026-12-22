@@ -54,80 +54,97 @@ token_types! {
 
 use TokenType as T;
 
-/// The keywords: Java's `KEYWORDS` map, an identifier that is one of these lexes to its type.
-fn keyword(text: &str) -> Option<TokenType> {
-    Some(match text {
-        "all" => T::ALL,
-        "let" => T::LET,
-        "allVersions" => T::ALL_VERSIONS,
-        "allVersionsInRange" => T::ALL_VERSIONS_IN_RANGE,
-        "import" => T::IMPORT,
-        "Class" => T::CLASS,
-        "Association" => T::ASSOCIATION,
-        "Profile" => T::PROFILE,
-        "Enum" => T::ENUM,
-        "function" => T::FUNCTION,
-        "extends" => T::EXTENDS,
-        "stereotypes" => T::STEREOTYPES,
-        "tags" => T::TAGS,
-        "native" => T::NATIVE,
-        "as" => T::AS,
-        "true" => T::TRUE,
-        "false" => T::FALSE,
-        "Mapping" => T::MAPPING,
-        "include" => T::INCLUDE,
-        "testSuites" => T::MAPPING_TESTABLE_SUITES,
-        "query" => T::MAPPING_TESTS_QUERY,
-        "Service" => T::SERVICE,
-        "pattern" => T::SERVICE_PATTERN,
-        "owners" => T::SERVICE_OWNERS,
-        "documentation" => T::SERVICE_DOCUMENTATION,
-        "autoActivateUpdates" => T::SERVICE_AUTO_ACTIVATE_UPDATES,
-        "execution" => T::SERVICE_EXEC,
-        "Single" => T::SERVICE_SINGLE,
-        "mapping" => T::SERVICE_MAPPING,
-        "runtime" => T::SERVICE_RUNTIME,
-        "Runtime" => T::RUNTIME,
-        "SingleConnectionRuntime" => T::SINGLE_CONNECTION_RUNTIME,
-        "mappings" => T::MAPPINGS,
-        "connections" => T::CONNECTIONS,
-        "connection" => T::CONNECTION,
-        "Database" => T::DATABASE,
-        "Table" => T::TABLE,
-        "Schema" => T::SCHEMA,
-        "View" => T::VIEW,
-        "Filter" => T::FILTER,
-        "MultiGrainFilter" => T::MULTIGRAIN_FILTER,
-        "Join" => T::JOIN,
-        "and" => T::RELATIONAL_AND,
-        "or" => T::RELATIONAL_OR,
-        "Relational" => T::RELATIONAL,
-        "Pure" => T::PURE_MAPPING,
-        "AssociationMapping" => T::ASSOCIATION_MAPPING,
-        "EnumerationMapping" => T::ENUMERATION_MAPPING,
-        "Otherwise" => T::OTHERWISE,
-        "Inline" => T::INLINE,
-        "RelationalDatabaseConnection" => T::RELATIONAL_DATABASE_CONNECTION,
-        "store" => T::STORE,
-        "type" => T::TYPE,
-        "specification" => T::RELATIONAL_DATASOURCE_SPEC,
-        "auth" => T::RELATIONAL_AUTH_STRATEGY,
-        "H2" => T::H2,
-        _ => return None,
-    })
+/// The longest word the lexer knows by name (a keyword, a tilde command): a longer identifier is none of them.
+const WORD: usize = 32;
+
+/// A table of words, as a function over the word's ASCII bytes (a match on byte strings compiles to a decision on
+/// the length and then the bytes: no decoded `String`, no comparison with every word in turn) and, for the tests,
+/// the list of them.
+macro_rules! words {
+    ($(#[$doc:meta])* fn $name:ident, $all:ident: $($text:literal => $ty:ident),* $(,)?) => {
+        $(#[$doc])*
+        fn $name(text: &[u8]) -> Option<TokenType> {
+            Some(match text {
+                $($text => T::$ty,)*
+                _ => return None,
+            })
+        }
+
+        #[cfg(test)]
+        const $all: &[&[u8]] = &[$($text),*];
+    };
 }
 
-/// Java's `TILDE_COMMANDS`.
-fn tilde_command(text: &str) -> Option<TokenType> {
-    Some(match text {
-        "~filter" => T::FILTER_CMD,
-        "~distinct" => T::DISTINCT_CMD,
-        "~groupBy" => T::GROUP_BY_CMD,
-        "~mainTable" => T::MAIN_TABLE_CMD,
-        "~primaryKey" => T::PRIMARY_KEY_CMD,
-        "~src" => T::SRC_CMD,
-        _ => return None,
-    })
+words! {
+    /// The keywords: Java's `KEYWORDS` map, an identifier that is one of these lexes to its type.
+    fn keyword, KEYWORDS:
+    b"all" => ALL,
+    b"let" => LET,
+    b"allVersions" => ALL_VERSIONS,
+    b"allVersionsInRange" => ALL_VERSIONS_IN_RANGE,
+    b"import" => IMPORT,
+    b"Class" => CLASS,
+    b"Association" => ASSOCIATION,
+    b"Profile" => PROFILE,
+    b"Enum" => ENUM,
+    b"function" => FUNCTION,
+    b"extends" => EXTENDS,
+    b"stereotypes" => STEREOTYPES,
+    b"tags" => TAGS,
+    b"native" => NATIVE,
+    b"as" => AS,
+    b"true" => TRUE,
+    b"false" => FALSE,
+    b"Mapping" => MAPPING,
+    b"include" => INCLUDE,
+    b"testSuites" => MAPPING_TESTABLE_SUITES,
+    b"query" => MAPPING_TESTS_QUERY,
+    b"Service" => SERVICE,
+    b"pattern" => SERVICE_PATTERN,
+    b"owners" => SERVICE_OWNERS,
+    b"documentation" => SERVICE_DOCUMENTATION,
+    b"autoActivateUpdates" => SERVICE_AUTO_ACTIVATE_UPDATES,
+    b"execution" => SERVICE_EXEC,
+    b"Single" => SERVICE_SINGLE,
+    b"mapping" => SERVICE_MAPPING,
+    b"runtime" => SERVICE_RUNTIME,
+    b"Runtime" => RUNTIME,
+    b"SingleConnectionRuntime" => SINGLE_CONNECTION_RUNTIME,
+    b"mappings" => MAPPINGS,
+    b"connections" => CONNECTIONS,
+    b"connection" => CONNECTION,
+    b"Database" => DATABASE,
+    b"Table" => TABLE,
+    b"Schema" => SCHEMA,
+    b"View" => VIEW,
+    b"Filter" => FILTER,
+    b"MultiGrainFilter" => MULTIGRAIN_FILTER,
+    b"Join" => JOIN,
+    b"and" => RELATIONAL_AND,
+    b"or" => RELATIONAL_OR,
+    b"Relational" => RELATIONAL,
+    b"Pure" => PURE_MAPPING,
+    b"AssociationMapping" => ASSOCIATION_MAPPING,
+    b"EnumerationMapping" => ENUMERATION_MAPPING,
+    b"Otherwise" => OTHERWISE,
+    b"Inline" => INLINE,
+    b"RelationalDatabaseConnection" => RELATIONAL_DATABASE_CONNECTION,
+    b"store" => STORE,
+    b"type" => TYPE,
+    b"specification" => RELATIONAL_DATASOURCE_SPEC,
+    b"auth" => RELATIONAL_AUTH_STRATEGY,
+    b"H2" => H2,
+}
+
+words! {
+    /// Java's `TILDE_COMMANDS`.
+    fn tilde_command, TILDE_COMMANDS:
+    b"~filter" => FILTER_CMD,
+    b"~distinct" => DISTINCT_CMD,
+    b"~groupBy" => GROUP_BY_CMD,
+    b"~mainTable" => MAIN_TABLE_CMD,
+    b"~primaryKey" => PRIMARY_KEY_CMD,
+    b"~src" => SRC_CMD,
 }
 
 /// The section kinds whose content the lexer understands (Java's `LEXABLE_SECTIONS`); any other kind is an opaque
@@ -519,12 +536,30 @@ impl<'a> Lexer<'a> {
 
     /// Java's `source.startsWith(prefix, offset)`, over the WHOLE source (not the range's bound).
     fn starts_with(&self, offset: usize, prefix: &str) -> bool {
-        let p: Vec<u16> = prefix.encode_utf16().collect();
-        offset + p.len() <= self.source.len() && self.source[offset..offset + p.len()] == p[..]
+        // unit by unit, no copy of the prefix (a `{` asks this of `{target}`, a `%` of `latest`, a TDS scan of `}#`
+        // at every unit)
+        let mut at = offset;
+        for unit in prefix.encode_utf16() {
+            if self.source.get(at) != Some(&unit) {
+                return false;
+            }
+            at += 1;
+        }
+        true
     }
 
-    fn ascii(&self, from: usize, to: usize) -> String {
-        String::from_utf16_lossy(&self.source[from..to])
+    /// The units `[from, to)` -- an identifier's or a tilde word's, ASCII by the scan that found them -- as bytes in
+    /// `buf`, for the word tables; `None` when longer than any word they hold. No `String` is decoded: the lexer
+    /// decoded one for every identifier of a text (14% of a large text's lex, stage G5's profile).
+    fn word<'b>(&self, from: usize, to: usize, buf: &'b mut [u8; WORD]) -> Option<&'b [u8]> {
+        let units = &self.source[from..to];
+        if units.len() > WORD {
+            return None;
+        }
+        for (b, &c) in buf.iter_mut().zip(units) {
+            *b = c as u8;
+        }
+        Some(&buf[..units.len()])
     }
 
     fn run(&mut self) {
@@ -714,8 +749,7 @@ impl<'a> Lexer<'a> {
             residue_line: r_line,
             residue_col: r_col,
         });
-        let kind_text = String::from_utf16_lossy(&kind);
-        if !kind.is_empty() && !LEXABLE_SECTIONS.contains(&kind_text.as_str()) {
+        if !kind.is_empty() && !LEXABLE_SECTIONS.iter().any(|name| crate::ustr::eq(&kind, name)) {
             let skip_start = self.pos;
             while self.pos < self.length {
                 if self.at(self.pos) == u('#')
@@ -984,7 +1018,8 @@ impl<'a> Lexer<'a> {
             while id_end < self.length && is_ident_part(self.at(id_end)) {
                 id_end += 1;
             }
-            if let Some(ty) = tilde_command(&self.ascii(start, id_end)) {
+            let mut buf = [0u8; WORD];
+            if let Some(ty) = self.word(start, id_end, &mut buf).and_then(tilde_command) {
                 self.pos = id_end;
                 self.emit(ty, start, self.pos);
                 return;
@@ -1034,11 +1069,15 @@ impl<'a> Lexer<'a> {
         while self.pos < self.length && is_ident_part(self.at(self.pos)) {
             self.pos += 1;
         }
-        let text = self.ascii(start, self.pos);
-        if self.check_multi_word_token(&text, start) {
+        let mut buf = [0u8; WORD];
+        let Some(text) = self.word(start, self.pos, &mut buf) else {
+            self.emit(T::VALID_STRING, start, self.pos);
+            return;
+        };
+        if self.check_multi_word_token(text, start) {
             return;
         }
-        let ty = keyword(&text).unwrap_or(T::VALID_STRING);
+        let ty = keyword(text).unwrap_or(T::VALID_STRING);
         self.emit(ty, start, self.pos);
     }
 
@@ -1051,9 +1090,9 @@ impl<'a> Lexer<'a> {
             && (self.pos + n >= self.length || !is_ident_part(self.at(self.pos + n)))
     }
 
-    fn check_multi_word_token(&mut self, text: &str, start: usize) -> bool {
+    fn check_multi_word_token(&mut self, text: &[u8], start: usize) -> bool {
         match text {
-            "PRIMARY" => {
+            b"PRIMARY" => {
                 let saved = self.pos;
                 self.skip_whitespace_only();
                 if self.word_at("KEY") {
@@ -1063,7 +1102,7 @@ impl<'a> Lexer<'a> {
                 }
                 self.pos = saved;
             }
-            "NOT" => {
+            b"NOT" => {
                 let saved = self.pos;
                 self.skip_whitespace_only();
                 if self.word_at("NULL") {
@@ -1073,7 +1112,7 @@ impl<'a> Lexer<'a> {
                 }
                 self.pos = saved;
             }
-            "is" => {
+            b"is" => {
                 let saved = self.pos;
                 self.skip_whitespace_only();
                 if self.word_at("not") {
@@ -1314,6 +1353,42 @@ mod tests {
                 assert_eq!(ts.column_of(offset), want(offset));
             }
         }
+    }
+
+    #[test]
+    fn every_word_the_lexer_knows_fits_the_word_buffer_and_lexes_to_its_type() {
+        for (table, lookup) in [
+            (KEYWORDS, keyword as fn(&[u8]) -> Option<TokenType>),
+            (TILDE_COMMANDS, tilde_command),
+        ] {
+            for word in table {
+                assert!(
+                    word.len() <= WORD,
+                    "{:?} is longer than the word buffer",
+                    std::str::from_utf8(word)
+                );
+                let ty = lookup(word).expect("a word of its own table");
+                let src: Vec<u16> = word.iter().map(|&b| u16::from(b)).collect();
+                let ts = tokenize(&src);
+                assert_eq!(
+                    (ts.count(), ts.ty(0), ts.end(0)),
+                    (1, ty, src.len()),
+                    "{:?}",
+                    std::str::from_utf8(word)
+                );
+                // one more identifier character and it is a plain identifier (a tilde word: a tilde and one)
+                let mut longer = src.clone();
+                longer.push(u16::from(b'_'));
+                let ts = tokenize(&longer);
+                assert_ne!(ts.ty(0), ty);
+            }
+        }
+        // an identifier longer than every word
+        let long = units(&"a".repeat(WORD + 1));
+        let ts = tokenize(&long);
+        assert_eq!((ts.count(), ts.ty(0), ts.end(0)), (1, T::VALID_STRING, WORD + 1));
+        let exact = units(&"a".repeat(WORD));
+        assert_eq!(tokenize(&exact).ty(0), T::VALID_STRING);
     }
 
     #[test]
