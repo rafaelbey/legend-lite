@@ -32,6 +32,7 @@
 load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("//tools/guards:defs.bzl", "guards_package")
+load("@rules_java//java:defs.bzl", "java_binary")
 load("//tools/java:defs.bzl", "legend_java_binary", "legend_java_library")
 load("//tools/java_run:defs.bzl", "java_run")
 load("//tools/junit:defs.bzl", "junit_test")
@@ -394,6 +395,29 @@ junit_test(
         "//core",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],
+)
+
+# WHO REACHES MAIN'S PARSER LAYER (stage G, step G5, bar item 5): a Java agent (com.legend.corerust.reach) that records
+# every load of, and every entry into, a class of com.legend.parser.** / com.legend.lexer.** defined from MAIN'S jars,
+# with the caller that is not the layer itself. The measurement over main's suite, re-run when main is merged
+# (docs/rust-port/PARSER_ENTRY_POINTS.md says how); :parser_reach_guard_test runs under it in a lane.
+# (java.lang.classfile is the JDK's since 24: this one library is compiled for the runtime, remotejdk_25)
+legend_java_library(
+    name = "reach_agent_lib",
+    srcs = glob(["src/tools/java/com/legend/corerust/reach/*.java"]),
+    javacopts = [
+        "--release",
+        "25",
+    ],
+    # a tool: the JDK's transformer interface answers null by contract
+    nullaway = False,
+)
+
+java_binary(
+    name = "reach_agent",
+    create_executable = False,
+    deploy_manifest_lines = ["Premain-Class: com.legend.corerust.reach.ReachAgent"],
+    runtime_deps = [":reach_agent_lib"],
 )
 
 # ── THE OVERLAY'S OWN TESTS AND TOOLS (from core/src/test, compatibility/test-runner and test-runner; step O2) ─────────
