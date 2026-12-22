@@ -1,0 +1,6 @@
+# rust/: cargo's workspace (Cargo.toml, Cargo.lock), which Bazel's crate universe reads (MODULE.bazel, crate.from_cargo):
+# the one crates.io crate, mimalloc, is pinned there for both builds. The crates are the packages below.
+exports_files([
+    "Cargo.lock",
+    "Cargo.toml",
+])

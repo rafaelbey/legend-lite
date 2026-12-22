@@ -668,7 +668,7 @@ use_repo(pip, "pypi")
 
 # RUST (docs/rust-port/ROADMAP.md, phase 0 step 5): the port of the compiler, crates under rust/. One toolchain, the
 # version rules_rust 0.75.0 ships as its default (its known checksums); rust/rust-toolchain.toml pins cargo's edit loop
-# to the same compiler. No crate from crates.io yet: crate_universe comes with the first one.
+# to the same compiler. One crate from crates.io (below): mimalloc.
 bazel_dep(name = "rules_rust", version = "0.75.0")
 
 rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
@@ -690,6 +690,35 @@ rust.toolchain(
 use_repo(rust, "rust_toolchains")
 
 register_toolchains("@rust_toolchains//:all")
+
+# THE CRATE UNIVERSE (the owner's ruling of 2026-12-22, the parser gate's item 7): the workspace's one crates.io crate,
+# mimalloc, the Rust library's allocator (docs/rust-port/PARSER_BENCH.md, "The allocator"). Read from cargo's own
+# files -- rust/Cargo.toml pins the exact version, rust/Cargo.lock every checksum -- so cargo and Bazel build the same
+# sources. It builds C (libmimalloc-sys's build script): the platform's C toolchain, as the Rust link already needs.
+crate = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate")
+crate.from_cargo(
+    name = "crates",
+    cargo_lockfile = "//rust:Cargo.lock",
+    manifests = ["//rust:Cargo.toml"] + ["//rust/%s:Cargo.toml" % c for c in [
+        "lite-base",
+        "lite-builtin",
+        "lite-dialect",
+        "lite-element",
+        "lite-error",
+        "lite-ffi",
+        "lite-front",
+        "lite-guards",
+        "lite-javacompat",
+        "lite-json",
+        "lite-model",
+        "lite-names",
+        "lite-normalizer",
+        "lite-platform",
+        "lite-sql",
+        "lite-types",
+    ]],
+)
+use_repo(crate, "crates")
 # uv itself, for //:uv_lock and the lock's check, //tools/python:uv_lock_check (a build never runs it: the hub reads
 # the lock's text): the release that wrote the lock
 uv = use_extension("@rules_python//python/uv:uv.bzl", "uv", dev_dependency = True)

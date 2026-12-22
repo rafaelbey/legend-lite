@@ -6,6 +6,8 @@
 //! 1. The crate graph: every crate's dependencies are exactly its line of `rust/lite-guards/crate-layers.txt`, in its
 //!    Cargo.toml (both builds) and in Bazel's own answer (a genquery per library, Bazel only), and every edge of that
 //!    file is one tools/deps/core-layers.txt allows. Cargo alone checks the workspace's member list against it.
+//!    A crates.io crate is an `external` line of that file -- its name, its exact version, the crates that may depend
+//!    on it -- and nothing else from outside the workspace is a dependency of any crate (2026-12-22: mimalloc).
 //! 2. The arena ruling's two source rules (PHASE3_DESIGN.md §1.6 item 6; §1.5 item 3): `unsafe` is written only in
 //!    lite-base's `src/arena.rs` (and lite-ffi, the C library's boundary), every other crate root forbids it; and a
 //!    pointer becomes an address (`as_ptr`, `{:p}`, `ptr::eq`, `Arc::ptr_eq`, `addr`) only in lite-base's
@@ -136,14 +138,19 @@ fn walk(root: &Path, dir: &Path, files: &mut BTreeMap<String, String>) {
     }
 }
 
-/// `//rust/lite-base:lite_base` (or `@@//rust/...`) is the crate `lite-base`: its package's directory.
+/// `//rust/lite-base:lite_base` (or `@@//rust/...`) is the crate `lite-base`: its package's directory. A label of
+/// the crate universe's repository (`@@...crates//:mimalloc`) is the external crate its target names; any other
+/// label is no crate.
 fn crate_of_label(label: &str) -> String {
-    let package = label
-        .trim_start_matches('@')
-        .trim_start_matches("//")
-        .split(':')
-        .next()
-        .unwrap();
+    let (repository, rest) = label.trim_start_matches('@').split_once("//").unwrap_or(("", label));
+    let (package, target) = rest.split_once(':').unwrap_or((rest, ""));
+    if !repository.is_empty() {
+        assert!(
+            repository.ends_with("crates") && package.is_empty(),
+            "{label}: neither a crate of rust/ nor one of the crate universe"
+        );
+        return target.to_owned();
+    }
     package
         .strip_prefix("rust/")
         .unwrap_or_else(|| panic!("{label}: not a crate of rust/"))
@@ -168,6 +175,9 @@ fn policy(text: &str) -> (BTreeMap<String, Crate>, BTreeMap<String, Vec<String>>
             splits.insert(fields[1].to_owned(), fields[2].split(' ').map(str::to_owned).collect());
             continue;
         }
+        if fields[0] == "external" {
+            continue;
+        }
         assert!(
             (3..=4).contains(&fields.len()),
             "{POLICY}: `{line}` is not crate, layers, phase[, deps]"
@@ -187,6 +197,42 @@ fn policy(text: &str) -> (BTreeMap<String, Crate>, BTreeMap<String, Vec<String>>
         assert!(previous.is_none(), "{POLICY}: {} has two lines", fields[0]);
     }
     (crates, splits)
+}
+
+/// crate-layers.txt's `external` lines: a crates.io crate to its exact version and the crates that may depend on it.
+fn externals(text: &str) -> BTreeMap<String, (String, BTreeSet<String>)> {
+    let mut out = BTreeMap::new();
+    for line in text.lines().filter(|l| l.starts_with("external\t")) {
+        let fields: Vec<&str> = line.split('\t').collect();
+        assert!(
+            fields.len() == 4 && fields[2].starts_with('='),
+            "{POLICY}: `{line}` is not external, crate, =version, users"
+        );
+        let users = fields[3]
+            .split(' ')
+            .filter(|x| !x.is_empty())
+            .map(str::to_owned)
+            .collect();
+        let previous = out.insert(fields[1].to_owned(), (fields[2].to_owned(), users));
+        assert!(previous.is_none(), "{POLICY}: {} has two external lines", fields[1]);
+    }
+    out
+}
+
+/// A crate's dependencies by the policy: its line's crates and the external crates that name it as a user.
+fn with_externals(
+    name: &str,
+    deps: &BTreeSet<String>,
+    externals: &BTreeMap<String, (String, BTreeSet<String>)>,
+) -> BTreeSet<String> {
+    let mut all = deps.clone();
+    all.extend(
+        externals
+            .iter()
+            .filter(|(_, (_, users))| users.contains(name))
+            .map(|(e, _)| e.clone()),
+    );
+    all
 }
 
 /// core-layers.txt: each layer to its direct dependencies; a name it lists only as a dependency is a layer with none.
@@ -305,6 +351,7 @@ fn layer_reaches(
 fn the_crate_graph_is_held_to_the_layers() {
     let tree = tree();
     let (crates, splits) = policy(&tree.files[POLICY]);
+    let externals = externals(&tree.files[POLICY]);
     let core = layers(&format!("{}\n{}", tree.files[LAYERS], tree.files[OVERLAY_LAYERS]));
     assert!(
         core.len() >= 40,
@@ -317,16 +364,26 @@ fn the_crate_graph_is_held_to_the_layers() {
         crates.len()
     );
     let mut problems = disallowed_edges(&crates, &splits, &core);
+    for (external, (version, users)) in &externals {
+        for user in users.iter().filter(|u| !crates.contains_key(*u)) {
+            problems.push(format!("the external crate {external} names {user}, which has no line"));
+        }
+        // the workspace's manifest pins it exactly, for cargo and for Bazel's crate universe, which reads it
+        if !tree.files["rust/Cargo.toml"].contains(&format!("{external} = {{ version = \"{version}\"")) {
+            problems.push(format!("rust/Cargo.toml does not pin {external} at {version}"));
+        }
+    }
     for (name, c) in &crates {
         if !["0", "1", "2", "3"].contains(&c.phase.as_str()) {
             problems.push(format!("{name}'s phase is `{}`", c.phase));
         }
         let manifest = format!("rust/{name}/Cargo.toml");
+        let expected = with_externals(name, &c.deps, &externals);
         match tree.files.get(&manifest) {
-            Some(text) if cargo_deps(text) != c.deps => problems.push(format!(
+            Some(text) if cargo_deps(text) != expected => problems.push(format!(
                 "{manifest} depends on {:?}; {POLICY} says {:?}",
                 cargo_deps(text),
-                c.deps
+                expected
             )),
             Some(_) => {}
             None if tree.bazel_deps.is_some() && CARGO_ONLY.iter().any(|(n, _)| n == name) => {}
@@ -337,9 +394,9 @@ fn the_crate_graph_is_held_to_the_layers() {
         Some(bazel) => {
             for (name, deps) in bazel {
                 match crates.get(name) {
-                    Some(c) if &c.deps != deps => problems.push(format!(
+                    Some(c) if &with_externals(name, &c.deps, &externals) != deps => problems.push(format!(
                         "Bazel's {name} depends on {deps:?}; {POLICY} says {:?}",
-                        c.deps
+                        with_externals(name, &c.deps, &externals)
                     )),
                     Some(_) => {}
                     None => problems.push(format!(

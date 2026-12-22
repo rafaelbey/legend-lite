@@ -430,13 +430,16 @@ fn calibrate(out: &Out) {
     out.line("-", "calibration_check", check);
 }
 
-pub fn run(counters: Option<Counters>) {
+/// `allocator`: the global allocator the binary set (`system`, `counting`, `mimalloc`, `own`), printed as a
+/// `# allocator` line so the driver holds each binary to the allocator it is timed as.
+pub fn run(allocator: &str, counters: Option<Counters>) {
     let args: Vec<String> = std::env::args().skip(1).collect();
     // with no mode (or cargo's own `--bench`): nothing to measure, so `cargo test --all-targets` passes over it
     let Some(mode) = args.first().filter(|m| !m.starts_with("--")).cloned() else {
         eprintln!("parser_bench MODE FILE [key=value...] (rust/tools/parser-bench/run.sh)");
         return;
     };
+    println!("# allocator {allocator}");
     let work = move || {
         if mode == "calibrate" {
             calibrate(&Out { class: "-".to_owned() });
@@ -470,5 +473,5 @@ pub fn run(counters: Option<Counters>) {
 
 #[allow(dead_code)]
 fn main() {
-    run(None);
+    run("system", None);
 }

@@ -53,5 +53,5 @@ fn counters() -> (u64, u64) {
 }
 
 fn main() {
-    bench::run(Some(counters));
+    bench::run("counting", Some(counters));
 }

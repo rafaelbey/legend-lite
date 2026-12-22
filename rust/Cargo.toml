@@ -22,6 +22,15 @@ members = [
     "lite-types",
 ]
 
+# THE WORKSPACE'S ONE crates.io CRATE (the owner's ruling of 2026-12-22, stage G5's parser gate, item 7;
+# docs/rust-port/PARSER_BENCH.md, "The allocator"): mimalloc, the library's global allocator, at an exact version
+# (Cargo.lock pins it and libmimalloc-sys, the C sources it builds, by checksum; Bazel's crate universe reads the same
+# lock: MODULE.bazel). Named here once: lite-ffi links it, lite-front's benchmark links the same.
+[workspace.dependencies]
+# local_dynamic_tls: the library is loaded with dlopen (the JVM's System.load), where mimalloc's default initial-exec
+# thread-local model can fail to load on Linux; the benchmark links the same build of it.
+mimalloc = { version = "=0.1.52", default-features = false, features = ["local_dynamic_tls"] }
+
 [workspace.package]
 edition = "2024"
 license = "Apache-2.0"
