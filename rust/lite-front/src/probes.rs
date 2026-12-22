@@ -256,7 +256,7 @@ mod tests {
     fn packed(tokens: &[Token], span: &str, source: &[u16]) -> Vec<u16> {
         let mut header = format!("{} {}", tokens.len(), span.encode_utf16().count());
         for t in tokens {
-            header.push_str(&format!(" {} {} {}", t.ty as u16, t.start, t.end));
+            header.push_str(&format!(" {} {} {}", t.ty as u16, t.start(), t.end()));
         }
         header.push('\n');
         header.push_str(span);
@@ -594,10 +594,10 @@ pub fn unpack_tokens(packed: &[u16]) -> Result<(Vec<Token>, JStr, &[u16]), Strin
     let mut tokens = Vec::with_capacity(numbers[0]);
     for t in numbers[2..].chunks_exact(3) {
         let ty = *TokenType::BY_ORDINAL.get(t[0]).ok_or_else(|| format!("no token type has the ordinal {}", t[0]))?;
-        if t[1] > t[2] || t[2] > source.len() {
+        if t[1] > t[2] || t[2] > source.len() || t[2] > u32::MAX as usize {
             return Err(format!("a token [{}, {}) outside its source of {}", t[1], t[2], source.len()));
         }
-        tokens.push(Token { ty, start: t[1], end: t[2] });
+        tokens.push(Token::new(ty, t[1], t[2]));
     }
     Ok((tokens, JStr(span.to_vec()), source))
 }

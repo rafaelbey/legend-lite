@@ -198,12 +198,34 @@ pub struct SkippedSection {
     pub end_offset: usize,
 }
 
-/// One token: its type and its `[start, end)` offsets into the source.
+/// One token: its type and its `[start, end)` offsets into the source. Twelve bytes: the offsets are held as `u32`
+/// (a Java `String` indexes with an `int`; [`tokenize_range`] and [`Token::new`] refuse a longer source), where two
+/// `usize` made a token twenty-four -- 1.54 times the bytes Java's lexer allocates for a large text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Token {
     pub ty: TokenType,
-    pub start: usize,
-    pub end: usize,
+    start: u32,
+    end: u32,
+}
+
+impl Token {
+    /// A token of `[start, end)`. Panics when an offset is past `u32::MAX` (no text Java can hold is that long).
+    pub fn new(ty: TokenType, start: usize, end: usize) -> Token {
+        let narrow = |offset: usize| u32::try_from(offset).expect("a token offset within u32");
+        Token {
+            ty,
+            start: narrow(start),
+            end: narrow(end),
+        }
+    }
+
+    pub fn start(&self) -> usize {
+        self.start as usize
+    }
+
+    pub fn end(&self) -> usize {
+        self.end as usize
+    }
 }
 
 /// The lexer's result (Java's `TokenStream`): the tokens over a borrowed source, the section headers and skipped
@@ -222,7 +244,7 @@ pub struct TokenStream<'a> {
     /// The line the last [`TokenStream::line_of`] answered (0-based): a position's line and column are asked as a
     /// pair, and a parse asks them in the text's order, so the next ask is most often of the same line.
     last_line: Cell<usize>,
-    positions: OnceCell<Vec<[usize; 4]>>,
+    positions: OnceCell<Vec<[u32; 4]>>,
 }
 
 /// A source's line index (Java's `lineStarts`), with what a column needs beside it: built in one pass over the source,
@@ -287,16 +309,16 @@ impl<'a> TokenStream<'a> {
     }
 
     pub fn start(&self, i: usize) -> usize {
-        self.tokens[i].start
+        self.tokens[i].start()
     }
 
     pub fn end(&self, i: usize) -> usize {
-        self.tokens[i].end
+        self.tokens[i].end()
     }
 
     /// The token's verbatim text, as UTF-16 units.
     pub fn text(&self, i: usize) -> &'a [u16] {
-        &self.source[self.tokens[i].start..self.tokens[i].end]
+        &self.source[self.tokens[i].start()..self.tokens[i].end()]
     }
 
     /// Offsets at which each line starts (Java's `lineStarts`): over the whole source, whatever range was lexed.
@@ -345,49 +367,50 @@ impl<'a> TokenStream<'a> {
 
     /// Each token's start line, start column, end line and end column (Java's `tokenPositions`): 1-based, columns
     /// in UTF-16 units, the end column inclusive (the last character's, an empty token's its start's).
-    fn positions(&self) -> &[[usize; 4]] {
+    fn positions(&self) -> &[[u32; 4]] {
         self.positions.get_or_init(|| {
             let ls = self.line_starts();
             let n = self.tokens.len();
             let mut out = Vec::with_capacity(n);
             let mut line = if n > 0 {
-                self.line_of(self.tokens[0].start) - 1
+                self.line_of(self.tokens[0].start()) - 1
             } else {
                 0
             };
             for t in &self.tokens {
-                let s = t.start;
+                let (s, end) = (t.start(), t.end());
                 while line + 1 < ls.len() && ls[line + 1] <= s {
                     line += 1;
                 }
                 let sl = line + 1;
                 let sc = s - ls[line] + 1;
                 // Java: Math.max(s, ends[i] - 1), in ints (an end of 0 gives -1, below any start)
-                let e = if t.end == 0 { s } else { s.max(t.end - 1) };
+                let e = if end == 0 { s } else { s.max(end - 1) };
                 let mut eline = line;
                 while eline + 1 < ls.len() && ls[eline + 1] <= e {
                     eline += 1;
                 }
-                out.push([sl, sc, eline + 1, e - ls[eline] + 1]);
+                // a line, a column: at most the source's length and one, which is within u32 (`tokenize_range`)
+                out.push([sl as u32, sc as u32, (eline + 1) as u32, (e - ls[eline] + 1) as u32]);
             }
             out
         })
     }
 
     pub fn start_line(&self, i: usize) -> usize {
-        self.positions()[i][0]
+        self.positions()[i][0] as usize
     }
 
     pub fn start_column(&self, i: usize) -> usize {
-        self.positions()[i][1]
+        self.positions()[i][1] as usize
     }
 
     pub fn end_line(&self, i: usize) -> usize {
-        self.positions()[i][2]
+        self.positions()[i][2] as usize
     }
 
     pub fn end_column(&self, i: usize) -> usize {
-        self.positions()[i][3]
+        self.positions()[i][3] as usize
     }
 
     /// The tokens `[from, to)` of this stream as a stream of their own (Java's `slice`): a window over the same file,
@@ -418,6 +441,10 @@ impl<'a> TokenStream<'a> {
     /// ([`TokenStream::input_end`] is `None`): Java's stream does not say whether it runs to the end of its input, and
     /// an error past a window's last token is placed where Java's own cursor places it, at that token's end.
     pub fn of_tokens(source: &'a [u16], tokens: Vec<Token>) -> TokenStream<'a> {
+        assert!(
+            source.len() < u32::MAX as usize,
+            "a source of u32::MAX UTF-16 units or more: longer than any Java String"
+        );
         TokenStream {
             source,
             tokens,
@@ -484,6 +511,11 @@ pub fn tokenize(source: &[u16]) -> TokenStream<'_> {
 
 /// Lex `source`'s characters `[from, to)` only, every offset the source's own (Java's `Lexer.tokenizeRange`).
 pub fn tokenize_range(source: &[u16], from: usize, to: usize) -> TokenStream<'_> {
+    // a token holds its offsets as u32, and a line or a column is at most the length and one
+    assert!(
+        source.len() < u32::MAX as usize,
+        "a source of u32::MAX UTF-16 units or more: longer than any Java String"
+    );
     let mut lexer = Lexer {
         source,
         length: to,
@@ -573,7 +605,12 @@ impl<'a> Lexer<'a> {
     }
 
     fn emit(&mut self, ty: TokenType, start: usize, end: usize) {
-        self.tokens.push(Token { ty, start, end });
+        // within u32: `tokenize_range` refused a longer source
+        self.tokens.push(Token {
+            ty,
+            start: start as u32,
+            end: end as u32,
+        });
     }
 
     fn scan_normal_token(&mut self) {
