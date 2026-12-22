@@ -620,11 +620,19 @@ pub trait Cursor<'s> {
         {
             return Err(self.error(jcat!("expected type name, got ", self.peek())));
         }
-        let mut sb = self.fqn_segment_text()?;
+        // one buffer for the whole name, sized by the run of `segment (:: segment)*` tokens ahead (a quoted or a
+        // digit-leading segment may run past it: the buffer grows)
+        let ts = self.tokens();
+        let (first, mut last) = (self.pos(), self.pos());
+        while last + 2 < ts.count() && ts.ty(last + 1) == T::PATH_SEPARATOR {
+            last += 2;
+        }
+        let mut sb = Vec::with_capacity(ts.end(last).saturating_sub(ts.start(first)));
+        self.fqn_segment_into(&mut sb)?;
         while self.peek() == T::PATH_SEPARATOR {
             self.advance()?;
-            sb.extend(crate::ustr::u("::"));
-            sb.extend(self.fqn_segment_text()?);
+            sb.extend_from_slice(&[0x3A, 0x3A]);
+            self.fqn_segment_into(&mut sb)?;
         }
         Ok(sb)
     }
@@ -638,30 +646,37 @@ pub trait Cursor<'s> {
 
     /// `fqnSegmentText`: one segment -- an identifier, a quoted name kept raw, or a digit-leading run glued back.
     fn fqn_segment_text(&mut self) -> R<Vec<u16>> {
+        let mut seg = Vec::new();
+        self.fqn_segment_into(&mut seg)?;
+        Ok(seg)
+    }
+
+    /// [`Cursor::fqn_segment_text`], appended to `sb` (a qualified name's one buffer).
+    fn fqn_segment_into(&mut self, sb: &mut Vec<u16>) -> R<()> {
         crate::stack::check();
         if self.peek() == T::STRING {
-            let seg = self.text().to_vec();
+            sb.extend_from_slice(self.text());
             self.advance()?;
-            return Ok(seg);
+            return Ok(());
         }
         if self.peek() == T::INTEGER && self.int_leads_identifier() {
-            let mut seg = self.text().to_vec();
+            sb.extend_from_slice(self.text());
             self.advance()?;
             while !self.at_end()
                 && (self.peek() == T::VALID_STRING || self.peek() == T::INTEGER)
                 && self.tokens().end(self.pos() - 1) == self.tokens().start(self.pos())
             {
-                seg.extend_from_slice(self.text());
+                sb.extend_from_slice(self.text());
                 self.advance()?;
             }
-            return Ok(seg);
+            return Ok(());
         }
         if !is_fqn_segment_token(self.peek()) {
             return Err(self.error_str("expected identifier after '::' in qualified name"));
         }
-        let seg = self.text().to_vec();
+        sb.extend_from_slice(self.text());
         self.advance()?;
-        Ok(seg)
+        Ok(())
     }
 
     /// THE lexer-error trap: an INVALID token never flows into a parse.
