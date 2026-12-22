@@ -14,7 +14,7 @@
 //!   cold        the first call of the process: the file's one item
 //!   mem         per door: bytes and allocations a call over one pass (parser_bench_alloc)
 //!   rss         `passes` passes of every door, for the driver's /usr/bin/time -l
-//! `only=DOOR` narrows warm and throughput to one door (a tuning aid).
+//! `only=DOOR` narrows warm and throughput to one door; `items` prints each door's slowest items (tuning aids).
 //!   calibrate   a fixed workload that calls nothing of lite-front, the regression test's yardstick
 //! The timed region of a call: the door, and the drop of its answer (Java's collector frees inside its passes too).
 //! The text is UTF-16 before the clock starts, as Java's String is. Every call runs on a thread of
@@ -214,6 +214,50 @@ fn warm(out: &Out, items: &[Item], args: &[String], refusals: bool) {
     }
 }
 
+/// A tuning aid, no record's mode: each item's median time over `passes` passes, the slowest `top` printed with
+/// their size and the head of their text -- whether a door's p95/p99 is a few items' own cost or the clock's noise.
+fn per_item(out: &Out, items: &[Item], args: &[String]) {
+    let (passes, top) = (
+        option(args, "passes", 201.0) as usize,
+        option(args, "top", 25.0) as usize,
+    );
+    for (door, of) in groups(items) {
+        if only(args).is_some_and(|d| d != door) {
+            continue;
+        }
+        warm_up(door, &of, 100.0, 5.0, true);
+        let mut times: Vec<Vec<u64>> = vec![Vec::with_capacity(passes); of.len()];
+        for _ in 0..passes {
+            for (i, item) in of.iter().enumerate() {
+                let c0 = Instant::now();
+                black_box(call(door, item));
+                times[i].push(c0.elapsed().as_nanos() as u64);
+            }
+        }
+        let mut medians: Vec<(u64, usize)> = times
+            .iter_mut()
+            .enumerate()
+            .map(|(i, t)| {
+                t.sort_unstable();
+                (t[t.len() / 2], i)
+            })
+            .collect();
+        medians.sort_unstable();
+        let at = |p: f64| medians[((p * medians.len() as f64).ceil() as usize).clamp(1, medians.len()) - 1].0;
+        out.line(door, "item_median_p50_ns", at(0.50));
+        out.line(door, "item_median_p95_ns", at(0.95));
+        out.line(door, "item_median_p99_ns", at(0.99));
+        for &(ns, i) in medians.iter().rev().take(top) {
+            let head: String = String::from_utf16_lossy(&of[i].text).chars().take(90).collect();
+            out.line(
+                door,
+                "slow_item",
+                format!("{ns} ns, {} bytes: {}", of[i].bytes, head.replace(['\n', '\t'], " ")),
+            );
+        }
+    }
+}
+
 fn throughput(out: &Out, items: Vec<Item>, args: &[String]) {
     let threads = option(args, "threads", 1.0) as usize;
     let (seconds, lead) = (option(args, "seconds", 5.0), option(args, "lead_s", 2.0));
@@ -407,6 +451,7 @@ pub fn run(counters: Option<Counters>) {
         let items = read(path);
         match mode.as_str() {
             "warm" => warm(&out, &items, &args, refusals),
+            "items" => per_item(&out, &items, &args),
             "throughput" => throughput(&out, items, &args),
             "cold" => cold(&out, &items),
             "mem" => mem(&out, &items, counters, refusals),
