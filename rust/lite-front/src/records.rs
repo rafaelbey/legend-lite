@@ -197,6 +197,7 @@ pub struct PAggregateSetImplementation {
 
 impl Codec for PAggregateSetImplementation {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PAggregateSetImplementation\""); w.raw(","); }
         w.raw("\"canAggregate\":");
@@ -531,6 +532,7 @@ pub struct PAwsStsRole {
 
 impl Codec for PAwsStsRole {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PAwsStsRole\""); w.raw(","); }
         w.raw("\"roleArn\":");
@@ -648,6 +650,7 @@ pub struct PBsonSchema {
 
 impl Codec for PBsonSchema {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PBsonSchema\""); w.raw(","); }
         w.raw("\"wireType\":");
@@ -789,6 +792,7 @@ pub struct PClassMappingAggregationAware {
 
 impl Codec for PClassMappingAggregationAware {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PClassMappingAggregationAware\""); w.raw(","); }
         w.raw("\"className\":");
@@ -2685,6 +2689,7 @@ pub struct PDqTreeNode {
 
 impl Codec for PDqTreeNode {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PDqTreeNode\""); w.raw(","); }
         w.raw("\"className\":");
@@ -2736,6 +2741,7 @@ pub struct PDynaFunc {
 
 impl Codec for PDynaFunc {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PDynaFunc\""); w.raw(","); }
         w.raw("\"funcName\":");
@@ -2805,6 +2811,7 @@ pub struct PElasticsearch7ClusterPEsProperty {
 
 impl Codec for PElasticsearch7ClusterPEsProperty {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PElasticsearch7Cluster$PEsProperty\""); w.raw(","); }
         w.raw("\"propertyName\":");
@@ -2880,6 +2887,7 @@ pub struct PElemtWithJoins {
 
 impl Codec for PElemtWithJoins {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PElemtWithJoins\""); w.raw(","); }
         w.raw("\"joins\":");
@@ -2907,6 +2915,7 @@ pub struct PEmbeddedPropertyMapping {
 
 impl Codec for PEmbeddedPropertyMapping {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PEmbeddedPropertyMapping\""); w.raw(","); }
         w.raw("\"ownerClass\":");
@@ -4286,6 +4295,7 @@ pub struct PModelEmbeddedData {
 
 impl Codec for PModelEmbeddedData {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PModelEmbeddedData\""); w.raw(","); }
         w.raw("\"model\":");
@@ -4354,6 +4364,7 @@ pub struct PModelStoreData {
 
 impl Codec for PModelStoreData {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PModelStoreData\""); w.raw(","); }
         w.raw("\"modelData\":");
@@ -4704,6 +4715,7 @@ pub struct POtherwiseEmbeddedPropertyMapping {
 
 impl Codec for POtherwiseEmbeddedPropertyMapping {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$POtherwiseEmbeddedPropertyMapping\""); w.raw(","); }
         w.raw("\"ownerClass\":");
@@ -4924,6 +4936,7 @@ pub struct PPersistenceEntryNode {
 
 impl Codec for PPersistenceEntryNode {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PPersistenceEntry$Node\""); w.raw(","); }
         w.raw("\"key\":");
@@ -4943,6 +4956,7 @@ pub struct PPersistenceEntryNodeList {
 
 impl Codec for PPersistenceEntryNodeList {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PPersistenceEntry$NodeList\""); w.raw(","); }
         w.raw("\"key\":");
@@ -5065,6 +5079,7 @@ pub struct PPersistenceNode {
 
 impl Codec for PPersistenceNode {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PPersistenceNode\""); w.raw(","); }
         w.raw("\"kind\":");
@@ -5615,6 +5630,7 @@ pub struct PRelLambda {
 
 impl Codec for PRelLambda {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PRelLambda\""); w.raw(","); }
         w.raw("\"parameterNames\":");
@@ -5655,6 +5671,7 @@ pub struct PRelLiteralList {
 
 impl Codec for PRelLiteralList {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PRelLiteralList\""); w.raw(","); }
         w.raw("\"values\":");
@@ -5772,6 +5789,7 @@ pub struct PRelationFnPropertyMapping {
 
 impl Codec for PRelationFnPropertyMapping {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PRelationFnPropertyMapping\""); w.raw(","); }
         w.raw("\"ownerClass\":");
@@ -7021,6 +7039,7 @@ pub struct PSsServiceGroup {
 
 impl Codec for PSsServiceGroup {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.Protocol$PSsServiceGroup\""); w.raw(","); }
         w.raw("\"id\":");
@@ -8098,6 +8117,7 @@ pub struct TypeExpressionColumn {
 
 impl Codec for TypeExpressionColumn {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.TypeExpression$Column\""); w.raw(","); }
         w.raw("\"name\":");
@@ -8121,6 +8141,7 @@ pub struct TypeExpressionFunctionType {
 
 impl Codec for TypeExpressionFunctionType {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.TypeExpression$FunctionType\""); w.raw(","); }
         w.raw("\"parameters\":");
@@ -8143,6 +8164,7 @@ pub struct TypeExpressionGeneric {
 
 impl Codec for TypeExpressionGeneric {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.TypeExpression$Generic\""); w.raw(","); }
         w.raw("\"name\":");
@@ -8186,6 +8208,7 @@ pub struct TypeExpressionRelationType {
 
 impl Codec for TypeExpressionRelationType {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.TypeExpression$RelationType\""); w.raw(","); }
         w.raw("\"columns\":");
@@ -8204,6 +8227,7 @@ pub struct TypeExpressionSchemaAlgebra {
 
 impl Codec for TypeExpressionSchemaAlgebra {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.TypeExpression$SchemaAlgebra\""); w.raw(","); }
         w.raw("\"left\":");
@@ -8225,6 +8249,7 @@ pub struct TypeExpressionTypedParameter {
 
 impl Codec for TypeExpressionTypedParameter {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.TypeExpression$TypedParameter\""); w.raw(","); }
         w.raw("\"type\":");
@@ -8252,6 +8277,7 @@ pub struct AppliedFunction {
 
 impl Codec for AppliedFunction {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.AppliedFunction\""); w.raw(","); }
         w.raw("\"function\":");
@@ -8289,6 +8315,7 @@ pub struct AppliedProperty {
 
 impl Codec for AppliedProperty {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.AppliedProperty\""); w.raw(","); }
         w.raw("\"receiver\":");
@@ -8501,6 +8528,7 @@ pub struct ColSpec {
 
 impl Codec for ColSpec {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.ColSpec\""); w.raw(","); }
         w.raw("\"name\":");
@@ -8538,6 +8566,7 @@ pub struct ColSpecArray {
 
 impl Codec for ColSpecArray {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.ColSpecArray\""); w.raw(","); }
         w.raw("\"colSpecs\":");
@@ -8585,6 +8614,7 @@ pub struct GqlArgument {
 
 impl Codec for GqlArgument {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.Gql$Argument\""); w.raw(","); }
         w.raw("\"name\":");
@@ -8740,6 +8770,7 @@ pub struct GqlField {
 
 impl Codec for GqlField {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.Gql$Field\""); w.raw(","); }
         w.raw("\"alias\":");
@@ -8938,6 +8969,7 @@ pub struct GqlListType {
 
 impl Codec for GqlListType {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.Gql$ListType\""); w.raw(","); }
         w.raw("\"itemType\":");
@@ -8956,6 +8988,7 @@ pub struct GqlListValue {
 
 impl Codec for GqlListValue {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.Gql$ListValue\""); w.raw(","); }
         w.raw("\"values\":");
@@ -9026,6 +9059,7 @@ pub struct GqlObjectValue {
 
 impl Codec for GqlObjectValue {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.Gql$ObjectValue\""); w.raw(","); }
         w.raw("\"fields\":");
@@ -9225,6 +9259,7 @@ pub struct GraphFetchLiteral {
 
 impl Codec for GraphFetchLiteral {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.GraphFetchLiteral\""); w.raw(","); }
         w.raw("\"className\":");
@@ -9252,6 +9287,7 @@ pub struct GraphFetchLiteralNode {
 
 impl Codec for GraphFetchLiteralNode {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.GraphFetchLiteral$Node\""); w.raw(","); }
         w.raw("\"property\":");
@@ -9280,6 +9316,7 @@ pub struct GraphFetchLiteralSubTypeNode {
 
 impl Codec for GraphFetchLiteralSubTypeNode {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.GraphFetchLiteral$SubTypeNode\""); w.raw(","); }
         w.raw("\"subTypeClass\":");
@@ -9302,6 +9339,7 @@ pub struct KeyExpression {
 
 impl Codec for KeyExpression {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.KeyExpression\""); w.raw(","); }
         w.raw("\"value\":");
@@ -9324,6 +9362,7 @@ pub struct LambdaFunction {
 
 impl Codec for LambdaFunction {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.LambdaFunction\""); w.raw(","); }
         w.raw("\"parameters\":");
@@ -9347,6 +9386,7 @@ pub struct NewInstance {
 
 impl Codec for NewInstance {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.NewInstance\""); w.raw(","); }
         w.raw("\"className\":");
@@ -9370,6 +9410,7 @@ pub struct NewInstanceKeyBinding {
 
 impl Codec for NewInstanceKeyBinding {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.NewInstance$KeyBinding\""); w.raw(","); }
         w.raw("\"key\":");
@@ -9391,6 +9432,7 @@ pub struct NewInstanceCast {
 
 impl Codec for NewInstanceCast {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.NewInstanceCast\""); w.raw(","); }
         w.raw("\"className\":");
@@ -9439,6 +9481,7 @@ pub struct PathLiteral {
 
 impl Codec for PathLiteral {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.PathLiteral\""); w.raw(","); }
         w.raw("\"startType\":");
@@ -9469,6 +9512,7 @@ pub struct PathLiteralPathArgCollectionArg {
 
 impl Codec for PathLiteralPathArgCollectionArg {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.PathLiteral$PathArg$CollectionArg\""); w.raw(","); }
         w.raw("\"elements\":");
@@ -9618,6 +9662,7 @@ pub struct PureCollection {
 
 impl Codec for PureCollection {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.PureCollection\""); w.raw(","); }
         w.raw("\"values\":");
@@ -9638,6 +9683,7 @@ pub struct QuotedGrammarCall {
 
 impl Codec for QuotedGrammarCall {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.QuotedGrammarCall\""); w.raw(","); }
         w.raw("\"original\":");
@@ -9660,6 +9706,7 @@ pub struct QuotedTreeCall {
 
 impl Codec for QuotedTreeCall {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.QuotedTreeCall\""); w.raw(","); }
         w.raw("\"original\":");
@@ -9707,6 +9754,7 @@ pub struct TdsLiteral {
 
 impl Codec for TdsLiteral {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.TdsLiteral\""); w.raw(","); }
         w.raw("\"tdsString\":");
@@ -9747,6 +9795,7 @@ pub struct TypeAnnotationNamed {
 
 impl Codec for TypeAnnotationNamed {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.TypeAnnotation$Named\""); w.raw(","); }
         w.raw("\"type\":");
@@ -9768,6 +9817,7 @@ pub struct TypeAnnotationRelationShape {
 
 impl Codec for TypeAnnotationRelationShape {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.TypeAnnotation$RelationShape\""); w.raw(","); }
         w.raw("\"columns\":");
@@ -9793,6 +9843,7 @@ pub struct TypeAnnotationRelationShapeColumn {
 
 impl Codec for TypeAnnotationRelationShapeColumn {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.TypeAnnotation$RelationShape$Column\""); w.raw(","); }
         w.raw("\"name\":");
@@ -9831,6 +9882,7 @@ pub struct Variable {
 
 impl Codec for Variable {
     fn write(&self, w: &mut Writer, exact: bool) {
+        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"protocol.spec.Variable\""); w.raw(","); }
         w.raw("\"name\":");
@@ -11072,6 +11124,836 @@ impl Codec for IslandLanguage {
             IslandLanguage::IQ => "\"IQ\"",
             IslandLanguage::CYPHER => "\"CYPHER\"",
             IslandLanguage::TS => "\"TS\"",
+        });
+    }
+}
+
+// ---- the drop of a deep tree (FrontCodegen.deepDrop): no recursion per level of the VALUE. A record on a
+// cycle of the records' types hands the components the cycle runs through to `crate::deep_drop`'s
+// per-thread list, whose loop drops them one by one.
+
+/// What a record on a cycle hands over to be dropped later (`crate::deep_drop`): held to be dropped,
+/// never read.
+#[allow(dead_code)]
+pub(crate) enum Deferred {
+    D0(PClassMapping),
+    D1(PAwsCredentials),
+    D2(Vec<(JStr, Box<PBsonSchema>)>),
+    D3(Vec<Box<PBsonSchema>>),
+    D4(Vec<Box<PAggregateSetImplementation>>),
+    D5(Vec<Box<PDqTreeNode>>),
+    D6(Vec<PRelOp>),
+    D7(Vec<Box<PElasticsearch7ClusterPEsProperty>>),
+    D8(PRelOp),
+    D9(Vec<PPropertyMapping>),
+    D10(PEmbeddedDataValue),
+    D11(Vec<PModelData>),
+    D12(Vec<Box<PPersistenceNode>>),
+    D13(Vec<PPersistenceEntry>),
+    D14(Vec<Box<PRelationFnPropertyMapping>>),
+    D15(Vec<PServiceStoreElement>),
+    D16(TypeExpression),
+    D17(Vec<Box<TypeExpressionTypedParameter>>),
+    D18(Vec<TypeExpression>),
+    D19(Vec<ValueSpecification>),
+    D20(Vec<Box<TypeExpressionColumn>>),
+    D21(Arc<[ValueSpecification]>),
+    D22(ValueSpecification),
+    D23(Arc<LambdaFunction>),
+    D24(Arc<[Arc<ColSpec>]>),
+    D25(GqlValue),
+    D26(Vec<GqlSelection>),
+    D27(GqlTypeRef),
+    D28(Vec<GqlValue>),
+    D29(Vec<Box<GqlArgument>>),
+    D30(Arc<[Box<GraphFetchLiteralNode>]>),
+    D31(Arc<[Box<GraphFetchLiteralSubTypeNode>]>),
+    D32(Vec<Box<GraphFetchLiteralNode>>),
+    D33(Arc<[Arc<Variable>]>),
+    D34(Arc<[TypeExpression]>),
+    D35(Arc<[Box<NewInstanceKeyBinding>]>),
+    D36(Vec<PathLiteralPathArg>),
+    D37(Arc<[Arc<LambdaFunction>]>),
+    D38(Arc<[Box<TypeAnnotationRelationShapeColumn>]>),
+    D39(TypeAnnotation),
+}
+
+impl PAwsCredentials {
+    /// Whether its record is off the parent's cycle of types: dropped where it stands.
+    #[inline]
+    fn shallow(&self) -> bool {
+        !matches!(
+            self,
+            PAwsCredentials::PAwsStsRole(_)
+        )
+    }
+
+    /// A value that holds nothing, for a slot whose value was handed over (`crate::deep_drop`).
+    #[inline]
+    fn hollow() -> PAwsCredentials {
+        PAwsCredentials::PAwsDefault(Box::new(PAwsDefault {}))
+    }
+}
+
+impl PClassMapping {
+    /// Whether its record is off the parent's cycle of types: dropped where it stands.
+    #[inline]
+    fn shallow(&self) -> bool {
+        !matches!(
+            self,
+            PClassMapping::PClassMappingAggregationAware(_)
+        )
+    }
+
+    /// A value that holds nothing, for a slot whose value was handed over (`crate::deep_drop`).
+    #[inline]
+    fn hollow() -> PClassMapping {
+        PClassMapping::PClassMappingMongoDb(Box::new(PClassMappingMongoDb { class_name: JStr::default(), id: None, root: false, store_path: None, main_collection_name: None, binding_path: None, extends_class_mapping_id: None }))
+    }
+}
+
+impl PEmbeddedDataValue {
+    /// Whether its record is off the parent's cycle of types: dropped where it stands.
+    #[inline]
+    fn shallow(&self) -> bool {
+        !matches!(
+            self,
+            PEmbeddedDataValue::PModelStoreData(_)
+        )
+    }
+
+    /// A value that holds nothing, for a slot whose value was handed over (`crate::deep_drop`).
+    #[inline]
+    fn hollow() -> PEmbeddedDataValue {
+        PEmbeddedDataValue::PRelationData(Box::new(PRelationData { relation_elements: Vec::new(), source_information: None }))
+    }
+}
+
+impl PRelOp {
+    /// Whether its record is off the parent's cycle of types: dropped where it stands.
+    #[inline]
+    fn shallow(&self) -> bool {
+        !matches!(
+            self,
+            PRelOp::PDynaFunc(_)
+                | PRelOp::PRelLiteralList(_)
+                | PRelOp::PElemtWithJoins(_)
+                | PRelOp::PRelLambda(_)
+        )
+    }
+
+    /// A value that holds nothing, for a slot whose value was handed over (`crate::deep_drop`).
+    #[inline]
+    fn hollow() -> PRelOp {
+        PRelOp::PLambdaParam(Box::new(PLambdaParam { name: JStr::default(), source_information: None }))
+    }
+}
+
+impl TypeExpression {
+    /// Whether its record is off the parent's cycle of types: dropped where it stands.
+    #[inline]
+    fn shallow(&self) -> bool {
+        !matches!(
+            self,
+            TypeExpression::TypeExpressionGeneric(_)
+                | TypeExpression::TypeExpressionFunctionType(_)
+                | TypeExpression::TypeExpressionRelationType(_)
+                | TypeExpression::TypeExpressionSchemaAlgebra(_)
+        )
+    }
+
+    /// A value that holds nothing, for a slot whose value was handed over (`crate::deep_drop`).
+    #[inline]
+    fn hollow() -> TypeExpression {
+        TypeExpression::TypeExpressionNameRef(Box::new(TypeExpressionNameRef { name: JStr::default(), pos: None }))
+    }
+}
+
+impl GqlTypeRef {
+    /// Whether its record is off the parent's cycle of types: dropped where it stands.
+    #[inline]
+    fn shallow(&self) -> bool {
+        !matches!(
+            self,
+            GqlTypeRef::GqlListType(_)
+        )
+    }
+
+    /// A value that holds nothing, for a slot whose value was handed over (`crate::deep_drop`).
+    #[inline]
+    fn hollow() -> GqlTypeRef {
+        GqlTypeRef::GqlNamedType(Box::new(GqlNamedType { name: JStr::default(), nullable: false }))
+    }
+}
+
+impl GqlValue {
+    /// Whether its record is off the parent's cycle of types: dropped where it stands.
+    #[inline]
+    fn shallow(&self) -> bool {
+        !matches!(
+            self,
+            GqlValue::GqlListValue(_)
+                | GqlValue::GqlObjectValue(_)
+        )
+    }
+
+    /// A value that holds nothing, for a slot whose value was handed over (`crate::deep_drop`).
+    #[inline]
+    fn hollow() -> GqlValue {
+        GqlValue::GqlNullValue(Box::new(GqlNullValue {}))
+    }
+}
+
+impl TypeAnnotation {
+    /// Whether its record is off the parent's cycle of types: dropped where it stands.
+    #[inline]
+    fn shallow(&self) -> bool {
+        !matches!(
+            self,
+            TypeAnnotation::TypeAnnotationNamed(_)
+                | TypeAnnotation::TypeAnnotationRelationShape(_)
+        )
+    }
+
+    /// A value that holds nothing, for a slot whose value was handed over (`crate::deep_drop`).
+    fn hollow() -> TypeAnnotation {
+        thread_local! {
+            static HOLLOW: TypeAnnotation = TypeAnnotation::TypeAnnotationWildcard(Arc::new(TypeAnnotationWildcard {}));
+        }
+        HOLLOW.try_with(Clone::clone).unwrap_or_else(|_| TypeAnnotation::TypeAnnotationWildcard(Arc::new(TypeAnnotationWildcard {})))
+    }
+}
+
+impl ValueSpecification {
+    /// Whether its record is off the parent's cycle of types: dropped where it stands.
+    #[inline]
+    fn shallow(&self) -> bool {
+        !matches!(
+            self,
+            ValueSpecification::AppliedFunction(_)
+                | ValueSpecification::AppliedProperty(_)
+                | ValueSpecification::GraphFetchLiteral(_)
+                | ValueSpecification::QuotedTreeCall(_)
+                | ValueSpecification::QuotedGrammarCall(_)
+                | ValueSpecification::PathLiteral(_)
+                | ValueSpecification::TdsLiteral(_)
+                | ValueSpecification::ColumnInstance(_)
+                | ValueSpecification::LambdaFunction(_)
+                | ValueSpecification::NewInstance(_)
+                | ValueSpecification::NewInstanceCast(_)
+                | ValueSpecification::PureCollection(_)
+                | ValueSpecification::TypeAnnotation(_)
+                | ValueSpecification::Variable(_)
+        )
+    }
+
+    /// A value that holds nothing, for a slot whose value was handed over (`crate::deep_drop`).
+    fn hollow() -> ValueSpecification {
+        thread_local! {
+            static HOLLOW: ValueSpecification = ValueSpecification::CLatestDate(Arc::new(CLatestDate { pos: None }));
+        }
+        HOLLOW.try_with(Clone::clone).unwrap_or_else(|_| ValueSpecification::CLatestDate(Arc::new(CLatestDate { pos: None })))
+    }
+}
+
+impl Drop for PAggregateSetImplementation {
+    fn drop(&mut self) {
+        if !(!self.set_implementation.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.set_implementation.shallow() { later.push(Deferred::D0(std::mem::replace(&mut self.set_implementation, PClassMapping::hollow()))); }
+        });
+    }
+}
+
+impl Drop for PAwsStsRole {
+    fn drop(&mut self) {
+        if !(!self.aws_credentials.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.aws_credentials.shallow() { later.push(Deferred::D1(std::mem::replace(&mut self.aws_credentials, PAwsCredentials::hollow()))); }
+        });
+    }
+}
+
+impl Drop for PBsonSchema {
+    fn drop(&mut self) {
+        if !(!self.properties.is_empty()
+            || self.items.as_ref().is_some_and(|v| !v.is_empty()))
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.properties.is_empty() { later.push(Deferred::D2(std::mem::take(&mut self.properties))); }
+            if self.items.as_ref().is_some_and(|v| !v.is_empty()) { if let Some(v) = self.items.take() { later.push(Deferred::D3(v)); } }
+        });
+    }
+}
+
+impl Drop for PClassMappingAggregationAware {
+    fn drop(&mut self) {
+        if !(!self.aggregate_set_implementations.is_empty()
+            || !self.main_set_implementation.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.aggregate_set_implementations.is_empty() { later.push(Deferred::D4(std::mem::take(&mut self.aggregate_set_implementations))); }
+            if !self.main_set_implementation.shallow() { later.push(Deferred::D0(std::mem::replace(&mut self.main_set_implementation, PClassMapping::hollow()))); }
+        });
+    }
+}
+
+impl Drop for PDqTreeNode {
+    fn drop(&mut self) {
+        if !(!self.sub_trees.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.sub_trees.is_empty() { later.push(Deferred::D5(std::mem::take(&mut self.sub_trees))); }
+        });
+    }
+}
+
+impl Drop for PDynaFunc {
+    fn drop(&mut self) {
+        if !(!self.parameters.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.parameters.is_empty() { later.push(Deferred::D6(std::mem::take(&mut self.parameters))); }
+        });
+    }
+}
+
+impl Drop for PElasticsearch7ClusterPEsProperty {
+    fn drop(&mut self) {
+        if !(self.fields.as_ref().is_some_and(|v| !v.is_empty())
+            || self.child_properties.as_ref().is_some_and(|v| !v.is_empty()))
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if self.fields.as_ref().is_some_and(|v| !v.is_empty()) { if let Some(v) = self.fields.take() { later.push(Deferred::D7(v)); } }
+            if self.child_properties.as_ref().is_some_and(|v| !v.is_empty()) { if let Some(v) = self.child_properties.take() { later.push(Deferred::D7(v)); } }
+        });
+    }
+}
+
+impl Drop for PElemtWithJoins {
+    fn drop(&mut self) {
+        if !(self.relational_element.as_ref().is_some_and(|v| !v.shallow()))
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if self.relational_element.as_ref().is_some_and(|v| !v.shallow()) { if let Some(v) = self.relational_element.take() { later.push(Deferred::D8(v)); } }
+        });
+    }
+}
+
+impl Drop for PEmbeddedPropertyMapping {
+    fn drop(&mut self) {
+        if !(!self.property_mappings.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.property_mappings.is_empty() { later.push(Deferred::D9(std::mem::take(&mut self.property_mappings))); }
+        });
+    }
+}
+
+impl Drop for PModelEmbeddedData {
+    fn drop(&mut self) {
+        if !(!self.data.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.data.shallow() { later.push(Deferred::D10(std::mem::replace(&mut self.data, PEmbeddedDataValue::hollow()))); }
+        });
+    }
+}
+
+impl Drop for PModelStoreData {
+    fn drop(&mut self) {
+        if !(!self.model_data.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.model_data.is_empty() { later.push(Deferred::D11(std::mem::take(&mut self.model_data))); }
+        });
+    }
+}
+
+impl Drop for POtherwiseEmbeddedPropertyMapping {
+    fn drop(&mut self) {
+        if !(!self.property_mappings.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.property_mappings.is_empty() { later.push(Deferred::D9(std::mem::take(&mut self.property_mappings))); }
+        });
+    }
+}
+
+impl Drop for PPersistenceEntryNodeList {
+    fn drop(&mut self) {
+        if !(!self.nodes.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.nodes.is_empty() { later.push(Deferred::D12(std::mem::take(&mut self.nodes))); }
+        });
+    }
+}
+
+impl Drop for PPersistenceNode {
+    fn drop(&mut self) {
+        if !(!self.entries.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.entries.is_empty() { later.push(Deferred::D13(std::mem::take(&mut self.entries))); }
+        });
+    }
+}
+
+impl Drop for PRelLambda {
+    fn drop(&mut self) {
+        if !(!self.body.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.body.shallow() { later.push(Deferred::D8(std::mem::replace(&mut self.body, PRelOp::hollow()))); }
+        });
+    }
+}
+
+impl Drop for PRelLiteralList {
+    fn drop(&mut self) {
+        if !(!self.values.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.values.is_empty() { later.push(Deferred::D6(std::mem::take(&mut self.values))); }
+        });
+    }
+}
+
+impl Drop for PRelationFnPropertyMapping {
+    fn drop(&mut self) {
+        if !(self.nested.as_ref().is_some_and(|v| !v.is_empty()))
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if self.nested.as_ref().is_some_and(|v| !v.is_empty()) { if let Some(v) = self.nested.take() { later.push(Deferred::D14(v)); } }
+        });
+    }
+}
+
+impl Drop for PSsServiceGroup {
+    fn drop(&mut self) {
+        if !(!self.elements.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.elements.is_empty() { later.push(Deferred::D15(std::mem::take(&mut self.elements))); }
+        });
+    }
+}
+
+impl Drop for TypeExpressionColumn {
+    fn drop(&mut self) {
+        if !(!self.r#type.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.r#type.shallow() { later.push(Deferred::D16(std::mem::replace(&mut self.r#type, TypeExpression::hollow()))); }
+        });
+    }
+}
+
+impl Drop for TypeExpressionFunctionType {
+    fn drop(&mut self) {
+        if !(!self.parameters.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.parameters.is_empty() { later.push(Deferred::D17(std::mem::take(&mut self.parameters))); }
+        });
+    }
+}
+
+impl Drop for TypeExpressionGeneric {
+    fn drop(&mut self) {
+        if !(!self.arguments.is_empty()
+            || !self.type_variable_values.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.arguments.is_empty() { later.push(Deferred::D18(std::mem::take(&mut self.arguments))); }
+            if !self.type_variable_values.is_empty() { later.push(Deferred::D19(std::mem::take(&mut self.type_variable_values))); }
+        });
+    }
+}
+
+impl Drop for TypeExpressionRelationType {
+    fn drop(&mut self) {
+        if !(!self.columns.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.columns.is_empty() { later.push(Deferred::D20(std::mem::take(&mut self.columns))); }
+        });
+    }
+}
+
+impl Drop for TypeExpressionSchemaAlgebra {
+    fn drop(&mut self) {
+        if !(!self.left.shallow()
+            || !self.right.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.left.shallow() { later.push(Deferred::D16(std::mem::replace(&mut self.left, TypeExpression::hollow()))); }
+            if !self.right.shallow() { later.push(Deferred::D16(std::mem::replace(&mut self.right, TypeExpression::hollow()))); }
+        });
+    }
+}
+
+impl Drop for TypeExpressionTypedParameter {
+    fn drop(&mut self) {
+        if !(!self.r#type.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.r#type.shallow() { later.push(Deferred::D16(std::mem::replace(&mut self.r#type, TypeExpression::hollow()))); }
+        });
+    }
+}
+
+impl Drop for AppliedFunction {
+    fn drop(&mut self) {
+        if !(!self.parameters.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.parameters.is_empty() { later.push(Deferred::D21(std::mem::take(&mut self.parameters))); }
+        });
+    }
+}
+
+impl Drop for AppliedProperty {
+    fn drop(&mut self) {
+        if !(!self.receiver.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.receiver.shallow() { later.push(Deferred::D22(std::mem::replace(&mut self.receiver, ValueSpecification::hollow()))); }
+        });
+    }
+}
+
+impl Drop for ColSpec {
+    fn drop(&mut self) {
+        if !(self.function1.is_some()
+            || self.function2.is_some()
+            || !self.args.is_empty()
+            || self.col_type.as_ref().is_some_and(|v| !v.shallow()))
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if self.function1.is_some() { if let Some(v) = self.function1.take() { later.push(Deferred::D23(v)); } }
+            if self.function2.is_some() { if let Some(v) = self.function2.take() { later.push(Deferred::D23(v)); } }
+            if !self.args.is_empty() { later.push(Deferred::D21(std::mem::take(&mut self.args))); }
+            if self.col_type.as_ref().is_some_and(|v| !v.shallow()) { if let Some(v) = self.col_type.take() { later.push(Deferred::D16(v)); } }
+        });
+    }
+}
+
+impl Drop for ColSpecArray {
+    fn drop(&mut self) {
+        if !(!self.col_specs.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.col_specs.is_empty() { later.push(Deferred::D24(std::mem::take(&mut self.col_specs))); }
+        });
+    }
+}
+
+impl Drop for GqlArgument {
+    fn drop(&mut self) {
+        if !(!self.value.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.value.shallow() { later.push(Deferred::D25(std::mem::replace(&mut self.value, GqlValue::hollow()))); }
+        });
+    }
+}
+
+impl Drop for GqlField {
+    fn drop(&mut self) {
+        if !(!self.selection_set.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.selection_set.is_empty() { later.push(Deferred::D26(std::mem::take(&mut self.selection_set))); }
+        });
+    }
+}
+
+impl Drop for GqlListType {
+    fn drop(&mut self) {
+        if !(!self.item_type.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.item_type.shallow() { later.push(Deferred::D27(std::mem::replace(&mut self.item_type, GqlTypeRef::hollow()))); }
+        });
+    }
+}
+
+impl Drop for GqlListValue {
+    fn drop(&mut self) {
+        if !(!self.values.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.values.is_empty() { later.push(Deferred::D28(std::mem::take(&mut self.values))); }
+        });
+    }
+}
+
+impl Drop for GqlObjectValue {
+    fn drop(&mut self) {
+        if !(!self.fields.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.fields.is_empty() { later.push(Deferred::D29(std::mem::take(&mut self.fields))); }
+        });
+    }
+}
+
+impl Drop for GraphFetchLiteral {
+    fn drop(&mut self) {
+        if !(!self.sub_trees.is_empty()
+            || !self.sub_type_trees.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.sub_trees.is_empty() { later.push(Deferred::D30(std::mem::take(&mut self.sub_trees))); }
+            if !self.sub_type_trees.is_empty() { later.push(Deferred::D31(std::mem::take(&mut self.sub_type_trees))); }
+        });
+    }
+}
+
+impl Drop for GraphFetchLiteralNode {
+    fn drop(&mut self) {
+        if !(!self.parameters.is_empty()
+            || !self.sub_trees.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.parameters.is_empty() { later.push(Deferred::D19(std::mem::take(&mut self.parameters))); }
+            if !self.sub_trees.is_empty() { later.push(Deferred::D32(std::mem::take(&mut self.sub_trees))); }
+        });
+    }
+}
+
+impl Drop for GraphFetchLiteralSubTypeNode {
+    fn drop(&mut self) {
+        if !(!self.sub_trees.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.sub_trees.is_empty() { later.push(Deferred::D32(std::mem::take(&mut self.sub_trees))); }
+        });
+    }
+}
+
+impl Drop for KeyExpression {
+    fn drop(&mut self) {
+        if !(!self.value.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.value.shallow() { later.push(Deferred::D22(std::mem::replace(&mut self.value, ValueSpecification::hollow()))); }
+        });
+    }
+}
+
+impl Drop for LambdaFunction {
+    fn drop(&mut self) {
+        if !(!self.parameters.is_empty()
+            || !self.body.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.parameters.is_empty() { later.push(Deferred::D33(std::mem::take(&mut self.parameters))); }
+            if !self.body.is_empty() { later.push(Deferred::D21(std::mem::take(&mut self.body))); }
+        });
+    }
+}
+
+impl Drop for NewInstance {
+    fn drop(&mut self) {
+        if !(!self.type_arguments.is_empty()
+            || !self.properties.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.type_arguments.is_empty() { later.push(Deferred::D34(std::mem::take(&mut self.type_arguments))); }
+            if !self.properties.is_empty() { later.push(Deferred::D35(std::mem::take(&mut self.properties))); }
+        });
+    }
+}
+
+impl Drop for NewInstanceCast {
+    fn drop(&mut self) {
+        if !(!self.type_arguments.is_empty()
+            || !self.src.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.type_arguments.is_empty() { later.push(Deferred::D34(std::mem::take(&mut self.type_arguments))); }
+            if !self.src.shallow() { later.push(Deferred::D22(std::mem::replace(&mut self.src, ValueSpecification::hollow()))); }
+        });
+    }
+}
+
+impl Drop for PathLiteralPathArgCollectionArg {
+    fn drop(&mut self) {
+        if !(!self.elements.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.elements.is_empty() { later.push(Deferred::D36(std::mem::take(&mut self.elements))); }
+        });
+    }
+}
+
+impl Drop for PureCollection {
+    fn drop(&mut self) {
+        if !(!self.values.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.values.is_empty() { later.push(Deferred::D21(std::mem::take(&mut self.values))); }
+        });
+    }
+}
+
+impl Drop for QuotedGrammarCall {
+    fn drop(&mut self) {
+        if !(!self.functions.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.functions.is_empty() { later.push(Deferred::D37(std::mem::take(&mut self.functions))); }
+        });
+    }
+}
+
+impl Drop for QuotedTreeCall {
+    fn drop(&mut self) {
+        if !(!self.tree.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.tree.shallow() { later.push(Deferred::D22(std::mem::replace(&mut self.tree, ValueSpecification::hollow()))); }
+        });
+    }
+}
+
+impl Drop for TypeAnnotationNamed {
+    fn drop(&mut self) {
+        if !(!self.r#type.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.r#type.shallow() { later.push(Deferred::D16(std::mem::replace(&mut self.r#type, TypeExpression::hollow()))); }
+        });
+    }
+}
+
+impl Drop for TypeAnnotationRelationShape {
+    fn drop(&mut self) {
+        if !(!self.columns.is_empty())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.columns.is_empty() { later.push(Deferred::D38(std::mem::take(&mut self.columns))); }
+        });
+    }
+}
+
+impl Drop for TypeAnnotationRelationShapeColumn {
+    fn drop(&mut self) {
+        if !(!self.r#type.shallow())
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if !self.r#type.shallow() { later.push(Deferred::D39(std::mem::replace(&mut self.r#type, TypeAnnotation::hollow()))); }
+        });
+    }
+}
+
+impl Drop for Variable {
+    fn drop(&mut self) {
+        if !(self.r#type.as_ref().is_some_and(|v| !v.shallow()))
+        {
+            return;
+        }
+        crate::deep_drop::hand_over(|later| {
+            if self.r#type.as_ref().is_some_and(|v| !v.shallow()) { if let Some(v) = self.r#type.take() { later.push(Deferred::D16(v)); } }
         });
     }
 }

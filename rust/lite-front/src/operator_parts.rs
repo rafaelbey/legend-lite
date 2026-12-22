@@ -9,7 +9,7 @@
 
 use crate::jtypes::JStr;
 use crate::nodes::{Span, collection, infix, list_of, vs_fn};
-use crate::records::{AppliedFunction, ValueSpecification};
+use crate::records::{AppliedFunction, SourceInfo, ValueSpecification};
 use std::iter::once;
 use std::sync::Arc;
 
@@ -54,13 +54,7 @@ pub fn boolean_part(parts: Vec<BoolPart>, input: ValueSpecification) -> AppliedF
                 }
             }
             Some(a) if a.op == "or" && p.function == "and" => {
-                let AppliedFunction {
-                    function,
-                    parameters,
-                    referents,
-                    pos,
-                    ..
-                } = a.node;
+                let (function, parameters, referents, pos) = call_parts(a.node);
                 let (last, rest) = parameters.split_last().expect("a boolean call has two parameters");
                 let first = rest.first().expect("a boolean call has two parameters").clone();
                 let new_af = build_boolean(p, last.clone());
@@ -119,13 +113,7 @@ fn process_op(p: ArithPart, acc: Option<Acc>, initial: &mut Option<ValueSpecific
         };
     };
     if is_strictly_lower_precedence(a.op, p.function) {
-        let AppliedFunction {
-            function,
-            parameters,
-            referents,
-            pos,
-            ..
-        } = a.node;
+        let (function, parameters, referents, pos) = call_parts(a.node);
         if a.op == "divide" || (RELATIONAL_ARITH_MISASSOCIATION && is_relational_comparison(a.op)) {
             let (last, rest) = parameters.split_last().expect("a binary call has two parameters");
             let first = rest.first().expect("a binary call has two parameters").clone();
@@ -201,4 +189,17 @@ fn is_product(f: &str) -> bool {
 /// `isStrictlyLowerPrecedence`: relational below additive and product; additive below product.
 fn is_strictly_lower_precedence(op1: &str, op2: &str) -> bool {
     (is_relational_comparison(op1) && (is_additive(op2) || is_product(op2))) || (is_additive(op1) && is_product(op2))
+}
+
+/// A call's function, parameters, referents and place.
+type CallParts = (JStr, Arc<[ValueSpecification]>, Arc<[JStr]>, Option<Box<SourceInfo>>);
+
+/// A call's parts taken out of it (the record has a `Drop`, so its components are taken, not moved out).
+fn call_parts(mut call: AppliedFunction) -> CallParts {
+    (
+        std::mem::take(&mut call.function),
+        std::mem::take(&mut call.parameters),
+        std::mem::take(&mut call.referents),
+        call.pos.take(),
+    )
 }

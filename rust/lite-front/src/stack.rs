@@ -69,6 +69,16 @@ pub fn check() {
     check_against(floor());
 }
 
+/// What a walk that can go on on another stack ([`on_stack`]) keeps above the floor: more than the frames between
+/// two of its heads, so that no [`check`] between them finds the stack spent.
+pub const NEAR: usize = 1 << 20;
+
+/// Whether the stack stands within [`NEAR`] of `floor` (never, when the thread has no floor).
+#[inline(always)]
+pub fn near(floor: usize) -> bool {
+    floor != 0 && here() < floor + NEAR
+}
+
 #[cold]
 #[inline(never)]
 fn spent() -> ! {
