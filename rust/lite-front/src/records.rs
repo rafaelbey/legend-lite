@@ -11362,6 +11362,9 @@ impl Drop for PAggregateSetImplementation {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.set_implementation.shallow() { later.push(Deferred::D0(std::mem::replace(&mut self.set_implementation, PClassMapping::hollow()))); }
         });
@@ -11372,6 +11375,9 @@ impl Drop for PAwsStsRole {
     fn drop(&mut self) {
         if !(!self.aws_credentials.shallow())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11385,6 +11391,9 @@ impl Drop for PBsonSchema {
         if !(!self.properties.is_empty()
             || self.items.as_ref().is_some_and(|v| !v.is_empty()))
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11401,6 +11410,9 @@ impl Drop for PClassMappingAggregationAware {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.aggregate_set_implementations.is_empty() { later.push(Deferred::D4(std::mem::take(&mut self.aggregate_set_implementations))); }
             if !self.main_set_implementation.shallow() { later.push(Deferred::D0(std::mem::replace(&mut self.main_set_implementation, PClassMapping::hollow()))); }
@@ -11414,6 +11426,9 @@ impl Drop for PDqTreeNode {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.sub_trees.is_empty() { later.push(Deferred::D5(std::mem::take(&mut self.sub_trees))); }
         });
@@ -11424,6 +11439,9 @@ impl Drop for PDynaFunc {
     fn drop(&mut self) {
         if !(!self.parameters.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11439,6 +11457,9 @@ impl Drop for PElasticsearch7ClusterPEsProperty {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if self.fields.as_ref().is_some_and(|v| !v.is_empty()) { if let Some(v) = self.fields.take() { later.push(Deferred::D7(v)); } }
             if self.child_properties.as_ref().is_some_and(|v| !v.is_empty()) { if let Some(v) = self.child_properties.take() { later.push(Deferred::D7(v)); } }
@@ -11450,6 +11471,9 @@ impl Drop for PElemtWithJoins {
     fn drop(&mut self) {
         if !(self.relational_element.as_ref().is_some_and(|v| !v.shallow()))
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11464,6 +11488,9 @@ impl Drop for PEmbeddedPropertyMapping {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.property_mappings.is_empty() { later.push(Deferred::D9(std::mem::take(&mut self.property_mappings))); }
         });
@@ -11474,6 +11501,9 @@ impl Drop for PModelEmbeddedData {
     fn drop(&mut self) {
         if !(!self.data.shallow())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11488,6 +11518,9 @@ impl Drop for PModelStoreData {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.model_data.is_empty() { later.push(Deferred::D11(std::mem::take(&mut self.model_data))); }
         });
@@ -11498,6 +11531,9 @@ impl Drop for POtherwiseEmbeddedPropertyMapping {
     fn drop(&mut self) {
         if !(!self.property_mappings.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11512,6 +11548,9 @@ impl Drop for PPersistenceEntryNodeList {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.nodes.is_empty() { later.push(Deferred::D12(std::mem::take(&mut self.nodes))); }
         });
@@ -11522,6 +11561,9 @@ impl Drop for PPersistenceNode {
     fn drop(&mut self) {
         if !(!self.entries.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11536,6 +11578,9 @@ impl Drop for PRelLambda {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.body.shallow() { later.push(Deferred::D8(std::mem::replace(&mut self.body, PRelOp::hollow()))); }
         });
@@ -11546,6 +11591,9 @@ impl Drop for PRelLiteralList {
     fn drop(&mut self) {
         if !(!self.values.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11560,6 +11608,9 @@ impl Drop for PRelationFnPropertyMapping {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if self.nested.as_ref().is_some_and(|v| !v.is_empty()) { if let Some(v) = self.nested.take() { later.push(Deferred::D14(v)); } }
         });
@@ -11570,6 +11621,9 @@ impl Drop for PSsServiceGroup {
     fn drop(&mut self) {
         if !(!self.elements.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11584,6 +11638,9 @@ impl Drop for TypeExpressionColumn {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.r#type.shallow() { later.push(Deferred::D16(std::mem::replace(&mut self.r#type, TypeExpression::hollow()))); }
         });
@@ -11594,6 +11651,9 @@ impl Drop for TypeExpressionFunctionType {
     fn drop(&mut self) {
         if !(!self.parameters.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11609,6 +11669,9 @@ impl Drop for TypeExpressionGeneric {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.arguments.is_empty() { later.push(Deferred::D18(std::mem::take(&mut self.arguments))); }
             if !self.type_variable_values.is_empty() { later.push(Deferred::D19(std::mem::take(&mut self.type_variable_values))); }
@@ -11620,6 +11683,9 @@ impl Drop for TypeExpressionRelationType {
     fn drop(&mut self) {
         if !(!self.columns.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11635,6 +11701,9 @@ impl Drop for TypeExpressionSchemaAlgebra {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.left.shallow() { later.push(Deferred::D16(std::mem::replace(&mut self.left, TypeExpression::hollow()))); }
             if !self.right.shallow() { later.push(Deferred::D16(std::mem::replace(&mut self.right, TypeExpression::hollow()))); }
@@ -11646,6 +11715,9 @@ impl Drop for TypeExpressionTypedParameter {
     fn drop(&mut self) {
         if !(!self.r#type.shallow())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11660,6 +11732,9 @@ impl Drop for AppliedFunction {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.parameters.is_empty() { later.push(Deferred::D21(std::mem::take(&mut self.parameters))); }
         });
@@ -11670,6 +11745,9 @@ impl Drop for AppliedProperty {
     fn drop(&mut self) {
         if !(!self.receiver.shallow())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11687,6 +11765,9 @@ impl Drop for ColSpec {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if self.function1.is_some() { if let Some(v) = self.function1.take() { later.push(Deferred::D23(v)); } }
             if self.function2.is_some() { if let Some(v) = self.function2.take() { later.push(Deferred::D23(v)); } }
@@ -11702,6 +11783,9 @@ impl Drop for ColSpecArray {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.col_specs.is_empty() { later.push(Deferred::D24(std::mem::take(&mut self.col_specs))); }
         });
@@ -11712,6 +11796,9 @@ impl Drop for GqlArgument {
     fn drop(&mut self) {
         if !(!self.value.shallow())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11726,6 +11813,9 @@ impl Drop for GqlField {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.selection_set.is_empty() { later.push(Deferred::D26(std::mem::take(&mut self.selection_set))); }
         });
@@ -11736,6 +11826,9 @@ impl Drop for GqlListType {
     fn drop(&mut self) {
         if !(!self.item_type.shallow())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11750,6 +11843,9 @@ impl Drop for GqlListValue {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.values.is_empty() { later.push(Deferred::D28(std::mem::take(&mut self.values))); }
         });
@@ -11760,6 +11856,9 @@ impl Drop for GqlObjectValue {
     fn drop(&mut self) {
         if !(!self.fields.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11773,6 +11872,9 @@ impl Drop for GraphFetchLiteral {
         if !(!self.sub_trees.is_empty()
             || !self.sub_type_trees.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11789,6 +11891,9 @@ impl Drop for GraphFetchLiteralNode {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.parameters.is_empty() { later.push(Deferred::D19(std::mem::take(&mut self.parameters))); }
             if !self.sub_trees.is_empty() { later.push(Deferred::D32(std::mem::take(&mut self.sub_trees))); }
@@ -11800,6 +11905,9 @@ impl Drop for GraphFetchLiteralSubTypeNode {
     fn drop(&mut self) {
         if !(!self.sub_trees.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11814,6 +11922,9 @@ impl Drop for KeyExpression {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.value.shallow() { later.push(Deferred::D22(std::mem::replace(&mut self.value, ValueSpecification::hollow()))); }
         });
@@ -11825,6 +11936,9 @@ impl Drop for LambdaFunction {
         if !(!self.parameters.is_empty()
             || !self.body.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11841,6 +11955,9 @@ impl Drop for NewInstance {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.type_arguments.is_empty() { later.push(Deferred::D34(std::mem::take(&mut self.type_arguments))); }
             if !self.properties.is_empty() { later.push(Deferred::D35(std::mem::take(&mut self.properties))); }
@@ -11853,6 +11970,9 @@ impl Drop for NewInstanceCast {
         if !(!self.type_arguments.is_empty()
             || !self.src.shallow())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11868,6 +11988,9 @@ impl Drop for PathLiteralPathArgCollectionArg {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.elements.is_empty() { later.push(Deferred::D36(std::mem::take(&mut self.elements))); }
         });
@@ -11878,6 +12001,9 @@ impl Drop for PureCollection {
     fn drop(&mut self) {
         if !(!self.values.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11892,6 +12018,9 @@ impl Drop for QuotedGrammarCall {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.functions.is_empty() { later.push(Deferred::D37(std::mem::take(&mut self.functions))); }
         });
@@ -11902,6 +12031,9 @@ impl Drop for QuotedTreeCall {
     fn drop(&mut self) {
         if !(!self.tree.shallow())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11916,6 +12048,9 @@ impl Drop for TypeAnnotationNamed {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.r#type.shallow() { later.push(Deferred::D16(std::mem::replace(&mut self.r#type, TypeExpression::hollow()))); }
         });
@@ -11926,6 +12061,9 @@ impl Drop for TypeAnnotationRelationShape {
     fn drop(&mut self) {
         if !(!self.columns.is_empty())
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {
@@ -11940,6 +12078,9 @@ impl Drop for TypeAnnotationRelationShapeColumn {
         {
             return;
         }
+        if crate::deep_drop::roomy() {
+            return;
+        }
         crate::deep_drop::hand_over(|later| {
             if !self.r#type.shallow() { later.push(Deferred::D39(std::mem::replace(&mut self.r#type, TypeAnnotation::hollow()))); }
         });
@@ -11950,6 +12091,9 @@ impl Drop for Variable {
     fn drop(&mut self) {
         if !(self.r#type.as_ref().is_some_and(|v| !v.shallow()))
         {
+            return;
+        }
+        if crate::deep_drop::roomy() {
             return;
         }
         crate::deep_drop::hand_over(|later| {

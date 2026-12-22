@@ -43,7 +43,7 @@ thread_local! {
 
 /// Where the stack stands: the address of a local of the caller's frame.
 #[inline(always)]
-fn here() -> usize {
+pub(crate) fn here() -> usize {
     let mark = 0u8;
     std::ptr::from_ref(std::hint::black_box(&mark)) as usize
 }

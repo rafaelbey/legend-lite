@@ -289,6 +289,7 @@ public final class FrontCodegen {
             drops.append("impl Drop for ").append(name).append(" {\n    fn drop(&mut self) {\n");
             drops.append("        if !(").append(String.join("\n            || ", tests)).append(")\n        {\n")
                     .append("            return;\n        }\n");
+            drops.append("        if crate::deep_drop::roomy() {\n            return;\n        }\n");
             drops.append("        crate::deep_drop::hand_over(|later| {\n");
             hands.forEach(drops::append);
             drops.append("        });\n    }\n}\n\n");
