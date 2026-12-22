@@ -455,6 +455,8 @@
    "targets": [
     "//rust/lite-dialect:dialect_differential_test",
     "//rust/lite-front:front_parser_differential_test",
+    "//rust/lite-front:front_fuzz_test",
+    "//rust/lite-ffi:ffi_fuzz_test",
     "//rust/lite-names:lite_names_test",
     "//rust/lite-types:lite_types_test",
     "//test-runner:equality_positions_pin_test"
@@ -1538,6 +1540,8 @@
    "//rust/lite-front:front_engine_differential_test",
    "//rust/lite-front:front_lexer_differential_test",
    "//rust/lite-front:front_parser_differential_test",
+   "//rust/lite-front:front_fuzz_test",
+   "//rust/lite-ffi:ffi_fuzz_test",
    "//rust/lite-front:lite_front_test",
    "//rust/lite-guards:guards_test",
    "//rust/lite-javacompat:char_classes_test",

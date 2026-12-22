@@ -233,6 +233,8 @@
     "//pct:pct_channel_b_unclassified",
     "//pct:pct_duckdb_grammar",
     "//rust/lite-front:front_parser_differential_test",
+    "//rust/lite-front:front_fuzz_test",
+    "//rust/lite-ffi:ffi_fuzz_test",
     "//rust/lite-sql:mir_round_trip_test"
    ]
   },
@@ -1804,6 +1806,8 @@
    "//rust/lite-front:front_engine_differential_test",
    "//rust/lite-front:front_lexer_differential_test",
    "//rust/lite-front:front_parser_differential_test",
+   "//rust/lite-front:front_fuzz_test",
+   "//rust/lite-ffi:ffi_fuzz_test",
    "//rust/lite-front:lite_front_test",
    "//rust/lite-guards:guards_test",
    "//rust/lite-javacompat:char_classes_test",
