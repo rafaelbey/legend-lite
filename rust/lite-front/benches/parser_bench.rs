@@ -14,6 +14,7 @@
 //!   cold        the first call of the process: the file's one item
 //!   mem         per door: bytes and allocations a call over one pass (parser_bench_alloc)
 //!   rss         `passes` passes of every door, for the driver's /usr/bin/time -l
+//! `only=DOOR` narrows warm and throughput to one door (a tuning aid).
 //!   calibrate   a fixed workload that calls nothing of lite-front, the regression test's yardstick
 //! The timed region of a call: the door, and the drop of its answer (Java's collector frees inside its passes too).
 //! The text is UTF-16 before the clock starts, as Java's String is. Every call runs on a thread of
@@ -109,6 +110,11 @@ fn option(args: &[String], key: &str, default: f64) -> f64 {
         .map_or(default, |v| v.parse().expect("a number"))
 }
 
+/// The `only=door` option: the one door a narrow run measures (a tuning aid; a record names none).
+fn only(args: &[String]) -> Option<&str> {
+    args.iter().find_map(|a| a.strip_prefix("only="))
+}
+
 /// Nearest rank: the smallest value with at least `p` of the samples at or below it.
 fn percentile(sorted: &[u64], p: f64) -> u64 {
     let rank = ((p * sorted.len() as f64).ceil() as usize).clamp(1, sorted.len());
@@ -156,6 +162,9 @@ fn warm(out: &Out, items: &[Item], args: &[String], refusals: bool) {
     let (measure_s, min_passes) = (option(args, "measure_s", 5.0), option(args, "min_passes", 5.0) as usize);
     let min_samples = option(args, "min_samples", 20000.0) as usize;
     for (door, of) in groups(items) {
+        if only(args).is_some_and(|d| d != door) {
+            continue;
+        }
         let (batches, spent, stable, per_batch, pass_ns) = warm_up(door, &of, batch_ms, cap, refusals);
         out.line(door, "items", of.len());
         out.line(door, "bytes", of.iter().map(|i| i.bytes).sum::<usize>());
@@ -212,6 +221,9 @@ fn throughput(out: &Out, items: Vec<Item>, args: &[String]) {
     let items = Arc::new(items);
     let doors: Vec<&'static str> = groups(&items).iter().map(|g| g.0).collect();
     for door in doors {
+        if only(args).is_some_and(|d| d != door) {
+            continue;
+        }
         {
             let all = groups(&items);
             let of = &all.iter().find(|g| g.0 == door).unwrap().1;
