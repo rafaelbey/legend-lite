@@ -5,10 +5,12 @@ panics, a committed seeded mutation/fuzz test with its run's numbers". Phase 2's
 and 153,008 door answers) were never committed. This is the committed test, its record, what it found, and the
 parser's nesting capacity measured against main's Java.
 
-State (2026-12-22, G5 round 3): 0 panics, 0 aborts, 0 hangs at both sizes with NO bound left out of the test; a text
+State (2026-12-22, G5 round 4): 0 panics, 0 aborts, 0 hangs at both sizes with NO bound left out of the test; a text
 nested past 65,536 levels is refused at the token that passes the limit; a chain read in a loop answers at any
-length natively. ONE THING IS OPEN AND AWAITS A RULING ("Open", 1): through the JVM hand-off an answer of more
-than 2^31 bytes (a 10 MB chain of 5,000,000 links) is an `IllegalArgumentException` where main answers.
+length natively. Round 4, under the owner's ruling of 2026-12-22: through the JVM hand-off a text whose answer no
+Java `String` holds (more than 2,147,483,639 bytes; a 10 MB chain of 5,000,000 links) is REFUSED, placed -- a LISTED
+DIFFERENCE FROM MAIN, which answers it ("What it found", 6) -- and NO REFUSAL OF THE PORT'S OWN IS UNPLACED any more:
+the stack's is placed at the text's start (7, with the audit of every refusal).
 
 Every number below is MEASURED unless it says inferred; a run's numbers are copied from its log.
 
@@ -20,8 +22,8 @@ Every number below is MEASURED unless it says inferred; a run's numbers are copi
 | at the doors | `rust/lite-front/tests/front_fuzz.rs`, `//rust/lite-front:front_fuzz_test` |
 | at the C boundary | `rust/lite-ffi/tests/ffi_fuzz.rs`, `//rust/lite-ffi:ffi_fuzz_test` |
 | seed | `0x4c49544547350004` (`fuzz::SEED`; the boundary's bends: the same seed xor `0xFF1`) |
-| inputs | the front oracle's 52,261 texts (`rust/oracles/front/questions.jsonl.zst`), each mutated `R` times (a mutation makes no text longer than 4,000,000 UTF-16 units), and a fixed list of texts (the longest: 2,000,002 units at the lane size, 8,000,001 at the full) |
-| sizes | `lane`: R = 1, fixed nestings to 100,000 deep (past the parser's limit), loop-read chains to 1,000,000 links. `full` (`LITE_FUZZ_SIZE=full`): R = 16, fixed nestings to 1,000,000 deep, chains to 4,000,000 links |
+| inputs | the front oracle's 52,261 texts (`rust/oracles/front/questions.jsonl.zst`), each mutated `R` times (a mutation makes no text longer than 4,000,000 UTF-16 units), and a fixed list of texts (the longest: 2,000,002 units at the lane size, 10,000,002 at the full) |
+| sizes | `lane`: R = 1, fixed nestings to 100,000 deep (past the parser's limit), loop-read chains to 1,000,000 links. `full` (`LITE_FUZZ_SIZE=full`): R = 16, fixed nestings to 1,000,000 deep, chains to 5,000,000 links (round 4; 4,000,000 until then) |
 
 What is asked is a function of the seed, the size and the oracle: a case's generator is seeded by the case's index,
 never by a clock or a thread, and the cases' split among the child processes changes nothing a case asks. Each run
@@ -48,8 +50,10 @@ Cypher, SQL and TDS islands, and the readers that call themselves in the Relatio
 Elasticsearch, data-quality, Persistence, MongoDB, connection and GraphQL grammars -- EVERY shape at 200, 5,000, 50,000 and 100,000 levels (100,000 is past the parser's
 limit on every shape that nests), and at 300,000 and 1,000,000 at the full size (a shape of more than two units a
 level stops where its text would pass 4,000,000 units); and the two chains the parser reads in a loop and main's
-Java answers at any length, `1<1<1...` and `$x.b.b...`, at 1,000,000 links at the lane size and 4,000,000 at the
-full (8,000,001 units). No shape is held shallower for time: none is read in more than linear time any more.
+Java answers at any length, `1<1<1...` and `$x.b.b...`, at 1,000,000 links at the lane size and 5,000,000 at the
+full (10,000,001 units: the `<` chain's records are then more than 2^31 bytes, which the doors answer and the C
+boundary refuses as too large for its caller, 6 below). No shape is held shallower for time: none is read in more than
+linear time any more.
 
 **Doors.** At lite-front: the lexer (`canonical_tokens`); `spec`, `lambda`, `block` and `pmcd` (with its further
 errors and the toy overlay registered, as the shim asks it) at each dialect the oracle asks the text at (a fixed
@@ -70,8 +74,20 @@ overflow aborts its process and a hang never returns. The test FAILS on: a panic
 (the child dies: the parent names the case and the door, and another child takes the cases after it); a hang (no
 answer within the time bound, 300 s per door answer by default); at the boundary also an `INTERNAL` refusal (a panic
 an export caught), a well-formed call refused, an answer that is not UTF-8 or of no documented form, an answer left
-unfreed. The refusals for depth are counted apart and printed: those at the parser's limit (placed), and the
-stack's (unplaced), on the doors' own stack and on the small one. `LITE_FUZZ_ONLY=<case>` asks one case again in the test's own process, each door printed;
+unfreed; and, since round 4, on a refusal in the port's own words -- the stack's, the limit's, the size's -- that has
+no line above 0, and at the doors on any refusal of an answer as too large (natively every answer is written). The
+refusals for depth are counted apart and printed: those at the parser's limit (placed at the token that passes it),
+and the stack's (placed at the text's start), on the doors' own stack and on the small one; and, at the boundary,
+the refusals of an answer too large for the host.
+
+**The size's refusal at the boundary** (round 4). Three fixed texts -- the `<` and `.` chains of 5,000 links and the
+`<` chain of 1,000,000 -- are asked AGAIN, as the shim asks them, at seven exports (`spec`, `lambda`, `block`,
+`sections`, the model door and `document` with the chain in a function, `lambdaJson`) with the host's limit lowered
+to 200,000 bytes (`lite_answer_limit`): each must be the door's `E` answer in the size's words, a `ParseException`
+at line 1, column 1 (the engine doors over the 1,000,000-link chain may answer the stack's refusal first); then
+with the limit back, where each must answer. At the full size the 5,000,000-link `<` chain is asked once more at
+`spec` with the JVM's own limits and must be refused the same way. `LITE_FUZZ_ONLY=<case>` asks one case again in the
+test's own process, each door printed;
 `LITE_FUZZ_DUMP=<dir>` writes a failing case's text.
 
 ## Re-run
@@ -79,6 +95,9 @@ stack's (unplaced), on the doors' own stack and on the small one. `LITE_FUZZ_ONL
     bazel test //rust/lite-front:front_fuzz_test //rust/lite-ffi:ffi_fuzz_test                        # the lane size
     bazel test //rust/lite-front:front_fuzz_test //rust/lite-ffi:ffi_fuzz_test \
         --test_env=LITE_FUZZ_SIZE=full --test_timeout=43200 --local_test_jobs=1 --test_output=all     # the record
+    bazel test //core_rust:parser_error_tests --//core_rust:swap=//core_rust:parser                   # the JVM's refusals, the limit lowered
+    bazel test //core_rust:parser_error_tests --//core_rust:swap=//core_rust:parser \
+        --jvmopt=-Dlegend.lite.answerTooLarge=full                                                    # and the real 10 MB text (7 GB)
 
 Under cargo (the edit loop): `LITE_FRONT_QUESTIONS=<questions.jsonl> cargo test --release -p lite-front --test
 front_fuzz -- --ignored --nocapture` (and `-p lite-ffi --test ffi_fuzz`).
@@ -88,6 +107,31 @@ front_fuzz -- --ignored --nocapture` (and `-p lite-ffi --test ffi_fuzz`).
 Bazel (`bz.sh test`, the lane's own configuration -- fastbuild, in which MODULE.bazel optimizes the Rust crates --
 `--local_test_jobs=1 --cache_test_results=no`), through `heavy.sh`, on AC, 8 child processes. Copied from the runs'
 logs (`port-scratch/stageG/g5/deep2/runs/`, round 3; `port-scratch/stageG/g5/fuzz/runs/`, round 1).
+
+**Round 4, 2026-12-22, commit `f1e9c47ad4` (the size's refusal and the placed stack refusal in the test; the full
+size's chains 5,000,000 links):**
+
+| size | test | inputs | UTF-16 units | door answers | answers | refusals of the text | at the limit (placed) | the stack's, placed at 1:1 (of them on the 12 MB stack) | too large for the host (placed at 1:1) | boundary refusals | panics | aborts | hangs | other | digest | duration |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| lane | doors | 52,726 | 977,700,451 | 449,828 | 235,567 | 214,261 | 591 | 2,353 (2,351) | 0 | - | 0 | 0 | 0 | 0 | `345dba7ee1627c57` | 260.6 s |
+| lane | C boundary | 52,726 | 977,700,451 | 373,014 | 166,110 | 163,414 | 542 | 6 (0) | 19 | 43,490 | 0 | 0 | 0 | 0 | `1adf430c69d67f54` | 170.8 s |
+| full | doors | 836,799 | 14,625,619,990 | 6,930,893 | 3,645,234 | 3,285,659 | 5,237 | 28,589 (28,583) | 0 | - | 0 | 0 | 0 | 0 | `9fcd5e7fb62a613c` | 1,660.5 s |
+| full | C boundary | 836,799 | 14,625,619,990 | 5,824,438 | 2,604,689 | 2,546,130 | 4,556 | 8 (0) | 29 | 673,619 | 0 | 0 | 0 | 0 | `e78141133374fae6` | 858.8 s |
+
+Under Bazel through `heavy.sh`, the machine loaded by other runs (the durations are not round 3's to compare);
+`port-scratch/stageG/g5/large/runs/b.parser.bz.log` (lane), `full.bz.log` (full). Seed and R as round 3's.
+**The lane at the doors has round 3's digest**: no native answer moved, and the stack's 2,353 refusals are the same
+answers but for their place, which the digest does not carry. At the C boundary the lane has 42 door answers more
+than round 3's (3 chains x 7 exports x 2 asks, under the lowered limit and with it back): 19 refusals of the size, 19
+answers, and 4 more of the stack's (the engine-JSON doors over the 1,000,000-link chain, asked twice more), so its
+digest is not round 3's; every other count is round 3's. At the full size the two loop-read
+chains are 5,000,000 links where round 3's were 4,000,000 (4,000,000 units more), so neither digest is round 3's; at
+the doors every COUNT is round 3's (the 5,000,000-link `<` chain answers natively, 2.18 GB of records a door). At
+the C boundary there are 43 door answers more than round 3's (the 42 of the lane's kind and the 5,000,000-link chain
+asked once more at `spec` with the JVM's own limits), and the 29 refusals of the size are, inferred from the counts
+and not traced ask by ask: 19 under the lowered limit, that one, and 9 ordinary asks of the 5,000,000-link `<`
+chain that round 3's 4,000,000-link chain answered (answers: 19 more, 9 fewer; the stack's: 4 more, as in the lane).
+
 
 **Round 3, 2026-12-22, commit `a49c2e9d9b` (the test with the deep inputs and no bound left out):**
 
@@ -128,9 +172,10 @@ inputs -- a panic in lite-front, fixed in `8e1fddc6b5` (2 below).
 
 ## What it found, and the fixes
 
-Five things: a stack overflow in the parse (fixed: a refusal, since round 3 counted and placed: 4), a panic (fixed:
+Six things: a stack overflow in the parse (fixed: a refusal, since round 3 counted and placed: 4), a panic (fixed:
 Java's refusal), a stack overflow in the DROP of a parsed tree (fixed in round 2: 3), shapes read in more than
-linear time (fixed: 5), and an answer too large for the JVM hand-off (open: "Open", 1).
+linear time (fixed: 5), an answer too large for the JVM hand-off (round 4, the owner's ruling: refused, placed, and
+listed as a difference from main: 6), and a refusal with no place (round 4: placed; the audit: 7).
 
 ### 1. The parse overflowed the stack
 
@@ -150,7 +195,8 @@ text's alone, and a crash on the stack every caller has by default.
 thread enters sets a floor 512 MB below where it stands; the heads of the recursive readers and writers -- 545
 functions on a cycle of the crate's call graph, and the codec's `Writer` -- check the stack against it and, below it,
 unwind (`resume_unwind`: no panic hook, nothing printed) to the door, which answers
-`com.legend.parser.ParseException` with no place, "the text nests deeper than the parser's stack holds". The
+`com.legend.parser.ParseException`, "the text nests deeper than the parser's stack holds" -- with no place until
+round 4, since then at the text's start, `[1:1]` (7 below). The
 allowed kind of difference: main crashes (`StackOverflowError`), the port refuses properly. It is not in the
 oracle's reach (no oracle question nests that deep), so `deliberate-differences.tsv` gains no row.
 
@@ -197,7 +243,8 @@ the generator (`cdbe621efc`, `c444507161`): the 48 record types on a cycle drop 
 worklist once the drops above have used 64 KB of stack, and the codec's writer goes on on a fresh stack near the
 floor; the shim's reader reads a deep answer on a thread sized to it (`bb25cb5110`). Measured after (cargo release,
 at the doors): `1<` x 7,000,000 answers (3.06 GB of JSON) and x 20,000,000 answers (8.8 GB), parse, write and drop.
-The test now asks the chains at 1,000,000 (lane) and 4,000,000 (full) links, and every nesting on the 12 MB stack.
+The test now asks the chains at 1,000,000 (lane) and 4,000,000 (full; 5,000,000 since round 4) links, and every
+nesting on the 12 MB stack.
 
 ### 4. The counted limit and its placed refusal (round 3)
 
@@ -217,7 +264,7 @@ stack's floor stays beneath as the backstop.
   `parse_property`; `data_quality_parser` `parse_tree_node`; `service_store_parser` `parse_group`;
   `connection_parser` `parse_aws_credentials`, `parse_vault_secret`. The walks over a parsed tree (the emitters, the
   folds, the validations) keep the stack check alone: a recursion no question and no lane input enters is not
-  counted, and meets the floor (unplaced) if it is ever deep enough.
+  counted, and meets the floor (its refusal placed at the text's start since round 4: 7) if it is ever deep enough.
 - TWO READERS THAT CALL THEMSELVES ARE NOT COUNTED, because main's Java runs them in 32-byte frames, too near the
   limit for it to stand between (found when each counted reader was given a shape of its own and measured against
   main, after `3263a846bc` had counted them; `a49c2e9d9b` took the count back): GraphQL's list type (`[[[T]]]`: main
@@ -280,6 +327,129 @@ The 15 shapes written in round 3, the same way (`port-scratch/stageG/g5/deep2/ex
 (a Relational comparison chain); after, 8 ms at 10,000, and at 100,000 the limit's refusal (0.17 to 0.40 s) on the
 shapes that nest and at most 28 ms on the others.
 
+### 6. An answer too large for the JVM hand-off (round 4: refused, placed; a LISTED DIFFERENCE FROM MAIN)
+
+**Class `behaviour-through-the-hand-off`, owner-ruled 2026-12-22: NOT an error-only difference -- main answers these
+texts.** (Also under its own heading in `rust/lite-front/PARITY.md`.)
+
+The Rust parser's answer crosses to Java as one string, and a Java `String` ends: `MemorySegment.getString` refuses a
+C string of more than `Integer.MAX_VALUE - 8` = 2,147,483,639 bytes (`IllegalArgumentException` "String too large"),
+and a `String` holding a character above U+00FF is UTF-16, which `new String(bytes, UTF_8)` sizes by the bytes it
+decodes and refuses from `Integer.MAX_VALUE >> 1` = 1,073,741,823 of them (`OutOfMemoryError` "UTF16 String size is
+..") -- both read in the sources of the JDK the build runs (25.0.4: `jdk.internal.foreign.StringSupport`,
+`java.lang.String`'s UTF-8 constructor, `StringUTF16.newBytesLength`). A loop-built chain of 5,000,000 links
+(`1<1<...`, a 10 MB text) has records of more than 2^31 bytes: main's Java answers it (to 20,000,000 links at every
+door and dialect, 40,000,000 at `spec`: round 2), native Rust answers it (7,000,000 = 3.06 GB of JSON, 20,000,000 =
+8.8 GB), and the hand-off threw the raw `IllegalArgumentException` (round 2, measured).
+
+**The ruling** (the owner, 2026-12-22): through the hand-off such a text is REFUSED with a placed error; native Rust
+keeps answering; no streamed reader. **What was built** (`rust/lite-ffi/src/lib.rs`, `rust/lite-front/src/codec.rs`,
+commit `167590e3ad`):
+
+- The door answers `E`: a `com.legend.parser.ParseException`, `[1:1] answer too large: the text's answer is more
+  than the 2147483639 bytes its caller takes` (or `1073741822`, the wide limit). `ParseException` because it is the
+  class every caller of a parser door takes as "this text is refused, here"; line 1, column 1, the start of the
+  whole text, because no token is at fault -- the place `JavaError::placed` gives a refusal no token holds.
+- The size is decided in `lite-ffi`, on the bytes of the whole folded answer (`OK\n`, the door's prefix, the
+  records), exact to the byte, on the text as Rust holds it and before any copy across (the door's prefix, the fold,
+  the C string, Java's array). A DEEP answer is cut short where it passes the limit: the codec's writer looks at its
+  length where it goes on on another stack (every 512 MB of stack, about 1,000,000 links; `codec::capped`), so the
+  20,000,000-link chain does not write its 8.8 GB to be refused (inferred from the code, not asked at that length;
+  measured: 7,000,000 links are refused in 3.0 s). The writer's hot path is untouched (cost below). An
+  answer that is large and NOT deep is written whole once (its size is known only then) and refused on its length.
+- The limits are the library's own (`ANSWER_MAX`, `WIDE_ANSWER_MAX`), and can only be LOWERED, by a test, through
+  the export `lite_answer_limit` (`Lite.answerLimit`; it uses a downcall descriptor the shim already has). Any other
+  export's answer past the limit (a dialect's, the echo's) is the boundary's `INVALID_ARGUMENT`: it has no parsed
+  text to place a refusal in.
+- Native Rust is unchanged: the doors set no cap (`front_fuzz` fails on a too-large refusal at the doors, and its
+  lane digest is round 3's, `345dba7ee1627c57`).
+
+**The measured threshold** (measured 2026-12-22 at `167590e3ad`, `port-scratch/stageG/g5/large/runs/t1.thr.txt`;
+through `lite-ffi`'s exports with the JVM's own limits; the last text
+answered / the first refused):
+
+  | door | text | last answered: links / text bytes / answer bytes | first refused: links / text bytes | limit, bytes |
+  |---|---|---|---|---|
+  | `spec` | `1<1<1...` | 4,919,234 / 9,838,469 / 2,147,483,212 | 4,919,235 / 9,838,471 | 2,147,483,639 |
+  | `lambda` | `1<1<1...` | 4,919,234 / 9,838,469 / 2,147,483,323 | 4,919,235 / 9,838,471 | 2,147,483,639 |
+  | `block` | `1<1<1...` | 4,919,234 / 9,838,469 / 2,147,483,214 | 4,919,235 / 9,838,471 | 2,147,483,639 |
+  | `pmcd` (the model door) | the chain as a function's body | 4,919,232 / 9,838,493 / 2,147,483,223 | 4,919,233 / 9,838,495 | 2,147,483,639 |
+  | `sections` | the chain as a function's body | 4,919,232 / 9,838,493 / 2,147,483,242 | 4,919,233 / 9,838,495 | 2,147,483,639 |
+  | `spec`, a wide answer | `'€'<1<1...` | 2,462,159 / 4,924,323 / 1,073,741,455 | 2,462,160 / 4,924,325 | 1,073,741,822 |
+
+A link of `<1` is 2 bytes of text and 437 bytes of records, at every door. So the hand-off refuses a `<` chain from
+  4,919,235 links (a 9.84 MB text; 4,919,233 inside a function), and from 2,462,160 links (4.92 MB) when the text
+  holds one character above U+00FF. Other shapes have other bytes a link and so other thresholds, NOT measured: the
+  `.` chain of round 2 (`$x.b.b...`) answered 5,000,000 links through the hand-off there, so its threshold is above
+  that. The engine-JSON doors (`lambdaJson`, `document`) are not in the table: over a chain they answer the stack's
+  placed refusal from about 984,375 links, far below 2 GiB of JSON (and main's Java overflows there from 12,500); the
+  size's refusal at those doors is held by the tests under a lowered limit only.
+
+**Through the JVM** (measured 2026-12-22, JDK 25.0.4, main's jars of `e4a93cf2cd` under the parser's overlay classes,
+`com.legend.parser.SpecParser.parse`; `port-scratch/stageG/g5/large/runs/tip.jvm.txt`, `base.jvm.txt`,
+`b.small.jvm.txt`): the two edges are the ones measured in Rust, to the
+link. At `167590e3ad` on a 24 GB heap: 4,919,234 links ANSWER (7.7 s) and 4,919,235, 5,000,000 and 7,000,000 are
+`ParseException` line 1 column 1, `[1:1] answer too large: the text's answer is more than the 2147483639 bytes its
+caller takes` (2.2 to 3.0 s); with `'€'` first, 2,462,159 links ANSWER (14.1 s) and 2,462,160 and 2,600,000 are
+the same refusal with `1073741822`; 0 answers unfreed after each. At the base `531d61613f` the same two first
+refusals were `java.lang.IllegalArgumentException: String too large: MemorySegment{..}` and
+`java.lang.OutOfMemoryError: UTF16 String size is 1073741892, should be less than 1073741823`. On a 512 MB heap the
+5,000,000-link text and the wide 2,600,000-link text are refused the same way in 2.1 s and 1.0 s, the process
+holding 7.0 GB at its largest (the parsed tree and the answer written until the cut, in Rust).
+`//core_rust:parser_error_tests` with `--jvmopt=-Dlegend.lite.answerTooLarge=full`: 18 tests, none skipped, pass.
+
+**In the tests.** `lite-ffi`'s unit tests: at every parser export the limit lowered to the answer's own length
+answers it, and one byte lower refuses it in those words at line 1, column 1; the wide limit refuses an answer with
+U+20AC and not one with U+00E9 or an escaped surrogate; an error and a probe past the limit are refused too. The
+mutation test at the C boundary: the `<` and `.` chains of 5,000 links and the `<` chain of 1,000,000 are asked
+again at seven exports (`spec`, `lambda`, `block`, `sections`, the model door, `document`, `lambdaJson`) under a
+limit lowered to 200,000 bytes, where each must refuse that way (the 1,000,000-link chain is cut short by the
+writer), and again with the limit back, where each must answer; at the FULL size the 5,000,000-link chain is asked
+as the shim asks it, the limits the JVM's own, and must be refused. `//core_rust:parser_error_tests`
+(`AnswerTooLargeRefusalTest`): every door of the parser's shadows under a lowered limit, in the lane (the target's
+heap is 512 MB; the real case's native side holds about 7 GB); the real 10 MB text with
+`-Dlegend.lite.answerTooLarge=full`.
+
+**Cost** (measured at `167590e3ad`'s tree against the base `531d61613f`, instructions retired, the runs interleaved,
+on a machine loaded by other runs; `port-scratch/stageG/g5/large/runs/cost1.txt`): the writer's hot path is not
+touched (`Writer::new` reads one more thread-local; the length is compared where the writer changes stack, and once
+an answer in `lite-ffi`). The `pmcd` differential (it writes every record): 459.89 / 459.95 / 460.23e9 before,
+459.63 / 459.91 / 461.72e9 after (the last a 253 s run under load). The benchmark's own inputs through
+`parser_bench_native` (which calls no codec): small x200 2.7237 to 2.7296e9 before, 2.7216 to 2.7301e9 after; medium
+x20 6.8923 to 6.8929e9 before, 6.8967 to 6.9111e9 after; large x2 21.38 to 21.54e9 before, 21.31 to 21.43e9 after.
+Inside the runs' spread; no benchmark row was re-recorded (the record is the lead's).
+
+### 7. Every refusal has a place, or is main's own (round 4: the audit)
+
+The owner's ruling: no unplaced refusal of the port's own may remain. Until round 4 the stack's refusal (1) had no
+place. It is now placed at the text's start, `[1:1] the text nests deeper than the parser's stack holds` (commit
+`167590e3ad`; `stack::WHOLE_TEXT`): where the stack ran out is the build's frames', not the text's, so no token is the
+one at fault, and line 1, column 1 is the place a refusal of the whole text has. The emitters were NOT rewritten to
+walk a chain without recursion: where they meet the floor (the `lambdaJson` and `document` doors over a chain of
+984,375 links and more) main's Java does not answer either -- it overflows from 12,500 links on a default thread
+(`capacity.tsv`: 12,187 answered, 12,500 `StackOverflowError`; 46,250 on an 8 MB thread) -- so the port's placed
+refusal there is a crash made a refusal, the allowed kind. (At `spec`, `lambda`, `block` and `pmcd`, where main
+answers a chain of 20,000,000, the port answers: the codec's writer goes on on another stack.)
+
+Every refusal `lite-front` and `lite-ffi` can produce, read from the sources (`resume_unwind`, `JavaError`'s
+constructors, `Refusal`'s):
+
+| refusal | raised by | class or kind | place | state |
+|---|---|---|---|---|
+| a nesting past 65,536 levels | `stack::descend` (the counted readers) | `ParseException` | the token that opens level 65,537 | placed since round 3 |
+| the stack's floor | `stack::check` (the recursive heads, the codec's writer); answered by `stack::guarded` | `ParseException` | the text's start, 1:1 | **PLACED in round 4** (was unplaced) |
+| an answer too large for the host | `lite-ffi` (`held`, the doors' prefixing), `codec::capped` | `ParseException` | the text's start, 1:1 | **new in round 4** (was Java's raw `IllegalArgumentException` / `OutOfMemoryError`) |
+| a refusal in flight (`Refused`, `RefusedAtSection`: PARITY's rulings) | the parsers; `JavaError::placed`, `at_section` | `ParseException` | its token, its section's start, or the text's start | placed (PARITY) |
+| main's own unplaced `ParseException`s, mirrored | `cursor::throw_at` on an EMPTY token stream; `spec_parser` `->subType() is supported only at root level`, `a ->subType() body must not be empty` | `ParseException`, line 0 | none, AS MAIN'S (`TokenStreamCursor.throwAt`, `SpecParser`'s one-argument constructor: read in main's sources) | kept: main's answer; placing it would move the differentials |
+| main's raw JDK classes, mirrored | 15 sites (`JavaError::of`, `::java`: the emitter's guards, `stripAll`'s nesting, the prelude probe; PARITY, "What the rulings left") | `java.lang.IllegalArgumentException`, `IllegalStateException`, `UnsupportedOperationException`, .. | none, as main's | kept: main's answer |
+| a call that is no call | `lite-ffi`: a null or non-UTF-8 argument, no such door or dialect, a text that is no JSON string, malformed overlays, a malformed packed token stream, malformed limits or probe spec | `ERR INVALID_ARGUMENT` | none: there is no text | not a refusal of a text; the shim makes no such call (the mutation test: only its bent calls get one) |
+| another export's answer too large | `lite-ffi` `into_c` (a dialect's, the echo's, a probe's answer) | `ERR INVALID_ARGUMENT` | none: no parsed text | new net in round 4; not the parser's doors (they decide their own first) |
+| a caught panic; a worker that did not start or ended; a NUL in an answer | `lite-ffi` `respond`, `on_big_stack`, `into_c` | `ERR INTERNAL` | none | a defect or the OS's failure, never a refusal of a text; the mutation test FAILS on any (0 in every run) |
+
+Not audited: `lite_dialect`'s refusals (the dialects' seam, not the parser layer). Held by the tests: the mutation
+test fails, at the doors and at the boundary, on a refusal in the port's own words (the stack's, the limit's, the
+size's) with no line above 0.
+
 ## Nesting capacity, against main's Java
 
 `docs/rust-port/parser-fuzz/capacity.tsv`: 465 rows, the 91 shapes at each door that takes them (`spec` at two
@@ -296,8 +466,9 @@ rows), so `parse_aws_credentials` and `parse_vault_secret` are counted but not m
   levels by the shape, the door and the thread (to 30,728 on the rows the limit refuses). The other rows are read by a loop and answer (or refuse properly) to
   the depth asked, a text of 8,000,000 units.
 - RUST (cargo release, the doors' own stack). 180 rows are refused for depth: 170 at the limit, placed -- the first
-  refusal at 65,536 levels (`if(.., |.., |..)` and `(x|..)` open two levels a level: 32,768) -- and 10 by the stack,
-  unplaced: the `lambdaJson` and `document` doors' emitters over the arrow, `.`, `<`, `&&` and `||` chains, from
+  refusal at 65,536 levels (`if(.., |.., |..)` and `(x|..)` open two levels a level: 32,768) -- and 10 by the stack
+  (placed at the text's start since round 4): the `lambdaJson` and `document` doors' emitters over the arrow, `.`,
+  `<`, `&&` and `||` chains, from
   984,375 links (main overflows there from 12,500). 285 rows have no refusal for depth to the depth asked. On NO row
   does Rust refuse for depth where main never overflows.
 - THE MARGIN. Every row: Rust's deepest answer is at least 2.13 times main's deepest answer on any of main's own
@@ -317,22 +488,23 @@ rows), so `parse_aws_credentials` and `parse_vault_secret` are counted but not m
 
 ## Open
 
-1. **AWAITS A RULING: an answer of more than 2^31 bytes through the JVM hand-off.** A loop-built chain of 5,000,000
-   links and more (`1<1<...`, a 10 MB text) answers natively (measured at the doors: 7,000,000 = 3.06 GB of JSON,
-   20,000,000 = 8.8 GB), but through the hand-off its JSON answer is over 2^31 bytes and the shim's
-   `MemorySegment.getString` throws `IllegalArgumentException` "String too large" (measured, swapped class path,
-   `-Xmx24g`: 4,800,000 answers, 5,000,000 throws; the answer is freed). Main's Java answers that chain to
-   20,000,000 links at every door and dialect on its default heap (40,000,000 at `spec`; `OutOfMemoryError` at
-   80,000,000). A valid input main answers that the swapped path does not: not fixed, and not this test's to hide --
-   the full size's chain is 4,000,000 links, under it. For the ruling: where the line is (a text's size, the
-   answer's), or a reader over the native answer that needs no `String`.
-2. **The stack's refusal is still what a walk AFTER the parse answers** (unplaced): the JSON doors' emitters over a
-   loop-read chain of about 1,000,000 links and more (main: `StackOverflowError` from 12,500), and any recursion no
-   counted reader stands on (none is known: every recursion the differentials and the lane size enter is counted).
-   A refusal, never an abort; the small stack's asks hold it.
-3. **The limit against an 8 MB host thread.** 65,536 is above every depth main answers on its own settings, and
+Nothing of item 4's is open after round 4: the answer too large is refused, placed and listed (6), and no refusal
+of the port's own is unplaced (7). What is left, exactly:
+
+1. **Between the hand-off's threshold and main's ceiling main answers and the swapped path refuses** (a `<` chain
+   of 4,919,235 to 20,000,000 links, 40,000,000 at `spec`): the owner's ruling, listed as a difference from
+   main (class `behaviour-through-the-hand-off`), not a defect to fix. It ends when the hand-off does (the layer
+   above the parser in Rust: no answer crosses then).
+2. **An answer that is large and not deep is written whole before it is refused** (its size is known only then):
+   one buffer of the answer's size in Rust, no copy across. Not measured at 2 GiB (it needs a text of some hundreds
+   of megabytes; the chains are the measured shape).
+3. **The ARGUMENT's size was not examined**: a text whose JSON literal is itself more than a Java array holds
+   (2^31 bytes of UTF-8: more than 2 GiB of text, or 358 MB of control characters or surrogates) cannot be handed
+   to the library by the shim; main holds such a text only on a large heap. No test asks one.
+4. **The limit against an 8 MB host thread.** 65,536 is above every depth main answers on its own settings, and
    below what its Java would answer on an 8 MB thread on 55 rows (above). If a native image of main's parser on such
    a thread is ever the yardstick, the limit and the doors' stack rise together (the stack holds 2.9 times the limit
    on the hungriest shape).
-4. **The lane registries** (`gates/BUILD.bazel`, `tools/ci/shards*.json`) do not name the two targets: left to the
-   lead (stageO/REMAINDER.md group (b)); a drafted patch is `port-scratch/stageG/g5/fuzz/registry.patch`.
+5. **The engine-JSON doors over a chain of about 1,000,000 links and more** answer the stack's refusal (placed);
+   main's Java overflows there from 12,500 links, so nothing of main's is lost. Were main ever to answer there, the
+   emitters would have to go on on another stack as the codec's writer does.

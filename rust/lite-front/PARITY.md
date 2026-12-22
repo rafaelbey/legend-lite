@@ -402,6 +402,76 @@ the four entries and main's `ElementParser` over a function holding the date) an
 differential (`--//core_rust:swap=//core_rust:parser_token_probe`) answers with main's twin, so those cases of
 `ParserShadowMembersTest` fail under it by construction and it reports each as an error-only difference.
 
+## A known difference from main through the Java hand-off: an answer too large (owner-ruled 2026-12-22)
+
+**Class: `behaviour-through-the-hand-off`. NOT an error-only difference: main ANSWERS these texts.** It is listed here
+under its own heading, apart from every row above (which are refusals on both sides, or a crash made a refusal), by
+the owner's ruling of 2026-12-22 on the parser gate's item 4 (docs/rust-port/PARSER_FUZZ.md, "6"; ruling 1 of round
+4).
+
+- **What.** The Rust parser's answer crosses to Java as ONE string (`com.legend.ffi.Lite.take`:
+  `MemorySegment.getString`), and a Java `String` has a largest size. A text whose answer is larger is REFUSED by the
+  door, through the hand-off only: a `com.legend.parser.ParseException`, `[1:1] answer too large: the text's answer
+  is more than the <limit> bytes its caller takes`. Main's Java parser has no such answer to carry and answers the
+  text. NATIVE Rust (`lite_front::doors`, the benchmark, any Rust caller) answers it too: the refusal is `lite-ffi`'s.
+- **Before the ruling** the same texts were a raw `java.lang.IllegalArgumentException` "String too large" from
+  `getString` (measured, round 2: `1<1<...` x 5,000,000 at `spec`), or -- an answer holding a character above U+00FF
+  -- a raw `java.lang.OutOfMemoryError` "UTF16 String size is .., should be less than 1073741823" (measured in round 4
+  at the base `531d61613f`: `'€'<1<1...` x 2,462,160 at `spec`).
+- **The class and the place.** `ParseException`, because it is the class every caller of a parser door already takes
+  as "this text is refused, at this place" (main's callers recover from that class and no other), and the hand-off's
+  `E` answer carries it like any refusal of the text. Line 1, column 1 -- the start of the whole text -- because no
+  token of the text is at fault: the refusal is of the text as a whole, a `ParseException` states a place as one line
+  and column, and the start of the whole text's extent is the place `JavaError::placed` already gives a refusal that
+  no token holds.
+- **The two limits** (read in the sources of the JDK the build runs, 25.0.4; `rust/lite-ffi/src/lib.rs`
+  `ANSWER_MAX`, `WIDE_ANSWER_MAX`), on the bytes of the whole answer as the hand-off folds it (`OK\n`, the door's
+  prefix, the records):
+  - **2,147,483,639 bytes** (`Integer.MAX_VALUE - 8`, `ArraysSupport.SOFT_MAX_ARRAY_LENGTH`: past it
+    `StringSupport.requireWithinStringSize` throws) for any answer;
+  - **1,073,741,822 bytes** for an answer that holds a character above U+00FF: such a `String` is UTF-16, and
+    `new String(bytes, UTF_8)` sizes it by the bytes it decodes (`StringUTF16.newBytesFor(length)`, refused from
+    `Integer.MAX_VALUE >> 1`). The record codec writes a BMP character raw and a surrogate as an escape, so there
+    this is a character of U+0100..U+FFFF outside the surrogates; the engine-JSON doors write every character raw.
+- **Where it is decided.** In `lite-ffi`, on the answer's text as Rust holds it, BEFORE any copy across (the door's
+  prefix, the fold, the C string, Java's `byte[]`): `held`, and before each door's prefixing copy. A deep answer is
+  cut short where it passes the limit (`lite_front::codec::capped`: looked at where the writer goes on on another
+  stack, never on its hot path), so a chain of 20,000,000 links does not write its 8.8 GB to be refused (inferred from
+  the code; measured to 7,000,000 links); an answer that is large and not deep is written once, in Rust, and refused
+  on its length. No streamed reader (the ruling).
+- **The measured threshold** (measured 2026-12-22 at `167590e3ad`, `port-scratch/stageG/g5/large/runs/t1.thr.txt`;
+  `1<1<1...`, the chain of item 4, through `lite-ffi`'s exports with the JVM's own limits; text bytes are UTF-8;
+  the last text answered / the first refused):
+
+  | door | text | last answered: links / text bytes / answer bytes | first refused: links / text bytes | limit, bytes |
+  |---|---|---|---|---|
+  | `spec` | `1<1<1...` | 4,919,234 / 9,838,469 / 2,147,483,212 | 4,919,235 / 9,838,471 | 2,147,483,639 |
+  | `lambda` | `1<1<1...` | 4,919,234 / 9,838,469 / 2,147,483,323 | 4,919,235 / 9,838,471 | 2,147,483,639 |
+  | `block` | `1<1<1...` | 4,919,234 / 9,838,469 / 2,147,483,214 | 4,919,235 / 9,838,471 | 2,147,483,639 |
+  | `pmcd` (the model door) | the chain as a function's body | 4,919,232 / 9,838,493 / 2,147,483,223 | 4,919,233 / 9,838,495 | 2,147,483,639 |
+  | `sections` | the chain as a function's body | 4,919,232 / 9,838,493 / 2,147,483,242 | 4,919,233 / 9,838,495 | 2,147,483,639 |
+  | `spec`, a wide answer | `'€'<1<1...` | 2,462,159 / 4,924,323 / 1,073,741,455 | 2,462,160 / 4,924,325 | 1,073,741,822 |
+
+  A link of `<1` is 2 bytes of text and 437 bytes of records, at every door. So the hand-off refuses a `<` chain from
+  4,919,235 links (a 9.84 MB text; 4,919,233 inside a function), and from 2,462,160 links (4.92 MB) when the text
+  holds one character above U+00FF. Other shapes have other bytes a link and so other thresholds, NOT measured: the
+  `.` chain of round 2 (`$x.b.b...`) answered 5,000,000 links through the hand-off there, so its threshold is above
+  that. The engine-JSON doors (`lambdaJson`, `document`) are not in the table: over a chain they answer the stack's
+  placed refusal from about 984,375 links, far below 2 GiB of JSON (and main's Java overflows there from 12,500); the
+  size's refusal at those doors is held by the tests under a lowered limit only.
+- **Main's measured ceiling** (round 2, main's jars of `e4a93cf2cd`, the JVM's default heap of 16 GB, a default
+  thread; `port-scratch/stageG/g5/deep/java/heap-main.txt`, `ceil-main.txt`; not run again): `<`, `.`, `+` and `&&`
+  chains answer to **20,000,000** links at `spec`, `lambda`, `block` and `pmcd` in the three dialects (the longest
+  asked); `1<` at `spec` answers **40,000,000** (an 80 MB text) and is an `OutOfMemoryError` at 80,000,000. So
+  between the threshold above and main's ceiling, main answers and the hand-off refuses.
+- **Not in the oracle's reach**: no saved or suite question has an answer of a gigabyte (the largest is megabytes),
+  so `deliberate-differences.tsv` gains no row and the three differentials do not move.
+- **Held by**: `lite-ffi`'s unit tests (the limit exact to the byte at every parser export: at it the answer, one
+  byte past it the refusal; the wide limit; an error and a probe past it), the mutation test at the C boundary (the
+  chains under a lowered limit at every export in the lane; the real 5,000,000-link chain at the full size),
+  `com.legend.parser.AnswerTooLargeRefusalTest` in `//core_rust:parser_error_tests` (every door of the shadows, the
+  limit lowered through `Lite.answerLimit`; the real 10 MB text with `-Dlegend.lite.answerTooLarge=full`).
+
 ## What the rulings left (2026-11-09)
 
 Rulings 4 and 11 to 13 named rows; the census of every Rust site that answers a `java.*` class found the sites each row
