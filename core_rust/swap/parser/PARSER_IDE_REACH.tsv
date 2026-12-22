@@ -1,0 +1,33 @@
+# OUT OF SCOPE: IDE, SERVER STAGE (ruling 64; the coordinator, 2026-12-22). What main's com.legend.ide links and enters of main's parser layer under the swap: exact, guarded both ways
+# com.legend.ide class	how	class of the layer	member	descriptor	the class's reach (PARSER_REACH.tsv)
+com.legend.ide.DocumentParse	enter	com.legend.lexer.Lexer	tokenize	(Ljava/lang/String;)Lcom/legend/lexer/TokenStream;	ide-server-stage
+com.legend.ide.DocumentParse	enter	com.legend.parser.ElementParser	parseSingle	(Lcom/legend/lexer/TokenStream;Lcom/legend/parser/GrammarLevel;)Lcom/legend/protocol/Protocol$Element;	ide-server-stage
+com.legend.ide.DocumentParse	enter	com.legend.parser.ElementParser	parseSingleImport	(Lcom/legend/lexer/TokenStream;Lcom/legend/parser/GrammarLevel;)Ljava/lang/String;	ide-server-stage
+com.legend.ide.DocumentParse	link	com.legend.lexer.Lexer	-	-	ide-server-stage
+com.legend.ide.DocumentParse	link	com.legend.lexer.Lexer	tokenize	(Ljava/lang/String;)Lcom/legend/lexer/TokenStream;	ide-server-stage
+com.legend.ide.DocumentParse	link	com.legend.parser.ElementParser	-	-	ide-server-stage
+com.legend.ide.DocumentParse	link	com.legend.parser.ElementParser	parseSingle	(Lcom/legend/lexer/TokenStream;Lcom/legend/parser/GrammarLevel;)Lcom/legend/protocol/Protocol$Element;	ide-server-stage
+com.legend.ide.DocumentParse	link	com.legend.parser.ElementParser	parseSingleImport	(Lcom/legend/lexer/TokenStream;Lcom/legend/parser/GrammarLevel;)Ljava/lang/String;	ide-server-stage
+com.legend.ide.ModelIndex$Entry	link	com.legend.parser.ElementKind	-	-	ide-server-stage
+com.legend.ide.ModelIndexer	enter	com.legend.lexer.TokenStream	count	()I	shared
+com.legend.ide.ModelIndexer	enter	com.legend.lexer.TokenStream	text	(I)Ljava/lang/String;	shared
+com.legend.ide.ModelIndexer	enter	com.legend.lexer.TokenStream	type	(I)Lcom/legend/lexer/TokenType;	shared
+com.legend.ide.ModelIndexer	enter	com.legend.parser.ElementKind	fromHeaderToken	(Lcom/legend/lexer/TokenType;)Lcom/legend/parser/ElementKind;	ide-server-stage
+com.legend.ide.ModelIndexer	enter	com.legend.parser.ElementParser	looksLikeTaggedValueBlock	(Lcom/legend/lexer/TokenStream;I)Z	ide-server-stage
+com.legend.ide.ModelIndexer	enter	com.legend.parser.TokenStreamCursor	throwAt	(Lcom/legend/lexer/TokenStream;ILjava/lang/String;)Ljava/lang/RuntimeException;	ide-server-stage
+com.legend.ide.ModelIndexer	link	com.legend.parser.ElementKind	-	-	ide-server-stage
+com.legend.ide.ModelIndexer	link	com.legend.parser.ElementKind	fromHeaderToken	(Lcom/legend/lexer/TokenType;)Lcom/legend/parser/ElementKind;	ide-server-stage
+com.legend.ide.ModelIndexer	link	com.legend.parser.ElementKind	ordinal	()I	ide-server-stage
+com.legend.ide.ModelIndexer	link	com.legend.parser.ElementParser	-	-	ide-server-stage
+com.legend.ide.ModelIndexer	link	com.legend.parser.ElementParser	looksLikeTaggedValueBlock	(Lcom/legend/lexer/TokenStream;I)Z	ide-server-stage
+com.legend.ide.ModelIndexer	link	com.legend.parser.TokenStreamCursor	-	-	ide-server-stage
+com.legend.ide.ModelIndexer	link	com.legend.parser.TokenStreamCursor	IDENTIFIER_TOKENS	Ljava/util/Set;	ide-server-stage
+com.legend.ide.ModelIndexer	link	com.legend.parser.TokenStreamCursor	throwAt	(Lcom/legend/lexer/TokenStream;ILjava/lang/String;)Ljava/lang/RuntimeException;	ide-server-stage
+com.legend.ide.ModelIndexer$1	enter	com.legend.lexer.TokenType	values	()[Lcom/legend/lexer/TokenType;	shared
+com.legend.ide.ModelIndexer$1	enter	com.legend.parser.ElementKind	values	()[Lcom/legend/parser/ElementKind;	ide-server-stage
+com.legend.ide.ModelIndexer$1	link	com.legend.parser.ElementKind	-	-	ide-server-stage
+com.legend.ide.ModelIndexer$1	link	com.legend.parser.ElementKind	DATABASE	Lcom/legend/parser/ElementKind;	ide-server-stage
+com.legend.ide.ModelIndexer$1	link	com.legend.parser.ElementKind	MAPPING	Lcom/legend/parser/ElementKind;	ide-server-stage
+com.legend.ide.ModelIndexer$1	link	com.legend.parser.ElementKind	ordinal	()I	ide-server-stage
+com.legend.ide.ModelIndexer$1	link	com.legend.parser.ElementKind	values	()[Lcom/legend/parser/ElementKind;	ide-server-stage
+com.legend.ide.ModelOrchestrator	enter	com.legend.lexer.TokenStream	slice	(II)Lcom/legend/lexer/TokenStream;	shared

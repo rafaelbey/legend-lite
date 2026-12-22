@@ -437,10 +437,12 @@ package_jars(
 
 _PARSER_TABLES = [
     "swap/parser/PARSER_ENTRY_POINTS.tsv",
+    "swap/parser/PARSER_IDE_REACH.tsv",
     "swap/parser/PARSER_REACH.tsv",
 ]
 
-# every public member of main's parser layer is named in the table, a twin is a member the overlay has
+# every public member of main's parser layer is named in the table, a twin is a member the overlay has; only
+# com.legend.ide (out of scope: ide, server stage -- ruling 64) links main's parser Java, exactly the listed members
 junit_test(
     name = "parser_entry_points_test",
     size = "small",
@@ -457,6 +459,7 @@ junit_test(
         "-Dparser.mains_jars=$(rootpath :mains_core_jars)",
         "-Dparser.overlay_jars=$(rootpath :overlay_parser_jars)",
         "-Dparser.entry_points=$(rootpath swap/parser/PARSER_ENTRY_POINTS.tsv)",
+        "-Dparser.ide_reach=$(rootpath swap/parser/PARSER_IDE_REACH.tsv)",
         "-Dparser.reach=$(rootpath swap/parser/PARSER_REACH.tsv)",
     ],
     memory_mb = 512,
@@ -468,13 +471,15 @@ junit_test(
 )
 
 # under the parser's swap no product path reaches main's parser Java (the doors: none but the shared types; the ide
-# package: exactly the table's PRODUCT rows); the flag unset, it says so and passes. Runs under the reach agent.
+# package, out of scope and listed -- ruling 64: exactly PARSER_IDE_REACH.tsv's callers and entered members and the
+# table's ide-server-stage classes, nothing else); the flag unset, it says so and passes. Runs under the reach agent.
 junit_test(
     name = "parser_reach_guard_test",
     # 20 s on a quiet machine, 190 s measured beside two heavy runs
     size = "large",
     srcs = ["src/tools-test/java/com/legend/corerust/reach/ParserReachGuardTest.java"],
     data = [
+        "swap/parser/PARSER_IDE_REACH.tsv",
         "swap/parser/PARSER_REACH.tsv",
         ":reach_agent_deploy.jar",
         ":swap_name",
@@ -488,6 +493,7 @@ junit_test(
         "-javaagent:$(rootpath :reach_agent_deploy.jar)",
         "-Dcore_rust.guard.swap=$(rootpath :swap_name)",
         "-Dparser.reach=$(rootpath swap/parser/PARSER_REACH.tsv)",
+        "-Dparser.ide_reach=$(rootpath swap/parser/PARSER_IDE_REACH.tsv)",
         "-Dfront.questions=$(rlocationpath //rust/oracles:front_questions)",
     ],
     memory_mb = 4096,
