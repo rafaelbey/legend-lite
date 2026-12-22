@@ -43,10 +43,15 @@ import org.junit.jupiter.api.Test;
  *     {@code door.ModelFromText}, {@code Compiler.compileModel} -- and a model compiled and a query planned
  *     ({@code Compiler.query(...).executionPlan}). After it, every class of the layer this JVM holds must be one of
  *     the table's {@code shared} classes ({@code PARSER_REACH.tsv}: the exact list).</li>
- * <li>THE IDE PACKAGE: the same model texts through {@code com.legend.ide.ModelOrchestrator} (main's incremental
- *     document parse). The classes of the layer it reaches beyond the shared ones must be EXACTLY the table's
- *     {@code PRODUCT} rows: a class more is a new product path into main's Java, a class fewer is a row to take out
- *     of the table (a shadow landed).</li>
+ * <li>THE IDE PACKAGE, OUT OF SCOPE AND LISTED (ruling 64; the coordinator, 2026-12-22: {@code com.legend.ide} is the
+ *     server stage's): the same model texts through {@code com.legend.ide.ModelOrchestrator} (main's incremental
+ *     document parse). What it reaches of main's layer must be EXACTLY the list ({@code PARSER_IDE_REACH.tsv}, and
+ *     {@code PARSER_REACH.tsv}'s {@code ide-server-stage} rows), both ways: (a) the classes beyond the shared ones are
+ *     exactly the {@code ide-server-stage} rows; (b) every load of and entry into such a class, direct or through the
+ *     layer, has one of the list's {@code com.legend.ide} classes as its origin -- any other caller, of the package
+ *     or not, is red; (c) the methods of the layer entered directly from a {@code com.legend.ide} class are exactly
+ *     the list's {@code enter} rows, caller by caller. (Method entry does not see a field read: the list's
+ *     {@code link} rows are held by {@code ParserEntryPointsTest}, from the class files.)</li>
  * <li>NOT VACUOUS: one deliberate call into main's Java from this test ({@code GqlParser}, which nothing shadows) must
  *     be in the record, with this class as its origin.</li>
  * </ol>
@@ -71,6 +76,18 @@ class ParserReachGuardTest {
             if (!line.isBlank() && !line.startsWith("#")) {
                 String[] f = line.split("\t", -1);
                 out.put(f[0], f[2]);
+            }
+        }
+        return out;
+    }
+
+    /** {@code PARSER_IDE_REACH.tsv}'s rows: the ide class, how, the layer's class, member, descriptor, its reach. */
+    private static List<String[]> ideList() throws IOException {
+        List<String[]> out = new ArrayList<>();
+        for (String line : Files.readAllLines(Path.of(System.getProperty("parser.ide_reach")),
+                StandardCharsets.UTF_8)) {
+            if (!line.isBlank() && !line.startsWith("#")) {
+                out.add(line.split("\t", -1));
             }
         }
         return out;
@@ -162,7 +179,7 @@ class ParserReachGuardTest {
         table.forEach((name, reach) -> {
             if (reach.equals("shared")) {
                 shared.add(name);
-            } else if (reach.equals("PRODUCT")) {
+            } else if (reach.equals("ide-server-stage")) {
                 product.add(name);
             }
         });
@@ -183,6 +200,7 @@ class ParserReachGuardTest {
             });
         }
         Set<String> afterIde = held();
+        List<ReachLog.Event> upToIde = ReachLog.events();
 
         // 3. NOT VACUOUS
         GqlParser.parseDocument("{ a }", 1, 1);
@@ -210,6 +228,7 @@ class ParserReachGuardTest {
             return;
         }
 
+        // (a) the classes
         Set<String> ide = new TreeSet<>(afterIde);
         ide.removeAll(shared);
         Set<String> more = new TreeSet<>(ide);
@@ -218,9 +237,51 @@ class ParserReachGuardTest {
         fewer.removeAll(ide);
         if (!more.isEmpty()) {
             fail("under the swap com.legend.ide reached classes of main's parser Java that PARSER_REACH.tsv does"
-                    + " not list as PRODUCT:" + evidence(more));
+                    + " not list as ide-server-stage:" + evidence(more));
         }
         assertEquals(Set.of(), fewer, "PARSER_REACH.tsv lists these classes as reached from com.legend.ide"
-                + " (PRODUCT), and this run did not reach them: take the rows out (and regenerate the tables)");
+                + " (ide-server-stage), and this run did not reach them: take the rows out (and regenerate the"
+                + " tables)");
+
+        // (b) the callers, (c) the members entered at the boundary
+        Set<String> callers = new TreeSet<>();
+        Set<String> listed = new TreeSet<>();
+        for (String[] row : ideList()) {
+            if (!row[5].equals("shared")) {
+                callers.add(row[0]);
+            }
+            if (row[1].equals("enter")) {
+                listed.add(row[0] + " -> " + row[2] + "#" + row[3] + row[4]);
+            }
+        }
+        assertTrue(listed.size() > 5 && !callers.isEmpty(), "PARSER_IDE_REACH.tsv was not read");
+        StringBuilder strangers = new StringBuilder();
+        Set<String> entered = new TreeSet<>();
+        for (ReachLog.Event e : upToIde) {
+            if (!shared.contains(e.className()) && !callers.contains(e.origin())) {
+                strangers.append("\n  ").append(e.kind()).append(' ').append(e.className()).append('#')
+                        .append(e.member()).append(e.direct() ? " directly from " : " through the layer from ")
+                        .append(e.origin()).append(" (").append(e.originJar()).append("): ").append(e.stack());
+            }
+            if (e.kind().equals("enter") && e.direct() && e.origin().startsWith("com.legend.ide.")) {
+                entered.add(e.origin() + " -> " + e.className() + "#" + e.member());
+            }
+        }
+        if (!strangers.isEmpty()) {
+            fail("under the swap main's parser Java was reached by a caller PARSER_IDE_REACH.tsv does not list (the"
+                    + " only product callers out of scope are com.legend.ide's listed classes: ruling 64):"
+                    + strangers);
+        }
+        Set<String> unlisted = new TreeSet<>(entered);
+        unlisted.removeAll(listed);
+        Set<String> unreached = new TreeSet<>(listed);
+        unreached.removeAll(entered);
+        assertEquals("", String.join("\n", unlisted), "com.legend.ide entered members of main's parser layer that"
+                + " PARSER_IDE_REACH.tsv does not list (`enter` rows): a new path of the package into main's Java");
+        assertEquals("", String.join("\n", unreached), "PARSER_IDE_REACH.tsv lists these entries (`enter` rows) and"
+                + " this run did not make them: take the rows out (and regenerate the tables)");
+        System.out.println("ParserReachGuardTest: com.legend.ide (out of scope: ide, server stage) reached "
+                + ide.size() + " classes of main's layer beyond the shared ones from " + callers.size()
+                + " listed classes, " + entered.size() + " members entered directly: exactly the list");
     }
 }

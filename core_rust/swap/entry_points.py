@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """entry_points.py MAIN.members OVERLAY.members CENSUS.json TESTONLY.txt REACH_DIR OUT_DIR: writes the parser gate's
-two tables (bar item 5; docs/rust-port/PARSER_ENTRY_POINTS.md says what they mean and how each input is made):
+three tables (bar item 5; docs/rust-port/PARSER_ENTRY_POINTS.md says what they mean and how each input is made):
 
   OUT_DIR/PARSER_ENTRY_POINTS.tsv  every public class of main's parser layer and every public constructor, method and
                                    field of it (LayerMembers over main's jars), each with its DISPOSITION
   OUT_DIR/PARSER_REACH.tsv         every class of the layer, public or not, with who reaches it under the swap
+  OUT_DIR/PARSER_IDE_REACH.tsv     THE LIST "out of scope: ide, server stage" (ruling 64): every (com.legend.ide class ->
+                                   class / member of main's layer) the package links or enters; the two tests hold it exact
 
 Inputs: MAIN.members / OVERLAY.members = LayerMembers' lines over core/libparser.jar + core/liblexer.jar and over the
 overlay's jars; CENSUS.json = layer_census.py's constant-pool census of main's first-party jars (who LINKS a member);
 TESTONLY.txt = `bazel query 'attr(testonly, 1, //...)'`; REACH_DIR = reach_report.py's output over a swapped full run
-(who ENTERS a class). Nothing here is written by hand but the three maps below."""
+(who ENTERS a class). Nothing here is written by hand but the three maps below.
+A product class outside com.legend.ide that links or reaches a class of the layer which is neither a shadow nor one of
+the hand-off's own types is a FAULT (the row says OPEN / PRODUCT and the script exits 1): there is no such row today."""
 import sys, json, os, re, collections
 
 main_f, overlay_f, census_f, testonly_f, reach_dir, out_dir = sys.argv[1:7]
@@ -45,6 +49,13 @@ DOORS = {
     ('SectionGrammarRegistry', 'lookup'): 'RustParsers.builtInSections -> lite-ffi `builtInSections` -> lite_front::probes::built_in_sections (+ the ServiceLoader overlays)',
     ('SectionGrammarRegistry', 'all'): 'RustParsers.builtInSections -> lite-ffi `builtInSections` -> lite_front::probes::built_in_sections (+ the ServiceLoader overlays)',
 }
+# OUT OF SCOPE: IDE, SERVER STAGE (ruling 64; the coordinator, 2026-12-22, stage G step G5 round 4): com.legend.ide (main's
+# incremental document parse) is the SERVER stage's, out of the parser layer. What it reaches of main's parser Java is
+# listed, not twinned; the list is exact and guarded both ways.
+IDE = 'com.legend.ide.'
+IDE_WHY = ("ide, server stage: main's com.legend.ide reaches it under the swap and no other product code does; the package"
+           " is the server stage's, out of the parser layer (ruling 64; the coordinator, 2026-12-22); no Rust twin")
+IDE_REACH = 'ide-server-stage'
 RECORD = "the record's own member (the overlay's record of the same name; filled from the door's answer)"
 
 def read(p):
@@ -65,6 +76,8 @@ def referrer_kind(cls):
     return 'product'
 
 links = collections.defaultdict(lambda: collections.defaultdict(set))       # (class, name, desc) -> kind -> referrers
+product_full = collections.defaultdict(set)   # (class, name, desc) or class -> main's product classes that link / enter it
+ide_links = set()                             # (ide class, layer class, member, descriptor): the package's constant pools
 class_links = collections.defaultdict(lambda: collections.defaultdict(set))  # class -> kind -> referrers
 for key, users in census['refs'].items():
     owner, kind, name, desc = key.split('|')
@@ -74,15 +87,27 @@ for key, users in census['refs'].items():
         k = referrer_kind(u); short = u.split('/')[-1].split('$')[0]
         class_links[owner][k].add(short)
         if kind != 'Class': links[(owner, name, desc)][k].add(short)
+        if k == 'product':
+            full = u.replace('/', '.')
+            product_full[owner].add(full)
+            if kind != 'Class': product_full[(owner, name, desc)].add(full)
+            if full.startswith(IDE): ide_links.add((full, owner, name or '-', desc or '-'))
 
 # who enters, under the swap (reach_report.py)
 entered = collections.defaultdict(lambda: collections.defaultdict(set))      # (class, member) -> kind -> origins
 cls_reach = {}
+ide_enters = set()                            # (ide class, layer class, member+descriptor): direct entries, the reach run
+product_origins = collections.defaultdict(set)   # class -> main's product classes it was loaded or entered from
 for r in read(os.path.join(reach_dir, 'REACH_ORIGINS.tsv')):
     if r[0].startswith('#'): continue
     cls, event, kind, origin, jar, jvms, count, members = r[:8]
+    if kind == 'product': product_origins[cls].add(origin)
     if event == 'enter' and members != '-':
-        for m in members.split(' '): entered[(cls, m)][kind].add(origin.split('.')[-1])
+        for m in members.split(' '):
+            entered[(cls, m)][kind].add(origin.split('.')[-1])
+            if kind == 'product':
+                product_full[(cls, m)].add(origin)
+                if origin.startswith(IDE): ide_enters.add((origin, cls, m))
 for r in read(os.path.join(reach_dir, 'REACH_CLASSES.tsv')):
     if not r[0].startswith('#'): cls_reach[r[0]] = r
 KINDS = ['test', 'product', 'generator', 'overlay', 'third-party']
@@ -120,7 +145,15 @@ for cls, kind, name, desc, static in main:
     elif cls in SHARED:
         disp, why = 'shared', SHARED[cls]
     elif l.get('product') or e.get('product'):
-        disp, why = 'OPEN', "main's product code reaches it under the swap (com.legend.ide): no Rust twin"
+        who = (product_full.get((cls, name, desc), set()) if kind != 'class' else product_full.get(cls, set())) \
+            | product_full.get((cls, name + desc), set())
+        other = sorted(w for w in who if not w.startswith(IDE))
+        if other or not who:
+            faults.append("%s#%s%s is reached from main's product code outside com.legend.ide (%s) and has no Rust twin"
+                          % (cls, name, desc, ' '.join(other) or '?'))
+            disp, why = 'OPEN', "main's product code reaches it under the swap: no Rust twin"
+        else:
+            disp, why = 'out-of-scope', IDE_WHY
     elif cls in overlay_classes or outer in overlay_classes:
         if l.get('test') or l.get('generator'):
             faults.append("the shadow of %s lacks %s%s, which main's %s link" % (cls, name, desc, summary(l)))
@@ -141,7 +174,7 @@ with open(os.path.join(out_dir, 'PARSER_ENTRY_POINTS.tsv'), 'w') as o:
 # THE REACH TABLE: every class of the layer
 with open(os.path.join(out_dir, 'PARSER_REACH.tsv'), 'w') as o:
     o.write('# class\tpublic\tdisposition\tJVMs that loaded it\tJVMs that entered it\t' + '\t'.join('entries from %s (JVMs)' % k for k in KINDS) + '\tlinked from outside the layer by\n')
-    rc = collections.Counter()
+    rc = collections.Counter(); reach_of = {}
     for cls, kind, name, desc, static in main:
         if kind not in ('class', 'internal'): continue
         r = cls_reach.get(cls)
@@ -151,15 +184,38 @@ with open(os.path.join(out_dir, 'PARSER_REACH.tsv'), 'w') as o:
         if cls in overlay_classes: disp = 'shadow'                       # main's class of this name is never loaded
         elif cls in SHARED: disp = 'shared'
         elif r is None: disp = 'not-loaded'
-        elif has('product'): disp = 'PRODUCT'                             # entered, or loaded, from main's product code
+        elif has('product'):                                              # entered, or loaded, from main's product code
+            other = sorted(w for w in product_origins.get(cls, set()) if not w.startswith(IDE))
+            if other or not product_origins.get(cls):
+                faults.append("%s is reached under the swap from main's product code outside com.legend.ide: %s" % (cls, ' '.join(other) or '?'))
+                disp = 'PRODUCT'
+            else: disp = IDE_REACH                                        # from com.legend.ide alone: listed, the server stage's
         elif has('generator'): disp = 'generator'
         elif not ent['test'].startswith('0 '): disp = 'test-direct'
         elif has('overlay'): disp = 'overlay'
         else: disp = 'loaded-only'                                        # a test's class scan or link; never entered
         if disp == 'shadow' and r is not None: faults.append("main's %s was loaded under the swap although the overlay shadows it" % cls)
         if disp == 'overlay': faults.append('%s is entered from the overlay but is not in SHARED' % cls)
-        rc[disp] += 1
+        rc[disp] += 1; reach_of[cls] = disp
         o.write('\t'.join([cls, 'public' if kind == 'class' else 'internal', disp, r[1] if r else '0', r[2] if r else '0'] + [ent[k] for k in KINDS] + [summary(class_links.get(cls, {}))]) + '\n')
+
+# THE IDE LIST: `link` = a constant-pool reference of a com.legend.ide class to a class of the layer that is neither a
+# shadow nor shared (member `-` = the class itself: a type test, a cast, a field's owner); `enter` = a method of the
+# layer entered directly from a com.legend.ide class under the swap (the reach run; shared types included, so the
+# package's every caller is named). ParserEntryPointsTest holds the `link` rows exact (class files), the reach guard
+# the `enter` rows (the agent).
+with open(os.path.join(out_dir, 'PARSER_IDE_REACH.tsv'), 'w') as o:
+    o.write('# OUT OF SCOPE: IDE, SERVER STAGE (ruling 64; the coordinator, 2026-12-22). What main\'s com.legend.ide links and enters of main\'s parser layer under the swap: exact, guarded both ways\n')
+    o.write('# com.legend.ide class\thow\tclass of the layer\tmember\tdescriptor\tthe class\'s reach (PARSER_REACH.tsv)\n')
+    ide_rows = []
+    for who, owner, name, desc in ide_links:
+        if reach_of.get(owner) not in ('shared', 'shadow'): ide_rows.append((who, 'link', owner, name, desc, reach_of.get(owner, '?')))
+    for who, cls, m in ide_enters:
+        ide_rows.append((who, 'enter', cls, m[:m.index('(')], m[m.index('('):], reach_of.get(cls, '?')))
+    for r in sorted(ide_rows):
+        if r[5] not in (IDE_REACH, 'shared'): faults.append('com.legend.ide reaches %s, whose reach is %s' % (r[2], r[5]))
+        o.write('\t'.join(r) + '\n')
+print('the ide list:', collections.Counter(r[1] for r in ide_rows), 'callers', sorted({r[0] for r in ide_rows}))
 members = sum(v for (k, d, w), v in counts.items() if k != 'class')
 print('public classes:', sum(v for (k, d, w), v in counts.items() if k == 'class'), '; public members:', members)
 for key in sorted(counts): print('  %-12s %-13s %-18s %d' % (key + (counts[key],)))
