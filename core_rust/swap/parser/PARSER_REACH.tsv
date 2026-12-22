@@ -1,0 +1,93 @@
+# class	public	disposition	JVMs that loaded it	JVMs that entered it	entries from test (JVMs)	entries from product (JVMs)	entries from generator (JVMs)	entries from overlay (JVMs)	entries from third-party (JVMs)	linked from outside the layer by
+com.legend.lexer.Lexer	public	PRODUCT	12	9	1394683 (7)	11136 (3)	5723879 (1)	0 (0)	0 (0)	product: DocumentParse; generator: PreludeGenerator; test: CleanSheetProtocolShapeTest DocumentationTest ElementParserTest LexRangeTest +11; layer: ConnectionSectionGrammar ElementwiseSectionGrammar FunctionActivatorSectionGrammar MappingProtocolParser +5
+com.legend.lexer.Token	public	shared	4	1	185 (1)	0 (0)	0 (0)	0 (0)	0 (0)	test: LexerTest; layer: TokenStream
+com.legend.lexer.TokenStream	public	shared	13	9	14909 (7)	1465271 (3)	90799111 (1)	550254 (5)	0 (0)	product: ModelIndexer ModelOrchestrator; generator: PreludeGenerator; test: ArchitectureTest CleanSheetProtocolShapeTest DocumentationTest LexRangeTest +11; layer: ConnectionSectionGrammar DatabaseProtocolParser ElementParser ElementwiseSectionGrammar +11
+com.legend.lexer.TokenStream$SectionHeader	public	shared	11	9	8766 (6)	6059 (3)	12 (1)	0 (0)	0 (0)	test: Sectionize; layer: ElementParser Lexer PmcdParser
+com.legend.lexer.TokenStream$SkippedSection	public	shared	4	2	5 (2)	0 (0)	0 (0)	0 (0)	0 (0)	layer: Lexer PmcdParser
+com.legend.lexer.TokenType	public	shared	12	10	1027 (8)	17 (4)	127 (1)	5 (5)	0 (0)	product: ModelIndexer; generator: PreludeGenerator; test: CleanSheetProtocolShapeTest DocumentationTest LexerTest RejectionParityTest +2; layer: ConnectionSectionGrammar DataQualityValidationSectionGrammar DataSpaceSectionGrammar DatabaseProtocolParser +27
+com.legend.parser.DatabaseProtocolParser	public	PRODUCT	7	5	6157 (3)	566562 (2)	0 (0)	0 (0)	0 (0)	test: Surfaces; layer: ElementParser MappingProtocolParser PmcdParser
+com.legend.parser.DatabaseProtocolParser$1	internal	PRODUCT	7	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.DatabaseProtocolParser$ScopeCtx	internal	PRODUCT	3	1	0 (0)	211 (1)	0 (0)	0 (0)	0 (0)	layer: MappingProtocolParser
+com.legend.parser.ElementKind	public	PRODUCT	5	4	0 (0)	2354 (4)	0 (0)	0 (0)	0 (0)	product: ModelIndex ModelIndexer; test: ModelIndexerTest
+com.legend.parser.ElementKind$1	internal	PRODUCT	5	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.ElementParser	public	PRODUCT	8	5	4068 (2)	1684093 (3)	6064197 (1)	0 (0)	0 (0)	product: DocumentParse ModelIndexer; generator: PreludeGenerator; test: DocumentationTest ElementParserTest Engine ModelIndexerTest +3; layer: PmcdParser SpecParser
+com.legend.parser.ElementParser$1	internal	PRODUCT	5	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.ElementParser$FunctionSignature	internal	PRODUCT	6	4	10 (1)	4378 (2)	17780 (1)	0 (0)	0 (0)	-
+com.legend.parser.GqlParser	public	test-direct	3	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SpecParser
+com.legend.parser.GrammarLevel	public	shared	243	242	176726 (35)	4650 (162)	9283 (44)	28 (7)	0 (0)	product: Compiler ModelFromText ModelInput ModelOrchestrator +4; generator: NativesGenerator PreludeGenerator; test: CatalogUpstreamDiffTest DocumentationTest Engine EngineDropsTest +19; layer: ConnectionSectionGrammar DiagramSectionGrammar ElementParser ElementwiseSectionGrammar +9
+com.legend.parser.IslandScan	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SpecParser
+com.legend.parser.IslandScan$Scalar	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SpecParser
+com.legend.parser.IslandScan$ScalarKind	internal	test-direct	2	1	12 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SpecParser
+com.legend.parser.MappingProtocolParser	public	PRODUCT	6	4	5337 (2)	281728 (2)	0 (0)	0 (0)	0 (0)	test: Platform Surfaces; layer: DataQualityValidationSectionGrammar ElementParser PmcdParser RelationIslands +3
+com.legend.parser.MappingProtocolParser$IslandBlock	internal	PRODUCT	3	1	0 (0)	109 (1)	0 (0)	0 (0)	0 (0)	layer: RelationIslands ServiceStubDataParser
+com.legend.parser.MappingProtocolParser$MultBounds	internal	PRODUCT	3	1	0 (0)	74 (1)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.MappingProtocolParser$RelationBinding	internal	PRODUCT	3	1	0 (0)	81 (1)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.NumberLiterals	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SpecParser
+com.legend.parser.OperatorParts	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SpecParser
+com.legend.parser.OperatorParts$Acc	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.OperatorParts$ArithPart	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SpecParser
+com.legend.parser.OperatorParts$BoolPart	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SpecParser
+com.legend.parser.OverlayElementSink	internal	shared	3	1	2 (1)	0 (0)	0 (0)	1 (1)	0 (0)	layer: PmcdParser
+com.legend.parser.ParseException	public	shared	244	60	26 (4)	203 (6)	0 (0)	33471 (59)	0 (0)	product: Compiler LiteV1Api ModelFromText; generator: PreludeGenerator; test: AdversarialParityTest DocumentationTest ElementParserTest EngineDateTimeTextRowTest +17; layer: ConnectionSectionGrammar DiagramSectionGrammar GqlParser MappingProtocolParser +6
+com.legend.parser.PmcdParser	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: ModelFromText Parse; test: AdversarialParityTest CorpusSweepTest ElementParserTest EngineDropsTest +25; layer: QuotedSpecParser
+com.legend.parser.PmcdParser$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.PmcdParser$1Bounds	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.PmcdParser$DocElement	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: LegendLiteSectionParser ParserEquivalence
+com.legend.parser.PmcdParser$DocSection	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: LegendLiteSectionParser ParserEquivalence
+com.legend.parser.PmcdParser$HeadRule	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.PmcdParser$Parsed	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: ModelFromText; test: EngineDropsTest JsonModelDoorTest ModelFromTextTest; layer: QuotedSpecParser
+com.legend.parser.PmcdParser$Registered	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.PmcdParser$UnclaimedSection	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: ModelFromText
+com.legend.parser.QuotedSpecParser	public	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SpecParser
+com.legend.parser.RelationIslands	public	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DataSpaceSectionGrammar
+com.legend.parser.SectionGrammarRegistry	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: LexerRegistryAgreementTest SectionGrammarRegistryTest SurfaceCensusTest; layer: PmcdParser
+com.legend.parser.SectionGrammarRegistry$BuiltIn	internal	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.ServiceLegacyMappingParser	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: MappingProtocolParser
+com.legend.parser.ServiceStubDataParser	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: MappingProtocolParser
+com.legend.parser.SpecParser	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Parse; test: BoundaryRequestFieldsFuzzTest BoundaryRequestsAreClosedTest CreateClassTest CypherIslandRoundTripTest +18; layer: ElementParser MappingProtocolParser PersistenceSectionGrammar QuotedSpecParser +2
+com.legend.parser.SpecParser$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.SpecParser$SubTypeView	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.TokenStreamCursor	public	PRODUCT	10	7	6506 (3)	1080130 (3)	2655327 (1)	0 (0)	0 (0)	product: ModelIndexer; layer: ConnectionSectionGrammar DataQualityValidationSectionGrammar DataSpaceSectionGrammar DatabaseProtocolParser +26
+com.legend.parser.TokenStreamCursor$Decorations	public	PRODUCT	4	2	69 (1)	4555 (1)	0 (0)	0 (0)	0 (0)	layer: DataQualityValidationSectionGrammar DataSpaceSectionGrammar DatabaseProtocolParser ElementParser +5
+com.legend.parser.TokenStreamCursor$Documentation	public	generator	4	2	48 (1)	0 (0)	1026 (1)	0 (0)	0 (0)	layer: DataSpaceSectionGrammar DatabaseProtocolParser ElementParser MappingProtocolParser +1
+com.legend.parser.TokenStreamCursor$FunctionDescriptor	public	PRODUCT	3	1	0 (0)	60 (1)	0 (0)	0 (0)	0 (0)	layer: FunctionActivatorSectionGrammar MappingProtocolParser
+com.legend.parser.section.ConnectionSectionGrammar	public	PRODUCT	3	2	1 (1)	84 (1)	0 (0)	0 (0)	0 (0)	layer: ElementParser PersistenceSectionGrammar RuntimeSectionGrammar SectionGrammarRegistry
+com.legend.parser.section.ConnectionSectionGrammar$Cursor	internal	PRODUCT	3	1	0 (0)	414 (1)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.ConnectionSectionGrammar$IslandParse	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.ConnectionSectionGrammar$ModelConnBody	internal	PRODUCT	3	1	0 (0)	6 (1)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.DataQualityValidationSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SectionGrammarRegistry
+com.legend.parser.section.DataSpaceSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SectionGrammarRegistry
+com.legend.parser.section.DataSpaceSectionGrammar$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.DeephavenSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SectionGrammarRegistry
+com.legend.parser.section.DiagramSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: PmcdParser SectionGrammarRegistry
+com.legend.parser.section.DiagramSectionGrammar$Raw	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.ElasticsearchSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SectionGrammarRegistry
+com.legend.parser.section.ElementwiseSectionGrammar	public	PRODUCT	3	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DataQualityValidationSectionGrammar DataSpaceSectionGrammar DeephavenSectionGrammar ElasticsearchSectionGrammar +10
+com.legend.parser.section.ExternalFormatSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SectionGrammarRegistry
+com.legend.parser.section.FileGenerationSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SectionGrammarRegistry
+com.legend.parser.section.FileGenerationSectionGrammar$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.FunctionActivatorSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DeephavenSectionGrammar PmcdParser SectionGrammarRegistry
+com.legend.parser.section.FunctionActivatorSectionGrammar$SliceCursor	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.GenerationSpecificationSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SectionGrammarRegistry
+com.legend.parser.section.LexableSectionGrammar	public	PRODUCT	3	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ConnectionSectionGrammar DiagramSectionGrammar ElementwiseSectionGrammar FunctionActivatorSectionGrammar +3
+com.legend.parser.section.LexableSectionGrammar$ParsedElement	public	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ConnectionSectionGrammar DiagramSectionGrammar ElementwiseSectionGrammar FunctionActivatorSectionGrammar +2
+com.legend.parser.section.LexableSectionGrammar$ParsedSection	public	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ConnectionSectionGrammar DiagramSectionGrammar ElementwiseSectionGrammar FunctionActivatorSectionGrammar +3
+com.legend.parser.section.MongoDBSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SectionGrammarRegistry
+com.legend.parser.section.MongoDBSectionGrammar$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.PersistenceSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SectionGrammarRegistry
+com.legend.parser.section.PersistenceSectionGrammar$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.PersistenceSectionGrammar$OffsetCursor	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.QueryPostProcessorSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SectionGrammarRegistry
+com.legend.parser.section.RawSectionGrammar	public	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DiagramSectionGrammar PmcdParser
+com.legend.parser.section.RuntimeSectionGrammar	public	PRODUCT	3	2	1 (1)	78 (1)	0 (0)	0 (0)	0 (0)	layer: ElementParser SectionGrammarRegistry ServiceSectionGrammar
+com.legend.parser.section.RuntimeSectionGrammar$SliceCursor	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.RuntimeSectionGrammar$SliceCursorOffset	internal	PRODUCT	3	1	0 (0)	541 (1)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.SectionImports	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ConnectionSectionGrammar ElementwiseSectionGrammar FunctionActivatorSectionGrammar RuntimeSectionGrammar
+com.legend.parser.section.SectionParse	internal	PRODUCT	3	1	0 (0)	36 (1)	0 (0)	0 (0)	0 (0)	layer: ConnectionSectionGrammar DataQualityValidationSectionGrammar DataSpaceSectionGrammar DeephavenSectionGrammar +11
+com.legend.parser.section.SectionParse$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.SectionParse$Head	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DataQualityValidationSectionGrammar DeephavenSectionGrammar ElasticsearchSectionGrammar ExternalFormatSectionGrammar +4
+com.legend.parser.section.ServiceSectionGrammar	public	PRODUCT	3	2	1 (1)	7 (1)	0 (0)	0 (0)	0 (0)	layer: ElementParser FunctionActivatorSectionGrammar PmcdParser SectionGrammarRegistry
+com.legend.parser.section.ServiceSectionGrammar$1	internal	PRODUCT	3	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-
+com.legend.parser.section.ServiceStoreSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SectionGrammarRegistry
+com.legend.parser.section.SliceCursor	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ElementwiseSectionGrammar
+com.legend.parser.section.TextSectionGrammar	public	test-direct	2	1	1 (1)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SectionGrammarRegistry

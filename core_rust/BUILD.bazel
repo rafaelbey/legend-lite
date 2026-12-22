@@ -32,10 +32,11 @@
 load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("//tools/guards:defs.bzl", "guards_package")
+load("@rules_java//java:defs.bzl", "java_binary")
 load("//tools/java:defs.bzl", "legend_java_binary", "legend_java_library")
 load("//tools/java_run:defs.bzl", "java_run")
 load("//tools/junit:defs.bzl", "junit_test")
-load(":defs.bzl", "no_overlay", "swap_name")
+load(":defs.bzl", "no_overlay", "package_jars", "swap_name")
 
 package(default_visibility = ["//visibility:private"])
 
@@ -392,6 +393,110 @@ junit_test(
     deps = [
         ":overlay_probe_program",
         "//core",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+# WHO REACHES MAIN'S PARSER LAYER (stage G, step G5, bar item 5): a Java agent (com.legend.corerust.reach) that records
+# every load of, and every entry into, a class of com.legend.parser.** / com.legend.lexer.** defined from MAIN'S jars,
+# with the caller that is not the layer itself. The measurement over main's suite, re-run when main is merged
+# (docs/rust-port/PARSER_ENTRY_POINTS.md says how); :parser_reach_guard_test runs under it in a lane.
+# (java.lang.classfile is the JDK's since 24: this one library is compiled for the runtime, remotejdk_25)
+legend_java_library(
+    name = "reach_agent_lib",
+    srcs = glob(["src/tools/java/com/legend/corerust/reach/*.java"]),
+    javacopts = [
+        "--release",
+        "25",
+    ],
+    # a tool: the JDK's transformer interface answers null by contract
+    nullaway = False,
+)
+
+java_binary(
+    name = "reach_agent",
+    create_executable = False,
+    deploy_manifest_lines = ["Premain-Class: com.legend.corerust.reach.ReachAgent"],
+    runtime_deps = [":reach_agent_lib"],
+)
+
+# THE ENTRY-POINT TABLE AND THE REACH GUARD (bar item 5; docs/rust-port/PARSER_ENTRY_POINTS.md)
+# main's own jars and the parser overlay's, as files: the table's test reads class files (a class loaded by name may
+# be a shadow)
+package_jars(
+    name = "mains_core_jars",
+    package = "core",
+    deps = ["//core"],
+)
+
+package_jars(
+    name = "overlay_parser_jars",
+    package = "core_rust",
+    deps = [":parser"],
+)
+
+_PARSER_TABLES = [
+    "swap/parser/PARSER_ENTRY_POINTS.tsv",
+    "swap/parser/PARSER_REACH.tsv",
+]
+
+# every public member of main's parser layer is named in the table, a twin is a member the overlay has
+junit_test(
+    name = "parser_entry_points_test",
+    size = "small",
+    srcs = ["src/tools-test/java/com/legend/corerust/reach/ParserEntryPointsTest.java"],
+    data = _PARSER_TABLES + [
+        ":mains_core_jars",
+        ":overlay_parser_jars",
+    ],
+    javacopts = [
+        "--release",
+        "25",
+    ],
+    jvm_flags = [
+        "-Dparser.mains_jars=$(rootpath :mains_core_jars)",
+        "-Dparser.overlay_jars=$(rootpath :overlay_parser_jars)",
+        "-Dparser.entry_points=$(rootpath swap/parser/PARSER_ENTRY_POINTS.tsv)",
+        "-Dparser.reach=$(rootpath swap/parser/PARSER_REACH.tsv)",
+    ],
+    memory_mb = 512,
+    select = ["--select-class=com.legend.corerust.reach.ParserEntryPointsTest"],
+    deps = [
+        ":reach_agent_lib",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+# under the parser's swap no product path reaches main's parser Java (the doors: none but the shared types; the ide
+# package: exactly the table's PRODUCT rows); the flag unset, it says so and passes. Runs under the reach agent.
+junit_test(
+    name = "parser_reach_guard_test",
+    # 20 s on a quiet machine, 190 s measured beside two heavy runs
+    size = "large",
+    srcs = ["src/tools-test/java/com/legend/corerust/reach/ParserReachGuardTest.java"],
+    data = [
+        "swap/parser/PARSER_REACH.tsv",
+        ":reach_agent_deploy.jar",
+        ":swap_name",
+        "//rust/oracles:front_questions",
+    ],
+    javacopts = [
+        "--release",
+        "25",
+    ],
+    jvm_flags = [
+        "-javaagent:$(rootpath :reach_agent_deploy.jar)",
+        "-Dcore_rust.guard.swap=$(rootpath :swap_name)",
+        "-Dparser.reach=$(rootpath swap/parser/PARSER_REACH.tsv)",
+        "-Dfront.questions=$(rlocationpath //rust/oracles:front_questions)",
+    ],
+    memory_mb = 4096,
+    select = ["--select-class=com.legend.corerust.reach.ParserReachGuardTest"],
+    deps = [
+        ":reach_agent_lib",
+        "//core",
+        "//core:test_backends",
+        "//testing",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],
 )

@@ -142,8 +142,13 @@ test_suite(
         "//core_rust:generators_test",
         # every class of a swapped layer is loaded from the overlay's jar, and no class of a layer that is not
         "//core_rust:overlay_wins_test",
+        # the parser gate's bar item 5 (stage G, step G5): every public member of main's parser layer is named in the
+        # entry-point table, with its Rust twin or its reason
+        "//core_rust:parser_entry_points_test",
         # the parser's error-only fixes, with the parser's layer for itself (register S1164)
         "//core_rust:parser_error_tests",
+        # ... and under the parser's swap no product path reaches main's parser Java (run under the reach agent)
+        "//core_rust:parser_reach_guard_test",
         # the seam's writer, generated from main's MirJson: the tagged forms and the DDL/DML codec
         "//core_rust:seam_tests",
         # a class of the overlay with the name of one of main's is the one the JVM loads when --//core_rust:swap names

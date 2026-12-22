@@ -132,7 +132,9 @@
 //core_rust:front_reader_test	PASSED	
 //core_rust:generators_test	PASSED	
 //core_rust:overlay_wins_test	PASSED	
+//core_rust:parser_entry_points_test	PASSED	
 //core_rust:parser_error_tests	PASSED	
+//core_rust:parser_reach_guard_test	PASSED	
 //core_rust:seam_tests	PASSED	
 //core_rust:shadow_wins_test	PASSED	
 //core_rust:typed_editions_line_test	PASSED	
