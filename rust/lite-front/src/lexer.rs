@@ -9,7 +9,7 @@
 //! Held to Java's every token stream by `front_lexer_differential_test`.
 
 use lite_javacompat::character::{is_digit, is_letter_or_digit, is_whitespace};
-use std::cell::OnceCell;
+use std::cell::{Cell, OnceCell};
 use std::rc::Rc;
 
 macro_rules! token_types {
@@ -201,8 +201,49 @@ pub struct TokenStream<'a> {
     /// text's length, a range's end. `None` for a window that stops short of its stream's last token, whose end is no
     /// end of the input (the user's ruling 18 of 2026-11-09, docs/rust-port/PHASE2.md section 6).
     input_end: Option<usize>,
-    line_starts: OnceCell<Rc<Vec<usize>>>,
+    line_index: OnceCell<Rc<LineIndex>>,
+    /// The line the last [`TokenStream::line_of`] answered (0-based): a position's line and column are asked as a
+    /// pair, and a parse asks them in the text's order, so the next ask is most often of the same line.
+    last_line: Cell<usize>,
     positions: OnceCell<Vec<[usize; 4]>>,
+}
+
+/// A source's line index (Java's `lineStarts`), with what a column needs beside it: built in one pass over the source,
+/// once, and shared by every slice and range of the stream.
+#[derive(Debug)]
+struct LineIndex {
+    /// The offset at which each line starts.
+    starts: Vec<usize>,
+    /// The offset of every surrogate PAIR's high unit (a high surrogate with a low one right after it), ascending:
+    /// what [`code_point_count`] counts once. Empty for a text of the basic plane, which is nearly every text.
+    pairs: Vec<usize>,
+}
+
+impl LineIndex {
+    fn of(source: &[u16]) -> LineIndex {
+        let mut starts = vec![0];
+        let mut pairs = Vec::new();
+        for (i, &c) in source.iter().enumerate() {
+            if c == u16::from(b'\n') {
+                starts.push(i + 1);
+            } else if is_high_surrogate(c) && source.get(i + 1).is_some_and(|&d| is_low_surrogate(d)) {
+                pairs.push(i);
+            }
+        }
+        LineIndex { starts, pairs }
+    }
+
+    /// [`code_point_count`]`(source, begin, end)` without the scan: the units, less one for every pair that lies
+    /// whole in `[begin, end)` (a pair `end` cuts counts its high unit alone there, as a scan that stops at `end`
+    /// does; a pair is always a high unit and the low one after it, wherever a scan starts).
+    fn code_point_count(&self, begin: usize, end: usize) -> usize {
+        if self.pairs.is_empty() {
+            return end - begin;
+        }
+        let from = self.pairs.partition_point(|&p| p < begin);
+        let to = self.pairs.partition_point(|&p| p + 1 < end);
+        (end - begin) - to.saturating_sub(from)
+    }
 }
 
 impl<'a> TokenStream<'a> {
@@ -243,25 +284,22 @@ impl<'a> TokenStream<'a> {
 
     /// Offsets at which each line starts (Java's `lineStarts`): over the whole source, whatever range was lexed.
     fn line_starts(&self) -> &[usize] {
-        self.shared_line_starts()
+        &self.shared_line_index().starts
     }
 
     /// The line index, built once and shared by every slice of this stream (Java's slices share the parent's).
-    fn shared_line_starts(&self) -> &Rc<Vec<usize>> {
-        self.line_starts.get_or_init(|| {
-            let mut ls = vec![0];
-            for (i, &c) in self.source.iter().enumerate() {
-                if c == u16::from(b'\n') {
-                    ls.push(i + 1);
-                }
-            }
-            Rc::new(ls)
-        })
+    fn shared_line_index(&self) -> &Rc<LineIndex> {
+        self.line_index.get_or_init(|| Rc::new(LineIndex::of(self.source)))
     }
 
     /// 1-based line of a source offset (Java's `lineOf`: a binary search over the line index).
     pub fn line_of(&self, offset: usize) -> usize {
         let ls = self.line_starts();
+        // the line last answered, when the offset is on it still: the search's own answer, without the search
+        let last = self.last_line.get();
+        if ls[last] <= offset && ls.get(last + 1).is_none_or(|&next| offset < next) {
+            return last + 1;
+        }
         let (mut lo, mut hi) = (0usize, ls.len() - 1);
         while lo < hi {
             let mid = (lo + hi + 1) >> 1;
@@ -271,6 +309,7 @@ impl<'a> TokenStream<'a> {
                 hi = mid - 1;
             }
         }
+        self.last_line.set(lo);
         lo + 1
     }
 
@@ -278,7 +317,13 @@ impl<'a> TokenStream<'a> {
     /// a surrogate pair one column, a lone surrogate one each) -- the column an error names.
     pub fn column_of(&self, offset: usize) -> usize {
         let line_start = self.line_starts()[self.line_of(offset) - 1];
-        code_point_count(self.source, line_start, offset) + 1
+        if offset > self.source.len() {
+            // no offset of a text: the scan itself answers (it stops the parse, as it always has)
+            return code_point_count(self.source, line_start, offset) + 1;
+        }
+        // not a scan from the line's start at every ask: a text of one long line asked the column of each of its
+        // tokens made the parse quadratic (25% of the large model texts' parse, stage G5's profile)
+        self.shared_line_index().code_point_count(line_start, offset) + 1
     }
 
     /// Each token's start line, start column, end line and end column (Java's `tokenPositions`): 1-based, columns
@@ -336,15 +381,16 @@ impl<'a> TokenStream<'a> {
             "slice({from}, {to}) out of bounds for count={}",
             self.count()
         );
-        let line_starts = OnceCell::new();
-        let _ = line_starts.set(Rc::clone(self.shared_line_starts()));
+        let line_index = OnceCell::new();
+        let _ = line_index.set(Rc::clone(self.shared_line_index()));
         TokenStream {
             source: self.source,
             tokens: self.tokens[from..to].to_vec(),
             section_headers: self.section_headers.clone(),
             skipped_sections: self.skipped_sections.clone(),
             input_end: if to == self.tokens.len() { self.input_end } else { None },
-            line_starts,
+            line_index,
+            last_line: Cell::new(0),
             positions: OnceCell::new(),
         }
     }
@@ -361,7 +407,8 @@ impl<'a> TokenStream<'a> {
             section_headers: Vec::new(),
             skipped_sections: Vec::new(),
             input_end: None,
-            line_starts: OnceCell::new(),
+            line_index: OnceCell::new(),
+            last_line: Cell::new(0),
             positions: OnceCell::new(),
         }
     }
@@ -385,7 +432,7 @@ impl<'a> TokenStream<'a> {
             return Err(format!("lexRange({from}, {to}) outside the source"));
         }
         let s = tokenize_range(self.source, from, to);
-        let _ = s.line_starts.set(Rc::clone(self.shared_line_starts()));
+        let _ = s.line_index.set(Rc::clone(self.shared_line_index()));
         Ok(s)
     }
 }
@@ -436,7 +483,8 @@ pub fn tokenize_range(source: &[u16], from: usize, to: usize) -> TokenStream<'_>
         section_headers: lexer.section_headers,
         skipped_sections: lexer.skipped_sections,
         input_end: Some(to),
-        line_starts: OnceCell::new(),
+        line_index: OnceCell::new(),
+        last_line: Cell::new(0),
         positions: OnceCell::new(),
     }
 }
@@ -1235,6 +1283,37 @@ mod tests {
         let lone = [0xDC00];
         let alone = tokenize(&lone);
         assert_eq!((alone.ty(0), alone.start(0), alone.end(0)), (T::INVALID, 0, 1));
+    }
+
+    #[test]
+    fn a_column_is_the_scan_s_count_at_every_offset() {
+        // pairs, lone surrogates of both kinds, a pair cut by a line break's neighbours, a low before a high, a
+        // high at the very end: the index's count is `code_point_count` from the line's start, offset by offset,
+        // asked in order, in reverse and across lines (the line memo)
+        let texts: Vec<Vec<u16>> = vec![
+            units("a\u{1F600}b\n\u{1F600}\u{1F600}x\ny"),
+            vec![
+                0xD83D, 0xDE00, 0xD83D, 0x0A, 0xDE00, 0xDE00, 0xD83D, 0xD83D, 0xDE00, 0x41, 0xD83D,
+            ],
+            vec![0xDE00, 0xD83D, 0x0A, 0x0A, 0xD83D, 0xDE00],
+            units("plain\nlines only\n\n"),
+            Vec::new(),
+        ];
+        for src in &texts {
+            let ts = tokenize(src);
+            let want = |offset: usize| {
+                let line_start = (0..offset).rev().find(|&i| src[i] == 0x0A).map_or(0, |i| i + 1);
+                code_point_count(src, line_start, offset) + 1
+            };
+            for offset in (0..=src.len()).chain((0..=src.len()).rev()) {
+                assert_eq!(ts.column_of(offset), want(offset), "offset {offset} of {src:?}");
+                let line = 1 + src[..offset].iter().filter(|&&c| c == 0x0A).count();
+                assert_eq!(ts.line_of(offset), line, "offset {offset} of {src:?}");
+            }
+            for offset in [0, src.len(), src.len() / 2, 1.min(src.len()), src.len()] {
+                assert_eq!(ts.column_of(offset), want(offset));
+            }
+        }
     }
 
     #[test]
