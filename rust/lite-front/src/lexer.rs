@@ -865,8 +865,13 @@ impl<'a> Lexer<'a> {
         let start = self.pos;
         if self.pos + 2 < self.length && self.at(self.pos + 1) == u('\'') && self.at(self.pos + 2) == u('\'') {
             self.pos += 3;
-            while self.pos < self.length && !self.at_section_boundary(self.pos) {
-                if self.at(self.pos) == u('\'')
+            // a section's header ends it (Java's loop asks `atSectionBoundary` at every unit; only a `#` can be one)
+            while self.pos < self.length {
+                let c = self.at(self.pos);
+                if c == u('#') && self.at_section_boundary(self.pos) {
+                    break;
+                }
+                if c == u('\'')
                     && self.pos + 2 < self.length
                     && self.at(self.pos + 1) == u('\'')
                     && self.at(self.pos + 2) == u('\'')
@@ -881,7 +886,7 @@ impl<'a> Lexer<'a> {
             return;
         }
         self.pos += 1;
-        while self.pos < self.length && !self.at_section_boundary(self.pos) {
+        while self.pos < self.length {
             let c = self.at(self.pos);
             if c == u('\\') {
                 self.pos = (self.pos + 2).min(self.length);
@@ -889,6 +894,8 @@ impl<'a> Lexer<'a> {
                 self.pos += 1;
                 self.emit(T::STRING, start, self.pos);
                 return;
+            } else if c == u('#') && self.at_section_boundary(self.pos) {
+                break;
             } else {
                 self.pos += 1;
             }
@@ -899,7 +906,7 @@ impl<'a> Lexer<'a> {
     fn scan_quoted_string(&mut self) {
         let start = self.pos;
         self.pos += 1;
-        while self.pos < self.length && !self.at_section_boundary(self.pos) {
+        while self.pos < self.length {
             let c = self.at(self.pos);
             if c == u('\\') {
                 self.pos = (self.pos + 2).min(self.length);
@@ -907,6 +914,8 @@ impl<'a> Lexer<'a> {
                 self.pos += 1;
                 self.emit(T::QUOTED_STRING, start, self.pos);
                 return;
+            } else if c == u('#') && self.at_section_boundary(self.pos) {
+                break;
             } else {
                 self.pos += 1;
             }
@@ -1362,7 +1371,8 @@ impl<'a> Lexer<'a> {
             return;
         }
         let start = self.pos;
-        while self.pos < self.length && !self.at_section_boundary(self.pos) {
+        // (Java's loop asks `atSectionBoundary` first at every unit: a boundary is a `#`, which ends the run anyway)
+        while self.pos < self.length {
             let ic = self.at(self.pos);
             if ic == u('{') || ic == u('}') || ic == u('#') {
                 break;
@@ -1395,6 +1405,37 @@ mod tests {
         assert_eq!(ts.start_column(1), 8);
         assert_eq!(ts.column_of(ts.start(1)), 7);
         assert_eq!((ts.start_line(2), ts.start_column(2)), (2, 1));
+    }
+
+    #[test]
+    fn a_section_header_ends_an_open_string_and_no_other_hash_does() {
+        // an open string, doc string, quoted string and island: each ends where a line-anchored `###` starts
+        for (open, ty) in [
+            ("'abc # d ## e", T::STRING),
+            ("'''doc # ' '' x", T::DOC_STRING),
+            ("\"q # \\\" r", T::QUOTED_STRING),
+            ("#{ a # b", T::ISLAND_OPEN),
+        ] {
+            let text = format!("{open}\n###Pure\nx");
+            let src = units(&text);
+            let ts = tokenize(&src);
+            let cut = text.find("\n###").unwrap() + 1;
+            assert_eq!(ts.ty(0), ty, "{text:?}");
+            let last_before = (0..ts.count()).rev().find(|&i| ts.start(i) < cut).unwrap();
+            assert_eq!(ts.end(last_before), cut, "{text:?}: the open token ends at the header");
+        }
+        // a `#`, a `##`, and a `###` that is not at a line's start, are the string's
+        for whole in [
+            "'a#b'",
+            "'a\n##b'",
+            "'a ###Pure b'",
+            "\"a\n#\n## ###\"",
+            "'''a ### b\n## c'''",
+        ] {
+            let src = units(whole);
+            let ts = tokenize(&src);
+            assert_eq!((ts.count(), ts.end(0)), (1, src.len()), "{whole:?}");
+        }
     }
 
     #[test]
