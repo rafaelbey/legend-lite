@@ -12,6 +12,7 @@
   bench.py selftest   the regression rule held to doctored records, each kind of row: over its line red, under it green
   bench.py compare    a record-length run with the Rust side under each allocator in turn (the library's, the
                       hand-written one, the system's) beside one Java side; writes OUT/compare.md, never a record
+  bench.py compared RAW   a comparison run's table again from its raw.tsv; `check RAW`: the regression rule again
   bench.py spread OUT.tsv RAW...  the run-to-run spread of every gated row over several runs' raw.tsv, and the
                       allowance each row of the regression test needs (`fresh=RAW` adds a regress run's raw.tsv)
   bench.py table RAW [RESULTS.tsv]  the tables again from a run's raw.tsv
@@ -629,10 +630,11 @@ def compare_tables(raw, label):
                 fields += ["", ""]
                 continue
             wins = r < j if GATED[metric] else r > j
+            ratio = r / j if j else float("inf")
             if not wins:
-                lost[s].append((klass, door, metric, r / j))
-            cells.append(("{}{:.10g} ({:.3f}){}").format("" if wins else "**", r, r / j, "" if wins else "**"))
-            fields += [f"{r:.10g}", f"{r / j:.4f}"]
+                lost[s].append((klass, door, metric, ratio))
+            cells.append(("{}{:.10g} ({:.3f}){}").format("" if wins else "**", r, ratio, "" if wins else "**"))
+            fields += [f"{r:.10g}", f"{ratio:.4f}"]
         md.append(f"| {klass} | {door} | {metric} | {j:.10g} | " + " | ".join(cells) + " |")
         tsv.append(f"{klass}\t{door}\t{metric}\t{j:.10g}\t" + "\t".join(fields))
     md.append("")
@@ -712,6 +714,11 @@ def main():
         if len(sys.argv) > 3:
             with open(sys.argv[3], "w", encoding="utf-8") as f:
                 f.write(tsv)
+        print(md)
+        sys.exit(0)
+    if mode == "compared":
+        # a comparison run's tables again from its raw.tsv
+        md, tsv, _ = compare_tables(sys.argv[2], "from " + sys.argv[2])
         print(md)
         sys.exit(0)
     if mode == "spread":
