@@ -70,10 +70,27 @@ macro_rules! words {
             })
         }
 
-        #[cfg(test)]
+        #[allow(dead_code)]
         const $all: &[&[u8]] = &[$($text),*];
     };
 }
+
+/// By an identifier's first byte, the lengths of the words that start with it (bit `n`: a word of `n` bytes) -- the
+/// keywords and the heads of the multi-word tokens (`PRIMARY KEY`, `NOT NULL`, `is [not] null`): an identifier of no
+/// such first byte and length is a plain one, with no copy and no lookup. Nearly every identifier of a text is.
+const WORD_SHAPES: [u32; 128] = {
+    let mut shapes = [0u32; 128];
+    let mut i = 0;
+    while i < KEYWORDS.len() {
+        let word = KEYWORDS[i];
+        shapes[word[0] as usize] |= 1 << word.len();
+        i += 1;
+    }
+    shapes[b'P' as usize] |= 1 << "PRIMARY".len();
+    shapes[b'N' as usize] |= 1 << "NOT".len();
+    shapes[b'i' as usize] |= 1 << "is".len();
+    shapes
+};
 
 words! {
     /// The keywords: Java's `KEYWORDS` map, an identifier that is one of these lexes to its type.
@@ -646,6 +663,12 @@ impl<'a> Lexer<'a> {
             self.skip_whitespace();
             return;
         }
+        // a letter or an underscore: most tokens, so asked before Java's chain of rarer tests below, none of which
+        // such a unit passes (a digit is not asked here: it is a number before it is an identifier's start)
+        if matches!(c, 0x41..=0x5A | 0x61..=0x7A | 0x5F) {
+            self.scan_identifier_or_keyword();
+            return;
+        }
         if c == u('/') {
             if self.pos + 1 < self.length {
                 let c2 = self.at(self.pos + 1);
@@ -662,7 +685,7 @@ impl<'a> Lexer<'a> {
             self.pos += 1;
             return;
         }
-        if self.at_section_boundary(self.pos) {
+        if c == u('#') && self.at_section_boundary(self.pos) {
             self.skip_section_header();
             return;
         }
@@ -1133,6 +1156,12 @@ impl<'a> Lexer<'a> {
         while self.pos < self.length && is_ident_part(self.at(self.pos)) {
             self.pos += 1;
         }
+        // an identifier's first unit is ASCII, by the scan that came here
+        let (first, n) = (self.source[start] as usize & 127, self.pos - start);
+        if n >= WORD || WORD_SHAPES[first] & (1 << n) == 0 {
+            self.emit(T::VALID_STRING, start, self.pos);
+            return;
+        }
         let mut buf = [0u8; WORD];
         let Some(text) = self.word(start, self.pos, &mut buf) else {
             self.emit(T::VALID_STRING, start, self.pos);
@@ -1453,6 +1482,25 @@ mod tests {
         assert_eq!((ts.count(), ts.ty(0), ts.end(0)), (1, T::VALID_STRING, WORD + 1));
         let exact = units(&"a".repeat(WORD));
         assert_eq!(tokenize(&exact).ty(0), T::VALID_STRING);
+        // the multi-word tokens, whose heads are no keywords, and their heads alone
+        for (text, ty, count) in [
+            ("PRIMARY KEY", T::PRIMARY_KEY, 1),
+            ("NOT  NULL", T::NOT_NULL, 1),
+            ("is null", T::IS_NULL, 1),
+            ("is not\tnull", T::IS_NOT_NULL, 1),
+            ("PRIMARY x", T::VALID_STRING, 2),
+            ("NOT x", T::VALID_STRING, 2),
+            ("is x", T::VALID_STRING, 2),
+            ("is not x", T::VALID_STRING, 3),
+        ] {
+            let src = units(text);
+            let ts = tokenize(&src);
+            assert_eq!((ts.ty(0), ts.count()), (ty, count), "{text}");
+        }
+        // every shape a word has is in the table, and the table holds no bit past the word buffer
+        for word in KEYWORDS {
+            assert_ne!(WORD_SHAPES[word[0] as usize] & (1 << word.len()), 0);
+        }
     }
 
     #[test]
