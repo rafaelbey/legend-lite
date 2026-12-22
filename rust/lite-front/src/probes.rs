@@ -322,7 +322,7 @@ mod tests {
     }
 
     #[test]
-    fn a_token_entrys_error_is_placed_as_mains_cursor_places_it_and_stays_in_flight() {
+    fn a_token_entrys_error_is_placed_as_mains_cursor_places_it() {
         // past a window's last token: at that token's end (TokenStreamCursor.throwAt), not one past the input
         let text = u("1 +   ");
         let ts = tokenize(&text);
@@ -331,6 +331,82 @@ mod tests {
         let e = token_entry(source, tokens, span, Dialect::LegendEngine, TokenEntry::Spec).expect_err("an open sum");
         assert!(e.is_parse_exception(), "{e:?}");
         assert_eq!(e.position, Some((1, 4)), "{e:?}");
+    }
+
+    /// The texts main's `SpecParser` answers with a raw JDK exception, at its text door and its token entries alike
+    /// (measured on main's jars, 2026-12-21: `DateTimeException`, `NumberFormatException`,
+    /// `IllegalArgumentException`, `StringIndexOutOfBoundsException`, `IndexOutOfBoundsException`, at every dialect):
+    /// PARITY rows 3, 6, 8, 9, 83, 84, 86. `ParserShadowMembersTest` holds the same list through the hand-off.
+    const MAIN_CRASHES_ON: [&str; 17] = [
+        "%2024-02-30T10:00+0500",
+        "%2023-02-29T10:30+0100",
+        "@Varchar(99999999999999999999)",
+        "1.5ed",
+        "1.5e+d",
+        "1.5ef",
+        "1.5e",
+        "1.5e99999999999d",
+        "1.ed",
+        "1.e+",
+        "1.e",
+        "'x\\u12'::f()",
+        "'''\\u12'''",
+        "'''\nDo",
+        "'''",
+        "#{",
+        "#/",
+    ];
+
+    #[test]
+    fn a_token_entry_places_every_refusal_of_what_main_crashes_on_as_the_text_door_does() {
+        for t in MAIN_CRASHES_ON {
+            let text = u(t);
+            let ts = tokenize(&text);
+            for dialect in [Dialect::LegendEngine, Dialect::LegendLite, Dialect::LegendPlatform] {
+                let door = crate::doors::spec(&text, dialect).expect_err("the text door refuses it");
+                assert!(door.is_parse_exception() && door.position.is_some(), "{t}: {door:?}");
+                for entry in [TokenEntry::Spec, TokenEntry::Block, TokenEntry::InstanceData] {
+                    let e = token_entry(&text, ts.tokens().to_vec(), JStr::default(), dialect, entry)
+                        .expect_err("a refusal");
+                    assert_eq!(e, door, "{t}: {entry:?} at {dialect:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_token_entry_refuses_an_impossible_date_with_a_zone_as_the_text_door_does() {
+        // PARITY row 3: main's token entries let a raw java.time.DateTimeException out; every entry answers the
+        // placed ParseException the text door answers, at the literal -- in a window, at the literal's place in the
+        // window's whole source
+        let date = "%2024-02-30T10:00+0500";
+        let text = u(date);
+        let ts = tokenize(&text);
+        for dialect in [Dialect::LegendEngine, Dialect::LegendLite, Dialect::LegendPlatform] {
+            let door = crate::doors::spec(&text, dialect).expect_err("the text door refuses it");
+            assert!(door.is_parse_exception(), "{door:?}");
+            assert_eq!(door.position, Some((1, 1)), "{door:?}");
+            for entry in [TokenEntry::Spec, TokenEntry::Block, TokenEntry::InstanceData] {
+                let wire = packed(ts.tokens(), "", &text);
+                let (tokens, span, source) = unpack_tokens(&wire).expect("the packing");
+                let e = token_entry(source, tokens, span, dialect, entry).expect_err("an impossible date");
+                assert_eq!(e, door, "{entry:?} at {dialect:?}");
+            }
+        }
+        // a window: the tokens of the literal alone, their offsets the file's
+        let file = u(&format!("function a::f(): Any[1]\n{{\n  {date}\n}}"));
+        let fts = tokenize(&file);
+        let at = fts
+            .tokens()
+            .iter()
+            .position(|t| file[t.start..t.end] == text[..])
+            .expect("the literal's token");
+        let window = &fts.tokens()[at..at + 1];
+        let wire = packed(window, "", &file);
+        let (tokens, span, source) = unpack_tokens(&wire).expect("the packing");
+        let e = token_entry(source, tokens, span, Dialect::LegendEngine, TokenEntry::Spec).expect_err("the date");
+        assert!(e.is_parse_exception(), "{e:?}");
+        assert_eq!(e.position, Some((3, 3)), "{e:?}");
     }
 
     #[test]
@@ -604,10 +680,15 @@ pub fn unpack_tokens(packed: &[u16]) -> Result<(Vec<Token>, JStr, &[u16]), Strin
 
 /// One of `SpecParser`'s token entries: the tokens a Java caller lexed ([`TokenStream::of_tokens`]: a window over the
 /// source their offsets index), read by the expression parser exactly as the model walk reads an element's body --
-/// `SpecParser.parse(tokens, dialect)` as a one-statement list. The error is the parser's own, IN FLIGHT: a
-/// `ParseException` where Java raises one, and a refusal of what Java answers with a raw JDK exception left as the
-/// refusal it is (never placed as a `ParseException`), because main's callers recover from a `ParseException`
-/// (`catch (ParseException e)`) and must pass a refusal on as they pass the raw exception.
+/// `SpecParser.parse(tokens, dialect)` as a one-statement list. The error is the one the text doors answer
+/// ([`JavaError::placed`]): a `ParseException` where Java raises one, and a refusal of what Java answers with a raw
+/// JDK exception (PARITY row 3: an impossible date with a zone, main's `java.time.DateTimeException`; and rows 6, 8,
+/// 9, 83, 84 and 86, main's `NumberFormatException`, `IllegalArgumentException` and index exceptions) PLACED as the
+/// `ParseException` `SpecParser.parse(String)` gives for the same text (the coordinator's call 3 on the parser gate,
+/// 2026-12-21; crash-to-error differences, listed in rust/lite-front/PARITY.md under its table). No caller of main's
+/// recovers from a `ParseException` around a token entry (measured at main's pin 5947f98e7b: `ElementParser`,
+/// `MappingProtocolParser`, the section grammars and the ide package hold no such catch; spec's `PreludeGenerator`
+/// rethrows it as an `IllegalStateException`), so no text main crashes on becomes one a caller reads on.
 pub fn token_entry(
     source: &[u16],
     tokens: Vec<Token>,
@@ -621,4 +702,5 @@ pub fn token_entry(
         TokenEntry::Block => crate::spec_parser::parse_code_block_tokens(&stream, span_source_id, dialect),
         TokenEntry::InstanceData => crate::spec_parser::parse_instance_data(&stream, span_source_id, dialect),
     }
+    .map_err(JavaError::placed)
 }

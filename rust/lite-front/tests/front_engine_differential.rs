@@ -243,3 +243,49 @@ fn suite_document() {
 fn suite_lambda_json() {
     differential(true, "lambdaJson");
 }
+
+/// AN UNSET SUITE VARIABLE IS RED UNDER BAZEL (the parser gate's item 1, round 2): this test binary run again as a
+/// Bazel lane runs it (`TEST_TARGET` set) with the suite's variables taken away must FAIL, in every suite case -- a
+/// lane can never pass having asked nothing; and without `TEST_TARGET` (a bare `cargo test` with the runbooks' older
+/// lines) the same cases say NOT ASKED and pass.
+#[test]
+#[ignore = "runs this binary's suite cases again without their variables"]
+fn an_unset_suite_variable_is_red_under_bazel() {
+    let exe = std::env::current_exe().unwrap();
+    for case in ["suite_document", "suite_lambda_json"] {
+        for bazel in [true, false] {
+            let mut run = std::process::Command::new(&exe);
+            run.args(["--ignored", "--exact", case, "--nocapture"]);
+            for (name, _) in std::env::vars_os() {
+                if name.to_string_lossy().starts_with("LITE_FRONT_SUITE_") {
+                    run.env_remove(name);
+                }
+            }
+            if bazel {
+                run.env("TEST_TARGET", "//rust/lite-front:front_engine_differential_test");
+            } else {
+                run.env_remove("TEST_TARGET");
+            }
+            let out = run.output().unwrap();
+            let said = format!(
+                "{}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
+            assert!(said.contains("running 1 test"), "{case}: the case ran: {said}");
+            if bazel {
+                assert!(
+                    !out.status.success(),
+                    "{case} passed under Bazel with no suite variable: {said}"
+                );
+                assert!(said.contains("a Bazel lane always asks them"), "{case}: {said}");
+            } else {
+                assert!(
+                    out.status.success(),
+                    "{case} failed under bare cargo with no suite variable: {said}"
+                );
+                assert!(said.contains("NOT ASKED"), "{case}: {said}");
+            }
+        }
+    }
+}

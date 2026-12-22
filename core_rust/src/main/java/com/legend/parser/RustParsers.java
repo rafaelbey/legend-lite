@@ -104,8 +104,10 @@ public interface RustParsers {
      * as Java lexed them (their types and offsets, over the stream's whole source): {@code entry} is
      * {@code tokenSpec} ({@code SpecParser.parse(tokens, dialect)}, a one-element list), {@code tokenBlock}
      * ({@code parseCodeBlock}) or {@code tokenInstanceData} ({@code parseInstanceData}). The error is thrown as its
-     * class: a {@link ParseException} where Java raises one; where Java's parser lets a raw JDK exception out, an
-     * {@link IllegalArgumentException} -- never a {@code ParseException}, which main's callers recover from.
+     * class: a {@link ParseException} where Java raises one; and where Java's parser lets a raw JDK exception out
+     * (an impossible date with a zone: main's {@code java.time.DateTimeException}), the placed {@link ParseException}
+     * {@link SpecParser#parse(String, GrammarLevel)} answers for the same text (rust/lite-front/PARITY.md row 3; a
+     * crash-to-error difference, listed there).
      */
     List<ValueSpecification> tokenEntry(String entry, com.legend.lexer.TokenStream tokens, String spanSourceId,
             GrammarLevel dialect);

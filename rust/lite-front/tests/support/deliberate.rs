@@ -76,6 +76,12 @@ impl Deliberate {
         self.expected.keys().filter(|k| k.0 == door).count()
     }
 
+    /// How many questions the list names at `door` and `dialect`.
+    #[allow(dead_code)]
+    pub fn listed_at(&self, door: &str, dialect: &str) -> usize {
+        self.expected.keys().filter(|k| k.0 == door && k.1 == dialect).count()
+    }
+
     pub fn expected(&self, door: &str, dialect: &str, sha: &str) -> Option<&Expected> {
         self.expected.get(&key(door, dialect, sha))
     }

@@ -534,6 +534,26 @@ exports_files(
     visibility = ["//rust:__subpackages__"],
 )
 
+# THE SECTIONS DOOR (stage G, G5 round 2, 2026-12-21; front/MANIFEST.tsv's section): main's Java's answer at
+# PmcdParser.parseSections to every question of the two sets above that carries the ask ["pmcd","LEGEND_ENGINE"] (the
+# tree's Java, the flag //core_rust:swap unset): [the question's sha, the form's sha, A or E] per such question, in
+# its question file's order; //rust/lite-front:front_parser_differential_test's sections cases ask Rust each one.
+zstd_decompress(
+    name = "front_sections",
+    testonly = True,
+    src = "front/sections.tsv.zst",
+    out = "front/sections.tsv",
+    visibility = ["//rust:__subpackages__"],
+)
+
+zstd_decompress(
+    name = "front_suite_sections",
+    testonly = True,
+    src = "front/suite-sections.tsv.zst",
+    out = "front/suite-sections.tsv",
+    visibility = ["//rust:__subpackages__"],
+)
+
 # Java's door's answer to every model text of the front oracle, at every dialect asked (2026-11-12, phase 3 slice 1b;
 # model/MANIFEST.tsv): the canonical text's SHA-256 per ask, frozen before the Java goes; the model differential
 # (//rust/lite-builtin:model_differential_test) reads it.

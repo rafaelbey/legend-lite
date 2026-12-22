@@ -284,3 +284,86 @@ suite-answers.tsv.zst	FrontAnswers over main's Java from the tree at 561f81f9ec:
 suite-engine.tsv.zst	the doors' engine JSON over main's Java from the tree at 561f81f9ec (FrontEngineAnswers.shimForms' calls): [door, the form with source information's sha, the bare form's sha, A or E] per engine ask, 7,878 lines (live file 99fc3337d9d5fce7105b26b8fe8b985e2734724fd5e76146df7716573e87e290)	51ca4d62f9b2e6051a0154a8e140ce33cf940f60f18adc02a22ed4956c8b25c0
 suite-deliberate-differences.tsv	the suite store's 41 listed asks, the saved list's eight columns (its header is the contract) (plain text: its own SHA-256)	b501ff573f871f4491e46f6895b1a32cb9c68ac27f3eddb8b3dde820b737b864
 suite-listed-2026-12-21-stageG.tsv	each listed ask's evidence: kind (crash-to-error, listed), cause, both sides' class, place and words (plain text: its own SHA-256)	48a823482afcd9ca125e9573771a887ef33b0abae46aacb7e58264c2b01501af
+# THE SECTIONS DOOR (stage G, G5 round 2, the holes of the parser gate's items 1 and 2; 2026-12-21, the holes helper;
+# port-scratch/stageG/g5/holes). ORACLES FROM PRISTINE MAIN. The suite capture above counted 13,709 calls (8,445
+# distinct texts) of PmcdParser.parseSections(String) and asked them as the MODEL door at LEGEND_ENGINE; since the
+# shadows' commit the overlay has that entry (lite_front::probes::sections; the shim's PmcdParser.parseSections cuts
+# its answer back into main's DocSections). The capture's keys were deleted with its scratch, so the 8,445 texts are
+# not re-identifiable: asked instead is EVERY question of the two sets that carries the ask ["pmcd","LEGEND_ENGINE"]
+# -- 29,210 of questions.jsonl.zst and 7,675 of suite-questions.jsonl.zst, 36,885 texts. That this is a superset of
+# the captured calls' texts is INFERRED from the capture's mapping (g5/diff/tools/mk_questions.py maps
+# PmcdParser.parseSections(String) to the ask pmcd at LEGEND_ENGINE; the capture's 30,532 distinct pmcd LEGEND_ENGINE
+# asks = 22,857 saved + 7,675 new); the counts are MEASURED.
+# MAIN'S ANSWERS (MEASURED; run A1, 20:12-20:16, on AC, one heavy slot): the dumper
+# core_rust/src/test/java/com/legend/frontoracle/FrontSections.java (with RecordCodec.java, compiled by the snapshot
+# JDK's javac) on main's jars from the tree -- the lead's snapshot stageG/jars-e4a93cf2cd (31 jars by cquery, their
+# SHA-256 list re-checked identical; `git diff e4a93cf2cd 311217c1be` outside rust/, core_rust/, docs/: 0 files, and
+# 0 Java files differ from main's pin 5947f98e7b there), JDK 25.0.4+7-LTS, the flag //core_rust:swap unset: PmcdParser
+# and SpecParser from core_libparser.jar, Lexer from core_liblexer.jar, com.legend.ffi.Lite, com.legend.parser.
+# RustParsers and the toy SectionGrammar ABSENT, no META-INF/services directory on the class path, no
+# -Dlegend.lite.library. TWO RUNS, A and B, byte-identical for both files. The form (FrontSections.form) is made of
+# main's List<DocSection> alone: `A`, then per section a line S, the parser name, the imports, the span, and per
+# element a line E, its path, the element in the record codec; an error is the answers' E line. Answers: the saved
+# set 23,273 A and 5,937 E; the suite set 5,819 A and 1,856 E.
+# RUST (MEASURED, cargo release in the same run; tests/front_parser_differential.rs, cases sections_door and
+# suite_sections_door, which rebuild the same form from the Rust door's records and section paths): saved 29,046
+# identical + 164 listed, suite 7,661 identical + 14 listed, 0 different. THE LISTED ROWS ARE THE MODEL DOOR'S: the
+# entry's refusals are PmcdParser.parse's at LEGEND_ENGINE, so the 164 and 14 are exactly the pmcd LEGEND_ENGINE rows
+# of deliberate-differences.tsv and suite-deliberate-differences.tsv, each MEASURED here too: main refuses (E), Rust
+# answers the row's listed new answer (class, line, column, message), and no row has an answer on either side. No new
+# row. Floors: rust/lite-front/tests/sections-floor.txt 29,210, suite-sections-floor.txt 7,675.
+# NOT HELD BY THIS DIFFERENTIAL: the shim's Java cut of the Rust answer into DocSection/DocElement
+# (core_rust/.../parser/PmcdParser.parseSections): //core_rust:parser_error_tests' ParserShadowMembersTest and main's
+# own tests under the swap hold it; FrontSections run with the overlay ahead of main's jars would measure it whole.
+# THE TOKEN ENTRIES OVER A WHOLE STREAM (the same test file, cases token_spec, token_block and their suite_ twins; no
+# new file): main's SpecParser.parse(String, level) is parse(Lexer.tokenize(text), level) and parseCodeBlock(String,
+# level) is parseCodeBlock(Lexer.tokenize(text), "", level) (read from main's source at the pin), so answers.tsv.zst
+# and suite-answers.tsv.zst hold main's token entries' answers to each spec and block text's whole stream; the Rust
+# entry (lite_front::probes::token_entry, what the overlay's SpecParser calls) is asked each one over the Rust lexer's
+# tokens. MEASURED: spec 22,226 saved = 22,222 identical + 3 where the text door's answer is listed and the entry
+# answers MAIN'S OWN + 1 the listed new answer (672e812e at LEGEND_ENGINE, the offset date, PARITY row 3); block 80
+# identical; suite spec 73,331 = 73,330 identical + 1 main's own; 0 different. A SLICE of a file's tokens (the
+# entries' use by main's ElementParser) has no question here.
+# THE SUITE INPUTS' "NOT COVERED" LIST, REVISITED (the same helper; MEASURED unless marked; evidence
+# port-scratch/stageG/g5/holes/runs/B1, B2). (3) parseSections: closed above. (1) THE 104 TARGETS (102 js_test, 2
+# py_test) -- LISTED, not captured: `bazel query` over them: every one of the 104 depends on a TeaVM module that
+# refused the probe's JDK calls (//wasm:planner 98, //sdlc-server:page 38, //wasm:engine_planner 7; the capture's log:
+# "Method java.lang.Runtime.addShutdownHook ... was not found", "Class java.security.MessageDigest was not found"),
+# which is why none was built. What reaches a parser in them: (a) at test time, main's Java compiled by TeaVM in all
+# 104; a GraalVM native image (//native:compiler 9 tests, //native:engine 6, //warehouse:server_native 5: 13 tests) and
+# an unswapped java_binary server (//query:verify_test over //core:server, //datacube:verify_app_test over
+# //datacube:app_postgres, //studio:verify_test over //sdlc-server:server) in 14 of them -- none of the three is on the
+# swap's path (the flag //core_rust:swap is carried by junit_test and java_run alone: tools/junit/defs.bzl,
+# tools/java_run/defs.bzl), so the swap cannot move an answer there, and no JVM probe of the parser layer's doors
+# writes from a wasm module; (b) at build time, the outputs of four java_run actions, which DO carry the swap:
+# //datacube:cube_jvm_answers, //wasm:jvm_answers and //parser-equivalence:tab_round_trip, each of which wrote its
+# probe file with an end record in the capture (their texts are in this store), and //wasm:zone_jvm
+# (planner.ZoneMain, a time-zone probe), which wrote none (INFERRED: it calls no parser entry). That a test of the
+# 104 sends no text to a swapped JVM at test time is INFERRED from those dependency kinds (no junit_test, no java_run
+# at test time), not observed in a run. core_rust/swap/parser/SWAP_REFERENCE.tsv (the swapped full run) has the 104:
+# 103 PASSED, //wasm:round_trip_test FAILED, whose inputs are core_rust/swap/parser/SWAP_DIFFERENCES.tsv's listed
+# row. The table, target by target: suite-uncovered-targets.tsv. STILL OPEN, LISTED: 90 of the 104 hold main's parser
+# as a wasm module alone; 14 also hold it in a server or a native image at test time, whose texts a tap that TeaVM's
+# class library compiles (no shutdown hook, no MessageDigest) would capture -- not built here.
+# (2) THE TOKEN ENTRIES, the two counts reconciled: the capture's 5,925 are OUTERMOST calls, flag unset, of seven
+# entries that take a TokenStream (SpecParser.parse 622 + parseCodeBlock 1,943 = 2,565; ElementParser.at 3,317,
+# parseSingle 18, parseSingleImport 11; MappingProtocolParser.parse 9; DatabaseProtocolParser.parse 5 = 3,360 of
+# main's classes that have no shadow and stay main's Java under the swap). The shadows' probe's 2,601 are ALL calls of
+# SpecParser's token entries under the swap, by first caller outside the layer: PreludeGenerator 2,561 (1,940 + 621),
+# com.legend.testing.Platform 11, DocumentationTest 3, ide.DocumentParse 4, and 22 of ParserShadowMembersTest, which
+# did not exist at the capture: 2,601 = 2,565 (the capture's outermost SpecParser calls: PreludeGenerator 2,561 +
+# DocumentationTest 3 + Platform 1) + 14 that were nested under an outermost ElementParser entry in the capture
+# (Platform 10, DocumentParse 4) + 22 (the new test). The attribution of the capture's calls to those callers is
+# INFERRED from the probe's caller names; both totals and the sum are MEASURED. WHAT HOLDS THEM IN A LANE: the answers
+# over a whole stream, the token_ cases above (95,637 asks); a slice's refusal and place,
+# //core_rust:parser_error_tests (ParserShadowMembersTest); PreludeGenerator's 2,561 calls, by its output --
+# //core:update_generated_5_test (prelude.pure, PASSED in the swapped reference) holds each function's acceptance and
+# extent, not its body's records; LISTED, held by no lane: the value of a slice's answer call by call, which only the
+# token-entry differential measures (--//core_rust:swap=//core_rust:parser_token_probe, a flag value, re-run when
+# main's SpecParser moves: 2,601 calls, 0 answer differences at the shadows' run; 42 calls over the three targets
+# that reach the entries in tests at the commit before this one, error-only differences alone: main's raw exception
+# against the overlay's placed refusal, and a null stream's NullPointerException in other words; the texts main
+# crashes on are rust/lite-front/PARITY.md's "The token entries").
+sections.tsv.zst	FrontSections over main's Java from the tree (jars-e4a93cf2cd == the tree at 311217c1be outside the port's directories): [the question's sha, the sections form's sha, A or E] per question of questions.jsonl.zst with the ask ["pmcd","LEGEND_ENGINE"], in its order, 29,210 lines	b5a7db91ff952e87c9666e9a52948d678c0a72b072861100ebe80ae989663af4
+suite-sections.tsv.zst	the same over suite-questions.jsonl.zst, 7,675 lines	99a51f25f087d0e6819188c8b73fafa5765ede3a62b53b276902f599b146a150
+suite-uncovered-targets.tsv	the 104 targets the suite-inputs capture did not cover: rule, the TeaVM modules, native images, java_binary servers and java_run actions under each, its status in the swapped reference (plain text: its own SHA-256)	c0c0f98624ea9437026a83cf39fa1653bd9ca77b2e0f5818c11b8d6ab0b3cf02

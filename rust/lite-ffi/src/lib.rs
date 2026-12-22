@@ -214,8 +214,8 @@ pub unsafe extern "C" fn lite_dialect(spec: *const c_char, op: *const c_char, ar
 /// model door's records), `builtInSections` (`[[name, lexable], ...]`, `SectionGrammarRegistry.all()`'s built-in half),
 /// `tokenTypes` (`[name, ...]` by ordinal) and `SpecParser`'s token entries `tokenSpec`, `tokenBlock` and
 /// `tokenInstanceData`, whose text is the caller's token stream packed (`lite_front::probes::unpack_tokens`) and whose
-/// answer is a list of tagged value specifications; their error is left in flight (class `lite.front.Refused` where
-/// Java answers with a raw JDK exception).
+/// answer is a list of tagged value specifications; their error is the text doors' (a refusal of what Java answers
+/// with a raw JDK exception placed as the `ParseException` it is: PARITY row 3).
 ///
 /// # Safety
 /// `door`, `dialect` and `text` are null or NUL-terminated strings the caller keeps alive for the call.
@@ -602,7 +602,7 @@ fn front_answer(door: &str, dialect: lite_front::doors::Dialect, text: &[u16]) -
             Ok(w.finish())
         }
         // SpecParser's token entries: the text is the caller's token stream, packed (probes::unpack_tokens); the
-        // answer a list of tagged value specifications (one for tokenSpec), the error left in flight
+        // answer a list of tagged value specifications (one for tokenSpec), the error placed as the text doors place it
         "tokenSpec" | "tokenBlock" | "tokenInstanceData" => {
             let (tokens, span_source_id, source) = match probes::unpack_tokens(text) {
                 Ok(parts) => parts,
