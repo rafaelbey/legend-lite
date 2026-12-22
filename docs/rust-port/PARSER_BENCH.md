@@ -7,8 +7,8 @@ parser (`rust/lite-front`), called natively, must beat main's Java parser (`com.
 The records are in `docs/rust-port/parser-bench/`: `record.tsv` (machine-readable) and `record.md` (the table) are
 the first one, of 2026-12-21, before the parser was tuned (Rust lost 27 of the 57 gated rows); every later record is
 written beside it as `record-<yyyymmdd-hhmm>.tsv` and `.md` and none is ever overwritten. The regression test holds a
-run to the newest. The records to `record-20261222-0524` were taken with the hand-written allocator (`own` below);
-a record whose first line names `allocator mimalloc` was taken with mimalloc.
+run to the newest. The records to `record-20261222-0524` were taken with a hand-written allocator that is deleted
+since ("The allocator" below); a record whose first line names `allocator mimalloc` was taken with mimalloc.
 
 ## One command
 
@@ -81,12 +81,11 @@ mode, peak RSS included. No JMH: the repository's pinned Maven sets hold none, a
 
 **Rust.** `rust/lite-front/benches/parser_bench.rs`, built by cargo's release profile (opt-level 3, as Bazel's
 shipped library is). A fixed harness with no dependency of its own (no criterion). The benches are cargo-only (no
-Bazel target). Four binaries of the one harness, each printing the allocator it set (`# allocator ...`; the driver
+Bazel target). Three binaries of the one harness, each printing the allocator it set (`# allocator ...`; the driver
 stops if a binary is not the allocator it is timed as): `parser_bench_native`, under the library's allocator
-(mimalloc, below), is the one timed; `parser_bench_own`, under the hand-written allocator, is timed instead with
-`BENCH_ALLOCATOR=own`; `parser_bench_alloc`, under the counting allocator, measures bytes a call; `parser_bench`,
-under the system allocator, runs the regression test's calibration (a yardstick must not move when the library's
-allocator does).
+(mimalloc, below), is the one timed; `parser_bench_alloc`, under the counting allocator, measures bytes a call;
+`parser_bench`, under the system allocator, runs the regression test's calibration (a yardstick must not move when
+the library's allocator does) and is the Rust side of `BENCH_ALLOCATOR=system` (a comparison, a seeded regression).
 `only=DOOR` narrows a warm or throughput run to one door and the `items` mode prints each door's slowest items:
 tuning aids, in no record.
 
@@ -123,18 +122,26 @@ other.
   allocation's and reallocation's requested size. `alloc_bytes_per_call` is therefore the same whichever allocator
   serves the requests; what an allocator adds (rounding, pages kept) shows in `peak_rss_bytes`, which is measured on
   the timed binary.
-- **The hand-written allocator** (`rust/lite-ffi/src/alloc.rs`, no dependency: per-thread free lists for blocks of
-  at most 1,024 bytes, a process-wide pool, small blocks never returned to the system) was the library's from
-  2026-12-21 until the ruling. It is still compiled and tested in every build (its two stress tests call it directly),
-  and it is the library's allocator again under cargo's feature `own-alloc`
-  (`cargo build --release -p lite-ffi --features own-alloc`; the benchmark: `BENCH_ALLOCATOR=own`). Bazel has no
-  switch for it. It stays until a record decides between the two.
-- **What holds it.** lite-ffi's tests run under the library's allocator in both builds (`cargo test -p lite-ffi`,
+- **The history.** A hand-written small-block allocator (`rust/lite-ffi/src/alloc.rs`, no dependency) was the
+  library's from 2026-12-21 and is the allocator of the records to `record-20261222-0524`. It was tried against
+  mimalloc and measured -- the comparison below, and the two records `record-20261222-0524` (hand-written) and
+  `record-20261222-1421` (mimalloc), each losing 0 of the 57 gated rows -- and deleted on 2026-12-22 with its cargo
+  feature and its benchmark binary, by the owner's ruling (mimalloc wins every row: keep one allocator).
+- **What holds it.** lite-ffi's tests run under the library's allocator under cargo and Bazel (`cargo test -p lite-ffi`,
   `//rust/lite-ffi:lite_ffi_test`, the boundary's mutation lane `//rust/lite-ffi:ffi_fuzz_test`). The three
   front differentials and the mutation test were run once with mimalloc set in the test binaries (stage G5 round 4)
   with the same counts and digest as under the system allocator.
 
-@COMPARE@
+**The comparison** (2026-12-22 10:39 to 11:19, `bench.py compare` at record length, one Java side and the Rust side
+under each of three allocators in the same run; a shared machine, 1-minute load average 3.3 at the start and 4.6 at
+the end, so a comparison and no record; measured). Gated rows Rust loses, of 57: mimalloc 0; the hand-written
+allocator 1 (the small set's `spec` at one thread, 0.850 of Java's calls a second); the system allocator 11 (among
+them the medium model texts at 12 threads, 0.488 of Java's calls a second). Peak RSS, small / medium / large set:
+mimalloc 4,489,216 / 13,860,864 / 459,816,960 bytes; hand-written 4,096,000 / 14,270,464 / 483,852,288; system
+4,866,048 / 15,040,512 / 461,389,824. Bytes a call are the same under all three (the counting binary). Instructions
+retired over the sets' fixed passes (the least of 3): mimalloc 2,397,368,877 / 6,305,417,633 / 20,201,378,190;
+hand-written 2,719,161,777 / 6,890,693,912 / 21,310,240,589; system 4,904,363,960 / 10,369,271,111 /
+29,882,060,203.
 
 ## Threads
 

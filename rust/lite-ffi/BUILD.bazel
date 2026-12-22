@@ -5,9 +5,7 @@ load("//tools/platforms:defs.bzl", "PLATFORMS", "compatible_with")
 
 # THE LIBRARY'S ALLOCATOR (stage G5, the parser gate's item 7; docs/rust-port/PARSER_BENCH.md, "The allocator"):
 # mimalloc, the workspace's one crates.io crate (@crates: MODULE.bazel's crate universe, read from rust/Cargo.toml and
-# Cargo.lock). The hand-written src/alloc.rs is compiled and tested in every build and is the library's allocator only
-# under cargo's feature own-alloc: Bazel has no switch for it (a config_setting lives in //tools/platforms alone, a
-# file of main's), so Bazel always ships mimalloc.
+# Cargo.lock), under cargo and under Bazel alike.
 # legend-lite's compiler as a C library (src/lib.rs; docs/rust-port/ROADMAP.md, "The shim"): what the JVM's shim,
 # //core_rust:ffi, loads -- liblite_ffi.dylib, liblite_ffi.so, lite_ffi.dll.
 rust_shared_library(

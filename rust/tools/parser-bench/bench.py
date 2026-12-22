@@ -11,7 +11,7 @@
                       (exit 1 when red); the rows and their allowances: regress-allowance.tsv
   bench.py selftest   the regression rule held to doctored records, each kind of row: over its line red, under it green
   bench.py compare    a record-length run with the Rust side under each allocator in turn (the library's, the
-                      hand-written one, the system's) beside one Java side; writes OUT/compare.md, never a record
+                      system's) beside one Java side; writes OUT/compare.md, never a record
   bench.py compared RAW   a comparison run's table again from its raw.tsv; `check RAW`: the regression rule again
   bench.py spread OUT.tsv RAW...  the run-to-run spread of every gated row over several runs' raw.tsv, and the
                       allowance each row of the regression test needs (`fresh=RAW` adds a regress run's raw.tsv)
@@ -23,7 +23,7 @@ with cp.txt and head.txt naming the JDK, as stageG/tools/jars.sh writes; default
 BENCH_BAZEL (the bazel command, default `bazel`), BENCH_BAZEL_ARGS (its cache flags), BENCH_HANDOFF=0 (skip the
 through-the-hand-off view), BENCH_FORCE=1 (a record on a machine whose load average is above 3), BENCH_RECORD (another results file for
 `regress` to hold a run to, e.g. a trial's results.tsv), BENCH_ALLOCATOR (the allocator of the Rust side: `mimalloc`,
-the library's and the default; `own`, the hand-written one, lite-ffi's cargo feature own-alloc; `system`),
+the library's and the default; `system`, which the library does not link: a seeded regression),
 BENCH_ALLOWANCE (another allowance file for `regress`), BENCH_REPS (how often each throughput step is taken; the best
 is kept: 1 for a record and a trial, 2 for a comparison, which takes a third when two disagree by over 10%).
 """
@@ -71,8 +71,7 @@ GATED = {
     "alloc_bytes_per_call": True, "peak_rss_bytes": True,
 }
 # the Rust harness's binaries by the global allocator each sets (rust/lite-front/benches); each prints `# allocator`
-ALLOCATORS = {"mimalloc": "parser_bench_native", "own": "parser_bench_own", "system": "parser_bench",
-              "counting": "parser_bench_alloc"}
+ALLOCATORS = {"mimalloc": "parser_bench_native", "system": "parser_bench", "counting": "parser_bench_alloc"}
 ALLOCATOR = os.environ.get("BENCH_ALLOCATOR", "mimalloc")
 ALLOWANCE = os.environ.get("BENCH_ALLOWANCE") or os.path.join(HERE, "regress-allowance.tsv")
 REPORTED = ("pass_ns", "pass_min_ns", "mean_ns", "mb_per_s_1t", "mb_per_s_Nt", "peak_footprint_bytes", "allocs_per_call",
@@ -152,8 +151,8 @@ class Run:
             return max(found, key=os.path.getmtime)
         # the timed binary is the harness under the library's allocator; the yardstick's stays on the system's.
         # A binary is held to the allocator it is timed as by the `# allocator` line it prints (measure).
-        if ALLOCATOR not in ("mimalloc", "own", "system"):
-            sys.exit(f"BENCH_ALLOCATOR={ALLOCATOR}: mimalloc, own or system")
+        if ALLOCATOR not in ("mimalloc", "system"):
+            sys.exit(f"BENCH_ALLOCATOR={ALLOCATOR}: mimalloc or system")
         self.bins = {name: newest(binary) for name, binary in ALLOCATORS.items()}
         self.allocator_of = {path: name for name, path in self.bins.items()}
         self.rust, self.rust_alloc = self.bins[ALLOCATOR], self.bins["counting"]
@@ -162,8 +161,7 @@ class Run:
                   f"(opt-level 3, panic unwind; Bazel's shipped library is opt-level 3 too: MODULE.bazel rust.toolchain)")
         self.note(f"allocator {ALLOCATOR}: rust binary {self.rust}"
                   + (" (the library's allocator: lite-ffi's default build links the same crate and features)"
-                     if ALLOCATOR == "mimalloc" else " (lite-ffi's cargo feature own-alloc)" if ALLOCATOR == "own"
-                     else " (NOT what the library links)")
+                     if ALLOCATOR == "mimalloc" else " (NOT what the library links)")
                   + f"; calibration {self.rust_sys} (the system allocator); bytes per call {self.rust_alloc} "
                   f"(the counting allocator: the sizes asked for, whichever allocator serves them)")
 
@@ -244,7 +242,7 @@ class Run:
 
     def measure(self, cmd, round_=0, wrap_time=False, side=None, rename=None):
         """Run one harness process; its metric lines go to raw.tsv, its `#` lines to head.txt once. `side` names the
-        side its lines are written as (a Rust binary under another allocator: `rust-own`, `rust-system`)."""
+        side its lines are written as (a Rust binary under another allocator: `rust-system`)."""
         full = (["/usr/bin/time", "-l"] if wrap_time else []) + cmd
         p = subprocess.run(full, capture_output=True, text=True)
         if p.returncode != 0:
@@ -295,10 +293,10 @@ class Run:
         return bool(apart)
 
     def sides(self):
-        """Java, then Rust under the gate's allocator; `compare` adds Rust under the other two, in the same run."""
+        """Java, then Rust under the gate's allocator; `compare` adds Rust under the other one, in the same run."""
         out = [("java", self.java_cmd), ("rust", [self.rust])]
         if self.mode == "compare":
-            out += [("rust-" + name, [self.bins[name]]) for name in ("mimalloc", "own", "system") if name != ALLOCATOR]
+            out += [("rust-" + name, [self.bins[name]]) for name in ("mimalloc", "system") if name != ALLOCATOR]
         return out
 
     def cold(self, klass):
@@ -632,6 +630,7 @@ def gated_rows(got, side="rust"):
 def compare_tables(raw, label):
     """One Java side, the Rust side under each allocator of the same run: every gated row, and the rows each loses."""
     got = load(raw)
+    # (`rust-own`: the hand-written allocator's side in a comparison taken before it was deleted, 2026-12-22)
     sides = [s for s in ("rust", "rust-mimalloc", "rust-own", "rust-system") if any(k[0] == s for k in got)]
     names = {"rust": ALLOCATOR, "rust-mimalloc": "mimalloc", "rust-own": "own", "rust-system": "system"}
     rows = sorted(gated_rows(got, sides[0]), key=lambda k: (CLASSES.index(k[0]), k[1], k[2]))
