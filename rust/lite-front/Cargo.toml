@@ -18,3 +18,8 @@ harness = false
 [[bench]]
 name = "parser_bench_alloc"
 harness = false
+
+# parser_bench under the allocator the library ships with (lite-ffi's src/alloc.rs): the binary the benchmark times
+[[bench]]
+name = "parser_bench_native"
+harness = false

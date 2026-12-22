@@ -131,10 +131,13 @@ class Run:
             found = [os.path.join(deps, f) for f in os.listdir(deps)
                      if re.fullmatch(prefix + r"-[0-9a-f]{16}", f)]
             return max(found, key=os.path.getmtime)
-        self.rust, self.rust_alloc = newest("parser_bench"), newest("parser_bench_alloc")
+        # the timed binary is the harness under the library's allocator; the yardstick's stays on the system's
+        self.rust, self.rust_alloc = newest("parser_bench_native"), newest("parser_bench_alloc")
+        self.rust_sys = newest("parser_bench")
         self.note(f"rust {sh(['rustc', '--version'], cwd=os.path.join(ROOT, 'rust')).strip()}; cargo release profile "
                   f"(opt-level 3, panic unwind; Bazel's shipped library is opt-level 3 too: MODULE.bazel rust.toolchain)")
-        self.note(f"rust binary {self.rust}")
+        self.note(f"rust binary {self.rust} (the library's allocator, rust/lite-ffi/src/alloc.rs); "
+                  f"calibration {self.rust_sys} (the system allocator)")
 
     def inputs(self):
         o = os.path.join(ROOT, "rust/oracles/front")
@@ -305,7 +308,7 @@ class Run:
         sides = [("rust", [self.rust])] if regress else self.sides()
         for r in range(self.len["rounds"]):
             for klass in CLASSES:
-                self.measure([self.rust, "calibrate"], f"{r}.{klass}")
+                self.measure([self.rust_sys, "calibrate"], f"{r}.{klass}")
                 for side, cmd in sides:
                     log(f"warm {klass} {side} round {r + 1}")
                     self.measure(cmd + ["warm", self.file(klass)] + warm_args, r)

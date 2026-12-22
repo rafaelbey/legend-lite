@@ -78,13 +78,37 @@ mode, peak RSS included. No JMH: the repository's pinned Maven sets hold none, a
 
 **Rust.** `rust/lite-front/benches/parser_bench.rs`, built by cargo's release profile (opt-level 3, as Bazel's
 shipped library is). A fixed harness with no dependency: criterion would be the workspace's first crates.io crate and
-bring Bazel's crate universe into `MODULE.bazel`. The benches are cargo-only (no Bazel target). `only=DOOR` narrows
-a warm or throughput run to one door and the `items` mode prints each door's slowest items: tuning aids, in no
-record.
+bring Bazel's crate universe into `MODULE.bazel`. The benches are cargo-only (no Bazel target). Three binaries of
+the one harness: `parser_bench_native`, under the library's allocator (below), is the one timed;
+`parser_bench_alloc`, under the counting allocator, measures bytes a call; `parser_bench`, under the system
+allocator, runs the regression test's calibration (a yardstick must not move when the library's allocator does).
+`only=DOOR` narrows a warm or throughput run to one door and the `items` mode prints each door's slowest items:
+tuning aids, in no record.
 
 **Through the hand-off** (reported, not gating): the same Java harness with the parser overlay's jars
 (`//core_rust:parser` under `--//core_rust:swap=//core_rust:parser`) ahead of main's and
 `-Dlegend.lite.library` naming cargo's release `liblite_ffi`; warm latency only.
+
+## The allocator
+
+Native Rust here means Rust as the library ships it, and the library (`rust/lite-ffi`, the only thing that links
+lite-front into a process) sets its own global allocator: `rust/lite-ffi/src/alloc.rs`, no dependency, the same file
+the timed bench binary sets. Chosen because the platform's allocator was the parse: on macOS 58% of the on-CPU
+samples of the small set's expressions were in `libsystem_malloc` and the clock it reads (a 100-byte expression makes
+about 75 allocations, a 4 KB model text about 1,000), and it does not scale across threads.
+
+- A block of at most 1,024 bytes (aligned to at most 16) comes off the calling thread's free list for its size class
+  (20 classes) and goes back onto the freeing thread's; lists move between threads a batch at a time through a
+  process-wide pool (the hand-off's worker allocates an answer its caller frees). Anything larger is the system
+  allocator's, untouched.
+- **What it costs.** Small blocks are never returned to the system: a process keeps the most small-block memory it
+  ever held at once (the tree of its largest parse), ready for the next. A block is rounded up to its class (at most
+  25% past 128 bytes). `peak_rss_bytes` measures both; `alloc_bytes_per_call` does not (it counts the sizes asked
+  for, under the counting allocator, and is the same whichever allocator serves them).
+- **What holds it.** lite-ffi's own tests run under it (`cargo test -p lite-ffi`, `//rust/lite-ffi:lite_ffi_test`),
+  two of them its own: blocks never overlap and a realloc keeps its bytes, over every class edge and alignment; blocks
+  freed on another thread and threads ending lose nothing. The three front differentials and the mutation test were
+  run once under it (stage G5) with the same counts and digest as under the system allocator.
 
 ## The verdict
 
