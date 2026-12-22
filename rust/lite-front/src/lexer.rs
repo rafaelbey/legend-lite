@@ -233,9 +233,14 @@ impl Token {
 #[derive(Debug)]
 pub struct TokenStream<'a> {
     source: &'a [u16],
-    tokens: Vec<Token>,
-    pub section_headers: Vec<SectionHeader>,
-    pub skipped_sections: Vec<SkippedSection>,
+    /// The lexed tokens, shared by every slice of the stream, and this stream's window `[lo, hi)` of them (a whole
+    /// stream's: all). A slice copied its tokens and both section lists, name by name, for every expression body a
+    /// model text's elements hand to the expression parser.
+    all: Rc<Vec<Token>>,
+    lo: usize,
+    hi: usize,
+    pub section_headers: Rc<Vec<SectionHeader>>,
+    pub skipped_sections: Rc<Vec<SkippedSection>>,
     /// Where this stream's input ends, one past its last character, trailing blanks and line breaks counted: a whole
     /// text's length, a range's end. `None` for a window that stops short of its stream's last token, whose end is no
     /// end of the input (the user's ruling 18 of 2026-11-09, docs/rust-port/PHASE2.md section 6).
@@ -297,28 +302,29 @@ impl<'a> TokenStream<'a> {
     }
 
     pub fn count(&self) -> usize {
-        self.tokens.len()
+        self.hi - self.lo
     }
 
     pub fn tokens(&self) -> &[Token] {
-        &self.tokens
+        &self.all[self.lo..self.hi]
     }
 
     pub fn ty(&self, i: usize) -> TokenType {
-        self.tokens[i].ty
+        self.tokens()[i].ty
     }
 
     pub fn start(&self, i: usize) -> usize {
-        self.tokens[i].start()
+        self.tokens()[i].start()
     }
 
     pub fn end(&self, i: usize) -> usize {
-        self.tokens[i].end()
+        self.tokens()[i].end()
     }
 
     /// The token's verbatim text, as UTF-16 units.
     pub fn text(&self, i: usize) -> &'a [u16] {
-        &self.source[self.tokens[i].start()..self.tokens[i].end()]
+        let t = self.tokens()[i];
+        &self.source[t.start()..t.end()]
     }
 
     /// Offsets at which each line starts (Java's `lineStarts`): over the whole source, whatever range was lexed.
@@ -370,14 +376,11 @@ impl<'a> TokenStream<'a> {
     fn positions(&self) -> &[[u32; 4]] {
         self.positions.get_or_init(|| {
             let ls = self.line_starts();
-            let n = self.tokens.len();
+            let tokens = self.tokens();
+            let n = tokens.len();
             let mut out = Vec::with_capacity(n);
-            let mut line = if n > 0 {
-                self.line_of(self.tokens[0].start()) - 1
-            } else {
-                0
-            };
-            for t in &self.tokens {
+            let mut line = if n > 0 { self.line_of(tokens[0].start()) - 1 } else { 0 };
+            for t in tokens {
                 let (s, end) = (t.start(), t.end());
                 while line + 1 < ls.len() && ls[line + 1] <= s {
                     line += 1;
@@ -417,7 +420,7 @@ impl<'a> TokenStream<'a> {
     /// its offsets the source's, its section headers and skipped sections the file's, its line index this stream's.
     pub fn slice(&self, from: usize, to: usize) -> TokenStream<'a> {
         assert!(
-            from <= to && to <= self.tokens.len(),
+            from <= to && to <= self.count(),
             "slice({from}, {to}) out of bounds for count={}",
             self.count()
         );
@@ -425,10 +428,12 @@ impl<'a> TokenStream<'a> {
         let _ = line_index.set(Rc::clone(self.shared_line_index()));
         TokenStream {
             source: self.source,
-            tokens: self.tokens[from..to].to_vec(),
-            section_headers: self.section_headers.clone(),
-            skipped_sections: self.skipped_sections.clone(),
-            input_end: if to == self.tokens.len() { self.input_end } else { None },
+            all: Rc::clone(&self.all),
+            lo: self.lo + from,
+            hi: self.lo + to,
+            section_headers: Rc::clone(&self.section_headers),
+            skipped_sections: Rc::clone(&self.skipped_sections),
+            input_end: if to == self.count() { self.input_end } else { None },
             line_index,
             last_line: Cell::new(0),
             positions: OnceCell::new(),
@@ -447,9 +452,11 @@ impl<'a> TokenStream<'a> {
         );
         TokenStream {
             source,
-            tokens,
-            section_headers: Vec::new(),
-            skipped_sections: Vec::new(),
+            lo: 0,
+            hi: tokens.len(),
+            all: Rc::new(tokens),
+            section_headers: Rc::new(Vec::new()),
+            skipped_sections: Rc::new(Vec::new()),
             input_end: None,
             line_index: OnceCell::new(),
             last_line: Cell::new(0),
@@ -461,7 +468,7 @@ impl<'a> TokenStream<'a> {
     /// every header of that name (Java's `sectionContentLine`).
     pub fn section_content_line(&self, name: &str, offset: usize) -> i64 {
         let mut best: Option<usize> = None;
-        for h in &self.section_headers {
+        for h in self.section_headers.iter() {
             if crate::ustr::eq(&h.name, name) && h.name_offset < offset {
                 best = Some(h.content_start_offset);
             }
@@ -528,9 +535,11 @@ pub fn tokenize_range(source: &[u16], from: usize, to: usize) -> TokenStream<'_>
     lexer.run();
     TokenStream {
         source,
-        tokens: lexer.tokens,
-        section_headers: lexer.section_headers,
-        skipped_sections: lexer.skipped_sections,
+        lo: 0,
+        hi: lexer.tokens.len(),
+        all: Rc::new(lexer.tokens),
+        section_headers: Rc::new(lexer.section_headers),
+        skipped_sections: Rc::new(lexer.skipped_sections),
         input_end: Some(to),
         line_index: OnceCell::new(),
         last_line: Cell::new(0),
@@ -1426,6 +1435,48 @@ mod tests {
         assert_eq!((ts.count(), ts.ty(0), ts.end(0)), (1, T::VALID_STRING, WORD + 1));
         let exact = units(&"a".repeat(WORD));
         assert_eq!(tokenize(&exact).ty(0), T::VALID_STRING);
+    }
+
+    #[test]
+    fn a_slice_is_a_window_of_its_stream_and_a_slice_of_a_slice_of_the_window() {
+        let src = units("###Pure\nClass a::B { x: Integer[1]; }\n###Mapping\nMapping a::M ()");
+        let ts = tokenize(&src);
+        let n = ts.count();
+        let slice = ts.slice(2, n - 1);
+        assert_eq!(slice.count(), n - 3);
+        assert_eq!(slice.tokens(), &ts.tokens()[2..n - 1]);
+        assert_eq!(slice.input_end(), None);
+        assert_eq!(ts.slice(2, n).input_end(), ts.input_end());
+        for i in 0..slice.count() {
+            assert_eq!(
+                (slice.ty(i), slice.start(i), slice.end(i)),
+                (ts.ty(i + 2), ts.start(i + 2), ts.end(i + 2))
+            );
+            assert_eq!(slice.text(i), ts.text(i + 2));
+            assert_eq!(
+                (
+                    slice.start_line(i),
+                    slice.start_column(i),
+                    slice.end_line(i),
+                    slice.end_column(i)
+                ),
+                (
+                    ts.start_line(i + 2),
+                    ts.start_column(i + 2),
+                    ts.end_line(i + 2),
+                    ts.end_column(i + 2)
+                )
+            );
+        }
+        let inner = slice.slice(1, 4);
+        assert_eq!(inner.tokens(), &ts.tokens()[3..6]);
+        assert_eq!(inner.slice(3, 3).count(), 0);
+        assert_eq!(slice.slice(0, slice.count()).input_end(), None);
+        assert_eq!(
+            (slice.section_headers.len(), slice.skipped_sections.len()),
+            (ts.section_headers.len(), 0)
+        );
+        assert_eq!(slice.section_headers, ts.section_headers);
     }
 
     #[test]

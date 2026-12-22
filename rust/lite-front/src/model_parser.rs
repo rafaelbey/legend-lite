@@ -303,7 +303,7 @@ fn parse_sections(
         content_start: 0,
         name_offset: -1,
     }];
-    for h in &ts.section_headers {
+    for h in ts.section_headers.iter() {
         require_clean_header(h)?;
         bounds.push(Bounds {
             name: h.name.clone(),
@@ -1083,7 +1083,7 @@ pub(crate) fn further_errors(
         _ => return Vec::new(),
     };
     let ts = tokenize(text);
-    for h in &ts.section_headers {
+    for h in ts.section_headers.iter() {
         if require_clean_header(h).is_err() {
             return Vec::new();
         }
@@ -1095,7 +1095,7 @@ pub(crate) fn further_errors(
         content_start: 0,
         name_offset: -1,
     }];
-    for h in &ts.section_headers {
+    for h in ts.section_headers.iter() {
         bounds.push(Bounds {
             name: h.name.clone(),
             header_start: h.name_offset as isize - 3,

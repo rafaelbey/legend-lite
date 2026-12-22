@@ -101,7 +101,7 @@ pub fn canonical_tokens(ts: &TokenStream<'_>) -> Vec<u16> {
             &mut b,
         );
     }
-    for h in &ts.section_headers {
+    for h in ts.section_headers.iter() {
         put("H ", &mut b);
         b.extend_from_slice(&h.name);
         put(&format!(" {} {} ", h.name_offset, h.content_start_offset), &mut b);
@@ -115,7 +115,7 @@ pub fn canonical_tokens(ts: &TokenStream<'_>) -> Vec<u16> {
         }
         put(&format!(" {} {}\n", h.residue_line, h.residue_col), &mut b);
     }
-    for s in &ts.skipped_sections {
+    for s in ts.skipped_sections.iter() {
         put("S ", &mut b);
         b.extend_from_slice(&s.name);
         put(
