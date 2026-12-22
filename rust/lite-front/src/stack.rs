@@ -7,7 +7,7 @@
 //!
 //! Java's parser has neither bound: a nesting recurses until its thread's stack is spent and raises
 //! `StackOverflowError`. Main sets no stack size anywhere, so on its own settings (a default thread, the main thread,
-//! a virtual thread; `-Xss1m` asked beside them) its deepest answer is 718 to 35,000 levels by the shape, the door and
+//! a virtual thread; `-Xss1m` asked beside them) its deepest answer is 718 to 81,250 levels by the shape, the door and
 //! the thread (measured on main's jars, 91 shapes at 7 or 3 doors: docs/rust-port/parser-fuzz/capacity.tsv), never a
 //! function of the text alone. Here it is one.
 //!
@@ -22,7 +22,7 @@
 //! Which readers count was measured, not guessed: every recursion the three differentials' questions and the
 //! mutation test's lane size enter (1,272 distinct sets of heads) passes through one of them, but for two that are
 //! left to the floor alone because main's Java runs them in 32-byte frames, too near the limit for it to stand
-//! between: GraphQL's list type (`[[[T]]]`: 49,171 levels on a default thread) and the declaration heads' walk over
+//! between: GraphQL's list type (`[[[T]]]`: 49,171 levels on a virtual thread) and the declaration heads' walk over
 //! documentation literals in a row (81,250 on the main thread, each refused from the second).
 //!
 //! THE FLOOR, the backstop. The first door a thread enters sets the thread's floor, an address [`BUDGET`] below

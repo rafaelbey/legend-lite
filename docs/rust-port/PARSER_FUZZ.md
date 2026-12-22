@@ -221,7 +221,7 @@ stack's floor stays beneath as the backstop.
 - TWO READERS THAT CALL THEMSELVES ARE NOT COUNTED, because main's Java runs them in 32-byte frames, too near the
   limit for it to stand between (found when each counted reader was given a shape of its own and measured against
   main, after `3263a846bc` had counted them; `a49c2e9d9b` took the count back): GraphQL's list type (`[[[T]]]`: main
-  answers 49,171 levels on a default thread; Rust answers 2,000,000) and the declaration heads' walk over
+  answers 49,171 levels on a virtual thread, 49,062 on a default one; Rust answers 2,000,000) and the declaration heads' walk over
   documentation literals in a row (`pure_head`, `platform_head`: main walks 81,250 on its main thread and refuses
   the second literal; counted, Rust had refused 65,537 of them with the limit's words where main does not
   overflow). Both keep the stack check.
@@ -274,6 +274,11 @@ recursion on 635 chains). Every shape at 10,000 / 50,000 / 100,000 levels, one d
 | the slowest ANSWER at 100,000 levels, any shape | 1,195 ms (that chain); every other under 213 ms | 188 ms (an arrow chain of lambdas) |
 | `if` at 50,000 levels | 92 ms, an answer (round 1: 157 s for 21 answers) | 686 ms, the limit's refusal (two levels a level: 32,768) |
 | a nesting past the limit at 100,000 | an answer in 15 to 92 ms, or the stack's refusal (`if`: 1.6 s) | the limit's refusal, 0.2 to 0.9 s |
+
+The 15 shapes written in round 3, the same way (`port-scratch/stageG/g5/deep2/extra/quad-before.tsv`,
+`quad-after.tsv`, 38 rows): linear before and after -- at most 8 ms at 10,000 levels and 84 ms at 100,000 before
+(a Relational comparison chain); after, 8 ms at 10,000, and at 100,000 the limit's refusal (0.17 to 0.40 s) on the
+shapes that nest and at most 28 ms on the others.
 
 ## Nesting capacity, against main's Java
 

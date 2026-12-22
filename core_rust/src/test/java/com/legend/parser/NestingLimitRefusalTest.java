@@ -23,8 +23,9 @@ class NestingLimitRefusalTest {
     /** {@code lite_front::stack::LIMIT}. */
     private static final int LIMIT = 65_536;
 
-    /** The chain's length in the lane; {@code -Dlegend.lite.deepChain=4000000} asks the measured sizes (they need a
-     *  heap of 24 GB: the answer is 1.7 GB of JSON at 4,000,000). */
+    /** The chain's length in the lane, which is this target's heap's: at 1,000,000 links ({@code
+     *  -Dlegend.lite.deepChain}) the test JVM is out of heap reading the answer (1.7 GB of JSON at 4,000,000). The
+     *  chains to 4,000,000 links are measured outside the lane (docs/rust-port/PARSER_FUZZ.md). */
     private static final int CHAIN = Integer.getInteger("legend.lite.deepChain", 100_000);
 
     @Test
