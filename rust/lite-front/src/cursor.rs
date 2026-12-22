@@ -12,7 +12,7 @@
 //! Every method answers `Result`: Java's exception is the `Err`, its class and message the [`JavaError`]'s.
 
 use crate::doors::{Dialect, JavaError};
-use crate::escapes::{unescape_java_like, unquote_path};
+use crate::escapes::{escapes_its_end, find_backslash, unescape_java_like, unquote_path};
 use crate::jcat;
 use crate::jnum::{parse_long, parse_long as java_parse_long};
 use crate::jtypes::JStr;
@@ -706,15 +706,10 @@ pub trait Cursor<'s> {
     /// unicode escape another.
     fn unescape_body(&self, body: &[u16], what: &str) -> R<Vec<u16>> {
         crate::stack::check();
-        let bs = u16::from(b'\\');
-        if !body.contains(&bs) {
+        let Some(first) = find_backslash(body) else {
             return Ok(body.to_vec());
-        }
-        let mut i = 0;
-        while i < body.len() {
-            i += if body[i] == bs { 2 } else { 1 };
-        }
-        if i > body.len() {
+        };
+        if escapes_its_end(body, first) {
             return Err(self.error(jcat!("malformed ", what, ": trailing backslash")));
         }
         unescape_java_like(body).map_err(|m| self.error(jcat!("malformed ", what, ": ", m)))
