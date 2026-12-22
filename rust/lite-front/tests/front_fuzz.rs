@@ -42,6 +42,10 @@ fn refusal(e: &JavaError) -> Out {
     if let Some(m) = &e.message {
         bytes.extend(m.units().iter().flat_map(|u| u.to_le_bytes()));
     }
+    let too_deep: Vec<u16> = stack::TOO_DEEP.encode_utf16().collect();
+    if e.message.as_ref().is_some_and(|m| m.units().ends_with(&too_deep)) {
+        return Out::Limit(fnv(bytes));
+    }
     Out::Refusal(fnv(bytes))
 }
 
