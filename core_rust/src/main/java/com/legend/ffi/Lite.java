@@ -334,13 +334,17 @@ public final class Lite {
         if (answer.equals(MemorySegment.NULL)) {
             throw new IllegalStateException("the Rust library answered null");
         }
-        String text = answer.reinterpret(Long.MAX_VALUE).getString(0);
-        // a void downcall through the one guarded site; the value it hands back is unused
-        guarded(() -> {
-            free.invokeExact(answer);
-            return answer;
-        });
-        return text;
+        try {
+            return answer.reinterpret(Long.MAX_VALUE).getString(0);
+        } finally {
+            // freed also when the text cannot be taken (an answer longer than a String holds, 2^31 bytes of UTF-8,
+            // is an IllegalArgumentException of getString's): a void downcall through the one guarded site; the
+            // value it hands back is unused
+            guarded(() -> {
+                free.invokeExact(answer);
+                return answer;
+            });
+        }
     }
 
     /** A downcall: {@code invokeExact}, which declares {@code Throwable}. */

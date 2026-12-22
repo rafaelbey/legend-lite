@@ -44,41 +44,57 @@ public final class FrontReader {
             return read.get();
         } catch (StackOverflowError tooDeepForThisThread) {
             long stack = Math.max(DEEP_STACK_FLOOR, STACK_PER_CHARACTER * (answer.length() - (long) start));
-            Object[] out = new Object[2];
-            Thread reader = new Thread(null, () -> {
+            // a stack that still overflows (frames larger than measured: another JVM, a cold one) is doubled, three
+            // times; the fourth overflow is the caller's to see
+            for (int doubled = 0;; doubled++) {
                 try {
-                    out[0] = read.get();
-                } catch (Throwable t) {
-                    out[1] = t;
-                }
-            }, "lite-front-read", stack);
-            reader.setDaemon(true);
-            reader.start();
-            boolean interrupted = false;
-            while (true) {
-                try {
-                    reader.join();
-                    break;
-                } catch (InterruptedException e) {
-                    interrupted = true;
+                    return onStack(stack, read);
+                } catch (StackOverflowError stillTooDeep) {
+                    if (doubled == 3) {
+                        throw stillTooDeep;
+                    }
+                    stack *= 2;
                 }
             }
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
-            if (out[1] instanceof RuntimeException e) {
-                throw e;
-            }
-            if (out[1] instanceof Error e) {
-                throw e;
-            }
-            if (out[1] != null) {
-                throw new IllegalStateException((Throwable) out[1]);
-            }
-            @SuppressWarnings("unchecked")
-            T value = (T) out[0];
-            return value;
         }
+    }
+
+    /** {@code read}'s value, or what it throws, on a thread of {@code stack} bytes of stack, waited for. */
+    private static <T> T onStack(long stack, java.util.function.Supplier<T> read) {
+        Object[] out = new Object[2];
+        Thread reader = new Thread(null, () -> {
+            try {
+                out[0] = read.get();
+            } catch (Throwable t) {
+                out[1] = t;
+            }
+        }, "lite-front-read", stack);
+        reader.setDaemon(true);
+        reader.start();
+        boolean interrupted = false;
+        while (true) {
+            try {
+                reader.join();
+                break;
+            } catch (InterruptedException e) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        if (out[1] instanceof RuntimeException e) {
+            throw e;
+        }
+        if (out[1] instanceof Error e) {
+            throw e;
+        }
+        if (out[1] != null) {
+            throw new IllegalStateException((Throwable) out[1]);
+        }
+        @SuppressWarnings("unchecked")
+        T value = (T) out[0];
+        return value;
     }
 
     /** {@code SpecParser.parse}'s answer. */
