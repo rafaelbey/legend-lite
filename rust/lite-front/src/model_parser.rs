@@ -651,7 +651,9 @@ fn marker(t: TokenType) -> Option<i32> {
 
 /// `pureHead`: `###Pure`'s markers (not followed by `::`), and `Measure`; a documentation literal read through.
 fn pure_head(ts: &TokenStream<'_>, cursor: usize) -> i32 {
-    let _level = crate::stack::descend(|| crate::cursor::throw_at(ts, cursor, crate::stack::too_deep()));
+    // not a counted level: documentation literals in a row are not a nesting, and main's Java walks 81,250 of them
+    // on its main thread before it refuses the second
+    crate::stack::check();
     let t = ts.ty(cursor);
     if t == T::DOC_STRING && cursor + 1 < ts.count() {
         return pure_head(ts, cursor + 1);
@@ -686,7 +688,9 @@ fn domain_head(ts: &TokenStream<'_>, cursor: usize) -> i32 {
 
 /// `platformHead`: any declaration lite's compiler reads, in any of its built-in sections.
 fn platform_head(ts: &TokenStream<'_>, cursor: usize) -> i32 {
-    let _level = crate::stack::descend(|| crate::cursor::throw_at(ts, cursor, crate::stack::too_deep()));
+    // not a counted level: documentation literals in a row are not a nesting, and main's Java walks 81,250 of them
+    // on its main thread before it refuses the second
+    crate::stack::check();
     let t = ts.ty(cursor);
     if t == T::DOC_STRING && cursor + 1 < ts.count() {
         return platform_head(ts, cursor + 1);

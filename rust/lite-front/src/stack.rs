@@ -8,19 +8,22 @@
 //! Java's parser has neither bound: a nesting recurses until its thread's stack is spent and raises
 //! `StackOverflowError`. Main sets no stack size anywhere, so on its own settings (a default thread, the main thread,
 //! a virtual thread; `-Xss1m` asked beside them) its deepest answer is 718 to 35,000 levels by the shape, the door and
-//! the thread (measured on main's jars, 76 shapes at 7 or 3 doors: the table in PARSER_FUZZ.md), never a function of
-//! the text alone. Here it is one.
+//! the thread (measured on main's jars, 91 shapes at 7 or 3 doors: docs/rust-port/parser-fuzz/capacity.tsv), never a
+//! function of the text alone. Here it is one.
 //!
 //! THE LIMIT. The readers that every recursion of a grammar passes through -- an expression, a type, a relational
-//! operand, a graph fetch tree, an embedded value, a JSON value, a GraphQL selection, type and value, and the few
-//! other readers that call themselves -- open a [`Level`] ([`descend`]; a cursor's `descend()`), closed when the
+//! operand, a graph fetch tree, an embedded value, a JSON value, a GraphQL selection and value, and the few other
+//! readers that call themselves -- open a [`Level`] ([`descend`]; a cursor's `descend()`), closed when the
 //! reader returns. [`LIMIT`] levels may be open; the reader that would open one more unwinds to the door, which
 //! answers a `com.legend.parser.ParseException` in [`TOO_DEEP`]'s words PLACED at the token that reader stood on.
 //! Every shape main nests is answered at more than twice main's deepest answer on any of its own settings (the least
 //! margin: `!` 30,728 levels in Java, 65,535 here; a level of `if(.., |.., |..)` or `(x|..)` opens two). A chain the
 //! parser reads in a loop (`1<1<1...`, `$x.b.b...`) opens no level and has no limit: main answers it at any length.
 //! Which readers count was measured, not guessed: every recursion the three differentials' questions and the
-//! mutation test's lane size enter (1,272 distinct sets of heads) passes through one of them.
+//! mutation test's lane size enter (1,272 distinct sets of heads) passes through one of them, but for two that are
+//! left to the floor alone because main's Java runs them in 32-byte frames, too near the limit for it to stand
+//! between: GraphQL's list type (`[[[T]]]`: 49,171 levels on a default thread) and the declaration heads' walk over
+//! documentation literals in a row (81,250 on the main thread, each refused from the second).
 //!
 //! THE FLOOR, the backstop. The first door a thread enters sets the thread's floor, an address [`BUDGET`] below
 //! where it stands (a thread made by [`on_stack`] sets it from its own size); the heads of the recursive readers and

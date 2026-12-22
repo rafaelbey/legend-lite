@@ -1,6 +1,6 @@
-# Nesting capacity, main's Java against the Rust parser: 76 shapes x 7 or 3 doors = 404 rows (docs/rust-port/PARSER_FUZZ.md, "Nesting capacity").
+# Nesting capacity, main's Java against the Rust parser (docs/rust-port/PARSER_FUZZ.md, "Nesting capacity"): the mutation test's 76 shapes x 7 or 3 doors = 404 rows, then 15 shapes for the readers those do not nest = 61 rows.
 # main: jars of e4a93cf2cd (flag unset), JDK 25.0.4 macOS aarch64, warm JVM; per stack setting the deepest level not overflowing (its outcome: A answer, E:<class> refusal) / the first StackOverflowError found (- : none to the depth asked, a text of 8,000,000 units at most). default, main, virtual thread and -Xss1m are main's own settings (main sets no stack size); -Xss8m is NOT main's (a proxy for a native image on an 8 MB host thread).
-# rust: stageG5-deep2, cargo release, the doors' own stack; the deepest level not refused for depth (its outcome) / the first refusal for depth found by bisection to 1/32 (LIMIT: the counted limit, placed; STACK: the stack's, unplaced; -: none to the depth asked).
+# rust: stageG5-deep2, cargo release, the doors' own stack; the deepest level not refused for depth (its outcome) / the first refusal for depth found by bisection to 1/32 (LIMIT: the counted limit, placed -- exactly 65,536 open levels; STACK: the stack's, unplaced; -: none to the depth asked).
 # at main's depths: Rust asked at exactly main's deepest level on each of main's four own settings: "same x4" = the same outcome class as main on all four.
 shape	door	main default	main main	main virtual	main xss1m	main xss8m	rust	at main's depths
 paren	spec LITE	17221 (A) / 17687	15360 (A) / 15825	17221 (A) / 17687	7188 (A) / 7406	64062 (A) / 65625	64062 (A) / 65625 LIMIT	same x4
@@ -407,3 +407,64 @@ multiplicity	block LITE	2000000 (E:ParseException) / -	2000000 (E:ParseException
 multiplicity	lambdaJson	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
 multiplicity	pmcd LITE in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
 multiplicity	document in a function	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	2000000 (E:ParseException) / -	same x4
+relational comparison chain	pmcd LITE	6093 (A) / 6250	6093 (A) / 6250	6093 (A) / 6250	2843 (A) / 2890	83590 (A) / 86123	64062 (A) / 65625 LIMIT	same x4
+relational comparison chain	pmcd ENGINE	6093 (A) / 6250	6093 (A) / 6250	6093 (A) / 6250	2843 (A) / 2890	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+relational comparison chain	document	11212 (A) / 11533	10115 (A) / 10375	11023 (A) / 11347	2843 (A) / 2890	46250 (A) / 47187	64062 (A) / 65625 LIMIT	same x4
+relational is null chain	pmcd LITE	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+relational is null chain	pmcd ENGINE	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	500000 (A) / -	same x4
+relational is null chain	document	10937 (A) / 11250	10000 (A) / 10312	10937 (A) / 11250	5156 (A) / 5312	46250 (A) / 47187	500000 (A) / -	same x4
+doc strings	pmcd LITE	60937 (E:ParseException) / 62500	81250 (E:ParseException) / 82812	60937 (E:ParseException) / 62500	28906 (E:ParseException) / 29375	251769 (E:ParseException) / 259398	500000 (E:ParseException) / -	same x4
+doc strings	pmcd ENGINE	60937 (E:ParseException) / 62500	81250 (E:ParseException) / 82812	60937 (E:ParseException) / 62500	28906 (E:ParseException) / 29375	256250 (E:ParseException) / 260937	500000 (E:ParseException) / -	same x4
+doc strings	document	60937 (E:ParseException) / 62500	81250 (E:ParseException) / 82812	60937 (E:ParseException) / 62500	28906 (E:ParseException) / 29375	256250 (E:ParseException) / 260937	500000 (E:ParseException) / -	same x4
+doc strings in a mapping section	pmcd LITE	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+doc strings in a mapping section	pmcd ENGINE	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+doc strings in a mapping section	document	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	500000 (E:ParseException) / -	same x4
+service group	pmcd LITE	6718 (A) / 6875	6718 (A) / 6875	6718 (A) / 6875	3125 (A) / 3218	93457 (A) / 96127	64062 (A) / 65625 LIMIT	same x4
+service group	pmcd ENGINE	22288 (A) / 22943	22288 (A) / 22943	22288 (A) / 22943	3125 (A) / 3218	93750 (A) / 95312	64062 (A) / 65625 LIMIT	same x4
+service group	document	21972 (A) / 22582	21972 (A) / 22582	21972 (A) / 22582	3125 (A) / 3218	93750 (A) / 95312	64062 (A) / 65625 LIMIT	same x4
+elasticsearch nested	pmcd LITE	6406 (A) / 6562	6406 (A) / 6562	6406 (A) / 6562	3031 (A) / 3125	50585 (A) / 51952	64062 (A) / 65625 LIMIT	same x4
+elasticsearch nested	pmcd ENGINE	12084 (A) / 12450	13548 (A) / 13914	12084 (A) / 12450	3031 (A) / 3125	51562 (A) / 53125	64062 (A) / 65625 LIMIT	same x4
+elasticsearch nested	document	6093 (A) / 6250	6093 (A) / 6250	6093 (A) / 6250	2890 (A) / 2937	46484 (A) / 47851	64062 (A) / 65625 LIMIT	same x4
+data quality tree	pmcd LITE	6406 (A) / 6562	6406 (A) / 6562	6406 (A) / 6562	3031 (A) / 3125	83921 (A) / 86543	64062 (A) / 65625 LIMIT	same x4
+data quality tree	pmcd ENGINE	6406 (A) / 6562	6406 (A) / 6562	6406 (A) / 6562	3031 (A) / 3125	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+data quality tree	document	6406 (A) / 6562	6406 (A) / 6562	6406 (A) / 6562	3031 (A) / 3125	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+persistence entries	pmcd LITE	6473 (E:ParseException) / 6663	2375 (E:ParseException) / 2421	2375 (E:ParseException) / 2421	1125 (E:ParseException) / 1156	27098 (E:ParseException) / 27831	64062 (E:ParseException) / 65625 LIMIT	same x4
+persistence entries	pmcd ENGINE	6406 (E:ParseException) / 6562	6483 (E:ParseException) / 6673	6483 (E:ParseException) / 6673	1406 (E:ParseException) / 1445	27031 (E:ParseException) / 27500	64062 (E:ParseException) / 65625 LIMIT	same x4
+persistence entries	document	6406 (E:ParseException) / 6562	6406 (E:ParseException) / 6562	6406 (E:ParseException) / 6562	2968 (E:ParseException) / 3046	27031 (E:ParseException) / 27500	64062 (E:ParseException) / 65625 LIMIT	same x4
+mongo json object	pmcd LITE	20357 (A) / 20939	20357 (A) / 20939	20357 (A) / 20939	4437 (A) / 4531	85448 (A) / 87890	64062 (A) / 65625 LIMIT	same x4
+mongo json object	pmcd ENGINE	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	9520 (A) / 9765	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+mongo json object	document	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	9531 (A) / 9687	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+mongo json array	pmcd LITE	9375 (A) / 9531	9375 (A) / 9531	9375 (A) / 9531	4437 (A) / 4531	85600 (A) / 88194	64062 (A) / 65625 LIMIT	same x4
+mongo json array	pmcd ENGINE	20141 (A) / 20751	20357 (A) / 20939	20357 (A) / 20939	4437 (A) / 4531	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+mongo json array	document	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	9520 (A) / 9765	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+aws sts role in a connection	pmcd LITE	100000 (E:ParseException) / -	100000 (E:ParseException) / -	100000 (E:ParseException) / -	100000 (E:ParseException) / -	100000 (E:ParseException) / -	100000 (E:ParseException) / -	same x4
+aws sts role in a connection	pmcd ENGINE	100000 (E:ParseException) / -	100000 (E:ParseException) / -	100000 (E:ParseException) / -	100000 (E:ParseException) / -	100000 (E:ParseException) / -	100000 (E:ParseException) / -	same x4
+aws sts role in a connection	document	100000 (E:ParseException) / -	100000 (E:ParseException) / -	100000 (E:ParseException) / -	100000 (E:ParseException) / -	100000 (E:ParseException) / -	100000 (E:ParseException) / -	same x4
+gql selection	spec LITE	3968 (A) / 4062	3968 (A) / 4062	3968 (A) / 4062	1843 (A) / 1875	93031 (A) / 95546	64062 (A) / 65625 LIMIT	same x4
+gql selection	spec ENGINE	3968 (A) / 4062	3968 (A) / 4062	3968 (A) / 4062	1843 (A) / 1875	93750 (A) / 95312	64062 (A) / 65625 LIMIT	same x4
+gql selection	lambda LITE	22388 (A) / 22993	3968 (A) / 4062	3968 (A) / 4062	1843 (A) / 1875	93750 (A) / 95312	64062 (A) / 65625 LIMIT	same x4
+gql selection	block LITE	22343 (A) / 22812	22343 (A) / 22812	22050 (A) / 22646	1843 (A) / 1875	93750 (A) / 95312	64062 (A) / 65625 LIMIT	same x4
+gql selection	lambdaJson	8750 (A) / 8906	8750 (A) / 8906	8750 (A) / 8906	1843 (A) / 1875	92773 (A) / 95214	64062 (A) / 65625 LIMIT	same x4
+gql selection	pmcd LITE in a function	22343 (A) / 22812	22343 (A) / 22812	22343 (A) / 22812	10426 (A) / 10724	93750 (A) / 95312	64062 (A) / 65625 LIMIT	same x4
+gql selection	document in a function	22343 (A) / 22812	22343 (A) / 22812	14375 (A) / 14687	10312 (A) / 10625	93750 (A) / 95312	64062 (A) / 65625 LIMIT	same x4
+gql list type	spec LITE	7656 (A) / 7812	7656 (A) / 7812	7656 (A) / 7812	3593 (A) / 3687	203602 (A) / 209772	2000000 (A) / -	same x4
+gql list type	spec ENGINE	48422 (A) / 49935	48011 (A) / 49466	7656 (A) / 7812	3593 (A) / 3687	204687 (A) / 209375	2000000 (A) / -	same x4
+gql list type	lambda LITE	49062 (A) / 50000	49062 (A) / 50000	49171 (A) / 50661	22657 (A) / 23344	204687 (A) / 209375	2000000 (A) / -	same x4
+gql list type	block LITE	49062 (A) / 50000	49062 (A) / 50000	49062 (A) / 50000	22812 (A) / 23281	204687 (A) / 209375	2000000 (A) / -	same x4
+gql list type	lambdaJson	34330 (A) / 35283	34328 (A) / 35400	34328 (A) / 35400	16210 (A) / 16716	144957 (A) / 148772	2000000 (A) / -	same x4
+gql list type	pmcd LITE in a function	49062 (A) / 50000	49062 (A) / 50000	49062 (A) / 50000	22812 (A) / 23281	204687 (A) / 209375	2000000 (A) / -	same x4
+gql list type	document in a function	35000 (A) / 35937	35000 (A) / 35937	35000 (A) / 35937	16250 (A) / 16562	146875 (A) / 150000	2000000 (A) / -	same x4
+gql list value	spec LITE	10000 (A) / 10312	10000 (A) / 10312	10000 (A) / 10312	5000 (A) / 5156	83921 (A) / 86543	64062 (A) / 65625 LIMIT	same x4
+gql list value	spec ENGINE	20024 (A) / 20596	6406 (A) / 6562	6406 (A) / 6562	3031 (A) / 3125	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+gql list value	lambda LITE	20468 (A) / 20937	20468 (A) / 20937	20141 (A) / 20751	3031 (A) / 3125	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+gql list value	block LITE	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	9531 (A) / 9687	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+gql list value	lambdaJson	20000 (A) / 20625	20000 (A) / 20625	20000 (A) / 20625	9520 (A) / 9765	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+gql list value	pmcd LITE in a function	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	9531 (A) / 9687	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+gql list value	document in a function	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	9531 (A) / 9687	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+gql object value	spec LITE	6406 (A) / 6562	6406 (A) / 6562	6406 (A) / 6562	3031 (A) / 3125	83921 (A) / 86543	64062 (A) / 65625 LIMIT	same x4
+gql object value	spec ENGINE	20022 (A) / 20647	20022 (A) / 20647	6406 (A) / 6562	3031 (A) / 3125	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+gql object value	lambda LITE	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	3031 (A) / 3125	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+gql object value	block LITE	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	9520 (A) / 9765	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+gql object value	lambdaJson	10937 (A) / 11250	12187 (A) / 12500	10937 (A) / 11250	5194 (A) / 5331	42500 (A) / 43437	64062 (A) / 65625 LIMIT	same x4
+gql object value	pmcd LITE in a function	20468 (A) / 20937	20468 (A) / 20937	20468 (A) / 20937	9531 (A) / 9687	85937 (A) / 87500	64062 (A) / 65625 LIMIT	same x4
+gql object value	document in a function	10937 (A) / 11250	12187 (A) / 12500	10937 (A) / 11250	5156 (A) / 5312	42500 (A) / 43437	64062 (A) / 65625 LIMIT	same x4

@@ -615,7 +615,9 @@ impl Gql<'_> {
     }
 
     fn type_reference(&mut self) -> R<GqlTypeRef> {
-        let _level = crate::stack::descend(|| self.fail_j(crate::stack::too_deep()));
+        // not a counted level: main's Java reads `[[[..]]]` in 32-byte frames, 49,171 deep on a default thread, too
+        // near the limit for it to stand between them (docs/rust-port/PARSER_FUZZ.md, "Nesting capacity")
+        crate::stack::check();
         self.ws();
         if self.peekc() == c(b'[') {
             self.pos += 1;

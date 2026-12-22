@@ -746,6 +746,85 @@ const SHAPES: &[(&str, &str, &str, &str, &str)] = &[
     ("tds rows", "", "a\n1", "\n1", "#TDS\n@#"),
     ("date digits", "", "%2020", "-01", "@"),
     ("multiplicity", "", "$x->cast(@String", "[1]", "@)"),
+    // the readers that call themselves in the grammars the shapes above do not nest (G5 round 3: each measured against
+    // main's Java beside the others, docs/rust-port/parser-fuzz/capacity.tsv)
+    (
+        "relational comparison chain",
+        "",
+        "T.a = 1",
+        " = T.a",
+        "###Relational\nDatabase a::D ( Table T (a INT) Filter F(@) )",
+    ),
+    (
+        "relational is null chain",
+        "",
+        "T.a",
+        " is null",
+        "###Relational\nDatabase a::D ( Table T (a INT) Filter F(@) )",
+    ),
+    ("doc strings", "'''d''' ", "", "", "@Class a::A { }"),
+    (
+        "doc strings in a mapping section",
+        "'''d''' ",
+        "",
+        "",
+        "###Mapping\n@Mapping a::M ( )",
+    ),
+    (
+        "service group",
+        "ServiceGroup g ( path: '/a'; ",
+        "",
+        ")",
+        "###ServiceStore\nServiceStore a::S ( @ )",
+    ),
+    (
+        "elasticsearch nested",
+        "p: Nested { properties: [ ",
+        "q: Keyword",
+        " ]; }",
+        "###Elasticsearch\nElasticsearch7Cluster a::S { indices: [ i: { properties: [ @ ]; } ]; }",
+    ),
+    (
+        "data quality tree",
+        "p{",
+        "q",
+        "}",
+        "###DataQualityValidation\nDataQualityValidation a::C { context: fromMappingAndRuntime(a::M, a::R); validationTree: $[ a::P{ @ } ]$; }",
+    ),
+    (
+        "persistence entries",
+        "persister: Streaming { ",
+        "",
+        "}",
+        "###Persistence\nPersistence a::P { doc: 'd'; trigger: Manual; service: a::S; @ }",
+    ),
+    (
+        "mongo json object",
+        "{\"a\": ",
+        "1",
+        "}",
+        "###MongoDB\nDatabase a::S ( Collection c ( jsonSchema: @; ) )",
+    ),
+    (
+        "mongo json array",
+        "[",
+        "1",
+        "]",
+        "###MongoDB\nDatabase a::S ( Collection c ( jsonSchema: {\"a\": @}; ) )",
+    ),
+    (
+        "aws sts role",
+        "STSAssumeRole { roleArn: 'r'; roleSessionName: 's'; awsCredentials: ",
+        "Default { }",
+        " }",
+        "###Connection\nMongoDBConnection a::C { database: db; store: a::S; serverURLs: [localhost:27017]; \
+         authentication: # GCPWIFWithAWSIdP { serviceAccountEmail: 'a@b.com'; idP: AWSIdP { accountId: 'a'; \
+         region: 'r'; role: 'o'; awsCredentials: @ } workload: GCPWorkload { projectNumber: 'p'; providerId: 'q'; poolId: 'l'; } }#; }",
+    ),
+    ("gql selection", "a { ", "b", " }", "#GQL{ query Q { @ } }#"),
+    ("gql list type", "[", "String", "]", "#GQL{ type Foo { n: @ } }#"),
+    ("gql list value", "[", "1", "]", "#GQL{ query Q { a(x: @) } }#"),
+    ("gql object value", "{a: ", "1", "}", "#GQL{ query Q { a(x: @) } }#"),
 ];
 
 /// The fixed texts no oracle text makes: empty and blank texts, texts of one odd unit, huge literals, and each shape
