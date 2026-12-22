@@ -215,8 +215,8 @@ impl ValueSpecification {
                     pos: old.pos.clone(),
                     col_type: old.col_type.clone(),
                     col_type_mult: old.col_type_mult.clone(),
-                    stereotypes: Arc::default(),
-                    tagged_values: Arc::default(),
+                    stereotypes: crate::nodes::empty(),
+                    tagged_values: crate::nodes::empty(),
                 })))
             }
         }
@@ -509,7 +509,7 @@ mod tests {
         let src = parse("$x");
         let v = V::NewInstanceCast(Arc::new(NewInstanceCast {
             class_name: JStr::from("a::P"),
-            type_arguments: Arc::default(),
+            type_arguments: crate::nodes::empty(),
             src,
             target_set_id: Some(JStr::from("s1")),
         }));
@@ -730,8 +730,8 @@ mod tests {
             pos: None,
             col_type: None,
             col_type_mult: None,
-            stereotypes: Arc::default(),
-            tagged_values: Arc::default(),
+            stereotypes: crate::nodes::empty(),
+            tagged_values: crate::nodes::empty(),
         };
         let both = V::ColumnInstance(ColumnInstance::ColSpec(Arc::new(base.clone())));
         assert_eq!(both.children().len(), 4, "function1, function2, then the args");

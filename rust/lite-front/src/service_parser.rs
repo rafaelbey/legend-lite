@@ -499,8 +499,8 @@ fn fold_col_spec(cs: &Arc<ColSpec>) -> R<(Arc<ColSpec>, bool)> {
             function1,
             function2,
             args,
-            stereotypes: Arc::default(),
-            tagged_values: Arc::default(),
+            stereotypes: crate::nodes::empty(),
+            tagged_values: crate::nodes::empty(),
             ..ColSpec::clone(cs)
         }),
         true,

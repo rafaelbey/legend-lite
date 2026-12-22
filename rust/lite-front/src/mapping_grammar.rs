@@ -182,7 +182,7 @@ fn clean_sheet_realization(
     (
         None,
         Some(Arc::new(LambdaFunction {
-            parameters: Arc::default(),
+            parameters: crate::nodes::empty(),
             body: body.into_list(),
             pos: None,
         })),
