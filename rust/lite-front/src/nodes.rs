@@ -186,7 +186,7 @@ mod tests {
             Vec::new().into_list(),
             [].into_list(),
             list_of(std::iter::empty()),
-            applied(JStr::from("f"), Vec::new(), None).parameters,
+            std::mem::take(&mut applied(JStr::from("f"), Vec::new(), None).parameters),
         ];
         for e in &empties {
             assert!(e.is_empty());

@@ -776,14 +776,12 @@ mod tests {
         assert!(same_statement(&typed.body[0], &lf.body[0]));
 
         // an untyped parameter is the model's error, with no element
+        let mut untyped_parameter = (*lf.parameters[0]).clone();
+        untyped_parameter.r#type = None;
+        let mut untyped_lambda = (**lf).clone();
+        untyped_lambda.parameters = list(vec![Arc::new(untyped_parameter)]);
         let untyped = Arc::new(ServiceDefinition {
-            function_body: p::ValueSpecification::LambdaFunction(Arc::new(p::LambdaFunction {
-                parameters: list(vec![Arc::new(p::Variable {
-                    r#type: None,
-                    ..(*lf.parameters[0]).clone()
-                })]),
-                ..(**lf).clone()
-            })),
+            function_body: p::ValueSpecification::LambdaFunction(Arc::new(untyped_lambda)),
             ..(**sd).clone()
         });
         let e = synth_service_query(&untyped).unwrap_err();
