@@ -7,7 +7,8 @@ parser (`rust/lite-front`), called natively, must beat main's Java parser (`com.
 The records are in `docs/rust-port/parser-bench/`: `record.tsv` (machine-readable) and `record.md` (the table) are
 the first one, of 2026-12-21, before the parser was tuned (Rust lost 27 of the 57 gated rows); every later record is
 written beside it as `record-<yyyymmdd-hhmm>.tsv` and `.md` and none is ever overwritten. The regression test holds a
-run to the newest.
+run to the newest. The records to `record-20261222-0524` were taken with the hand-written allocator (`own` below);
+a record whose first line names `allocator mimalloc` was taken with mimalloc.
 
 ## One command
 
@@ -22,7 +23,9 @@ writes the run's directory (`rust/target/parser-bench/record-<time>`: `head.txt`
 `table.md`) and the record's two dated files, which are then committed. `BENCH_BAZEL` and `BENCH_BAZEL_ARGS` name
 the bazel command and its cache flags; `BENCH_JARS` names a jar snapshot instead of a build (a directory with `cp.txt` and a
 `head.txt` whose `JDK` line names the java binary; the hand-off view is then skipped). The driver stops if the Java
-side's parser classes come from the overlay's jars, or the hand-off side's `PmcdParser` does not.
+side's parser classes come from the overlay's jars, or the hand-off side's `PmcdParser` does not. `BENCH_ALLOCATOR`
+names the allocator of the Rust side (`mimalloc`, the library's and the default; "The allocator" below); the
+record's first line and `head.txt` say which it was.
 
 `bench.py trial` runs the same steps at a fraction of the length; its tables are headed TRIAL and are never a record.
 
@@ -77,11 +80,13 @@ mode, peak RSS included. No JMH: the repository's pinned Maven sets hold none, a
 `MODULE.bazel`; the harness is `rust/tools/parser-bench/ParserBench.java`, fixed-iteration, with the warm-up above.
 
 **Rust.** `rust/lite-front/benches/parser_bench.rs`, built by cargo's release profile (opt-level 3, as Bazel's
-shipped library is). A fixed harness with no dependency: criterion would be the workspace's first crates.io crate and
-bring Bazel's crate universe into `MODULE.bazel`. The benches are cargo-only (no Bazel target). Three binaries of
-the one harness: `parser_bench_native`, under the library's allocator (below), is the one timed;
-`parser_bench_alloc`, under the counting allocator, measures bytes a call; `parser_bench`, under the system
-allocator, runs the regression test's calibration (a yardstick must not move when the library's allocator does).
+shipped library is). A fixed harness with no dependency of its own (no criterion). The benches are cargo-only (no
+Bazel target). Four binaries of the one harness, each printing the allocator it set (`# allocator ...`; the driver
+stops if a binary is not the allocator it is timed as): `parser_bench_native`, under the library's allocator
+(mimalloc, below), is the one timed; `parser_bench_own`, under the hand-written allocator, is timed instead with
+`BENCH_ALLOCATOR=own`; `parser_bench_alloc`, under the counting allocator, measures bytes a call; `parser_bench`,
+under the system allocator, runs the regression test's calibration (a yardstick must not move when the library's
+allocator does).
 `only=DOOR` narrows a warm or throughput run to one door and the `items` mode prints each door's slowest items:
 tuning aids, in no record.
 
@@ -92,23 +97,44 @@ tuning aids, in no record.
 ## The allocator
 
 Native Rust here means Rust as the library ships it, and the library (`rust/lite-ffi`, the only thing that links
-lite-front into a process) sets its own global allocator: `rust/lite-ffi/src/alloc.rs`, no dependency, the same file
-the timed bench binary sets. Chosen because the platform's allocator was the parse: on macOS 58% of the on-CPU
-samples of the small set's expressions were in `libsystem_malloc` and the clock it reads (a 100-byte expression makes
-about 22 allocations, a 4 KB model text about 900: `parser_bench_alloc`), and it does not scale across threads.
+lite-front into a process) sets its own global allocator, because the platform's allocator was the parse: on macOS
+58% of the on-CPU samples of the small set's expressions were in `libsystem_malloc` and the clock it reads (a
+100-byte expression makes about 22 allocations, a 4 KB model text about 900: `parser_bench_alloc`), and it does not
+scale across threads.
 
-- A block of at most 1,024 bytes (aligned to at most 16) comes off the calling thread's free list for its size class
-  (20 classes) and goes back onto the freeing thread's; lists move between threads a batch at a time through a
-  process-wide pool (the hand-off's worker allocates an answer its caller frees). Anything larger is the system
-  allocator's, untouched.
-- **What it costs.** Small blocks are never returned to the system: a process keeps the most small-block memory it
-  ever held at once (the tree of its largest parse), ready for the next. A block is rounded up to its class (at most
-  25% past 128 bytes). `peak_rss_bytes` measures both; `alloc_bytes_per_call` does not (it counts the sizes asked
-  for, under the counting allocator, and is the same whichever allocator serves them).
-- **What holds it.** lite-ffi's own tests run under it (`cargo test -p lite-ffi`, `//rust/lite-ffi:lite_ffi_test`),
-  two of them its own: blocks never overlap and a realloc keeps its bytes, over every class edge and alignment; blocks
-  freed on another thread and threads ending lose nothing. The three front differentials and the mutation test were
-  run once under it (stage G5) with the same counts and digest as under the system allocator.
+**mimalloc** (the owner's ruling of 2026-12-22): the crates.io crate `mimalloc`, pinned exactly in `rust/Cargo.toml`
+(`[workspace.dependencies]`, `=0.1.52`; `libmimalloc-sys` 0.1.49, which compiles mimalloc v3.3.2's C sources;
+`rust/Cargo.lock` holds every checksum), with the feature `local_dynamic_tls` (the library is loaded with `dlopen`).
+It is the workspace's one crates.io crate; `rust/lite-guards/crate-layers.txt` lists it and the guard refuses any
+other.
+
+- **Which allocator the gate's numbers are taken with, and that both link it.** The timed binary
+  (`parser_bench_native`) and the library (`liblite_ffi`, cargo's release build, the one the hand-off view loads) set
+  `mimalloc::MiMalloc` as `#[global_allocator]` from the SAME crate, version, features and profile: one
+  `[workspace.dependencies]` line, one build of `libmimalloc-sys` in cargo's target directory. So a native call in
+  the benchmark allocates as a call through the hand-off does. Bazel's library (`//rust/lite-ffi:lite_ffi`, what the
+  overlay's jar carries) is the same crate and sources through the crate universe (`MODULE.bazel`, read from the same
+  `Cargo.toml` and `Cargo.lock`), compiled by Bazel's C toolchain: `-O3` as cargo's, plus Bazel's own flags
+  (`-fstack-protector -fno-omit-frame-pointer`) and, in fastbuild, without `NDEBUG` (mimalloc's own checks are off
+  either way: `MI_DEBUG=0`). Measured with the
+  benchmark binary built that way (2026-12-22): 0.25%, 0.26% and 0.54% more instructions over the small, medium and
+  large sets' fixed passes than cargo's build -- the same allocator for the purposes of this table.
+- **How the bytes-per-call binary relates.** `parser_bench_alloc` counts under the system allocator: every
+  allocation's and reallocation's requested size. `alloc_bytes_per_call` is therefore the same whichever allocator
+  serves the requests; what an allocator adds (rounding, pages kept) shows in `peak_rss_bytes`, which is measured on
+  the timed binary.
+- **The hand-written allocator** (`rust/lite-ffi/src/alloc.rs`, no dependency: per-thread free lists for blocks of
+  at most 1,024 bytes, a process-wide pool, small blocks never returned to the system) was the library's from
+  2026-12-21 until the ruling. It is still compiled and tested in every build (its two stress tests call it directly),
+  and it is the library's allocator again under cargo's feature `own-alloc`
+  (`cargo build --release -p lite-ffi --features own-alloc`; the benchmark: `BENCH_ALLOCATOR=own`). Bazel has no
+  switch for it. It stays until a record decides between the two.
+- **What holds it.** lite-ffi's tests run under the library's allocator in both builds (`cargo test -p lite-ffi`,
+  `//rust/lite-ffi:lite_ffi_test`, the boundary's mutation lane `//rust/lite-ffi:ffi_fuzz_test`). The three
+  front differentials and the mutation test were run once with mimalloc set in the test binaries (stage G5 round 4)
+  with the same counts and digest as under the system allocator.
+
+@COMPARE@
 
 ## Threads
 
@@ -129,20 +155,33 @@ A gated row is `rust wins` when Rust's number is strictly better than Java's in 
 
 ```
 python3 rust/tools/parser-bench/bench.py regress      # exit 1 when red
-python3 rust/tools/parser-bench/bench.py selftest     # the rule itself: 11% worse is red, 9% worse is green
+python3 rust/tools/parser-bench/bench.py selftest     # the rule itself, each kind of row: over its line red, under it green
 ```
 
-`regress` measures Rust alone (three rounds, medians) and is red when a number is over 10% worse than the record's:
+`regress` times Rust BESIDE JAVA in one run (three rounds; it needs main's jars as a record does: `BENCH_JARS`, or
+this tree's Bazel) and is red when a number is worse than the newest record's by more than 10% plus the row's
+measured allowance. @ROWS@ numbers, four kinds:
 
-- **time**: each class and door's `pass_min_ns` (its fastest whole pass) divided by `calibration_min_ns` (the
+- **pass** (7): each class and door's `pass_min_ns` (its fastest whole pass) divided by `calibration_min_ns` (the
   fastest of the calibration runs taken beside that class), against the record's same quotient. The calibration is
   a fixed workload in the bench binary that calls nothing of lite-front (a scan of UTF-16 units with a branch a unit,
-  small allocations kept and freed, an ordered map), sized to stay within the processor's caches. Chosen over
-  "against Java in the same run" because the test then needs no JVM, no jars and no Bazel build, and over absolute
-  times because another machine would turn those red; a slower machine moves the yardstick and the parser together.
-  Minima, because other work on the machine only ever adds time; the whole pass, not the percentiles, because a p99
-  of microsecond calls moves more than 10% between two runs of one binary.
-- **memory**: `alloc_bytes_per_call`, which is exact (the same inputs allocate the same bytes), held directly.
+  small allocations kept and freed, an ordered map), sized to stay within the processor's caches, under the system
+  allocator. Minima, because other work on the machine only ever adds time. No allowance: 10%.
+- **alloc** (7): `alloc_bytes_per_call`, which is exact (the same inputs allocate the same bytes), held directly: 10%.
+- **ratio** (35): `p50_ns`, `p95_ns`, `p99_ns` of every class and door (21) and `calls_per_s_1t`, `calls_per_s_Nt`
+  (14), each as Rust's COST AGAINST JAVA'S IN THE SAME RUN -- rust/java of a latency, java/rust of a throughput --
+  against the record's same ratio. Not the absolute number: Java's own 12-thread figure for the medium model texts
+  moved 9% between two records, and a p99 of microsecond calls moves more than 10% between two runs of one binary,
+  but both sides of one run share the machine's state, so the ratio moves less than either. The run's number is the
+  BEST of its three rounds, each round's ratio from that round's two sides (they are measured minutes apart; other
+  work on the machine only ever adds to a side), so one disturbed round does not turn the test red.
+- **peak** (3): `peak_rss_bytes` of the Rust side against the record's.
+
+**The allowance** of a ratio or peak row (`rust/tools/parser-bench/regress-allowance.tsv`, written by
+`bench.py spread`) is measured, not chosen: @ALLOW@ A row with no allowance is red, and so is a row of the record
+that the run did not measure (no silent skip). What the test promises for a row with allowance `a`: a loss of more
+than 10% + `a` in every round is red; a clean run is green as far as the measured spread goes. The cold rows
+(first call of a fresh process) are gated by the record and not held by this test.
 
 It is a benchmark, so it runs where benchmarks run: by hand or in a benchmark lane on a quiet machine, never in the
-PR lane (a loaded runner would turn it red). It takes about three minutes.
+PR lane (a loaded runner would turn it red). It takes about @MINUTES@ minutes. @PROOF@

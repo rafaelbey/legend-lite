@@ -11,6 +11,10 @@ rust-version.workspace = true
 lite-javacompat = { path = "../lite-javacompat" }
 
 # The parser benchmark's native side (docs/rust-port/PARSER_BENCH.md), cargo only: a fixed harness, no dependency.
+# (the benchmark's timed binary links the allocator the library ships with, the workspace's pin)
+[dev-dependencies]
+mimalloc = { workspace = true }
+
 [[bench]]
 name = "parser_bench"
 harness = false
@@ -19,7 +23,12 @@ harness = false
 name = "parser_bench_alloc"
 harness = false
 
-# parser_bench under the allocator the library ships with (lite-ffi's src/alloc.rs): the binary the benchmark times
+# parser_bench under the allocator the library ships with (mimalloc): the binary the benchmark times
 [[bench]]
 name = "parser_bench_native"
+harness = false
+
+# parser_bench under the hand-written allocator (lite-ffi's src/alloc.rs, its feature own-alloc)
+[[bench]]
+name = "parser_bench_own"
 harness = false

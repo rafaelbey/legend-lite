@@ -16,7 +16,9 @@
 # 2. the full suite with the flag unset, held to rust/BASELINE.tsv's targets by the same script's reference
 #    (main's own behaviour: nothing moved).
 # 3. the benchmark's 10% regression test against the newest committed record (item 7; needs a quiet machine on AC:
-#    PARSER_GATE_BENCH=0 skips it, and `python3 rust/tools/parser-bench/bench.py record` takes a new record).
+#    PARSER_GATE_BENCH=0 skips it, and `python3 rust/tools/parser-bench/bench.py record` takes a new record). It
+#    times Rust beside main's Java in the one run (its rows are ratios to Java's): main's jars come from this Bazel
+#    (flag unset, by cquery), or from BENCH_JARS when that names a snapshot.
 # The mutation test's full size is LITE_FUZZ_SIZE=full on its two targets (docs/rust-port/PARSER_FUZZ.md).
 # Exit code: 0 when every step is green; else the number of red steps.
 set -u
@@ -34,7 +36,8 @@ step swapped-against-the-list python3 core_rust/swap/swap_check.py parser "$OUT/
 # shellcheck disable=SC2086
 step unset-suite $BAZEL test //... --keep_going ${BAZEL_ARGS:-} --build_event_json_file="$OUT/unset.bep.json"
 if [ "${PARSER_GATE_BENCH:-1}" != 0 ]; then
-    step bench-regress env BENCH_OUT="$OUT/bench" python3 rust/tools/parser-bench/bench.py regress
+    step bench-regress env BENCH_OUT="$OUT/bench" BENCH_BAZEL="$BAZEL" BENCH_BAZEL_ARGS="${BAZEL_ARGS:-}" \
+        python3 rust/tools/parser-bench/bench.py regress
 fi
 echo "parser gate: $red red step(s); logs in $OUT"
 exit $red

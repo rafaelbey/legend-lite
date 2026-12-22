@@ -3,6 +3,11 @@ load(":shared_library.bzl", "shared_library_file")
 load("//tools/guards:defs.bzl", "guards_package")
 load("//tools/platforms:defs.bzl", "PLATFORMS", "compatible_with")
 
+# THE LIBRARY'S ALLOCATOR (stage G5, the parser gate's item 7; docs/rust-port/PARSER_BENCH.md, "The allocator"):
+# mimalloc, the workspace's one crates.io crate (@crates: MODULE.bazel's crate universe, read from rust/Cargo.toml and
+# Cargo.lock). The hand-written src/alloc.rs is compiled and tested in every build and is the library's allocator only
+# under cargo's feature own-alloc: Bazel has no switch for it (a config_setting lives in //tools/platforms alone, a
+# file of main's), so Bazel always ships mimalloc.
 # legend-lite's compiler as a C library (src/lib.rs; docs/rust-port/ROADMAP.md, "The shim"): what the JVM's shim,
 # //core_rust:ffi, loads -- liblite_ffi.dylib, liblite_ffi.so, lite_ffi.dll.
 rust_shared_library(
@@ -26,6 +31,7 @@ rust_shared_library(
         "//rust/lite-dialect:lite_dialect",
         "//rust/lite-error:lite_error",
         "//rust/lite-front:lite_front",
+        "@crates//:mimalloc",
     ],
 )
 
@@ -56,6 +62,7 @@ rust_test(
         "//rust/lite-dialect:lite_dialect",
         "//rust/lite-error:lite_error",
         "//rust/lite-front:lite_front",
+        "@crates//:mimalloc",
     ],
 )
 
@@ -86,6 +93,7 @@ rust_test(
         "//rust/lite-dialect:lite_dialect",
         "//rust/lite-error:lite_error",
         "//rust/lite-front:lite_front",
+        "@crates//:mimalloc",
     ],
 )
 

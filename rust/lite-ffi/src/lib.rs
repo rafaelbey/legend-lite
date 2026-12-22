@@ -27,10 +27,22 @@ use std::sync::mpsc::{self, Sender};
 
 pub mod alloc;
 
-/// The library's allocator ([`alloc`]): every allocation of the Rust side, on whichever thread -- the parse on a
-/// calling thread's worker, [`lite_free`] on the caller's. The parser benchmark's native binary sets the same one.
+/// The library's allocator: every allocation of the Rust side, on whichever thread -- the parse on a calling thread's
+/// worker, [`lite_free`] on the caller's. mimalloc (the owner's ruling of 2026-12-22; the workspace's one crates.io
+/// crate, pinned in rust/Cargo.toml; docs/rust-port/PARSER_BENCH.md, "The allocator"). The parser benchmark's timed
+/// binary sets the same one.
+#[cfg(not(feature = "own-alloc"))]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+/// Under the cargo feature `own-alloc`: the hand-written allocator ([`alloc`]), kept buildable until the benchmark's
+/// record decides (its tests run under either).
+#[cfg(feature = "own-alloc")]
 #[global_allocator]
 static ALLOCATOR: alloc::LiteAlloc = alloc::LiteAlloc;
+
+/// The allocator this build of the library set: `mimalloc` or `own`.
+pub const ALLOCATOR_NAME: &str = if cfg!(feature = "own-alloc") { "own" } else { "mimalloc" };
 
 /// The answers handed out and not yet given back to [`lite_free`].
 static UNFREED: AtomicI64 = AtomicI64::new(0);

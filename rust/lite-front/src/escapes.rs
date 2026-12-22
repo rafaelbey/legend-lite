@@ -106,9 +106,8 @@ pub fn escapes_its_end(body: &[u16], first: usize) -> bool {
 /// Where the first backslash of `s` is: eight units at a time (one test a chunk: most hold none), then the unit.
 pub fn find_backslash(s: &[u16]) -> Option<usize> {
     const BS: u16 = b'\\' as u16;
-    let mut chunks = s.chunks_exact(8);
     let mut at = 0;
-    for chunk in &mut chunks {
+    for chunk in s.as_chunks::<8>().0 {
         if chunk.iter().fold(false, |any, &c| any | (c == BS)) {
             break;
         }

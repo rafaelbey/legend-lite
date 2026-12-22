@@ -12,7 +12,13 @@
 # compile error, PHASE3_CRATES.md §2). `jdk` is the JDK's Java spellings: below every layer, any crate may reach it.
 # `top` is not a layer: it may reach any crate, and none may reach it. A moved edge or layer is recorded here, dated,
 # with the plan item that moves it (AGENTS.md: guard files are load-bearing).
+# AN EXTERNAL CRATE (2026-12-22, stage G5's parser gate, item 7: the owner's ruling "try mimalloc first"): a line
+# `external`, the crates.io crate, its exact version (rust/Cargo.toml's [workspace.dependencies] pin; Cargo.lock holds
+# its checksum and its own dependencies'), the workspace crates whose [dependencies] may name it. It is below every
+# layer (an allocator: no layer of core's reaches or is reached by it). No other crate from outside the workspace is
+# a dependency of any crate: an edge to one fails as "depends on ..." until a line here says so.
 # crate	layers	phase	deps
+external	mimalloc	=0.1.52	lite-ffi
 lite-javacompat	jdk	0
 # lite-ffi reaches lite-error since 2026-11-30 (the merge of main at 8d6bc27c5; the owner's ruling 48, "the FFI's error
 # contract carries the record"): an error's JSON writes its record (compile_error_json, the lite_probe_record export)

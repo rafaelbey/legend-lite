@@ -52,6 +52,8 @@ _SOURCES = [
 ]
 
 _OWN = [
+    # the workspace's manifest: an external crate's exact pin (crate-layers.txt's `external` lines)
+    "//rust:Cargo.toml",
     "Cargo.toml",
     "crate-layers.txt",
     "overlay-layers.txt",

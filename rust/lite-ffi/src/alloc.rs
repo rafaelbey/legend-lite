@@ -44,6 +44,8 @@ pub const CHUNK: usize = 64 << 10;
 const ALIGN: usize = 16;
 
 /// The class of a size in `1..=MAX_SMALL` (0 is asked as 1).
+// (the spelling the allocator was measured with; `div_ceil` is the same value)
+#[allow(clippy::manual_div_ceil)]
 #[inline(always)]
 fn class_of(size: usize) -> usize {
     if size <= 128 {
@@ -578,7 +580,7 @@ mod tests {
                 0..=3 => held.push(Held::new(
                     some_layout(&mut rng),
                     (round % 251) as u8 + 1,
-                    rng.next() % 5 == 0,
+                    rng.next().is_multiple_of(5),
                 )),
                 4 | 5 if !held.is_empty() => {
                     let i = rng.next() % held.len();

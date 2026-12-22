@@ -294,8 +294,8 @@ impl LineIndex {
         // eight units at a time: most hold neither a line break nor a surrogate, and are passed over in one
         // comparison of the eight (a unit-by-unit scan was 5-8% of a model text's parse, stage G5's profile)
         let mut at = 0;
-        let mut chunks = source.chunks_exact(8);
-        for chunk in &mut chunks {
+        let (chunks, rest) = source.as_chunks::<8>();
+        for chunk in chunks {
             let any = chunk
                 .iter()
                 .fold(false, |any, &c| any | (c == u16::from(b'\n')) | (c & 0xF800 == 0xD800));
@@ -306,7 +306,7 @@ impl LineIndex {
             }
             at += 8;
         }
-        for (k, &c) in chunks.remainder().iter().enumerate() {
+        for (k, &c) in rest.iter().enumerate() {
             unit(at + k, c);
         }
         LineIndex { starts, pairs }
@@ -602,7 +602,7 @@ fn is_ident_start(c: u16) -> bool {
 #[inline(always)]
 fn plain_run(units: &[u16], a: u16, b: u16, c: u16) -> usize {
     let mut at = 0;
-    for chunk in units.chunks_exact(8) {
+    for chunk in units.as_chunks::<8>().0 {
         if chunk.iter().fold(false, |any, &x| any | (x == a) | (x == b) | (x == c)) {
             break;
         }
@@ -628,12 +628,10 @@ impl<'a> Lexer<'a> {
     fn starts_with(&self, offset: usize, prefix: &str) -> bool {
         // unit by unit, no copy of the prefix (a `{` asks this of `{target}`, a `%` of `latest`, a TDS scan of `}#`
         // at every unit)
-        let mut at = offset;
-        for unit in prefix.encode_utf16() {
+        for (at, unit) in (offset..).zip(prefix.encode_utf16()) {
             if self.source.get(at) != Some(&unit) {
                 return false;
             }
-            at += 1;
         }
         true
     }
