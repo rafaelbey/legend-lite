@@ -243,7 +243,14 @@ pub unsafe extern "C" fn lite_front(door: *const c_char, dialect: *const c_char,
         // at least the parser's own stack (lite_front::doors::PARSE_STACK), the one its differential parses on: the
         // deepest question it holds to Java parses there
         let door = door.to_owned();
-        match on_big_stack(move || front_answer(&door, dialect, &units)) {
+        // the stack's refusal (lite_front::stack) is the door's E answer wherever it is raised: in the door, or after
+        // it, where the door's records are written
+        match on_big_stack(move || {
+            lite_front::stack::guarded(
+                || front_answer(&door, dialect, &units),
+                |refused| Ok(format!("E\n{}", front_error(&refused))),
+            )
+        }) {
             Ok(Ok(answer)) => Answer::Ok(answer),
             Ok(Err(r)) => Answer::Err(r),
             Err(panic) => Answer::Err(Refusal::new("INTERNAL", panic)),
@@ -298,7 +305,13 @@ pub unsafe extern "C" fn lite_front_model(
             Ok(lite_front::wire::Json::Str(units)) => units,
             _ => return Answer::Err(Refusal::invalid_argument("the text is not one JSON string")),
         };
-        match on_big_stack(move || model_answer(dialect, &grammars, &units)) {
+        match on_big_stack(move || {
+            // the stack's refusal as the model door answers it: no overlay section, no further error
+            lite_front::stack::guarded(
+                || model_answer(dialect, &grammars, &units),
+                |refused| format!("E\n[]\n{}", front_error(&refused)),
+            )
+        }) {
             Ok(answer) => Answer::Ok(answer),
             Err(panic) => Answer::Err(Refusal::new("INTERNAL", panic)),
         }
@@ -366,7 +379,12 @@ pub unsafe extern "C" fn lite_front_engine(
             _ => return Answer::Err(Refusal::invalid_argument("the text is not one JSON string")),
         };
         let door = door.to_owned();
-        match on_big_stack(move || engine_answer(&door, spans, &grammars, &units)) {
+        match on_big_stack(move || {
+            lite_front::stack::guarded(
+                || engine_answer(&door, spans, &grammars, &units),
+                |refused| format!("E\n{}", front_error(&refused)),
+            )
+        }) {
             Ok(answer) => Answer::Ok(answer),
             Err(panic) => Answer::Err(Refusal::new("INTERNAL", panic)),
         }

@@ -479,11 +479,10 @@ const SPANLESS_OUTSIDE_TARGET: &[&str] = &[
 
 /// `wireSpans(node, slot, target)`: the spans the engine's JSON carries and no others -- the spanless kinds outside a
 /// persistence target, an entry-less deduplication strategy -- applied after validation.
-fn wire_spans(n: PPersistenceNode, slot: &[u16], target: bool) -> PPersistenceNode {
+fn wire_spans(mut n: PPersistenceNode, slot: &[u16], target: bool) -> PPersistenceNode {
     crate::stack::check();
     let entries_empty = n.entries.is_empty();
-    let entries = n
-        .entries
+    let entries = std::mem::take(&mut n.entries)
         .into_iter()
         .map(|e| match e {
             PPersistenceEntry::PPersistenceEntryNode(nd) => {
@@ -495,8 +494,9 @@ fn wire_spans(n: PPersistenceNode, slot: &[u16], target: bool) -> PPersistenceNo
                 }))
             }
             PPersistenceEntry::PPersistenceEntryNodeList(nl) => {
-                let PPersistenceEntryNodeList { key, nodes } = *nl;
-                let nodes = nodes
+                let mut nl = nl;
+                let key = std::mem::take(&mut nl.key);
+                let nodes = std::mem::take(&mut nl.nodes)
                     .into_iter()
                     .map(|x| Box::new(wire_spans(*x, &key.0, target)))
                     .collect();
@@ -508,8 +508,8 @@ fn wire_spans(n: PPersistenceNode, slot: &[u16], target: bool) -> PPersistenceNo
     let slot_kind = joined(&String::from_utf16_lossy(slot), ":", &n.kind.0);
     let spanless = (!target && SPANLESS_OUTSIDE_TARGET.contains(&slot_kind.as_str()))
         || (eq(slot, "deduplicationStrategy") && entries_empty);
-    let span = if spanless { None } else { n.source_information };
-    node(n.kind, n.head_path, entries, span)
+    let span = if spanless { None } else { n.source_information.take() };
+    node(std::mem::take(&mut n.kind), n.head_path.take(), entries, span)
 }
 
 /// `contentAnchoredIslandNode`: `Kind #{ entries }#`, its span from the content (the line after `#{` at the earliest)
@@ -873,7 +873,12 @@ fn parse_entries<'s>(
                     c.expect(T::COLON)?;
                     let mut n = parse_node(c, off)?;
                     if eq(&key, "targetShape") && eq(&n.kind.0, "Flat") {
-                        n = node(n.kind, n.head_path, with_flat_defaults(n.entries), n.source_information);
+                        n = node(
+                            std::mem::take(&mut n.kind),
+                            n.head_path.take(),
+                            with_flat_defaults(std::mem::take(&mut n.entries)),
+                            n.source_information.take(),
+                        );
                     }
                     out.push(PPersistenceEntry::PPersistenceEntryNode(Box::new(
                         PPersistenceEntryNode {
@@ -1098,10 +1103,15 @@ fn parse_test_batches<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PPersistenc
                     if c.dialect().holds_to_the_engines_walk() {
                         refuse_what_equal_to_json_reads(c)?;
                     }
-                    let an = parse_node(c, (0, 0))?;
+                    let mut an = parse_node(c, (0, 0))?;
                     asserts.push(Box::new(PPersistenceAssert {
                         id: JStr(aid),
-                        assertion: Box::new(node(an.kind, an.head_path, an.entries, None)),
+                        assertion: Box::new(node(
+                            std::mem::take(&mut an.kind),
+                            an.head_path.take(),
+                            std::mem::take(&mut an.entries),
+                            None,
+                        )),
                         source_information: c.span(a_s, c.pos() - 1),
                     }));
                     if !c.match_list_comma()? {

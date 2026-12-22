@@ -495,13 +495,14 @@ fn fold_col_spec(cs: &Arc<ColSpec>) -> R<(Arc<ColSpec>, bool)> {
         return Ok((Arc::clone(cs), false));
     }
     Ok((
-        Arc::new(ColSpec {
-            function1,
-            function2,
-            args,
-            stereotypes: Arc::default(),
-            tagged_values: Arc::default(),
-            ..ColSpec::clone(cs)
+        Arc::new({
+            let mut whole = ColSpec::clone(cs);
+            whole.function1 = function1;
+            whole.function2 = function2;
+            whole.args = args;
+            whole.stereotypes = Arc::default();
+            whole.tagged_values = Arc::default();
+            whole
         }),
         true,
     ))
@@ -538,9 +539,10 @@ fn fold_signed_literals(v: &ValueSpecification) -> R<(ValueSpecification, bool)>
             }
             match fold_list(&af.parameters)? {
                 (parameters, true) => (
-                    VS::AppliedFunction(Arc::new(AppliedFunction {
-                        parameters,
-                        ..AppliedFunction::clone(af)
+                    VS::AppliedFunction(Arc::new({
+                        let mut whole = AppliedFunction::clone(af);
+                        whole.parameters = parameters;
+                        whole
                     })),
                     true,
                 ),
@@ -549,10 +551,11 @@ fn fold_signed_literals(v: &ValueSpecification) -> R<(ValueSpecification, bool)>
         }
         VS::AppliedProperty(ap) => match fold_signed_literals(&ap.receiver)? {
             (receiver, true) => (
-                VS::AppliedProperty(Arc::new(AppliedProperty {
-                    receiver,
-                    pos: None,
-                    ..AppliedProperty::clone(ap)
+                VS::AppliedProperty(Arc::new({
+                    let mut whole = AppliedProperty::clone(ap);
+                    whole.receiver = receiver;
+                    whole.pos = None;
+                    whole
                 })),
                 true,
             ),
@@ -678,9 +681,10 @@ fn fold_signed_literals(v: &ValueSpecification) -> R<(ValueSpecification, bool)>
                     })
                     .collect();
                 (
-                    VS::NewInstance(Arc::new(NewInstance {
-                        properties,
-                        ..NewInstance::clone(ni)
+                    VS::NewInstance(Arc::new({
+                        let mut whole = NewInstance::clone(ni);
+                        whole.properties = properties;
+                        whole
                     })),
                     true,
                 )
@@ -690,9 +694,10 @@ fn fold_signed_literals(v: &ValueSpecification) -> R<(ValueSpecification, bool)>
         }
         VS::NewInstanceCast(nc) => match fold_signed_literals(&nc.src)? {
             (src, true) => (
-                VS::NewInstanceCast(Arc::new(NewInstanceCast {
-                    src,
-                    ..NewInstanceCast::clone(nc)
+                VS::NewInstanceCast(Arc::new({
+                    let mut whole = NewInstanceCast::clone(nc);
+                    whole.src = src;
+                    whole
                 })),
                 true,
             ),
@@ -823,9 +828,10 @@ fn parse_post_validation<'s>(c: &mut impl Cursor<'s>) -> R<PPostValidation> {
                                 end_column: extended.end_column,
                                 ..lp.clone()
                             });
-                            VS::LambdaFunction(Arc::new(LambdaFunction {
-                                pos: pos.map(Box::new),
-                                ..LambdaFunction::clone(&lf)
+                            VS::LambdaFunction(Arc::new({
+                                let mut whole = LambdaFunction::clone(&lf);
+                                whole.pos = pos.map(Box::new);
+                                whole
                             }))
                         }
                         other => other,

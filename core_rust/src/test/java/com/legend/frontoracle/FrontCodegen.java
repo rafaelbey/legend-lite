@@ -158,7 +158,289 @@ public final class FrontCodegen {
         for (Class<?> c : enums) {
             enumeration(out, c);
         }
+        deepDrop(out);
         return out.toString();
+    }
+
+    // ------------------------------------------------------------------ the drop of a deep tree
+
+    /** A Rust type name in a spelling. */
+    private static final java.util.regex.Pattern RUST_NAME = java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+
+    /**
+     * The records' drop, without recursion (stage G, G5 item 4; docs/rust-port/PARSER_FUZZ.md). The parser reads a
+     * chain of operators in a loop and builds a tree as deep as the chain is long; the drop glue the compiler derives
+     * recurses once per level, and a chain of some millions overflowed the stack -- an abort where main's Java
+     * answers. So every record on a CYCLE of the records' types (it can hold, at some depth, a record of its own
+     * type) gets a {@code Drop} that hands the components through which the cycle runs to a per-thread list
+     * ({@code crate::deep_drop}) in place of dropping them where it stands; the list's loop drops them one by one,
+     * each handing over its own. What the glue then recurses through is bounded by the types, not by the value: a
+     * list, an {@code Option}, and a sealed parent held by value (replaced by a hollow value of the parent: a record
+     * of it that holds nothing) are handed over; a record held by value or as {@code Box}/{@code Arc} is not (its own
+     * {@code Drop} hands over what it holds, and a chain of such holds alone is no cycle: Rust refuses the type).
+     * Only the components that reach the record's own cycle are handed over: what leaves the cycle meets the next
+     * cycle's records, each with its own {@code Drop}. A component that holds nothing (an empty list, a parent whose
+     * record is off the cycle) is dropped where it stands, so a leaf pays a few compares.
+     *
+     * A shape this does not know (a map of cyclic records on a node, a boxed parent) is refused, not guessed at.
+     */
+    private void deepDrop(StringBuilder out) throws Exception {
+        // the types' graph, over the spellings the structs and enums above were written with
+        Map<String, List<String[]>> members = new java.util.TreeMap<>();
+        for (Class<?> c : records) {
+            Map<String, Boolean> nulls = nullability(c);
+            List<String[]> fields = new ArrayList<>();
+            for (RecordComponent rc : c.getRecordComponents()) {
+                String t = componentType(c, rc, "v").spelling();
+                fields.add(new String[] {field(rc.getName()), nulls.get(rc.getName()) ? "Option<" + t + ">" : t});
+            }
+            members.put(names.get(c), fields);
+        }
+        Set<String> parents = new java.util.TreeSet<>();
+        for (Class<?> c : sealedTypes) {
+            List<String[]> variants = new ArrayList<>();
+            for (Class<?> s : c.getPermittedSubclasses()) {
+                variants.add(new String[] {names.get(s), s.isRecord() ? held(s) : names.get(s)});
+            }
+            members.put(names.get(c), variants);
+            parents.add(names.get(c));
+        }
+        Map<String, Set<String>> reach = new HashMap<>();
+        for (String n : members.keySet()) {
+            Set<String> seen = new java.util.TreeSet<>();
+            Deque<String> todo = new ArrayDeque<>(List.of(n));
+            while (!todo.isEmpty()) {
+                for (String[] m : members.get(todo.pop())) {
+                    for (String r : mentioned(m[1], members.keySet())) {
+                        if (seen.add(r)) {
+                            todo.push(r);
+                        }
+                    }
+                }
+            }
+            reach.put(n, seen);
+        }
+        // a type's cycle: the types it reaches that reach it (empty when it is on none)
+        java.util.function.Function<String, Set<String>> cycle = n -> {
+            Set<String> own = new java.util.TreeSet<>();
+            for (String r : reach.get(n)) {
+                if (reach.get(r).contains(n)) {
+                    own.add(r);
+                }
+            }
+            return own;
+        };
+        Map<String, Integer> handed = new LinkedHashMap<>();
+        Set<String> hollowed = new java.util.TreeSet<>();
+        Set<String> shallowAsked = new java.util.TreeSet<>();
+        StringBuilder drops = new StringBuilder();
+        for (Class<?> c : records) {
+            String name = names.get(c);
+            Set<String> own = cycle.apply(name);
+            if (own.isEmpty()) {
+                continue;
+            }
+            List<String> tests = new ArrayList<>();
+            List<String> hands = new ArrayList<>();
+            for (String[] m : members.get(name)) {
+                String f = "self." + m[0];
+                String t = m[1];
+                if (java.util.Collections.disjoint(mentioned(t, members.keySet()), own)) {
+                    continue;
+                }
+                boolean optional = t.startsWith("Option<");
+                String inner = optional ? t.substring("Option<".length(), t.length() - 1) : t;
+                String test;
+                String hand;
+                if (parents.contains(inner)) {
+                    (optional ? shallowAsked : hollowed).add(inner);
+                    test = optional ? f + ".as_ref().is_some_and(|v| !v.shallow())" : "!" + f + ".shallow()";
+                    hand = optional ? f + ".take()" : "std::mem::replace(&mut " + f + ", " + inner + "::hollow())";
+                } else if (inner.startsWith("Vec<") || inner.startsWith("Arc<[")) {
+                    test = optional ? f + ".as_ref().is_some_and(|v| !v.is_empty())" : "!" + f + ".is_empty()";
+                    hand = optional ? f + ".take()" : "std::mem::take(&mut " + f + ")";
+                } else if (members.containsKey(inner) && !parents.contains(inner)
+                        || (inner.startsWith("Box<") || inner.startsWith("Arc<"))
+                                && members.containsKey(inner.substring(4, inner.length() - 1))
+                                && !parents.contains(inner.substring(4, inner.length() - 1))) {
+                    if (!optional) {
+                        continue; // a record held whole: its own Drop hands over what it holds
+                    }
+                    test = f + ".is_some()";
+                    hand = f + ".take()";
+                } else {
+                    throw new IllegalStateException(name + "." + m[0] + ": " + t + " reaches the record's own type in a"
+                            + " shape the deep drop has no rule for (FrontCodegen.deepDrop)");
+                }
+                Integer k = handed.get(inner);
+                if (k == null) {
+                    k = handed.size();
+                    handed.put(inner, k);
+                }
+                tests.add(test);
+                hands.add(optional
+                        ? "            if " + test + " { if let Some(v) = " + hand + " { later.push(Deferred::D" + k
+                                + "(v)); } }\n"
+                        : "            if " + test + " { later.push(Deferred::D" + k + "(" + hand + ")); }\n");
+            }
+            if (tests.isEmpty()) {
+                continue;
+            }
+            drops.append("impl Drop for ").append(name).append(" {\n    fn drop(&mut self) {\n");
+            drops.append("        if !(").append(String.join("\n            || ", tests)).append(")\n        {\n")
+                    .append("            return;\n        }\n");
+            drops.append("        crate::deep_drop::hand_over(|later| {\n");
+            hands.forEach(drops::append);
+            drops.append("        });\n    }\n}\n\n");
+        }
+        out.append("""
+                // ---- the drop of a deep tree (FrontCodegen.deepDrop): no recursion per level of the VALUE. A record on a
+                // cycle of the records' types hands the components the cycle runs through to `crate::deep_drop`'s
+                // per-thread list, whose loop drops them one by one.
+
+                /// What a record on a cycle hands over to be dropped later (`crate::deep_drop`): held to be dropped,
+                /// never read.
+                #[allow(dead_code)]
+                pub(crate) enum Deferred {
+                """);
+        handed.forEach((t, k) -> out.append("    D").append(k).append("(").append(t).append("),\n"));
+        out.append("}\n\n");
+        for (Class<?> c : sealedTypes) {
+            String name = names.get(c);
+            Set<String> own = cycle.apply(name);
+            if (!hollowed.contains(name) && !shallowAsked.contains(name)) {
+                continue;
+            }
+            List<String> deep = new ArrayList<>();
+            for (String[] v : members.get(name)) {
+                if (!java.util.Collections.disjoint(mentioned(v[1], members.keySet()), own)) {
+                    deep.add(name + "::" + v[0] + "(_)");
+                }
+            }
+            out.append("impl ").append(name).append(" {\n");
+            out.append("    /// Whether its record is off the parent's cycle of types: dropped where it stands.\n");
+            out.append("    #[inline]\n    fn shallow(&self) -> bool {\n        !matches!(\n            self,\n            ")
+                    .append(String.join("\n                | ", deep)).append("\n        )\n    }\n");
+            if (hollowed.contains(name)) {
+                hollow(out, c, own);
+            }
+            out.append("}\n\n");
+        }
+        out.append(drops);
+    }
+
+    /** The records a record's components can hold, at any depth, by class (the sealed parents' records included). */
+    private final Map<Class<?>, Set<Class<?>>> held = new HashMap<>();
+
+    /** Whether a record is on a cycle of the records' types: it can hold, at some depth, a record of its own type. */
+    private boolean onCycle(Class<?> record) {
+        return holds(record).contains(record);
+    }
+
+    private Set<Class<?>> holds(Class<?> record) {
+        Set<Class<?>> known = held.get(record);
+        if (known != null) {
+            return known;
+        }
+        Set<Class<?>> seen = new HashSet<>();
+        Deque<Type> todo = new ArrayDeque<>();
+        for (RecordComponent rc : record.getRecordComponents()) {
+            todo.push(rc.getGenericType());
+        }
+        while (!todo.isEmpty()) {
+            Type t = todo.pop();
+            if (t instanceof ParameterizedType p) {
+                for (Type a : p.getActualTypeArguments()) {
+                    todo.push(a);
+                }
+            } else if (t instanceof Class<?> c && seen.add(c)) {
+                if (c.isRecord()) {
+                    for (RecordComponent rc : c.getRecordComponents()) {
+                        todo.push(rc.getGenericType());
+                    }
+                } else if (c.isSealed()) {
+                    for (Class<?> s : c.getPermittedSubclasses()) {
+                        todo.push(s);
+                    }
+                }
+            }
+        }
+        held.put(record, seen);
+        return seen;
+    }
+
+    /** The type names of {@code known} a spelling mentions. */
+    private static Set<String> mentioned(String spelling, Set<String> known) {
+        Set<String> out = new java.util.TreeSet<>();
+        java.util.regex.Matcher m = RUST_NAME.matcher(spelling);
+        while (m.find()) {
+            if (known.contains(m.group())) {
+                out.add(m.group());
+            }
+        }
+        return out;
+    }
+
+    /**
+     * A sealed parent's hollow value: what stands in a record's by-value slot once its value was handed over to be
+     * dropped later. The parent's record off its cycle with the fewest components, every one of them empty (an
+     * {@code Option} none, a list empty, a string empty, a number zero); a record of no component boxed allocates
+     * nothing, and a shared ({@code Arc}) one is made once per thread and cloned.
+     */
+    private void hollow(StringBuilder out, Class<?> parent, Set<String> own) throws Exception {
+        Class<?> best = null;
+        String bestFields = null;
+        for (Class<?> s : parent.getPermittedSubclasses()) {
+            if (!s.isRecord() || own.contains(names.get(s))) {
+                continue;
+            }
+            Map<String, Boolean> nulls = nullability(s);
+            StringBuilder fields = new StringBuilder();
+            boolean plain = true;
+            for (RecordComponent rc : s.getRecordComponents()) {
+                String t = componentType(s, rc, "v").spelling();
+                String empty;
+                if (nulls.get(rc.getName())) {
+                    empty = "None";
+                } else if (t.startsWith("Vec<")) {
+                    empty = "Vec::new()";
+                } else if (t.startsWith("Arc<[")) {
+                    empty = "Arc::default()";
+                } else if (t.equals("JStr")) {
+                    empty = "JStr::default()";
+                } else if (t.equals("i32") || t.equals("i64")) {
+                    empty = "0";
+                } else if (t.equals("bool")) {
+                    empty = "false";
+                } else {
+                    plain = false;
+                    break;
+                }
+                fields.append(fields.isEmpty() ? " " : ", ").append(field(rc.getName())).append(": ").append(empty);
+            }
+            if (plain && (best == null || s.getRecordComponents().length < best.getRecordComponents().length)) {
+                best = s;
+                bestFields = fields + (fields.isEmpty() ? "" : " ");
+            }
+        }
+        String name = names.get(parent);
+        if (best == null) {
+            throw new IllegalStateException(name + " has no record off its cycle whose components are all empty-able:"
+                    + " rule its hollow value (FrontCodegen.hollow)");
+        }
+        String record = names.get(best);
+        String made = name + "::" + record + "(" + (family(best) ? "Arc" : "Box") + "::new(" + record + " {" + bestFields
+                + "}))";
+        out.append("\n    /// A value that holds nothing, for a slot whose value was handed over (`crate::deep_drop`).\n");
+        if (family(best)) {
+            out.append("    fn hollow() -> ").append(name).append(" {\n");
+            out.append("        thread_local! {\n            static HOLLOW: ").append(name).append(" = ").append(made)
+                    .append(";\n        }\n");
+            out.append("        HOLLOW.try_with(Clone::clone).unwrap_or_else(|_| ").append(made).append(")\n    }\n");
+        } else {
+            out.append("    #[inline]\n    fn hollow() -> ").append(name).append(" {\n        ").append(made)
+                    .append("\n    }\n");
+        }
     }
 
     // ------------------------------------------------------------------ the Java reader
@@ -381,6 +663,11 @@ public final class FrontCodegen {
         // the writer: {"@":tag, ...} where the declared type does not fix the class (exact false)
         out.append("impl Codec for ").append(name).append(" {\n");
         out.append("    fn write(&self, w: &mut Writer, exact: bool) {\n");
+        if (onCycle(c)) {
+            // a tree as deep as a chain is long (the parser reads a chain in a loop) is written on as many stacks as
+            // it needs: docs/rust-port/PARSER_FUZZ.md
+            out.append("        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }\n");
+        }
         out.append("        w.raw(\"{\");\n");
         String tagLit = jsonLiteral(RecordCodec.tag(c));
         if (comps.length == 0) {
@@ -874,6 +1161,11 @@ public final class FrontCodegen {
         out.append("}\n\n");
         out.append("impl Codec for ").append(name).append(" {\n");
         out.append("    fn write(&self, w: &mut Writer, exact: bool) {\n");
+        if (onCycle(c)) {
+            // a tree as deep as a chain is long (the parser reads a chain in a loop) is written on as many stacks as
+            // it needs: docs/rust-port/PARSER_FUZZ.md
+            out.append("        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }\n");
+        }
         out.append("        w.raw(\"{\");\n");
         String tagLit = jsonLiteral(RecordCodec.tag(c));
         if (comps.length == 0) {
@@ -1202,6 +1494,11 @@ public final class FrontCodegen {
         out.append("}\n\n");
         out.append("impl Codec for ").append(name).append(" {\n");
         out.append("    fn write(&self, w: &mut Writer, exact: bool) {\n");
+        if (onCycle(c)) {
+            // a tree as deep as a chain is long (the parser reads a chain in a loop) is written on as many stacks as
+            // it needs: docs/rust-port/PARSER_FUZZ.md
+            out.append("        if w.low() { return w.on_more_stack(|w| self.write(w, exact)); }\n");
+        }
         out.append("        w.raw(\"{\");\n");
         String tagLit = jsonLiteral(RecordCodec.tag(c));
         if (comps.length == 0) {

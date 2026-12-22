@@ -46,6 +46,29 @@ impl Writer {
         self.out.push_str(s);
     }
 
+    /// Whether the stack stands near the floor: a record on a cycle of the records' types asks at its head
+    /// (`records.rs`, FrontCodegen), and writes itself through [`Writer::on_more_stack`] when it does.
+    #[inline(always)]
+    pub fn low(&self) -> bool {
+        crate::stack::near(self.floor)
+    }
+
+    /// `write` on a fresh stack (a thread of the doors' own size, joined before this returns), this writer held to
+    /// that stack's floor meanwhile. The parser reads a chain of operators in a loop and builds a tree as deep as the
+    /// chain is long, which main's Java answers at any length (it writes nothing); the writer recurses once per
+    /// level, so where one stack ends it goes on on another, and a tree of any depth is written
+    /// (docs/rust-port/PARSER_FUZZ.md).
+    #[cold]
+    #[inline(never)]
+    pub fn on_more_stack(&mut self, write: impl FnOnce(&mut Writer) + Send) {
+        let floor = self.floor;
+        crate::stack::on_stack(crate::stack::BUDGET, crate::stack::RESERVE, || {
+            self.floor = crate::stack::floor();
+            write(self);
+        });
+        self.floor = floor;
+    }
+
     pub fn int(&mut self, v: i64) {
         self.out.push_str(&v.to_string());
     }

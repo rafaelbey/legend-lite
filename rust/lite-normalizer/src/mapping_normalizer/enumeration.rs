@@ -295,7 +295,7 @@ Mapping a::M
 
     /// The spelling `Calls.platform(bare, args)` gives the call.
     fn spelled(bare: &str, args: &[VS]) -> JStr {
-        calls::platform(&j(bare), args.to_vec()).function
+        calls::platform(&j(bare), args.to_vec()).function.clone()
     }
 
     fn body(v: &VS) -> VS {

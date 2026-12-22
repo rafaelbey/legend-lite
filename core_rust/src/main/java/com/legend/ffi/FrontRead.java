@@ -26,9 +26,11 @@ import java.util.function.Function;
  */
 final class FrontRead {
 
-    /** The deepest nesting the reader accepts: the codec's deepest answer for a deep expression (the JSON tree's
-     *  reader held the same, {@code Json.Config(1 << 16)}, before the reader streamed). */
-    static final int MAX_DEPTH = 1 << 16;
+    /** The deepest nesting the reader accepts: none is refused. Main's parser answers a chain of operators as deep
+     *  as the text is long (it reads one in a loop), so a counted limit here refused texts main answers (2026-12-21,
+     *  docs/rust-port/PARSER_FUZZ.md; until then {@code 1 << 16}, the JSON tree reader's {@code Json.Config}); the
+     *  stack the depth needs is {@link FrontReader}'s to give. */
+    static final int MAX_DEPTH = Integer.MAX_VALUE;
 
     private FrontRead() {
     }

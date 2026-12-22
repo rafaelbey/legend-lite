@@ -326,10 +326,9 @@ mod tests {
         if let V::Variable(x) = v
             && x.name == "x"
         {
-            return Some(V::Variable(Arc::new(Variable {
-                name: JStr::from("y"),
-                ..(**x).clone()
-            })));
+            let mut renamed = (**x).clone();
+            renamed.name = JStr::from("y");
+            return Some(V::Variable(Arc::new(renamed)));
         }
         v.map_children(rename)
     }
@@ -455,15 +454,14 @@ mod tests {
         let V::ColumnInstance(ColumnInstance::ColSpec(before)) = &v else {
             panic!("a col spec: {}", json(&v))
         };
-        let annotated = V::ColumnInstance(ColumnInstance::ColSpec(Arc::new(ColSpec {
-            stereotypes: Arc::from(vec![Box::new(PStereotype {
-                profile: JStr::from("a::Pr"),
-                value: JStr::from("s"),
-                profile_source_information: None,
-                source_information: None,
-            })]),
-            ..(**before).clone()
-        })));
+        let mut with_stereotype = (**before).clone();
+        with_stereotype.stereotypes = Arc::from(vec![Box::new(PStereotype {
+            profile: JStr::from("a::Pr"),
+            value: JStr::from("s"),
+            profile_source_information: None,
+            source_information: None,
+        })]);
+        let annotated = V::ColumnInstance(ColumnInstance::ColSpec(Arc::new(with_stereotype)));
         assert_eq!(annotated.children().len(), 1, "function1, then the args");
         // unchanged: the annotations ride (the very object)
         assert_eq!(annotated.map_children(|_| None), None);
@@ -747,11 +745,10 @@ mod tests {
         assert_eq!(after.args[1], base.args[1]);
         assert_eq!((after.alias.clone(), after.qualified), (base.alias.clone(), true));
         // a reduce lambda with no map lambda: the reduce is child 0, the args after it
-        let second_only = V::ColumnInstance(ColumnInstance::ColSpec(Arc::new(ColSpec {
-            function1: None,
-            function2: Some(lambda_of("{y | $x}")),
-            ..base.clone()
-        })));
+        let mut reduce_only = base.clone();
+        reduce_only.function1 = None;
+        reduce_only.function2 = Some(lambda_of("{y | $x}"));
+        let second_only = V::ColumnInstance(ColumnInstance::ColSpec(Arc::new(reduce_only)));
         assert_eq!(second_only.children().len(), 3);
         let V::ColumnInstance(ColumnInstance::ColSpec(s)) = walked(&second_only) else {
             panic!("a col spec")

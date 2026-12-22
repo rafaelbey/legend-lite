@@ -30,6 +30,7 @@ pub mod cursor;
 pub mod data_quality_parser;
 pub mod database_parser;
 pub mod dataspace_parser;
+mod deep_drop;
 pub mod deephaven_parser;
 pub mod diagram_parser;
 pub mod doors;

@@ -950,12 +950,12 @@ impl<'t, 's> DbCursor<'t, 's> {
         if let PRelOp::PDynaFunc(df) = &rest
             && eq(&df.func_name.0, op)
         {
-            let PRelOp::PDynaFunc(df) = rest else {
+            let PRelOp::PDynaFunc(mut df) = rest else {
                 unreachable!("matched above")
             };
             let mut params = Vec::with_capacity(df.parameters.len() + 1);
             params.push(left);
-            params.extend(df.parameters);
+            params.extend(std::mem::take(&mut df.parameters));
             return Ok(PRelOp::PDynaFunc(Box::new(PDynaFunc {
                 func_name: JStr::from(op),
                 parameters: params,
@@ -1333,15 +1333,15 @@ impl<'t, 's> DbCursor<'t, 's> {
                 p.schema_stretch_span = self.schema_stretch_span.clone();
                 let f = p.parse_atom(schema_ctx)?;
                 self.pos = p.pos;
-                let PRelOp::PDynaFunc(f) = f else {
+                let PRelOp::PDynaFunc(mut f) = f else {
                     unreachable!("a name and '(' parse as a dynaFunc")
                 };
                 let br = self.span_of(s, s);
                 let end = f.source_information.as_deref().expect("a parsed node's span");
                 let span = stretch(&br, end);
                 return Ok(PRelOp::PDynaFunc(Box::new(PDynaFunc {
-                    func_name: f.func_name,
-                    parameters: f.parameters,
+                    func_name: std::mem::take(&mut f.func_name),
+                    parameters: std::mem::take(&mut f.parameters),
                     source_information: boxed(span),
                 })));
             }
