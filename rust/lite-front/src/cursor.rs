@@ -108,6 +108,21 @@ pub fn is_fqn_segment_token(t: TokenType) -> bool {
 /// 1-based, the column in code points (`TokenStream.columnOf`).
 pub fn throw_at(tokens: &TokenStream<'_>, token_pos: usize, message: JStr) -> JavaError {
     crate::stack::check();
+    match placed_at(tokens, token_pos) {
+        Some((line, column)) => JavaError::parse(message, line, column),
+        None => JavaError::parse_unplaced(message),
+    }
+}
+
+/// The place [`throw_at`] gives an error at a token position -- `(0, 0)` where it gives none (an empty stream) --
+/// without the error: a reader that only wants the place for an error it may never raise built a whole
+/// `ParseException` (its class, its `[line:col] ` prefix) on every answered call and kept the position alone.
+pub fn place_at(tokens: &TokenStream<'_>, token_pos: usize) -> (i32, i32) {
+    placed_at(tokens, token_pos).unwrap_or((0, 0))
+}
+
+/// [`throw_at`]'s place: the line and column, or `None` on an empty stream.
+fn placed_at(tokens: &TokenStream<'_>, token_pos: usize) -> Option<(i32, i32)> {
     let n = tokens.count();
     let char_pos = if token_pos < n {
         tokens.start(token_pos)
@@ -121,13 +136,9 @@ pub fn throw_at(tokens: &TokenStream<'_>, token_pos: usize, message: JStr) -> Ja
     } else if n > 0 {
         tokens.end(n - 1)
     } else {
-        return JavaError::parse_unplaced(message);
+        return None;
     };
-    JavaError::parse(
-        message,
-        tokens.line_of(char_pos) as i32,
-        tokens.column_of(char_pos) as i32,
-    )
+    Some((tokens.line_of(char_pos) as i32, tokens.column_of(char_pos) as i32))
 }
 
 /// A refusal at the end of the input, where ANTLR places `<EOF>` in the engine's parse: one past the text's last
@@ -575,7 +586,7 @@ pub trait Cursor<'s> {
 
     /// A refusal the engine answers from its section catch-all ([`JavaError::refused_at_section`]), held at this token.
     fn section_refusal(&self, message: JStr) -> JavaError {
-        JavaError::refused_at_section(message, self.error(JStr::default()).position.unwrap_or((0, 0)))
+        JavaError::refused_at_section(message, place_at(self.tokens(), self.pos()))
     }
 
     fn error_str(&self, message: &str) -> JavaError {
@@ -1195,7 +1206,7 @@ pub trait Cursor<'s> {
                     }
                     let d_tok = self.pos();
                     let raw = self.text();
-                    let value = doc_string_value(raw, self.error(JStr::default()).position.unwrap_or((0, 0)))?;
+                    let value = doc_string_value(raw, place_at(self.tokens(), self.pos()))?;
                     let multi_line = is_text_block(raw);
                     self.advance()?;
                     let d = self.doc_string_span(d_tok);
@@ -1637,7 +1648,7 @@ impl<'t, 's> ElementCursor<'t, 's> {
             }
             let d_tok = self.pos;
             let raw = self.text();
-            let value = doc_string_value(raw, self.error(JStr::default()).position.unwrap_or((0, 0)))?;
+            let value = doc_string_value(raw, place_at(self.tokens(), self.pos()))?;
             self.advance()?;
             let d = self.doc_string_span(d_tok);
             let s = self.span_of(start, start);
