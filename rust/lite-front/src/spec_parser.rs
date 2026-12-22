@@ -3058,7 +3058,11 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// store alone legal. A damaged island's junk is the engine's `Unexpected token`.
     fn parse_table_reference(&self, content: &[u16], span: SourceInfo) -> R<AppliedFunction> {
         crate::stack::check();
-        if content.iter().any(|&c| u("()|;={}\n").contains(&c)) {
+        // one of `()|;={}` or a line break (compared as units: no string is built to look a unit up in)
+        if content
+            .iter()
+            .any(|&c| matches!(c, 0x28 | 0x29 | 0x7C | 0x3B | 0x3D | 0x7B | 0x7D | 0x0A))
+        {
             return Err(JavaError::parse(
                 JStr::from("Unexpected token"),
                 span.start_line,
