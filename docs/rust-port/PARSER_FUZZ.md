@@ -231,8 +231,11 @@ stack's floor stays beneath as the backstop.
 - THROUGH THE JVM: `NestingLimitRefusalTest` in `//core_rust:parser_error_tests` (run under Bazel, the parser layer
   carried by the target): 70,000 parentheses are a `ParseException` at line 1, column 65,537 at every dialect; the
   lambda, block and model doors refuse the same way; 65,535 `!` answer, the records read back through the shim;
-  chains of 100,000 `<1`, `.b`, `+1`, `&&true` answer (`-Dlegend.lite.deepChain=<n>` for more: 1,000,000 to
-  4,000,000 were measured on the swapped class path in round 2, 48 rows of 4 chains x 4 doors x 3 dialects).
+  chains of 100,000 `<1`, `.b`, `+1`, `&&true` answer. The lane's size is the target's heap's (`memory_mb`: at
+  1,000,000 links the test JVM is out of heap reading the answer). Longer, outside the lane: the four chains at
+  1,000,000, 2,000,000 and 4,000,000 links at `spec`, `lambda`, `block` and `pmcd`, at the three dialects, on the
+  swapped class path with the library of `8b451082b5` and the JVM's default heap (16 GB): all 144 answer
+  (`port-scratch/stageG/g5/deep2/runs/heap-swapped.txt`; the shim's classes there are round 2's build).
 - The allowed kind of difference: main crashes (`StackOverflowError`), the port refuses properly, and answers where
   main's stack would have overflowed below the limit. No oracle question nests that deep, so
   `deliberate-differences.tsv` gains no row; the three differentials, saved and suite stores, after the commit: 0
