@@ -267,12 +267,30 @@ impl LineIndex {
     fn of(source: &[u16]) -> LineIndex {
         let mut starts = vec![0];
         let mut pairs = Vec::new();
-        for (i, &c) in source.iter().enumerate() {
+        let mut unit = |i: usize, c: u16| {
             if c == u16::from(b'\n') {
                 starts.push(i + 1);
             } else if is_high_surrogate(c) && source.get(i + 1).is_some_and(|&d| is_low_surrogate(d)) {
                 pairs.push(i);
             }
+        };
+        // eight units at a time: most hold neither a line break nor a surrogate, and are passed over in one
+        // comparison of the eight (a unit-by-unit scan was 5-8% of a model text's parse, stage G5's profile)
+        let mut at = 0;
+        let mut chunks = source.chunks_exact(8);
+        for chunk in &mut chunks {
+            let any = chunk
+                .iter()
+                .fold(false, |any, &c| any | (c == u16::from(b'\n')) | (c & 0xF800 == 0xD800));
+            if any {
+                for (k, &c) in chunk.iter().enumerate() {
+                    unit(at + k, c);
+                }
+            }
+            at += 8;
+        }
+        for (k, &c) in chunks.remainder().iter().enumerate() {
+            unit(at + k, c);
         }
         LineIndex { starts, pairs }
     }
