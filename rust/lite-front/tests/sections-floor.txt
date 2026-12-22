@@ -1,0 +1,6 @@
+# The sections door's floor (tests/front_parser_differential.rs, sections_door): how many of the question set's
+# questions that carry the ask ["pmcd","LEGEND_ENGINE"] must be answered at PmcdParser.parseSections as main's Java
+# answers them (rust/oracles/front/sections.tsv.zst, MANIFEST.tsv's section "THE SECTIONS DOOR") or be one of the
+# list's pmcd LEGEND_ENGINE rows (rust/oracles/front/deliberate-differences.tsv). A floor only rises.
+# Measured 2026-12-21 (stage G, G5 round 2; main's Java from the tree, flag unset): all 29210 (29046 identical, 164 listed).
+29210
