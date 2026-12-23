@@ -28,6 +28,8 @@ use std::collections::{HashMap, HashSet};
 #[cfg(test)]
 mod alias_twin_tests;
 #[cfg(test)]
+mod queried_twin_tests;
+#[cfg(test)]
 mod tests;
 
 /// How the database labels a table's column the dialect writes from its declared name (Java's `bareLabel`

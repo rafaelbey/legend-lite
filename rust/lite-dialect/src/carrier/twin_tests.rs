@@ -376,3 +376,150 @@ fn literal_reductions_fold_with_a_null_element_and_all_null() {
          coalesce(2, 1) * coalesce(CASE WHEN FALSE THEN 1 END, 1) * coalesce(4, 1) END AS DOUBLE) AS r"
     );
 }
+
+/// Twin of main's CarrierDifferentialTest.coalesceIdiomRowEqual: `LIST_GET(LIST_FILTER([NULL, 'x'], e -> e IS NOT
+/// NULL), 1)`. Java's `listGetRule`, first-non-null idiom (R5c): the filter's literal elements are COALESCE's
+/// arguments, the NULL literal among them.
+#[test]
+fn the_first_non_null_of_a_literal_is_a_coalesce_of_its_elements() {
+    let filtered = call(
+        SqlFn::ListFilter,
+        vec![
+            array_lit(vec![null_lit(), string_lit("x")]),
+            build::lambda(&["e"], call(SqlFn::IsNotNull, vec![col(None, "e")])),
+        ],
+    );
+    assert_eq!(
+        portable_sql(over_dual(call(SqlFn::ListGet, vec![filtered, int_lit(1)]), "e")),
+        "SELECT coalesce(NULL, 'x') AS e"
+    );
+}
+
+/// Twin of main's CarrierDifferentialTest.filteredCollectValueRowEqual: `LIST_FILTER(collectOfV(), x -> x IS NULL)`.
+/// Java's filtered collect value (R5d): the predicate, its parameter the collected value, is the collect's WHERE.
+#[test]
+fn a_filtered_keyless_collect_is_the_collect_under_the_predicate_s_where() {
+    let filtered = call(
+        SqlFn::ListFilter,
+        vec![
+            collect_of_v(),
+            build::lambda(&["x"], call(SqlFn::IsNull, vec![col(None, "x")])),
+        ],
+    );
+    assert_eq!(
+        portable_sql(over_dual(filtered, "l")),
+        "SELECT (SELECT LIST(s.v) FROM t AS s WHERE s.v IS NULL) AS l"
+    );
+}
+
+/// Twin of main's CarrierDifferentialTest.throughSubselectPairMultisetEqual: `SELECT unnest(sub.c) AS e FROM (SELECT
+/// [s.v, upper(s.v)] AS c FROM t AS s) AS sub`. Java's `explode`, through-subselect cells (R5b), two cells: a UNION ALL
+/// of the inner select projecting each cell, column-major.
+#[test]
+fn an_explode_of_a_two_cell_subselect_column_is_a_union_of_the_inner_select_a_cell() {
+    let cells = array_lit(vec![col(Some("s"), "v"), call(SqlFn::Upper, vec![col(Some("s"), "v")])]);
+    let inner = one_of(t_as_s(), proj(cells, Some("c")));
+    let q = one_of(
+        build::subselect(build::query(inner), "sub", None),
+        proj(call(SqlFn::Unnest, vec![col(Some("sub"), "c")]), Some("e")),
+    );
+    assert_eq!(
+        portable_sql(q),
+        "SELECT s.v AS e FROM t AS s UNION ALL SELECT upper(s.v) AS e FROM t AS s"
+    );
+}
+
+/// Twin of main's CarrierDifferentialTest.sortedCollectValueRowEqual: `LIST_SORT(collectOfV())`, the collect keyless.
+/// Java's sorted collect value (R5d): the collect ordered by its raw value ASC NULLS LAST, no key of its own behind.
+#[test]
+fn a_sorted_keyless_collect_is_the_collect_ordered_by_its_value_alone() {
+    assert_eq!(
+        portable_sql(over_dual(call(SqlFn::ListSort, vec![collect_of_v()]), "l")),
+        "SELECT (SELECT LIST(s.v ORDER BY s.v ASC NULLS LAST) FROM t AS s) AS l"
+    );
+}
+
+/// Twin of main's CarrierDifferentialTest.explodeOfSortedCollectRowEqual: `SELECT unnest(LIST_SORT(collectOfV())) AS
+/// e`. Java's walk is bottom-up: the sort of the collect is the collect ordered by its value first (R5d, `expr`), and
+/// the explode of that collect over Dual is its select of the element under the collect's order keys (R5b).
+#[test]
+fn an_explode_of_a_sorted_keyless_collect_is_its_rows_ordered_by_the_value() {
+    let sorted = call(SqlFn::ListSort, vec![collect_of_v()]);
+    assert_eq!(
+        portable_sql(over_dual(call(SqlFn::Unnest, vec![sorted]), "e")),
+        "SELECT s.v AS e FROM t AS s ORDER BY s.v NULLS LAST"
+    );
+}
+
+/// Twin of main's CarrierDifferentialTest.listLengthRowEqual: LIST_LENGTH of `['a', NULL, 'b']` and of
+/// `collectOfV()`. Java's LIST_LENGTH (P2): a literal's is its element count, NULLs counted; a collect's is COUNT(*)
+/// over the collect's select, under the projection's own (absent) alias.
+#[test]
+fn a_length_of_a_literal_is_its_size_and_of_a_keyless_collect_its_count() {
+    let lit = array_lit(vec![string_lit("a"), null_lit(), string_lit("b")]);
+    assert_eq!(
+        portable_sql(over_dual(call(SqlFn::ListLength, vec![lit]), "n")),
+        "SELECT 3 AS n"
+    );
+    assert_eq!(
+        portable_sql(over_dual(call(SqlFn::ListLength, vec![collect_of_v()]), "n")),
+        "SELECT (SELECT COUNT(*) FROM t AS s) AS n"
+    );
+}
+
+/// Twin of main's CarrierDifferentialTest.splitTokenPickRowEqual: `LIST_GET(SPLIT(s.v, ','), n)` at 1, 2 and 3, read
+/// from the table. Java's `listGetRule`, token pick over a split (R5c): SPLIT_PART(s, sep, n), past the first under
+/// `CASE WHEN length(s) - length(replace(s, sep, '')) < n - 1 THEN NULL ELSE ... END` (a DIALECT case).
+#[test]
+fn a_split_token_read_is_a_split_part_guarded_past_the_first() {
+    let v = || col(Some("s"), "v");
+    for ix in [1, 2, 3] {
+        let get = call(
+            SqlFn::ListGet,
+            vec![call(SqlFn::Split, vec![v(), string_lit(",")]), int_lit(ix)],
+        );
+        let r = portable(one_of(t_as_s(), proj(get, Some("e"))));
+        assert!(r.is_new(), "the rule fired at {ix}");
+        let SqlQuery::Select(s) = r.into_inner() else {
+            panic!("a select")
+        };
+        let part = call(SqlFn::SplitPart, vec![v(), string_lit(","), int_lit(ix)]);
+        let expected = if ix == 1 {
+            part
+        } else {
+            let missing = call(
+                SqlFn::Less,
+                vec![
+                    call(
+                        SqlFn::Minus,
+                        vec![
+                            call(SqlFn::Length, vec![v()]),
+                            call(
+                                SqlFn::Length,
+                                vec![call(SqlFn::Replace, vec![v(), string_lit(","), string_lit("")])],
+                            ),
+                        ],
+                    ),
+                    int_lit(ix - 1),
+                ],
+            );
+            build::case_reason(vec![when(missing, null_lit())], Some(part), Reason::Dialect)
+        };
+        assert_eq!(s.projections[0].expr, expected, "at {ix}");
+        assert_eq!(s.from, t_as_s());
+    }
+}
+
+/// Twin of main's CarrierDifferentialTest.listGetLiteralPickRowEqual: `LIST_GET(['a', 'b', 'c'], n)` at 2, -1, 0 and
+/// 5. Java's `listGetRule`, compile-time pick (R5c): 1-based, -1 the last, 0 and past the end the NULL literal.
+#[test]
+fn a_literal_read_at_a_literal_position_is_the_element_or_null() {
+    let get = |ix: i64| {
+        let lit = array_lit(vec![string_lit("a"), string_lit("b"), string_lit("c")]);
+        portable_sql(over_dual(call(SqlFn::ListGet, vec![lit, int_lit(ix)]), "e"))
+    };
+    assert_eq!(get(2), "SELECT 'b' AS e");
+    assert_eq!(get(-1), "SELECT 'c' AS e");
+    assert_eq!(get(0), "SELECT NULL AS e");
+    assert_eq!(get(5), "SELECT NULL AS e");
+}

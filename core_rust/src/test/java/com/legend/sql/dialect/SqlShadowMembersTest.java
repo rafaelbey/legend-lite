@@ -49,6 +49,135 @@ class SqlShadowMembersTest {
         }
     }
 
+    // ---- main's own class beside its shadow
+
+    /** main's class {@code name}, defined from MAIN'S jar's bytes by a loader of its own: the class path holds the
+     *  overlay's class of the name first (the one this test links) and main's second. Its nested classes are defined
+     *  the same way; every other class is the test's own (main's {@code SqlRewriter}, the records). */
+    private static Class<?> mains(String name) throws Exception {
+        ClassLoader here = SqlShadowMembersTest.class.getClassLoader();
+        List<java.net.URL> hits = java.util.Collections.list(here.getResources(name.replace('.', '/') + ".class"));
+        assertEquals(2, hits.size(), name + " on the class path: " + hits);
+        assertTrue(hits.get(0).toString().contains("libsql_doors.jar"), hits.toString());
+        assertTrue(hits.get(1).toString().contains("libsql_dialect.jar"), hits.toString());
+        String jar = hits.get(1).toString();
+        String root = jar.substring(0, jar.length() - (name.replace('.', '/') + ".class").length());
+        ClassLoader mains = new ClassLoader(here) {
+            @Override
+            protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {
+                if (!n.equals(name) && !n.startsWith(name + "$")) {
+                    return super.loadClass(n, resolve);
+                }
+                synchronized (getClassLoadingLock(n)) {
+                    Class<?> c = findLoadedClass(n);
+                    if (c == null) {
+                        try (java.io.InputStream in = new java.net.URI(root + n.replace('.', '/') + ".class").toURL()
+                                .openStream()) {
+                            byte[] bytes = in.readAllBytes();
+                            c = defineClass(n, bytes, 0, bytes.length);
+                        } catch (java.io.IOException | java.net.URISyntaxException e) {
+                            throw new ClassNotFoundException(n, e);
+                        }
+                    }
+                    return c;
+                }
+            }
+        };
+        Class<?> c = mains.loadClass(name);
+        assertSame(mains, c.getClassLoader());
+        return c;
+    }
+
+    /** A static method's answer, or its refusal as "class: message". */
+    private static String answered(java.lang.reflect.Method m, Object arg) throws Exception {
+        try {
+            Object out = m.invoke(null, arg);
+            return out instanceof Throwable t ? t.getClass().getName() + ": " + t.getMessage() : String.valueOf(out);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            return e.getCause().getClass().getName() + ": " + e.getCause().getMessage();
+        }
+    }
+
+    /** THE DIFFERENTIAL: main's {@code DdlSpelling} itself beside the shadow, every public member, every kind, and
+     *  sized and scaled types at their edges. */
+    @Test
+    void ddlSpellingIsMainsOnEveryInput_mainsClassRunBesideTheShadow() throws Exception {
+        Class<?> mains = mains("com.legend.sql.dialect.DdlSpelling");
+        Class<?> shadow = DdlSpelling.class;
+        List<ColumnType> types = new ArrayList<>();
+        for (ColumnType.Kind kind : ColumnType.Kind.values()) {
+            types.add(new ColumnType.Plain(kind));
+        }
+        List<ColumnType.Sized> sized = new ArrayList<>();
+        List<ColumnType.Scaled> scaled = new ArrayList<>();
+        for (String kind : List.of("VARCHAR", "CHAR", "varbinary", "", "DOUBLE PRECISION", "a\"b", "\u00c4\ud83d\ude00")) {
+            for (int n : List.of(0, 1, 20, -1, Integer.MAX_VALUE, Integer.MIN_VALUE)) {
+                sized.add(new ColumnType.Sized(kind, n));
+                scaled.add(new ColumnType.Scaled(kind, n, 2));
+                scaled.add(new ColumnType.Scaled(kind, 38, n));
+            }
+        }
+        types.addAll(sized);
+        types.addAll(scaled);
+        int compared = 0;
+        for (ColumnType t : types) {
+            assertEquals(answered(mains.getMethod("engineText", ColumnType.class), t),
+                    answered(shadow.getMethod("engineText", ColumnType.class), t), "engineText " + t);
+            compared++;
+        }
+        for (ColumnType.Sized z : sized) {
+            assertEquals(answered(mains.getMethod("sized", ColumnType.Sized.class), z),
+                    answered(shadow.getMethod("sized", ColumnType.Sized.class), z), "sized " + z);
+            compared++;
+        }
+        for (ColumnType.Scaled c : scaled) {
+            assertEquals(answered(mains.getMethod("scaled", ColumnType.Scaled.class), c),
+                    answered(shadow.getMethod("scaled", ColumnType.Scaled.class), c), "scaled " + c);
+            compared++;
+        }
+        for (ColumnType.Kind kind : ColumnType.Kind.values()) {
+            assertEquals(answered(mains.getMethod("unspelled", ColumnType.Kind.class), kind),
+                    answered(shadow.getMethod("unspelled", ColumnType.Kind.class), kind), "unspelled " + kind);
+            compared++;
+        }
+        // 19 kinds + 42 sized + 84 scaled as engineText; 42 sized; 84 scaled; 19 unspelled
+        assertEquals(19 + 42 + 84 + 42 + 84 + 19, compared);
+    }
+
+    /** THE DIFFERENTIAL: main's {@code SharedRelationsInPlace} itself beside the shadow, a fresh {@code all()} per
+     *  statement as main's caller makes one: a relation read once, read twice (two copies, their aliases numbered), one
+     *  shared relation reading another, a WITH that shares nothing, a statement with no WITH. */
+    @Test
+    void sharedRelationsInPlaceIsMainsOnEveryShape_mainsClassRunBesideTheShadow() throws Exception {
+        Class<?> mains = mains("com.legend.sql.dialect.SharedRelationsInPlace");
+        SqlSelect t = idOf(new SqlSource.Table("T", "t0", List.of(ID), false, Map.of(), NameQuoting.BARE), "t0");
+        String let0 = SqlWith.SHARED_PREFIX + "0";
+        String let1 = SqlWith.SHARED_PREFIX + "1";
+        SqlSelect readsLet0 = idOf(new SqlSource.Cte(let0, "a", List.of(ID)), "a");
+        SqlSelect readsLet1 = idOf(new SqlSource.Cte(let1, "b", List.of(ID)), "b");
+        SqlSelect twice = idOf(new SqlSource.Join(new SqlSource.Cte(let0, "a", List.of(ID)),
+                new SqlSource.Cte(let0, "b", List.of(ID)), SqlSource.Join.Kind.INNER,
+                SqlExpr.Call.of(SqlFn.EQUAL, SqlExpr.Column.of("a", ID), SqlExpr.Column.of("b", ID))), "a");
+        List<SqlQuery> shapes = List.of(
+                new SqlWith(List.of(new SqlWith.Cte(let0, t, false)), readsLet0),
+                new SqlWith(List.of(new SqlWith.Cte(let0, t, false)), twice),
+                new SqlWith(List.of(new SqlWith.Cte(let0, t, false), new SqlWith.Cte(let1, readsLet0, false)),
+                        readsLet1),
+                new SqlWith(List.of(new SqlWith.Cte("kept", t, false), new SqlWith.Cte(let0, t, false)), twice),
+                new SqlWith(List.of(new SqlWith.Cte("kept", t, false)),
+                        idOf(new SqlSource.Cte("kept", "a", List.of(ID)), "a")),
+                t);
+        for (SqlQuery q : shapes) {
+            com.legend.sql.SqlRewriter main = (com.legend.sql.SqlRewriter) mains.getMethod("all").invoke(null);
+            assertSame(mains, main.getClass());
+            SqlQuery mainsAnswer = main.rewriteRoot(q);
+            SqlQuery shadowsAnswer = SharedRelationsInPlace.all().rewriteRoot(q);
+            assertEquals(mainsAnswer, shadowsAnswer, String.valueOf(q));
+            // returned as it came by both, or by neither
+            assertEquals(mainsAnswer == q, shadowsAnswer == q, String.valueOf(q));
+        }
+    }
+
     // ---- DdlSpelling
 
     /** main's {@code DdlSpelling.engineText} table, row by row; null where main refuses. */

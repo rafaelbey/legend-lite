@@ -113,7 +113,8 @@ genrule(
     tools = [":seam_mir_json_gen"],
 )
 
-# ... and its SHADOWS: the classes with the names of main's twelve dialects
+# ... and its SHADOWS: the classes with the names of main's renderer base and twelve dialects, and (stage S, the SQL
+# gate) of main's two other classes with logic that main's product code calls: DdlSpelling, SharedRelationsInPlace
 _SQL_DOORS = glob(
     [_MAIN + "sql/dialect/*.java"],
     exclude = _RUST_DIALECT,
