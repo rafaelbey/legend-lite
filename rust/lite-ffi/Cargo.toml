@@ -17,3 +17,8 @@ lite-dialect = { path = "../lite-dialect" }
 lite-error = { path = "../lite-error" }
 lite-front = { path = "../lite-front" }
 mimalloc = { workspace = true }
+
+# the SQL layer's mutation test at the C boundary (tests/ffi_dialect_fuzz.rs) reads MirJson as the seam does
+[dev-dependencies]
+lite-json = { path = "../lite-json" }
+lite-sql = { path = "../lite-sql" }

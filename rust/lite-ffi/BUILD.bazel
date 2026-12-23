@@ -95,6 +95,89 @@ rust_test(
     ],
 )
 
+# THE SQL LAYER'S SEEDED MUTATION TEST AT THE C BOUNDARY (stage S, S2: the SQL generation gate's item 4;
+# docs/rust-port/SQL_FUZZ.md): //rust/lite-dialect:dialect_fuzz_test's calls through the export `lite_dialect`, and
+# calls that are no call (null pointers, bytes that are not UTF-8); it fails on any INTERNAL answer that is a panic
+# the export caught, on an answer left unfreed, and on any abort or hang. Built from the crate's sources, as
+# :lite_ffi_test is.
+rust_test(
+    name = "ffi_dialect_fuzz_test",
+    size = "large",
+    srcs = glob(["src/**/*.rs"]) + [
+        "tests/ffi_dialect_fuzz.rs",
+        "//rust/lite-dialect:tests/support/fuzz.rs",
+    ],
+    args = [
+        "--ignored",
+        "--nocapture",
+    ],
+    crate_root = "tests/ffi_dialect_fuzz.rs",
+    data = [
+        "//rust/oracles:dialect_arms",
+        "//rust/oracles:merge_arms",
+        "//rust/oracles:dialects_dump",
+        "//rust/oracles:h2_dump",
+        "//rust/oracles:mir_dump",
+        "//rust/oracles:sqlite_arms",
+        "//rust/oracles:stage_arms",
+        "//rust/oracles:suite_dump",
+        "//rust/oracles:suite_8d6bc27c5",
+        "//rust/oracles:suite_8d6bc27c5_upstream",
+        "//rust/oracles:suite_8d6bc27c5_tagged",
+        "//rust/oracles:stageb_arms",
+        "//rust/oracles:suite_f9d7c7c530",
+        "//rust/oracles:suite_f9d7c7c530_upstream",
+        "//rust/oracles:suite_f9d7c7c530_harness",
+        "//rust/oracles:stagec_arms",
+        "//rust/oracles:suite_2a35b99442",
+        "//rust/oracles:suite_2a35b99442_settings",
+        "//rust/oracles:staged_arms",
+        "//rust/oracles:suite_5947f98e7b",
+        "//rust/oracles:suite_5947f98e7b_settings",
+        "//rust/oracles:stagee_arms",
+        "//rust/oracles:crashes",
+    ],
+    edition = "2024",
+    env = {
+        "LITE_ORACLES": " ".join([
+            "$(rootpath //rust/oracles:mir_dump)",
+            "$(rootpath //rust/oracles:h2_dump)",
+            "$(rootpath //rust/oracles:dialects_dump)",
+            "$(rootpath //rust/oracles:sqlite_arms)",
+            "$(rootpath //rust/oracles:dialect_arms)",
+            "$(rootpath //rust/oracles:merge_arms)",
+            "$(rootpaths //rust/oracles:stage_arms)",
+            "$(rootpath //rust/oracles:suite_dump)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_upstream)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_tagged)",
+            "$(rootpaths //rust/oracles:stageb_arms)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530_upstream)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530_harness)",
+            "$(rootpaths //rust/oracles:stagec_arms)",
+            "$(rootpath //rust/oracles:suite_2a35b99442)",
+            "$(rootpath //rust/oracles:suite_2a35b99442_settings)",
+            "$(rootpaths //rust/oracles:staged_arms)",
+            "$(rootpath //rust/oracles:suite_5947f98e7b)",
+            "$(rootpath //rust/oracles:suite_5947f98e7b_settings)",
+            "$(rootpaths //rust/oracles:stagee_arms)",
+            "$(rootpath //rust/oracles:crashes)",
+        ]),
+    },
+    tags = ["cpu:8"],
+    version = "0.1.0",
+    visibility = ["//gates:__pkg__"],
+    deps = [
+        "//rust/lite-dialect:lite_dialect",
+        "//rust/lite-error:lite_error",
+        "//rust/lite-front:lite_front",
+        "//rust/lite-json:lite_json",
+        "//rust/lite-sql:lite_sql",
+        "@crates//:mimalloc",
+    ],
+)
+
 # the crate's sources and manifest, for //rust/lite-guards' source and crate-graph guards (2026-11-11,
 # docs/rust-port/PHASE3_CRATES.md §3)
 filegroup(

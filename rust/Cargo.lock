@@ -75,6 +75,8 @@ dependencies = [
  "lite-dialect",
  "lite-error",
  "lite-front",
+ "lite-json",
+ "lite-sql",
  "mimalloc",
 ]
 
