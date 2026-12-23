@@ -576,6 +576,8 @@ junit_test(
     select = ["--select-class=" + c for c in [
         "com.legend.executionplan.MirJsonSeamFormTest",
         "com.legend.executionplan.MirJsonStatementsTest",
+        # the members main's callers and same-package tests link against beyond SqlDialect's own, answered by Rust
+        "com.legend.sql.dialect.SqlShadowMembersTest",
     ]],
     runtime_deps = [
         ":sql",

@@ -30,6 +30,21 @@ public class H2 extends AnsiSqlRenderer {
     public static final List<Setting> PRODUCT_SETTINGS = List.of(new Setting("MODE", "REGULAR"),
             new Setting("DEFAULT_NULL_ORDERING", "LOW"));
 
+    /** H2's session statement, the engine's non-keywords set on every connection (main's public constant): the
+     *  library's product H2's {@code sessionSetup} (rust/lite-dialect src/h2.rs). */
+    public static final List<String> SESSION_SETUP = RustDialects.provider().dialect("H2").sessionSetup();
+
+    /** H2 2.5.252's own keywords that the engine's list leaves bare (main's package-private constant, which
+     *  {@code H2KeywordsTest} reads): the library's set (src/h2.rs {@code FREED_BY_THE_ENGINE}). */
+    static final java.util.Set<String> FREED_BY_THE_ENGINE = RustDialects.provider().h2FreedByTheEngine();
+
+    /** {@code required} with the statement answering each of them the database does NOT have (main's public static
+     *  method; the owner's ruling 65: a public member a caller links against is the shadow's to carry): the library's
+     *  (src/h2.rs {@code database_settings}). */
+    public static DatabaseSettings settings(List<Setting> required) {
+        return RustDialects.provider().h2Settings(required);
+    }
+
     private final SqlDialect rust;
 
     /** The product's H2 ({@link #PRODUCT_SETTINGS}). */
@@ -55,6 +70,11 @@ public class H2 extends AnsiSqlRenderer {
         }
         List<List<String>> data = settings.stream().map(s -> List.of(s.name(), s.value())).toList();
         return RustDialects.provider().dialect("H2", () -> java.util.Map.of("settings", data));
+    }
+
+    @Override
+    SqlDialect delegate() {
+        return rust;
     }
 
     @Override

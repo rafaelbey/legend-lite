@@ -50,6 +50,7 @@ pub mod clickhouse;
 pub mod common_subexpressions;
 pub mod correlated_filters;
 pub mod databricks;
+pub mod ddl_spelling;
 pub mod decode_shapes;
 pub mod dialect;
 pub mod duckdb;

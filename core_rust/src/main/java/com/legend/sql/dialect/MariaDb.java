@@ -32,6 +32,11 @@ public class MariaDb extends AnsiSqlRenderer {
     }
 
     @Override
+    SqlDialect delegate() {
+        return rust;
+    }
+
+    @Override
     public String render(SqlQuery query) {
         return rust.render(query);
     }

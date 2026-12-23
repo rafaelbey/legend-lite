@@ -39,6 +39,19 @@ public class DuckDb extends AnsiSqlRenderer {
         return RustDialects.provider().readsStored(NAME, t);
     }
 
+    /** An outer join's ON without the IS NOT NULL tests a comparison beside them already makes (main's protected
+     *  {@code DuckDb.joinCondition}, which its same-package test asks directly): the library's answer
+     *  (rust/lite-dialect src/duckdb.rs {@code join_condition}), {@code on} itself where the library keeps it. */
+    protected com.legend.sql.SqlExpr joinCondition(com.legend.sql.SqlSource.Join.Kind kind,
+            com.legend.sql.SqlExpr on) {
+        return RustDialects.provider().duckDbJoinCondition(kind, on);
+    }
+
+    @Override
+    SqlDialect delegate() {
+        return rust;
+    }
+
     @Override
     public String render(SqlQuery query) {
         return rust.render(query);

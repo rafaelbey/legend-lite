@@ -58,6 +58,33 @@ public interface RustDialects {
      *  dialect itself. */
     com.legend.sql.SqlQuery passed(SqlDialect dialect, com.legend.sql.SqlQuery query);
 
+    // ---- what main's callers and same-package tests ask of the layer's classes beyond SqlDialect's own methods, each
+    // answered by the Rust library (stage S, 2026-12-23: the SQL gate, the coordinator's calls 1 and 2)
+
+    /** Main's static {@code AnsiSqlRenderer.quotedIdentifier(name, quote)}: whether {@code name} is already one
+     *  delimited identifier in {@code quote} (the seam's {@code quotedIdentifier}). */
+    boolean quotedIdentifier(String name, char quote);
+
+    /** Main's {@code Postgres.OPERANDS_IN_A_QUERY} / {@code SQLite.OPERANDS_IN_A_QUERY}: the operations the dialect
+     *  {@code name} writes as queries of their own (the seam's {@code operandsInAQuery}). */
+    java.util.Set<com.legend.sql.SqlFn> operandsInAQuery(String name);
+
+    /** Main's static {@code DdlSpelling.engineText(type)} (the seam's {@code ddlSpelling.engineText}). */
+    String engineText(SqlDdl.ColumnType type);
+
+    /** The message of main's static {@code DdlSpelling.unspelled(kind)} (the seam's {@code ddlSpelling.unspelled}). */
+    String unspelledMessage(SqlDdl.ColumnType.Kind kind);
+
+    /** Main's static {@code H2.settings(required)} (the seam's {@code h2.settings}). */
+    SqlDialect.DatabaseSettings h2Settings(java.util.List<SqlDialect.Setting> required);
+
+    /** Main's {@code H2.FREED_BY_THE_ENGINE} (the seam's {@code h2.freedByTheEngine}). */
+    java.util.Set<String> h2FreedByTheEngine();
+
+    /** Main's protected {@code DuckDb.joinCondition(kind, on)} (the seam's {@code duckdb.joinCondition}): {@code on}
+     *  itself, the same object, where the library keeps it. */
+    com.legend.sql.SqlExpr duckDbJoinCondition(com.legend.sql.SqlSource.Join.Kind kind, com.legend.sql.SqlExpr on);
+
     /** The provider, found once. */
     static RustDialects provider() {
         return Found.PROVIDER;
