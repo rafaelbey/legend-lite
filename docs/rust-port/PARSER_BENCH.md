@@ -107,8 +107,13 @@ library is loaded with `dlopen`) and `v2` (the crate then compiles mimalloc v2.3
 sources, mimalloc v3.3.2, were tried first and KILLED THE JVM: a SIGSEGV in `mi_thread_init` at a pool thread's first
 allocation inside `lite_front_model`, in `//test-runner:equality_positions_pin_test` under the parser's swap, 3 runs
 of 3 (2026-12-22, the full swapped suite at abbc35539b and two reruns); with v2's sources the same test passed 6 runs
-of 6. The record of 2026-12-22 14:01 (`record-20261222-1421`) was taken with v3's sources and stays as history; the
-gate's record is the first one dated after this change.
+of 6. The record of 2026-12-22 14:01 (`record-20261222-1421`) was taken with v3's sources and stays as history; THE
+GATE'S RECORD is `record-20261223-0907` (2026-12-23 08:48 to 09:07, v2's sources, on AC, no other build or test running, load 1.95 at the
+start and 1.5 to 3.1 at its warm rounds): native Rust loses 0 of the 57 gated rows; the thinnest are the small set's `spec` p99 at 1.05 times (Java
+2,834 ns, Rust 2,708 ns), the medium `pmcd` p95 at 1.10 and the small `lambda` p95 at 1.12.
+mimalloc is C: libmimalloc-sys's build script compiles it, so every lane that builds `//rust/lite-ffi:lite_ffi` needs
+a C toolchain. On macOS that is measured (every suite run here). That a Linux lane with no C toolchain would fail to
+build `//core_rust:ffi_test` is INFERRED from the build script, not run.
 It is the workspace's one crates.io crate; `rust/lite-guards/crate-layers.txt` lists it and the guard refuses any
 other.
 
@@ -194,13 +199,20 @@ measured allowance. 52 numbers, four kinds:
 **The allowance** of a ratio or peak row (`rust/tools/parser-bench/regress-allowance.tsv`, written by
 `bench.py spread`) is measured, not chosen: the most the test's number of an undisturbed take was past the record's
 number (`bench.py spread OUT <the record's raw.tsv> fresh=<a take's raw.tsv>...`; a run's `raw.tsv` is in its
-directory, not committed). Measured 2026-12-22 against
-`record-20261222-1421` over the two takes of five that the screen below passed (a comparison at record length, a
-regress take) on A MACHINE IN USE -- the owner at it, the 1-minute load average 3 to 8 with no run of the
-benchmark's -- so they may be wider than a quiet machine's: 20 of the 38 rows need none, 16 need at most 10%, and 2
-need more, the small set's `lex` p50 11.1% and p99 13.2% (Rust's numbers there are 2 and 9 ticks of the 41.67 ns
-clock). A row's line is therefore between 10% and 23.2%. Two takes are few: a clean row that goes red on a quiet
-machine is a reason to measure again with more takes, never to edit a number. A row with no allowance is red, and so
+directory, not committed). Measured 2026-12-23 against
+`record-20261223-0907` over the FIVE regress takes of eight (09:07 to 12:05, on AC) that no other program's Bazel
+command overlapped; three were left out because another session's `bazel test` ran inside them (that server's log
+gives the windows; one of the three read its first large round double on both sides, one ran at load 20 to 26), and
+the screen below had passed all eight. 21 of the 38 rows need none, 16 need at most 7.8% (the small `lambda` p50; then
+6.0%, the large `pmcd` 12-thread throughput), and ONE NEEDS 32.5%: the large set's `lex` p95. Rust's number on that
+row sits in two bands on a quiet machine, about 3.3 to 3.8 ms and 4.6 to 5.1 ms per round, while Java's stays at 8.0
+to 8.9 ms (Rust wins the row in either band); the cause of the upper band is NOT FOUND. The test takes the best of
+three rounds, so it reads the upper band only when all three rounds draw it: 1 take of the 5 did (11:48), and under
+the allowance of the first six takes (8.9%) that take was red on this one row of 52. The row's line is therefore
+1.425 times, which is weak: a real regression of up to 42% in the large `lex` p95 alone would pass. Every other
+row's line is between 10% and 17.8%. (The first measurement, of 2026-12-22, was over two takes on a machine in use
+against the mimalloc v3 record, and reached 13.2%: in history.) A clean row that goes red on a quiet machine is a
+reason to measure again with more takes, never to edit a number. A row with no allowance is red, and so
 is a row of the record that the run did not measure (no silent skip). The cold rows (first call of a fresh process)
 are gated by the record and not held by this test.
 
@@ -233,8 +245,16 @@ takes; 19 to 24 when disturbed).
 
 - `selftest`: 22 cases hold -- each kind of row just under its line green and just over it red, on a machine half as
   fast too; a row with no allowance, a side not measured, a disturbed take of each kind.
-- **Controls**, held to `record-20261222-1421` with the committed allowances, neither take an input of the
-  allowances: two takes green, 52 numbers and 0 red each (19:39 and 20:43); the nearest row to its line was 3% under
+- **Controls of 2026-12-23**, held to `record-20261223-0907` with the re-measured allowances, neither an input of
+  them: two takes green, 52 numbers and 0 red each (12:09 and 12:28); the
+  nearest row to its line was 3% under it (the large `pmcd` fastest pass, 1.03 times against 1.10). NEITHER RAN ALONE:
+  another session's Bazel tests and Java probes ran inside both (12:10, 12:16 to 12:25, 12:33 to 12:35; a sampler of
+  the processes over 30% CPU listed them) and a video call ran from 12:20, so they show the test is not red under
+  load, not what a quiet take reads. Before them, under the allowance of the first six takes: the take of 11:29 was
+  green but ran under another session's `bazel test` at load 20 to 26 (void), and the take of 11:48 was red on the
+  one row described above (it is now an input of the allowance, so no longer a control).
+- **Controls of 2026-12-22** (as were the screen's and the seeded takes below: mimalloc v3, the record
+  `record-20261222-1421`, the first allowances), neither take an input of the allowances: two takes green, 52 numbers and 0 red each (19:39 and 20:43); the nearest row to its line was 3% under
   it (the large `pmcd` p95).
 - **The screen at work**: of the ten regress takes of the day, five were disturbed and gave no verdict (17:17, 18:07,
   18:30, 18:51, 19:13: 4 to 27 numbers too far apart between rounds), and one of the two comparisons (16:16); each

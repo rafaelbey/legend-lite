@@ -122,6 +122,13 @@ at its cap every 64 MB of stack, `bcff3977ac`, and the library's allocator is mi
 | full | doors | 836,799 | 14,625,619,990 | 6,930,893 | 3,645,234 | 3,285,659 | 5,237 | 28,589 (28,583) | 0 | - | 0 | 0 | 0 | 0 | `9fcd5e7fb62a613c` | 1,892.9 s |
 | full | C boundary | 836,799 | 14,625,619,990 | 5,824,438 | 2,604,689 | 2,546,130 | 4,556 | 8 (0) | 29 | 673,619 | 0 | 0 | 0 | 0 | `e78141133374fae6` | 863.9 s |
 
+**Taken again on the library that ships, 2026-12-23, the tip `35fca13a60` (mimalloc built from its v2 sources; the
+rows above ran on v3's, which killed the JVM in one suite test -- docs/rust-port/PARSER_BENCH.md, "The allocator")**:
+the full size under Bazel, 8 jobs: doors 6,930,893 door answers in 1,870.8 s, C boundary 5,824,438 in 1,234.0 s
+(29 too large, 8 the stack's, all placed); panics 0, aborts 0, hangs 0, other failures 0; every count and both
+digests (`9fcd5e7fb62a613c`, `e78141133374fae6`) are the rows' above. The JVM's full case
+(`//core_rust:parser_error_tests` with `-Dlegend.lite.answerTooLarge=full` under the parser's swap) passes.
+
 **Every count and all four digests are round 4's**: no answer and no refusal moved between `f1e9c47ad4` and the tip,
 at the doors or through the exports. Under Bazel through `heavy.sh`, on AC, 8 child processes, seed and R as round
 3's. The lane rows are from the run of `//rust/... //core_rust:all //tools/guards:all` under
