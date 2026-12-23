@@ -1366,6 +1366,12 @@ Each with my recommendation first.
     - **Result.** The coordinator's verify at `d862d3f3ba`, on AC, flag unset: build and test exit 0; baseline 718,
       now 772, moved 0, new 54, gone 0; the ledger against `5947f98e7b`, 34 ok. No Java of main's differs. Sign-off of
       the parser layer is the owner's and is recorded separately.
+67. **The parser layer is signed off (the owner, 2026-12-23).** Shown the seven items as measured at `d862d3f3ba`
+    (ruling 66) with item 7's weaknesses stated -- thinnest win 1.047x on small spec p99, inside Java's own run-to-run
+    movement; no idle-machine control of the regression test's allowances; the large `lex` p95's two bands unexplained
+    -- the owner signed the parser layer and ruled that the SQL generation gate starts. Carried: the cause of the
+    `lex` p95 bands, due before the SQL gate's sign-off; `declarationExtents`' unplaced error; the Linux lane with no
+    C toolchain, not run. The seven items are re-run at every weekly merge by `core_rust/swap/parser_gate.sh`.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
