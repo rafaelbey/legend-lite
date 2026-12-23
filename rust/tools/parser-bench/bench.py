@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 # Copyright 2026 Legend Contributors
 # SPDX-License-Identifier: Apache-2.0
-"""The parser benchmark's driver (docs/rust-port/PARSER_BENCH.md): native Rust against warm Java, bar item 7.
+"""The benchmarks' driver: native Rust against warm Java, bar item 7 of a layer's gate. `bench.py [LAYER] MODE ...`:
+LAYER is `parser` (the default: docs/rust-port/PARSER_BENCH.md; every command below without a layer is the parser's,
+unchanged) or `sql` (SQL generation: docs/rust-port/SQL_BENCH.md; its harnesses rust/lite-dialect/benches and
+SqlBench.java, its inputs sql_inputs.py, its records docs/rust-port/sql-bench/, its allowances
+sql-regress-allowance.tsv; the modes record, trial, regress, probe, table, check, spread, selftest, and `verify`: both
+sides' answers held to Java's frozen SQL text, nothing timed).
 
   bench.py record     the record: everything, at full length, on a quiet machine; writes OUT and, when it ends,
                       docs/rust-port/parser-bench/record-<time>.tsv and .md beside the earlier records, which it
@@ -40,7 +45,9 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "../../.."))
-RECORDS = os.path.join(ROOT, "docs/rust-port/parser-bench")
+# the layer: `bench.py sql MODE ...`; none named, the parser
+LAYER = sys.argv.pop(1) if len(sys.argv) > 1 and sys.argv[1] in ("parser", "sql") else "parser"
+RECORDS = os.path.join(ROOT, f"docs/rust-port/{LAYER}-bench")
 
 
 def newest_record():
@@ -63,6 +70,20 @@ LENGTH = {
     "probe": {"rounds": 1, "measure_s": 1, "seconds": 0, "cold": 0, "warm_cap_s": 10},
 }
 RSS_PASSES = {"small": 200, "medium": 20, "large": 2}
+if LAYER == "sql":
+    # 72 groups (12 dialects x 2 ops x 3 classes) against the parser's 7: each round is one process a side per
+    # dialect and class that takes the latency and both throughputs (so a record keeps three takes of a throughput).
+    # lead_s: a throughput's lead; batch_ms: a warm-up batch's least length
+    LENGTH = {
+        "record": {"rounds": 3, "measure_s": 2, "seconds": 2, "lead_s": 0.5, "cold": 30, "warm_cap_s": 10, "batch_ms": 100},
+        "trial": {"rounds": 1, "measure_s": 0.5, "seconds": 0.5, "lead_s": 0.3, "cold": 3, "warm_cap_s": 3, "batch_ms": 50},
+        "regress": {"rounds": 3, "measure_s": 1, "seconds": 1.5, "lead_s": 0.5, "cold": 0, "warm_cap_s": 5, "batch_ms": 100},
+        "probe": {"rounds": 1, "measure_s": 0.3, "seconds": 0, "lead_s": 0, "cold": 0, "warm_cap_s": 2, "batch_ms": 50},
+        "verify": {"rounds": 0, "measure_s": 0, "seconds": 0, "lead_s": 0, "cold": 0, "warm_cap_s": 0, "batch_ms": 0},
+    }
+    RSS_PASSES = {"small": 200, "medium": 100, "large": 5}
+# the classes that never gate: the parser's refusal set, SQL generation's setup ops
+UNGATED = ("refusal", "setup")
 # metric -> whether lower is better; these gate (Rust must beat Java). Everything else is reported.
 GATED = {
     "p50_ns": True, "p95_ns": True, "p99_ns": True,
@@ -73,8 +94,11 @@ GATED = {
 }
 # the Rust harness's binaries by the global allocator each sets (rust/lite-front/benches); each prints `# allocator`
 ALLOCATORS = {"mimalloc": "parser_bench_native", "system": "parser_bench", "counting": "parser_bench_alloc"}
+if LAYER == "sql":
+    ALLOCATORS = {"mimalloc": "sql_bench_native", "system": "sql_bench", "counting": "sql_bench_alloc"}
 ALLOCATOR = os.environ.get("BENCH_ALLOCATOR", "mimalloc")
-ALLOWANCE = os.environ.get("BENCH_ALLOWANCE") or os.path.join(HERE, "regress-allowance.tsv")
+ALLOWANCE = os.environ.get("BENCH_ALLOWANCE") or os.path.join(
+    HERE, "sql-regress-allowance.tsv" if LAYER == "sql" else "regress-allowance.tsv")
 REPORTED = ("pass_ns", "pass_min_ns", "mean_ns", "mb_per_s_1t", "mb_per_s_Nt", "peak_footprint_bytes", "allocs_per_call",
             "cold_process_p95_ns", "warmup_s", "warmup_stable", "calls", "items", "bytes", "refused")
 
@@ -109,13 +133,15 @@ class Run:
             # a shake-out of the driver's steps at seconds' length: its numbers mean nothing
             self.len = {"rounds": 2, "measure_s": 1, "seconds": 1, "cold": 3 if self.len["cold"] else 0, "warm_cap_s": 5}
         self.out = os.environ.get("BENCH_OUT") or os.path.join(
-            ROOT, "rust/target/parser-bench", f"{mode}-{datetime.datetime.now():%Y%m%d-%H%M%S}")
+            ROOT, f"rust/target/{LAYER}-bench", f"{mode}-{datetime.datetime.now():%Y%m%d-%H%M%S}")
         os.makedirs(os.path.join(self.out, "in"), exist_ok=True)
         self.raw = open(os.path.join(self.out, "raw.tsv"), "a", encoding="utf-8")
         self.head = open(os.path.join(self.out, "head.txt"), "a", encoding="utf-8")
         self.threads = performance_cores()
         self.java = None
         self.noted = set()
+        # the class whose jar tells the hand-off side from main's: a `# codesource` line naming it
+        self.handoff_class = "PmcdParser"
 
     def note(self, text):
         self.head.write(text.rstrip("\n") + "\n")
@@ -127,7 +153,7 @@ class Run:
 
     def start(self):
         load = os.getloadavg()
-        self.note(f"PARSER BENCH {self.mode.upper()} {datetime.datetime.now():%F %T}")
+        self.note(f"{LAYER.upper()} BENCH {self.mode.upper()} {datetime.datetime.now():%F %T}")
         self.note(f"head {sh(['git', '-C', ROOT, 'rev-parse', 'HEAD']).strip()} status-lines "
                   f"{len(sh(['git', '-C', ROOT, 'status', '--porcelain']).splitlines())}")
         self.note(f"machine {sh(['uname', '-mrs']).strip()}; {self.threads} performance cores; load average {load}")
@@ -265,7 +291,8 @@ class Run:
                 # PmcdParser for `handoff`
                 if line.startswith("# codesource "):
                     overlay = line.split()[-1].startswith("core_rust_")
-                    if (side == "java" and overlay) or (side == "handoff" and "PmcdParser" in line and not overlay):
+                    if (side.startswith("java") and overlay) or \
+                            (side == "handoff" and self.handoff_class in line and not overlay):
                         sys.exit(f"the {side} side's class came from the wrong jar: {line}")
             elif line.count("\t") == 4:
                 side, klass, door, metric, value = line.split("\t")
@@ -277,12 +304,14 @@ class Run:
                 lines.append((side, klass, door, metric, value))
         if wrap_time:
             side, klass = lines[0][0], lines[0][1]
+            # the process's door: `all`, or `<Dialect>/all` where a process is one dialect's (SQL generation)
+            door = lines[0][2].split("/")[0] + "/all" if "/" in lines[0][2] else "all"
             m = re.search(r"(\d+)\s+maximum resident set size", p.stderr)
             f = re.search(r"(\d+)\s+peak memory footprint", p.stderr)
             if m:
-                self.emit(side, klass, "all", "peak_rss_bytes", m.group(1), round_)
+                self.emit(side, klass, door, "peak_rss_bytes", m.group(1), round_)
             if f:
-                self.emit(side, klass, "all", "peak_footprint_bytes", f.group(1), round_)
+                self.emit(side, klass, door, "peak_footprint_bytes", f.group(1), round_)
         return lines
 
     def disagree(self, seen):
@@ -404,6 +433,289 @@ class Run:
         return os.path.join(self.out, "raw.tsv")
 
 
+SQL_DIALECTS = ("DuckDb", "H2", "Postgres", "SQLite", "Snowflake", "ClickHouse", "BigQuery", "Databricks", "MariaDb",
+                "MySql", "Trino", "MongoDb")
+# the reported views of SQL generation, beside the gate's `java` and `rust`: a side's name -> what it is
+SQL_VIEWS = {
+    "java-held": "Java, one dialect held by the thread (made before the clock)",
+    "rust-held": "Rust, one dialect held by the thread (made before the clock)",
+    "rust-decode": "Rust, the region also reading the MirJson text into the tree (what the seam does per call)",
+    "handoff": "Java calling Rust through lite-ffi under --//core_rust:swap=//core_rust:sql",
+}
+
+
+class SqlRun(Run):
+    """SQL generation (docs/rust-port/SQL_BENCH.md): one process a side per dialect and class. A door is
+    `<Dialect>/<op>`, a class small, medium, large (gated) or setup (reported)."""
+
+    def __init__(self, mode):
+        super().__init__(mode)
+        self.handoff_class = "codesource dialect"
+        if os.environ.get("BENCH_QUICK") == "1":
+            # a shake-out of the driver's steps at seconds' length: its numbers mean nothing
+            self.len = {"rounds": 2 if LENGTH[mode]["rounds"] else 0, "measure_s": 0.2, "seconds": 0.2, "lead_s": 0.1,
+                        "cold": 2 if LENGTH[mode]["cold"] else 0, "warm_cap_s": 1, "batch_ms": 20}
+
+    def sample(self, when):
+        """The busiest processes and any Bazel server, into head.txt: what else had the machine."""
+        try:
+            top = sh(["ps", "-axo", "pcpu,etime,comm", "-r"]).splitlines()[:9]
+            bazel = [line for line in sh(["ps", "-axo", "etime,command"]).splitlines() if "bazel(" in line]
+            self.note(f"processes at the {when} (by cpu): " + " | ".join(" ".join(line.split()) for line in top[1:])
+                      + f"; bazel servers: {[' '.join(b.split()[:2]) for b in bazel]}")
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            pass
+
+    def start(self):
+        super().start()
+        self.sample("start")
+
+    def build_rust(self):
+        log("cargo build --release --benches -p lite-dialect -p lite-front (the yardstick is the parser's binary)")
+        subprocess.run(["cargo", "build", "--release", "--benches", "-p", "lite-dialect", "-p", "lite-front"], check=True,
+                       cwd=os.path.join(ROOT, "rust"))
+        deps = os.path.join(ROOT, "rust/target/release/deps")
+
+        def newest(prefix):
+            found = [os.path.join(deps, f) for f in os.listdir(deps) if re.fullmatch(prefix + r"-[0-9a-f]{16}", f)]
+            return max(found, key=os.path.getmtime)
+        if ALLOCATOR not in ("mimalloc", "system"):
+            sys.exit(f"BENCH_ALLOCATOR={ALLOCATOR}: mimalloc or system")
+        self.bins = {name: newest(binary) for name, binary in ALLOCATORS.items()}
+        self.allocator_of = {path: name for name, path in self.bins.items()}
+        self.rust, self.rust_alloc = self.bins[ALLOCATOR], self.bins["counting"]
+        # the regression test's yardstick calls nothing of any layer: the parser benchmark's, under the system allocator
+        self.rust_sys = newest("parser_bench")
+        self.allocator_of[self.rust_sys] = "system"
+        self.note(f"rust {sh(['rustc', '--version'], cwd=os.path.join(ROOT, 'rust')).strip()}; cargo release profile "
+                  f"(opt-level 3, panic unwind; Bazel's shipped library is opt-level 3 too: MODULE.bazel rust.toolchain)")
+        self.note(f"allocator {ALLOCATOR}: rust binary {self.rust}"
+                  + (" (the library's allocator: lite-ffi's default build links the same crate and features)"
+                     if ALLOCATOR == "mimalloc" else " (NOT what the library links)")
+                  + f"; calibration {self.rust_sys} (the system allocator); bytes per call {self.rust_alloc} "
+                  f"(the counting allocator: the sizes asked for, whichever allocator serves them)")
+
+    def inputs(self):
+        log("the input sets (sql_inputs.py prepare)")
+        self.note(sh([sys.executable, os.path.join(HERE, "sql_inputs.py"), "prepare",
+                      os.path.join(ROOT, "rust/oracles/mir"),
+                      os.path.join(ROOT, "rust/lite-dialect/benches/sql-bench-inputs.tsv"), os.path.join(self.out, "in")]))
+
+    def file(self, klass, dialect=None):
+        return os.path.join(self.out, "in", f"{klass}.{dialect}.bin")
+
+    def jars(self):
+        given = os.environ.get("BENCH_JARS")
+        if given:
+            self.cp = open(os.path.join(given, "cp.txt"), encoding="utf-8").read().strip()
+            head = open(os.path.join(given, "head.txt"), encoding="utf-8").read()
+            self.java = re.search(r"^JDK (.*)$", head, re.M).group(1)
+            self.note(f"java jars GIVEN {given}:\n" + "\n".join("  " + line for line in head.splitlines()))
+        else:
+            log("bazel build //core:database //core:execution_plan, the flag unset; their runtime jars by cquery")
+            cp = self.cquery_jars(["//core:database", "//core:execution_plan"], [], "jars")
+            self.cp = ":".join(cp)
+            base = self.bazel("info", "output_base").strip()
+            found = [os.path.join(base, "external", d, "bin/java") for d in sorted(os.listdir(os.path.join(base, "external")))
+                     if d.startswith("rules_java++toolchains+remotejdk") and not d.endswith(".marker")
+                     and os.path.isfile(os.path.join(base, "external", d, "bin/java"))]
+            self.java = found[-1]
+            self.note(f"java jars by cquery of //core:database and //core:execution_plan, flag //core_rust:swap unset: "
+                      f"{len(cp)} jars")
+        self.note(f"jdk {self.java}")
+        classes = os.path.join(self.out, "classes")
+        gen = os.path.join(self.out, "gen/com/legend/executionplan")
+        os.makedirs(classes, exist_ok=True)
+        os.makedirs(gen, exist_ok=True)
+        # the statements' reader: main's MirJson with the DDL/DML codec spliced in, generated from main's source by
+        # the overlay's own generator and compiled into the harness's classes (no overlay jar on the Java side)
+        subprocess.run([self.java, os.path.join(ROOT, "core_rust/src/tools/java/com/legend/corerust/tools/SeamMirJsonGen.java"),
+                        os.path.join(ROOT, "core/src/main/java/com/legend/executionplan/MirJson.java"),
+                        os.path.join(ROOT, "core_rust/src/main/seam/SeamMirJson.members.java.txt"),
+                        os.path.join(gen, "SeamMirJson.java")], check=True, cwd=ROOT)
+        subprocess.run([self.java + "c", "-nowarn", "-cp", self.cp, "-d", classes, os.path.join(HERE, "SqlBench.java"),
+                        os.path.join(gen, "SeamMirJson.java")], check=True)
+        self.note("SeamMirJson (the DDL/DML reader of the reported setup ops): generated from main's MirJson.java by "
+                  "core_rust's SeamMirJsonGen, compiled into the harness's classes")
+        self.java_cmd = [self.java] + JVM + ["-cp", classes + ":" + self.cp, "SqlBench", "java"]
+        self.handoff_cmd = None
+
+    def handoff(self):
+        """Java calling Rust through lite-ffi under the SQL swap: the overlay's jars ahead of main's. Not gating."""
+        if os.environ.get("BENCH_HANDOFF") == "0" or os.environ.get("BENCH_JARS"):
+            self.note("hand-off view: skipped (BENCH_HANDOFF=0 or BENCH_JARS given: it needs this tree's Bazel build)")
+            return
+        try:
+            log("bazel build //core_rust:sql under the SQL swap; cargo's liblite_ffi")
+            cp = self.cquery_jars(["//core_rust:sql"], ["--//core_rust:swap=//core_rust:sql"], "handoff-jars")
+            subprocess.run(["cargo", "build", "--release", "-p", "lite-ffi"], check=True, cwd=os.path.join(ROOT, "rust"))
+            lib = [os.path.join(ROOT, "rust/target/release", f) for f in os.listdir(os.path.join(ROOT, "rust/target/release"))
+                   if f.startswith("liblite_ffi.") and f.split(".")[-1] in ("dylib", "so")][0]
+            classes = os.path.join(self.out, "classes")
+            cp = [j for j in cp if os.path.basename(j).startswith("core_rust_")] + \
+                [j for j in cp if not os.path.basename(j).startswith("core_rust_")]
+            self.handoff_cmd = [self.java] + JVM + ["-Dlegend.lite.library=" + lib, "-cp",
+                                                    classes + ":" + ":".join(cp) + ":" + self.cp, "SqlBench", "handoff"]
+            self.note(f"hand-off view: {len(cp)} overlay jars ahead of main's, library {lib} (cargo release)")
+        except (subprocess.CalledProcessError, IndexError, OSError) as e:
+            self.note(f"hand-off view: NOT MEASURED ({e})")
+
+    def verify(self):
+        """Every item of every input file answered once by each side and held to Java's frozen SQL text. A gated
+        statement either gate side answers otherwise stops the run (it belongs on the excluded list); the setup ops'
+        and the hand-off's differences are noted."""
+        log("verify: every input answered once by each side, held to Java's frozen SQL text")
+        sides = [("java", self.java_cmd), ("rust", [self.rust])] + ([("handoff", self.handoff_cmd)] if self.handoff_cmd else [])
+        differs, counts, synthetic = [], {}, {}
+        for klass in CLASSES + ("setup",):
+            for dialect in SQL_DIALECTS:
+                for side, cmd in sides:
+                    got = self.measure(cmd + ["verify", self.file(klass, dialect)], "verify", side=side)
+                    if got is None:
+                        sys.exit(f"verify failed: {side} {klass} {dialect} (head.txt has the error)")
+                    for s_, k, door, metric, value in got:
+                        c = counts.setdefault((s_, k in CLASSES), [0, 0])
+                        if metric == "verified":
+                            c[0] += int(value)
+                        elif metric == "as_java":
+                            c[1] += int(value)
+                        elif metric == "differs":
+                            differs.append((s_, k, door, value))
+                        elif metric == "answer_fnv":
+                            synthetic.setdefault((k, door), {})[s_] = value
+        for (side, gated), (n, same) in sorted(counts.items()):
+            self.note(f"verify {side} {'gated sets' if gated else 'setup set'}: {same} of {n} answers are Java's frozen SQL text")
+        apart = sorted(door for (_, door), by in synthetic.items() if len(set(by.values())) > 1)
+        self.note(f"verify setup ops without an oracle (names, facts, catalog, host): {len(synthetic)} dialect-ops asked "
+                  f"of each side, {len(synthetic) - len(apart)} with one answer on every side"
+                  + (f"; APART: {', '.join(apart)}" if apart else ""))
+        with open(os.path.join(self.out, "verify-differs.tsv"), "w", encoding="utf-8") as f:
+            for side, klass, door, sha in differs:
+                f.write(f"{side}\t{klass}\t{door}\t{sha}\n")
+        stop = [d for d in differs if d[0] in ("java", "rust") and d[1] in CLASSES]
+        if stop:
+            sys.exit(f"{len(stop)} gated statements are not answered with Java's frozen SQL text by a gate side "
+                     f"({os.path.join(self.out, 'verify-differs.tsv')}): list them in "
+                     "rust/lite-dialect/benches/sql-bench-excluded.tsv and run sql_inputs.py select again")
+
+    def cold(self, klass, dialect=None):
+        """Fresh processes, the two sides in turn: the first call of each (a fresh dialect and its first render), and
+        the whole process from exec to exit."""
+        n = self.len["cold"]
+        data = open(self.file(klass, dialect), "rb").read()
+        items, at = [], 0
+        while at < len(data):
+            end = data.index(b"\n", at)
+            head = data[at:end].split(b"\t")
+            size = int(head[2]) + 1 + int(head[3]) + 1
+            items.append(data[at:end + 1 + size])
+            at = end + 1 + size
+        picks = [items[(i * len(items)) // min(n, len(items))] for i in range(min(n, len(items)))]
+        sides = [("java", self.java_cmd), ("rust", [self.rust])]
+        first = {side: [] for side, _ in sides}
+        whole = {side: [] for side, _ in sides}
+        path = os.path.join(self.out, "in", f"{klass}.{dialect}.cold.bin")
+        for i in range(n):
+            with open(path, "wb") as f:
+                f.write(picks[i % len(picks)])
+            for side, cmd in sides:
+                t0 = time.perf_counter_ns()
+                p = subprocess.run(cmd + ["cold", path], capture_output=True, text=True)
+                t1 = time.perf_counter_ns()
+                got = dict((l.split("\t")[3], l.split("\t")[4]) for l in p.stdout.splitlines() if l.count("\t") == 4)
+                if p.returncode != 0 or got.get("first_call_answered") != "1":
+                    self.note(f"FAILED cold {side} {klass} {dialect} #{i}: rc={p.returncode} {p.stderr[-500:]}")
+                    continue
+                first[side].append(int(got["first_call_ns"]))
+                whole[side].append(t1 - t0)
+        for side in first:
+            if first[side]:
+                for p, name in ((0.5, "p50"), (0.95, "p95"), (0.99, "p99")):
+                    self.emit(side, klass, f"{dialect}/first", f"cold_first_call_{name}_ns", percentile(first[side], p))
+                    self.emit(side, klass, f"{dialect}/first", f"cold_process_{name}_ns", percentile(whole[side], p))
+                self.emit(side, klass, f"{dialect}/first", "cold_processes", len(first[side]))
+
+    def run(self):
+        self.start()
+        self.build_rust()
+        self.inputs()
+        self.jars()
+        regress = self.mode == "regress"
+        if regress or self.mode == "verify":
+            self.note("hand-off view: not part of this mode" if regress else "hand-off view: verified with the rest")
+        if not regress:
+            self.handoff()
+        self.verify()
+        raw = os.path.join(self.out, "raw.tsv")
+        if self.mode == "verify":
+            self.raw.close()
+            log(f"verified; out {self.out}")
+            return raw
+        n = self.threads
+        common = [f"measure_s={self.len['measure_s']}", f"warm_cap_s={self.len['warm_cap_s']}",
+                  f"batch_ms={self.len['batch_ms']}"]
+        thr = [f"threads=1,{n}" if n > 1 else "threads=1", f"seconds={self.len['seconds']}",
+               f"lead_s={self.len['lead_s']}"] if self.len["seconds"] else []
+        rename = (f"_{n}t", "_Nt")
+        sides = [("java", self.java_cmd), ("rust", [self.rust])]
+        files = [(klass, dialect) for klass in CLASSES for dialect in SQL_DIALECTS]
+        for r in range(self.len["rounds"]):
+            for klass in CLASSES:
+                self.measure([self.rust_sys, "calibrate"], f"{r}.{klass}")
+                for dialect in SQL_DIALECTS:
+                    log(f"round {r + 1} {klass} {dialect}: latency and throughput, java then rust")
+                    for side, cmd in sides:
+                        self.measure(cmd + ["run", self.file(klass, dialect)] + common + thr, r, side=side, rename=rename)
+        if self.mode != "probe":
+            for klass, dialect in files:
+                log(f"mem, rss{', cold' if self.len['cold'] else ''} {klass} {dialect}")
+                self.measure([self.rust_alloc, "mem", self.file(klass, dialect)])
+                if not regress:
+                    self.measure(self.java_cmd + ["mem", self.file(klass, dialect), common[1], common[2]])
+                for side, cmd in sides:
+                    if regress and side == "java":
+                        continue
+                    self.measure(cmd + ["rss", self.file(klass, dialect), f"passes={RSS_PASSES[klass]}"],
+                                 wrap_time=True, side=side)
+                if self.len["cold"]:
+                    self.cold(klass, dialect)
+        if not regress:
+            # the reported views: one round each, never gating
+            for klass, dialect in files:
+                log(f"views {klass} {dialect}: held dialects, the decode in the region"
+                    + (", the hand-off" if self.handoff_cmd else ""))
+                self.measure(self.java_cmd + ["run", self.file(klass, dialect), "dialect=held"] + common, side="java-held")
+                self.measure([self.rust, "run", self.file(klass, dialect), "dialect=held"] + common, side="rust-held")
+                self.measure([self.rust, "run", self.file(klass, dialect), "decode=1"] + common, side="rust-decode")
+                if self.handoff_cmd:
+                    self.measure(self.handoff_cmd + ["run", self.file(klass, dialect)] + common)
+            for dialect in SQL_DIALECTS:
+                log(f"setup ops {dialect} (reported)")
+                for side, cmd in sides:
+                    self.measure(cmd + ["run", self.file("setup", dialect), "threads=1", f"seconds={self.len['seconds']}",
+                                        f"lead_s={self.len['lead_s']}"] + common, side=side)
+        self.raw.close()
+        self.sample("end")
+        self.note(f"end {datetime.datetime.now():%F %T}; load average {os.getloadavg()}")
+        return raw
+
+
+def views(raw):
+    """SQL generation's reported views as a table: the median latency and one-thread calls a second of each side."""
+    got = load(raw)
+    sides = ["java", "rust"] + [s for s in SQL_VIEWS if any(k[0] == s for k in got)]
+    md = ["**Reported views (never gating).** " + " ".join(f"`{s}`: {SQL_VIEWS[s]}." for s in sides[2:])
+          + " The `setup` class: the setup ops, each side as the gate's (a fresh dialect inside the region).", "",
+          "| class | door | metric | " + " | ".join(sides) + " |", "|---|---|---|" + "---:|" * len(sides)]
+    keys = sorted({(k[1], k[2]) for k in got if k[0] in sides and k[1] in CLASSES + ("setup",) and "/" in k[2]
+                   and k[3] == "p50_ns"}, key=lambda k: ((CLASSES + ("setup",)).index(k[0]), k[1]))
+    for klass, door in keys:
+        for metric in ("p50_ns", "p99_ns") + (("calls_per_s_1t",) if klass == "setup" else ()):
+            cells = [got.get((s, klass, door, metric)) for s in sides]
+            md.append(f"| {klass} | {door} | {metric} | " + " | ".join("" if c is None else f"{c:.10g}" for c in cells) + " |")
+    return "\n".join(md) + "\n"
+
+
 def load(raw):
     """(side, class, door, metric) -> the median over the rounds; of a `_min_ns` metric, the minimum; of a throughput
     taken more than once (a comparison's takes), the best."""
@@ -424,13 +736,13 @@ def results(raw, label, threads):
     got = load(raw)
     rows, losses = [], []
     keys = sorted({(k[1], k[2], k[3]) for k in got if k[0] in ("java", "rust")},
-                  key=lambda k: (("small", "medium", "large", "refusal", "-").index(k[0]), k[1], k[2]))
+                  key=lambda k: (("small", "medium", "large", "refusal", "setup", "-").index(k[0]), k[1], k[2]))
     for klass, door, metric in keys:
         if metric not in GATED and metric not in REPORTED and not metric.startswith("calibration"):
             continue
         j, r = got.get(("java", klass, door, metric)), got.get(("rust", klass, door, metric))
         verdict = "reported"
-        if metric in GATED and klass != "refusal" and j is not None and r is not None:
+        if metric in GATED and klass not in UNGATED and j is not None and r is not None:
             wins = r < j if GATED[metric] else r > j
             verdict = "rust wins" if wins else "RUST LOSES"
             if not wins:
@@ -501,7 +813,7 @@ def disturbed(rounds):
     red."""
     out = []
     for (side, klass, door, metric), by_round in sorted(rounds.items()):
-        if metric in DISTURBED and side in ("java", "rust") and klass != "refusal" and len(by_round) > 1:
+        if metric in DISTURBED and side in ("java", "rust") and klass not in UNGATED and len(by_round) > 1:
             least = min(by_round.values())
             if least > 0 and max(by_round.values()) / least > DISTURBED[metric]:
                 out.append((side, klass, door, metric, max(by_round.values()) / least))
@@ -561,7 +873,7 @@ def regress_check(record_path, rounds, allowance):
     calib_then = record.get(("-", "-", "calibration_min_ns"), (None, None))[1]
     calib_now = fresh.get(("rust", "-", "-", "calibration_min_ns"))
     for (klass, door, metric), (java_then, then) in sorted(record.items()):
-        if klass == "refusal":
+        if klass in UNGATED:
             continue
         now = fresh.get(("rust", klass, door, metric))
         allowed, shown, missing = 0.0, "", None
@@ -681,7 +993,7 @@ def gated_rows(got, side="rust"):
     out = {}
     for (s, klass, door, metric), r in got.items():
         j = got.get(("java", klass, door, metric))
-        if s == side and metric in GATED and klass != "refusal" and j is not None:
+        if s == side and metric in GATED and klass not in UNGATED and j is not None:
             out[(klass, door, metric)] = (j, r)
     return out
 
@@ -814,8 +1126,13 @@ def main():
         sys.exit(__doc__)
     if mode == "regress" and not os.path.isfile(RECORD):
         sys.exit(f"no record to hold a fresh run to: {RECORD} is written by `bench.py record`")
-    run = Run(mode)
+    if LAYER == "sql" and mode == "compare":
+        sys.exit("`compare` is the parser benchmark's (the allocators' history); SQL generation has record, trial, "
+                 "regress, probe, verify")
+    run = (SqlRun if LAYER == "sql" else Run)(mode)
     raw = run.run()
+    if mode == "verify":
+        sys.exit(0)
     if mode == "regress":
         run.note(f"held to the record {RECORD}; allowances {ALLOWANCE}")
         sys.exit(held(RECORD, load_rounds(raw), read_allowance(ALLOWANCE)))
@@ -836,6 +1153,11 @@ def main():
     for name, text in (("results.tsv", tsv), ("table.md", md)):
         with open(os.path.join(run.out, name), "w", encoding="utf-8") as f:
             f.write(text)
+    if LAYER == "sql":
+        # the reported views beside the gate's two sides (never gating): written into the record's .md
+        md += "\n" + views(raw)
+        with open(os.path.join(run.out, "views.md"), "w", encoding="utf-8") as f:
+            f.write(views(raw))
     if mode == "record":
         # beside the earlier records, never over one: a record is the evidence of its day
         os.makedirs(RECORDS, exist_ok=True)

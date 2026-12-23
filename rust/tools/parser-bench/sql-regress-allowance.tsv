@@ -1,0 +1,8 @@
+# The SQL generation benchmark's 10% regression test's allowances (bench.py sql regress; docs/rust-port/SQL_BENCH.md):
+# per ratio and peak row -- class, door (<Dialect>/<op>, or <Dialect>/all for a peak), metric, allowance -- the most
+# an undisturbed take's test number was measured past the record's, added to the 10%.
+# NOT MEASURED YET: no row. The allowances are taken by the stage lead from undisturbed regress takes against the
+# committed record (`bench.py sql spread OUT.tsv <the record's raw.tsv> fresh=<a take's raw.tsv>...` writes
+# OUT.allowance.tsv: its rows go here). Until then every ratio and peak row of `bench.py sql regress` is red by the
+# rule "a row with no allowance is red" (no silent pass); the pass and alloc rows need none.
+# class	door	metric	allowance
