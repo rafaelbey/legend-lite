@@ -2225,7 +2225,8 @@ does not export), the seam on 196,990 (3,028 are of ops the seam gets with the s
 there), 0 different; `renderInline` over every frozen query, 252,370 inputs = 248,443 identical + 3,927 in the seam's
 tagged form (no Java answer exists), 0 different. Negative checks: a planted moved answer, a listed row that no longer
 differs and a moved ops answer each turn the differential red (three tests of the same file, no oracle needed). Two
-differences THROUGH THE HAND-OFF are measured and listed, not ruled (`listed-differences.tsv`): main renders a query
+differences THROUGH THE HAND-OFF are measured and listed (`listed-differences.tsv`; the answer-size one is the class
+of ruling 66, the depth one has no ruling for this layer and the helper stopped on it): main renders a query
 nested past the seam's 4,096 levels while its thread's stack lasts (4,097 levels: 11 of 12 dialects answer on a 2 MB
 stack), and main's DuckDb returns a statement of 1,073,741,849 UTF-8 bytes, past the seam's wide-answer limit; no
 frozen or suite input reaches either. What of main's suite ran this layer outside the probe is in
