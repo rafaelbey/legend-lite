@@ -135,7 +135,8 @@ other.
 **The comparison** (2026-12-22 10:39 to 11:19, `bench.py compare` at record length, one Java side and the Rust side
 under each of three allocators in the same run; a shared machine, 1-minute load average 3.3 at the start and 4.6 at
 the end, so a comparison and no record; measured). Gated rows Rust loses, of 57: mimalloc 0; the hand-written
-allocator 1 (the small set's `spec` at one thread, 0.850 of Java's calls a second); the system allocator 11 (among
+allocator 1 (the small set's `spec` at one thread, 0.850 of Java's calls a second: one take of a throughput step,
+taken while other work ran, 11:02 to 11:09 -- that comparison took each step once); the system allocator 11 (among
 them the medium model texts at 12 threads, 0.488 of Java's calls a second). Peak RSS, small / medium / large set:
 mimalloc 4,489,216 / 13,860,864 / 459,816,960 bytes; hand-written 4,096,000 / 14,270,464 / 483,852,288; system
 4,866,048 / 15,040,512 / 461,389,824. Bytes a call are the same under all three (the counting binary). Instructions
@@ -212,14 +213,16 @@ against Java's same round is more than 10% + `a` past the record's ratio.
 2. *A round in which Java was held up flatters Rust.* In a regress take during which another program had the machine,
    Java's small `lambda` p50 was 3,167 ns in one round and 1,125 in the others; that round became Rust's best, at
    0.16 to 0.35 of the record's cost: a fivefold loss would have passed. In another, whose latency rounds were clean,
-   Java's 12-thread figure for the large texts was 57 times apart between rounds, and the row's cost a tenth of the
-   record's. So a take is screened: when a side's p50 of any class and door is over 1.5 times apart between rounds,
-   or its calls a second over 2.0 times (the takes nothing else touched: at most 1.11 and 1.59 -- Java's 12-thread
-   figure for the large texts moves by itself; the others: 1.56 to 7.43 and 2.0 to 57), the take is DISTURBED,
-   gives no verdict, and `regress` exits 2: run it again.
+   Java's 12-thread figures for the large texts were 18 times (`lex`) and 57 times (`pmcd`) apart between rounds,
+   and those rows' costs a tenth and a half of the record's. So a take is screened: when a side's p50 of any class
+   and door is over 1.5 times apart between rounds, or its calls a second over 2.0 times (the record and the six
+   takes nothing else touched: at most 1.11 and 1.59 -- Java's 12-thread figure for the large texts moves by
+   itself; the six disturbed ones: 1.56 to 7.43 and 2.0 to 57), the take is DISTURBED, gives no verdict, and
+   `regress` exits 2: run it again.
 
 It is a benchmark, so it runs where benchmarks run: by hand or in a benchmark lane on a quiet machine, never in the
-PR lane (a loaded runner would turn it red). It takes about 19 minutes (18 to 20 over ten takes).
+PR lane (a loaded runner would turn it red). It takes about 18 minutes (18:00 to 18:21 over the five undisturbed
+takes; 19 to 24 when disturbed).
 
 **The proof** (2026-12-22, every take on the machine in use described above; measured):
 
@@ -230,7 +233,7 @@ PR lane (a loaded runner would turn it red). It takes about 19 minutes (18 to 20
   it (the large `pmcd` p95).
 - **The screen at work**: of the ten regress takes of the day, five were disturbed and gave no verdict (17:17, 18:07,
   18:30, 18:51, 19:13: 4 to 27 numbers too far apart between rounds), and one of the two comparisons (16:16); each
-  job was taken again.
+  control and seeded take among them was taken again.
 - **Seeded regression 1, the system allocator** (`BENCH_ALLOCATOR=system`, 20:18): red, 30 of the 52 numbers -- every
   timed row (pass, percentiles, throughput) of the small set's three doors and of `pmcd` over the medium and large
   texts; the lexer's rows over the medium and large texts (it allocates little), the 7 exact `alloc` rows and the 3
