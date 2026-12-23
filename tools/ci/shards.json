@@ -235,6 +235,8 @@
     "//rust/lite-front:front_parser_differential_test",
     "//rust/lite-front:front_fuzz_test",
     "//rust/lite-ffi:ffi_fuzz_test",
+    "//rust/lite-dialect:dialect_fuzz_test",
+    "//rust/lite-ffi:ffi_dialect_fuzz_test",
     "//rust/lite-sql:mir_round_trip_test"
    ]
   },
@@ -1808,6 +1810,8 @@
    "//rust/lite-front:front_parser_differential_test",
    "//rust/lite-front:front_fuzz_test",
    "//rust/lite-ffi:ffi_fuzz_test",
+   "//rust/lite-dialect:dialect_fuzz_test",
+   "//rust/lite-ffi:ffi_dialect_fuzz_test",
    "//rust/lite-front:lite_front_test",
    "//rust/lite-guards:guards_test",
    "//rust/lite-javacompat:char_classes_test",
