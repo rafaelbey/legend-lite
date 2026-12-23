@@ -14,8 +14,8 @@ gated rows.
 ## One command
 
 ```
-python3 rust/tools/parser-bench/bench.py sql record      # the record: about 90 minutes (inferred, below)
-python3 rust/tools/parser-bench/bench.py sql regress     # the 10% test: about 45 minutes; exit 1 red, 2 no verdict
+python3 rust/tools/parser-bench/bench.py sql record      # the record: 80 to 120 minutes (inferred, below)
+python3 rust/tools/parser-bench/bench.py sql regress     # the 10% test: 45 to 60 minutes; exit 1 red, 2 no verdict
 python3 rust/tools/parser-bench/bench.py sql verify      # both sides' answers held to Java's frozen SQL; nothing timed
 python3 rust/tools/parser-bench/bench.py sql trial       # every step at a fraction of the length: never a record
 ```
@@ -195,48 +195,25 @@ VERDICT (exit 2) when a side's `p50_ns` rounds are over 1.5 times apart or its t
 
 ## Duration
 
-INFERRED from the trial's step times and the modes' lengths, not measured on a quiet machine: a record about 90
-minutes (3 rounds x 36 dialect-classes x 2 sides x 2 ops, each a warm-up of up to 6 s, 1.5 to 4.5 s of latency and
-2 x 2 s of throughput: about 60 minutes; memory, peak and 30 cold processes a dialect-class: about 12; the views and
-the setup ops: about 15); a regress take about 45 minutes. The parser's are 25 and 18 minutes for 7 doors; this is
-72.
+INFERRED, not measured: scaled from the step times of one trial on a machine at load 12 to 34; a record's and a
+regress take's lengths were never timed. A record: 80 to 120 minutes on a quiet machine (3 rounds x 36
+dialect-classes x 2 sides, each a JVM start and the class's trees read, a warm-up of up to 6 s, 1.5 to 4.5 s of
+latency and 2 x 2 s of throughput: 45 to 70 minutes; verification 4; memory, peak and 30 cold processes a
+dialect-class: 15 to 20; the views and the setup ops: about 16). A regress take: 45 to 60 minutes. The parser's are
+25 and 18 minutes for 7 doors; this is 72.
 
 ## The trial
 
-A trial is no record: one round at a fraction of the length, 2026-12-23 15:01 to 15:41, on a machine other work
-was using (1-minute load average 12 to 34: four other helpers' fuzz and Bazel runs, a game). Its numbers are not
-this document's to publish as the layer's; its VERDICTS that survive a narrow re-take are stated because they stop
-the work.
+A trial is no record, and this file publishes none of its numbers (no helper publishes numbers; they are the stage
+lead's, in the stage's scratch). What it settled, 2026-12-23, on a machine other work was using:
 
-- **The harnesses work** (measured): 612 of 612 gated rows measured, both sides and the hand-off verified first
-  (5,280 of 5,280 on each), every view and setup op answered, no step failed; `bench.py sql check` holds 540 numbers
-  against a record (0 red against itself with allowances, 396 red with none: no silent pass).
-- **Native Rust LOSES 307 of the 612 gated rows** in the trial. It wins every cold row (144 of 144: first call
-  0.5 ms against a JVM's 1.4 s under that load) and every peak-RSS row (36 of 36: 1.4% to 21% of Java's). It loses
-  `alloc_bytes_per_call` on all 72 doors -- an exact count, the load cannot move it: 1.4 to 10.0 times Java's
-  (median 3.6 small, 3.4 medium, 4.6 large) -- and warm latency and throughput on most: `p50_ns` lost on 51 of 72
-  doors, `calls_per_s_1t` on 46, `calls_per_s_Nt` on 53.
-- **The loss holds in a narrow re-take** (six groups alone, 2 s of measurement each, both warm-ups stable, load 10
-  to 12; `p50_ns` Java, Rust):
-
-  | group | Java | Rust | Rust/Java | Rust bytes a call |
-  |---|---:|---:|---:|---:|
-  | small DuckDb/query.renderStatement | 1,000 | 4,375 | 4.4 | 22,915 (Java 5,371) |
-  | small DuckDb/query.render | 1,083 | 5,292 | 4.9 | 23,406 (Java 5,097) |
-  | medium DuckDb/query.render | 3,167 | 9,416 | 3.0 | 35,034 |
-  | large Snowflake/query.render | 6,959 | 34,833 | 5.0 | 169,470 |
-  | large Postgres/query.renderStatement | 4,041,875 | 7,550,084 | 1.9 | 26,265,900 |
-  | small MongoDb/query.render | 792 | 2,959 | 3.7 | 13,120 |
-
-  The dialect's construction is not the cause: with a held dialect the same groups read within 4% on both sides.
-  The trial's rows where Rust "won" by 10 times and more (and Java "won" by 50) are the load's: single rounds of
-  0.5 s on a machine at load 30.
-- **Where the time goes** (measured: `sample`, 6 s of the Rust harness on each of the six groups, on-CPU samples by
-  the function on top): 37% to 56% in `lite_dialect::rewriter::rewrite::<Pass>` and `rewrite_expr::<Pass>` -- the
-  generic tree walk, monomorphised per pass, 77 to 136 distinct instances on top, none above 2% alone; 5% to 16% in
-  `memmove`; 6% to 10% in mimalloc; 5% to 6% in drop glue; 3% to 9% in `Clone` of `SqlExpr`, `String` and `SqlType`;
-  the text writer (`ansi`) 0.5% to 4%. So the cost is the pass pipeline (`ansi::passed`: every pass of
-  `render_passes` takes the whole tree by value and rebuilds it), not the writing of text. INFERRED, not measured:
-  Java's passes return the node they were given where nothing changes, so an untouched tree costs it no allocation.
-- **Nothing was tuned.** The brief's rule: a lost gated row is reported with numbers and a profile, and
-  lite-dialect is not touched without the lead's word.
+- **The harnesses work** (measured): every gated row was measured, both sides and the hand-off were verified
+  first, every view and setup op answered, and the regression test's rule ran over the trial's raw file (540
+  numbers; with no allowance file every ratio and peak row is red: no silent pass).
+- **Native Rust LOSES gated rows**: bytes a call on every door (an exact count, which load cannot move) and warm
+  latency and throughput on most; it wins every cold-start and peak-RSS row. A narrow re-take of six groups held
+  the loss, and a held dialect did not change it. A profile (`sample`, top of stack, whole process) puts the
+  largest share of the Rust side's time in the rewriter's per-pass tree walk (`ansi::passed`: every pass of
+  `render_passes` takes the whole tree by value and rebuilds it), not in the writing of text.
+- **Nothing was tuned**: a lost gated row is reported to the lead, and lite-dialect is not touched without the
+  lead's word. No record is to be taken as "met" until that is settled.
