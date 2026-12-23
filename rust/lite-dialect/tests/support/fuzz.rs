@@ -16,8 +16,8 @@
 //!
 //! The cases run in CHILD PROCESSES (this test binary, run again with `LITE_FUZZ_CHILD`), because a stack overflow
 //! aborts its process and a hang never returns. A child announces each case and each call before it asks; the parent
-//! holds every announcement to a time bound, and on a child's death or silence names the case and the call, then
-//! starts another child after that case. A panic is caught around the call and reported the same way.
+//! holds every announcement to a time bound and the child to a memory bound, and on a child's death, silence or
+//! size names the case and the call, then starts another child after that case. A panic is caught around the call and reported the same way.
 //!
 //! THE TEST'S OWN BOUNDS. The seam writes texts that grow faster than their input by design -- a call written with
 //! an operand twice doubles at each nesting, MariaDB's GREATEST of n operands is n COALESCEs of n -- and no bound of
@@ -33,7 +33,7 @@
 //! (default [`BOUND_SECS`]); `LITE_FUZZ_DUMP`, a directory a failing case's calls are written to; `LITE_FUZZ_ONLY`,
 //! one case's index, asked in this process with each call printed; `LITE_FUZZ_UPTO`, a number of cases to stop at (a
 //! look at the first ones, not a run of the size); `LITE_FUZZ_LIST`, to print the fixed cases' names and ask nothing;
-//! `LITE_FUZZ_SHAPE` = `<a deep or wide shape's name>@<levels>,<levels>,...` (with `LITE_FUZZ_DIALECT`, `LITE_FUZZ_OP`),
+//! `LITE_FUZZ_MEMORY_MIB`, the resident memory a child may hold (default [`MEMORY_MIB`]); `LITE_FUZZ_SHAPE` = `<a deep or wide shape's name>@<levels>,<levels>,...` (with `LITE_FUZZ_DIALECT`, `LITE_FUZZ_OP`),
 //! to ask one shape at those levels with each call's time printed (a growth table) and nothing else.
 
 use lite_json::{Node, parse_with_depth};
@@ -62,6 +62,11 @@ pub const POOL_NODES: u32 = 80;
 pub const MAX_BYTES: usize = 4_000_000;
 /// The time bound of one call, in seconds (docs/rust-port/SQL_FUZZ.md, "The time bound").
 pub const BOUND_SECS: u64 = 120;
+/// The resident memory a child may hold, in MiB (`LITE_FUZZ_MEMORY_MIB`): past it the parent stops the child and
+/// the call is a failure (`MEMORY`), as a hang is -- a call that takes the machine's memory is no answer, and the
+/// time bound alone would let it take 120 s of it (docs/rust-port/SQL_FUZZ.md, "The memory bound"). Read with `ps`;
+/// where there is none (Windows) only the time bound holds.
+pub const MEMORY_MIB: u64 = 24_576;
 /// The mutation kinds ([`mutate`]).
 pub const KINDS: usize = 20;
 /// The stack a call is given natively: the seam's promise (`lite_ffi::DIALECT_STACK_BYTES`, SEAM.md section 1).
@@ -1640,6 +1645,8 @@ fn line_case(index: usize, s: usize, round: usize, line: &str, pool: &Pool) -> C
     let spec = spec_of(&own, read.config.as_ref());
     let mut asks = Vec::new();
     let what;
+    // a multiplied input's pilots, its copies and the groups its asks took
+    let mut multiplied: Option<(Vec<String>, usize, u32)> = None;
     if key.is_empty() {
         // `facts`: no input; its args are not read
         let (text, did) = text_mutation("{}", &mut rng);
@@ -1648,7 +1655,7 @@ fn line_case(index: usize, s: usize, round: usize, line: &str, pool: &Pool) -> C
     } else {
         let before = rng.clone();
         let (did, args, copies) = mutate(kind, &read.mir, key, &mut rng, pool, None);
-        // a multiplying mutation of more copies than the pilots': the same mutation with 2, 3 and 4 copies first
+        // a multiplying mutation of more copies than the pilots': the same mutation with 2, 3, 4 and 5 copies first
         let pilots: Vec<String> = if copies > PILOTS[3] {
             PILOTS
                 .iter()
@@ -1689,11 +1696,34 @@ fn line_case(index: usize, s: usize, round: usize, line: &str, pool: &Pool) -> C
             spec_of(&other, None),
             &read.op,
         );
+        if !pilots.is_empty() {
+            multiplied = Some((pilots, copies, groups));
+        }
     }
     if rng.one_in(8) {
         let first = asks.iter().find(|a| a.pilot.is_none_or(|p| p.1 == 4)).expect("an ask");
+        let same = first.args.clone();
         let (spec, op, args, did) = bend(&first.spec, &first.op, &first.args, &mut rng);
-        asks.push(ask(format!("bent: {did}"), spec, &op, args));
+        match &multiplied {
+            // the multiplied input at a spec and an op of the bend's (an H2 of other settings, another op): a group
+            // of its own, with its own pilots -- the growth is the dialect's
+            Some((pilots, copies, group)) if args == same => {
+                for (stage, (few, text)) in PILOTS.iter().zip(pilots).enumerate() {
+                    let mut pilot = ask(
+                        format!("bent: {did}, a pilot of {few}"),
+                        spec.clone(),
+                        &op,
+                        text.clone(),
+                    );
+                    pilot.pilot = Some((*group, stage as u8, *few));
+                    asks.push(pilot);
+                }
+                let mut whole = ask(format!("bent: {did}"), spec, &op, args);
+                whole.pilot = Some((*group, 4, *copies));
+                asks.push(whole);
+            }
+            _ => asks.push(ask(format!("bent: {did}"), spec, &op, args)),
+        }
     }
     let bytes = asks.iter().map(|a| a.args.len()).sum();
     Case {
@@ -2920,6 +2950,17 @@ impl Rec {
             Out::Refusal(class, h) => {
                 self.refusals += 1;
                 self.read += u64::from(read == Some(true));
+                // a class SEAM.md does not name is counted by the dialect it was asked of
+                let class = if NAMED.contains(&class.as_str()) || NAMED_INTERNAL.contains(&class.as_str()) {
+                    class
+                } else {
+                    let dialect = DIALECTS
+                        .iter()
+                        .find(|d| ask.spec.contains(&format!("\"dialect\":\"{d}\"")))
+                        .copied()
+                        .unwrap_or("no-dialect");
+                    format!("{class}@{dialect}")
+                };
                 let key = if read == Some(true) { format!("{class}+") } else { class };
                 *self.classes.entry(key).or_default() += 1;
                 if let Some(group) = ask.ladder {
@@ -3076,12 +3117,30 @@ struct Totals {
     ladders: Vec<String>,
     /// the asks left out for their pilots' growth
     grown: Vec<String>,
+    /// the most resident memory a child was seen with, in MiB, and the case and the call it was at (printed;
+    /// [`MEMORY_MIB`] judges)
+    resident: (u64, usize, String),
+}
+
+/// A process's resident memory in MiB, as `ps` reports it; `None` where there is no `ps` or no such process.
+fn resident_mib(pid: u32) -> Option<u64> {
+    let out = Command::new("ps")
+        .args(["-o", "rss=", "-p", &pid.to_string()])
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let kib: u64 = String::from_utf8_lossy(&out.stdout).trim().parse().ok()?;
+    Some(kib / 1024)
 }
 
 /// One job's children, supervised: every announcement held to the time bound; a child that dies or goes silent names
 /// its case and call, and another child takes the cases after it.
 fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
     let mut totals = Totals::default();
+    let memory = std::env::var("LITE_FUZZ_MEMORY_MIB")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(MEMORY_MIB);
     let mut from = 0usize;
     loop {
         let mut child = Command::new(std::env::current_exe().expect("the test binary's path"))
@@ -3109,10 +3168,15 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
             tail.into_iter().rev().collect::<Vec<_>>().join(" | ")
         });
         let (mut last_case, mut last_call, mut done, mut silent) = (None::<usize>, String::new(), false, false);
+        let mut heavy = None::<u64>;
         // the oracles are read through before the first case, and between a job's cases
         let mut wait = bound.max(Duration::from_secs(600));
+        let mut deadline = Instant::now() + wait;
         loop {
-            match inbox.recv_timeout(wait) {
+            let tick = deadline
+                .saturating_duration_since(Instant::now())
+                .min(Duration::from_secs(1));
+            match inbox.recv_timeout(tick) {
                 Ok(line) => {
                     let f: Vec<&str> = line.splitn(3, ' ').collect();
                     match f[0] {
@@ -3179,11 +3243,24 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
                         "@@done" => done = true,
                         _ => {}
                     }
+                    deadline = Instant::now() + wait;
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {
-                    silent = true;
-                    let _ = child.kill();
-                    break;
+                    if Instant::now() >= deadline {
+                        silent = true;
+                        let _ = child.kill();
+                        break;
+                    }
+                    if let Some(mib) = resident_mib(child.id()) {
+                        if mib > totals.resident.0 {
+                            totals.resident = (mib, last_case.unwrap_or(usize::MAX), last_call.clone());
+                        }
+                        if mib > memory {
+                            heavy = Some(mib);
+                            let _ = child.kill();
+                            break;
+                        }
+                    }
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }
@@ -3201,7 +3278,9 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
             ));
             return totals;
         };
-        let why = if silent {
+        let why = if let Some(mib) = heavy {
+            format!("MEMORY {mib} MiB resident, more than the {memory} MiB a child may hold, at call {last_call}")
+        } else if silent {
             format!("HANG no answer within {} s at call {last_call}", wait.as_secs())
         } else {
             format!("ABORT the process died ({status}) at call {last_call}: {stderr_tail}")
@@ -3360,6 +3439,9 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
         all.slow_calls.extend(t.slow_calls);
         all.ladders.extend(t.ladders);
         all.grown.extend(t.grown);
+        if t.resident.0 > all.resident.0 {
+            all.resident = t.resident;
+        }
     }
     all.slow_calls.sort_unstable_by(|a, b| b.cmp(a));
     for (micros, index, bytes, what) in all.slow_calls.iter().take(12) {
@@ -3378,7 +3460,7 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
     growth(name, &all.scales);
     all.failures.sort();
     let count = |tag: &str| all.failures.iter().filter(|f| f.1.contains(tag)).count();
-    let (panics, aborts, hangs) = (count("PANIC"), count("ABORT"), count("HANG"));
+    let (panics, aborts, hangs, heavy) = (count("PANIC"), count("ABORT"), count("HANG"), count("MEMORY"));
     let size = if plan.full { "full" } else { "lane" };
     println!(
         "[{name}] seed {SEED:#018x}, size {size}: {} oracle lines x {} mutations + {} fixed cases = {} inputs ({} bytes of args)",
@@ -3420,12 +3502,15 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
         println!("[{name}]   refusals of class {class}: {n} ({read} of an input the reader read){note}");
     }
     println!(
-        "[{name}] panics {panics}, aborts (stack overflows) {aborts}, hangs {hangs}, other failures {}; digest {:016x}; {} inputs answered whole; {:.1} s on {jobs} jobs; the time bound {} s a call",
-        all.failures.len() - panics - aborts - hangs,
+        "[{name}] panics {panics}, aborts (stack overflows) {aborts}, hangs {hangs}, calls past the memory bound {heavy}, other failures {}; digest {:016x}; {} inputs answered whole; {:.1} s on {jobs} jobs; the time bound {} s a call; the children's most resident memory seen {} MiB (at case {}, call {})",
+        all.failures.len() - panics - aborts - hangs - heavy,
         all.hash,
         all.cases,
         started.elapsed().as_secs_f64(),
-        bound.as_secs()
+        bound.as_secs(),
+        all.resident.0,
+        all.resident.1,
+        head(&all.resident.2, 120)
     );
     let dir = std::env::var("LITE_FUZZ_DUMP").ok();
     for (index, why) in all.failures.iter().take(60) {
