@@ -66,6 +66,13 @@ rust_test(
     data = [
         # the counts the test holds exactly (the SQL generation gate's item 1, 2026-12-23): identical + listed = total
         "tests/dialect-counts.tsv",
+        # the ops with no render oracle, answered by main's Java (mir/OpsArms.java), and their counts
+        "tests/ops-counts.tsv",
+        "//rust/oracles:inline_answers",
+        "//rust/oracles:ops_arms",
+        "//rust/oracles:ops_derived",
+        "//rust/oracles:ops_suite_hostops",
+        "//rust/oracles:ops_suite_side",
         "tests/bigquery-floor.txt",
         "tests/clickhouse-floor.txt",
         "tests/databricks-floor.txt",
@@ -110,6 +117,14 @@ rust_test(
     edition = "2024",
     env = {
         "LITE_DIALECT_COUNTS": "$(rootpath tests/dialect-counts.tsv)",
+        "LITE_OPS_COUNTS": "$(rootpath tests/ops-counts.tsv)",
+        "LITE_OPS_INLINE": "$(rootpath //rust/oracles:inline_answers)",
+        "LITE_OPS_ORACLES": " ".join([
+            "$(rootpath //rust/oracles:ops_arms)",
+            "$(rootpath //rust/oracles:ops_suite_side)",
+            "$(rootpath //rust/oracles:ops_suite_hostops)",
+            "$(rootpath //rust/oracles:ops_derived)",
+        ]),
         "LITE_DIALECT_DELIBERATE": "$(rootpath //rust/oracles:mir/deliberate-differences.tsv)",
         "LITE_DIALECT_FLOORS": " ".join([
             "$(rootpath tests/duckdb-floor.txt)",

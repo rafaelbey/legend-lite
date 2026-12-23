@@ -220,6 +220,35 @@ zstd_decompress(
     visibility = ["//rust:__subpackages__"],
 )
 
+# THE OPS WITH NO RENDER ORACLE (2026-12-23, the SQL generation gate, stage S step S2; mir/MANIFEST.tsv): every
+# SqlDialect method and seam op the files above do not answer, answered by MAIN'S Java (mir/OpsArms.java, main's jars
+# by cquery, the flag //core_rust:swap unset): the constructed inputs (ops-arms), main's suite's own side calls and
+# host operations at 5947f98e7b (ops-suite-side, ops-suite-hostops), inlineRows over every frozen deliver payload and
+# DuckDB's joinCondition over every join of every frozen query (ops-derived), and renderInline over every frozen
+# query.render input, as hashes (inline-answers.tsv). Read by //rust/lite-dialect:dialect_differential_test ALONE, by
+# its own environment names (LITE_OPS_ORACLES, LITE_OPS_INLINE): these lines' `mir` is an op's argument, not always a
+# MIR, so they are in no list the render differential or the MIR's round trip reads.
+[zstd_decompress(
+    name = "ops_" + part.replace("-", "_"),
+    testonly = True,
+    src = "mir/ops-%s.jsonl.zst" % part,
+    out = "mir/ops-%s.jsonl" % part,
+    visibility = ["//rust:__subpackages__"],
+) for part in [
+    "arms",
+    "suite-side",
+    "suite-hostops",
+    "derived",
+]]
+
+zstd_decompress(
+    name = "inline_answers",
+    testonly = True,
+    src = "mir/inline-answers.tsv.zst",
+    out = "mir/inline-answers.tsv",
+    visibility = ["//rust:__subpackages__"],
+)
+
 # The arms of stage B's replay (the merge of main at 8d6bc27c5, 2026-11-30; mir/MANIFEST.tsv): inputs main's
 # constructors make that no dumped input reaches, one file per helper and theme, each answered by main's dialects
 # (mir/ArmsA.java, ArmsB.java, ArmsStyle.java, TaggedArms.java): for every dialect's differential, as :stageb_arms, and
