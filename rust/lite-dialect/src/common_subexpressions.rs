@@ -132,6 +132,11 @@ impl CommonSubexpressions {
     fn bound(&mut self, e0: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
         let lambdas = self.lambdas_bound(e0, &mut Vec::new())?;
         let e = lambdas.as_ref().unwrap_or(e0);
+        // a node bound is written twice under another: an expression of fewer than two such nodes and one has none,
+        // and its pooled tree is not made (a subquery's node there is its whole text, at each level of a nest)
+        if size(e) < 2 * MIN_SIZE + 1 {
+            return Ok(lambdas);
+        }
         let mut dag = Dag::default();
         let root = dag.intern(e)?;
         let mut uses = vec![0usize; dag.nodes.len()];
@@ -187,15 +192,10 @@ impl CommonSubexpressions {
         e: &SqlExpr,
         done: &mut Vec<(SqlExpr, Option<SqlExpr>)>,
     ) -> Result<Option<SqlExpr>, Refusal> {
+        // asked once, of the whole expression: asked again at each node below, the walk is quadratic in a nest's depth
         if !holds_lambda(e) {
             return Ok(None);
         }
-        if let SqlExpr::Lambda(l) = e {
-            if let Some((_, known)) = done.iter().find(|(k, _)| k == e) {
-        // asked once, of the whole expression: asked again at each node below, the walk is quadratic in a nest's depth
-                return Ok(known.clone());
-            }
-            let out = self.bound(&l.body)?.map(|body| {
         self.lambdas_bound_in(e, done)
     }
 
@@ -204,6 +204,11 @@ impl CommonSubexpressions {
         e: &SqlExpr,
         done: &mut Vec<(SqlExpr, Option<SqlExpr>)>,
     ) -> Result<Option<SqlExpr>, Refusal> {
+        if let SqlExpr::Lambda(l) = e {
+            if let Some((_, known)) = done.iter().find(|(k, _)| k == e) {
+                return Ok(known.clone());
+            }
+            let out = self.bound(&l.body)?.map(|body| {
                 SqlExpr::Lambda(lite_sql::Lambda {
                     params: l.params.clone(),
                     body: Box::new(body),
@@ -303,11 +308,6 @@ fn content(s: &SqlSelect) -> u64 {
     h.0.finish()
 }
 
-}
-
-/// Java's `replace`: `e` with every subtree equal to `target` (Java's identity over the pooled tree) replaced by
-/// `with`, a parent rebuilt through `withChildren`; none when nothing was.
-fn replace(e: &SqlExpr, target: &SqlExpr, with: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
 /// Java's `column(e)`: `v`'s output, typed as `e` is, when it is typed.
 fn column(e: &SqlExpr) -> Option<lite_sql::OutputCol> {
     match e.r#type() {
@@ -319,6 +319,11 @@ fn column(e: &SqlExpr) -> Option<lite_sql::OutputCol> {
 /// Whether a lambda is anywhere in `e` (a subtree with none is its own `lambdasBound`).
 fn holds_lambda(e: &SqlExpr) -> bool {
     matches!(e, SqlExpr::Lambda(_)) || children(e).iter().any(|k| holds_lambda(k))
+}
+
+/// Java's `replace`: `e` with every subtree equal to `target` (Java's identity over the pooled tree) replaced by
+/// `with`, a parent rebuilt through `withChildren`; none when nothing was.
+fn replace(e: &SqlExpr, target: &SqlExpr, with: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
     if e == target {
         return Ok(Some(with.clone()));
     }
@@ -518,11 +523,6 @@ impl Dag {
         Ok(id)
     }
 
-    /// Java's `visit`: each node's uses counted, its children walked at its first; every lambda's parameters
-    /// collected. `order` is the first meetings, in pre-order.
-    fn visit(&self, id: usize, uses: &mut [usize], order: &mut Vec<usize>, params: &mut HashSet<String>) {
-        uses[id] += 1;
-        if uses[id] > 1 {
     /// Whether the node's subtree reads an unqualified column of one of `names` (Java's `names` of the node, met
     /// with a lambda's parameters): asked of a candidate alone, as Java asks it -- a set of every node's names, made
     /// as the node is, is a copy of its children's at each level of a nest.
@@ -568,6 +568,11 @@ impl Dag {
         found.ok_or_else(|| Refusal::illegal_state("a bound node is no subtree of its expression"))
     }
 
+    /// Java's `visit`: each node's uses counted, its children walked at its first; every lambda's parameters
+    /// collected. `order` is the first meetings, in pre-order.
+    fn visit(&self, id: usize, uses: &mut [usize], order: &mut Vec<usize>, params: &mut HashSet<String>) {
+        uses[id] += 1;
+        if uses[id] > 1 {
             return;
         }
         order.push(id);

@@ -331,6 +331,21 @@ fn a_deep_nest_of_lambdas_is_bound_in_a_time_that_does_not_cube() {
 }
 
 #[test]
+fn the_smallest_expression_that_repeats_a_large_node_is_bound() {
+    // two nodes of 40 under one: 81, the least size the pooled tree is made for
+    let x = build::group(chain(n(), 19));
+    assert_eq!(size(&x), 40);
+    let both = times(x.clone(), x.clone());
+    assert_eq!(size(&both), 81);
+    let (alias, inner, outer) = bind_of(&shared_of(&both).expect("bound"));
+    assert_eq!((alias.as_str(), inner), ("__cse0", x));
+    assert_eq!(outer, times(reference("__cse0"), reference("__cse0")));
+    // one node less in each: 79, and nothing to bind
+    let small = chain(n(), 19);
+    assert_eq!(shared_of(&times(small.clone(), small)), None);
+}
+
+#[test]
 fn a_node_bound_under_a_chain_is_found_again_in_its_expression() {
     // no copy of every large node is kept: the node bound is the expression's first subtree of that node
     let x = chain(n(), 20);
