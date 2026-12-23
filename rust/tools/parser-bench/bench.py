@@ -75,9 +75,9 @@ if LAYER == "sql":
     # dialect and class that takes the latency and both throughputs (so a record keeps three takes of a throughput).
     # lead_s: a throughput's lead; batch_ms: a warm-up batch's least length
     LENGTH = {
-        "record": {"rounds": 3, "measure_s": 2, "seconds": 2, "lead_s": 0.5, "cold": 30, "warm_cap_s": 10, "batch_ms": 100},
+        "record": {"rounds": 3, "measure_s": 1.5, "seconds": 1.5, "lead_s": 0.5, "cold": 30, "warm_cap_s": 6, "batch_ms": 100},
         "trial": {"rounds": 1, "measure_s": 0.5, "seconds": 0.5, "lead_s": 0.3, "cold": 3, "warm_cap_s": 3, "batch_ms": 50},
-        "regress": {"rounds": 3, "measure_s": 1, "seconds": 1.5, "lead_s": 0.5, "cold": 0, "warm_cap_s": 5, "batch_ms": 100},
+        "regress": {"rounds": 3, "measure_s": 1, "seconds": 1, "lead_s": 0.4, "cold": 0, "warm_cap_s": 4, "batch_ms": 100},
         "probe": {"rounds": 1, "measure_s": 0.3, "seconds": 0, "lead_s": 0, "cold": 0, "warm_cap_s": 2, "batch_ms": 50},
         "verify": {"rounds": 0, "measure_s": 0, "seconds": 0, "lead_s": 0, "cold": 0, "warm_cap_s": 0, "batch_ms": 0},
     }
@@ -456,6 +456,11 @@ class SqlRun(Run):
             self.len = {"rounds": 2 if LENGTH[mode]["rounds"] else 0, "measure_s": 0.2, "seconds": 0.2, "lead_s": 0.1,
                         "cold": 2 if LENGTH[mode]["cold"] else 0, "warm_cap_s": 1, "batch_ms": 20}
 
+    def emit(self, side, klass, door, metric, value, round_=0):
+        # a verify step's lines (counts, a statement's name, an answer's hash) are no measurement: never in raw.tsv
+        if round_ != "verify":
+            super().emit(side, klass, door, metric, value, round_)
+
     def sample(self, when):
         """The busiest processes and any Bazel server, into head.txt: what else had the machine."""
         try:
@@ -681,6 +686,8 @@ class SqlRun(Run):
                     self.cold(klass, dialect)
         if not regress:
             # the reported views: one round each, never gating
+            common = [f"measure_s={self.len['measure_s'] / 3:.3g}", f"warm_cap_s={self.len['warm_cap_s'] / 2:.3g}",
+                      f"batch_ms={self.len['batch_ms']}"]
             for klass, dialect in files:
                 log(f"views {klass} {dialect}: held dialects, the decode in the region"
                     + (", the hand-off" if self.handoff_cmd else ""))
