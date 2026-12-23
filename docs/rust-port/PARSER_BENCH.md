@@ -161,13 +161,13 @@ A gated row is `rust wins` when Rust's number is strictly better than Java's in 
 ## The 10% regression test
 
 ```
-python3 rust/tools/parser-bench/bench.py regress      # exit 1 when red
+python3 rust/tools/parser-bench/bench.py regress      # exit 1 when red, 2 when the take was disturbed (no verdict)
 python3 rust/tools/parser-bench/bench.py selftest     # the rule itself, each kind of row: over its line red, under it green
 ```
 
 `regress` times Rust BESIDE JAVA in one run (three rounds; it needs main's jars as a record does: `BENCH_JARS`, or
 this tree's Bazel) and is red when a number is worse than the newest record's by more than 10% plus the row's
-measured allowance. @ROWS@ numbers, four kinds:
+measured allowance. 52 numbers, four kinds:
 
 - **pass** (7): each class and door's `pass_min_ns` (its fastest whole pass) divided by `calibration_min_ns` (the
   fastest of the calibration runs taken beside that class), against the record's same quotient. The calibration is
@@ -180,15 +180,60 @@ measured allowance. @ROWS@ numbers, four kinds:
   against the record's same ratio. Not the absolute number: Java's own 12-thread figure for the medium model texts
   moved 9% between two records, and a p99 of microsecond calls moves more than 10% between two runs of one binary,
   but both sides of one run share the machine's state, so the ratio moves less than either. The run's number is the
-  BEST of its three rounds, each round's ratio from that round's two sides (they are measured minutes apart; other
-  work on the machine only ever adds to a side), so one disturbed round does not turn the test red.
+  BEST of its three rounds, each round's ratio from that round's two sides (they are measured minutes apart), so
+  a round in which Rust was held up does not turn the test red.
 - **peak** (3): `peak_rss_bytes` of the Rust side against the record's.
 
 **The allowance** of a ratio or peak row (`rust/tools/parser-bench/regress-allowance.tsv`, written by
-`bench.py spread`) is measured, not chosen: @ALLOW@ A row with no allowance is red, and so is a row of the record
-that the run did not measure (no silent skip). What the test promises for a row with allowance `a`: a loss of more
-than 10% + `a` in every round is red; a clean run is green as far as the measured spread goes. The cold rows
-(first call of a fresh process) are gated by the record and not held by this test.
+`bench.py spread`) is measured, not chosen: the most the test's number of a clean take was past the record's number
+(`bench.py spread OUT <the record's raw.tsv> fresh=<a take's raw.tsv>...`). Measured 2026-12-22 against
+`record-20261222-1421` over three takes (two comparisons at record length, one regress take) on A MACHINE IN USE --
+the owner at it, the 1-minute load average 3 to 8 with no run of the benchmark's -- so wider than a quiet machine's:
+19 of the 38 rows need none, 14 need at most 10%, and 5 need more: the small set's `lex` p50 11.1%, p95 10.6% and p99
+16.2%, `lambda` p99 15.7%, `spec` p99 10.3% (numbers of 2 to 90 ticks of the 41.67 ns clock: one tick is 1% to 50% of such a
+number). A row's line is therefore between 10% and 26.2%. Three takes are few: a clean row that goes red on a quiet
+machine is a reason to measure again with more takes, never to edit a number. A row with no allowance is red, and so
+is a row of the record that the run did not measure (no silent skip). The cold rows (first call of a fresh process)
+are gated by the record and not held by this test.
+
+**What the test promises, and its two limits** (both measured, 2026-12-22). A ratio row is red when Rust's best round
+against Java's same round is more than 10% + `a` past the record's ratio.
+
+1. *The record's number is not the test's.* A record holds each side's median over its rounds, and one take of a
+   throughput; the test reads the best round. On some rows a clean take therefore sits UNDER the record, and a loss
+   must use that slack up before it shows: in both clean takes at record length, the medium `pmcd` p99 by 16%, its
+   p95 by 13%, its p50 by 9% and 10%, the large `lex` p95 by 15% and 28%, the medium `lex` p99 by 7% and 9%, the
+   large `pmcd` 12-thread row by 7%. On those rows red starts near 20% to 30%, not 10%. Closing it needs a record
+   that keeps its rounds (and takes each throughput three times), so that both sides of the comparison are the same
+   statistic: not done.
+2. *A round in which Java was held up flatters Rust.* In a regress take during which another program had the machine,
+   Java's small `lambda` p50 was 3,167 ns in one round and 1,125 in the others; that round became Rust's best, at
+   0.16 to 0.35 of the record's cost: a fivefold loss would have passed. So a take is screened: when the p50 of any
+   side, class and door is over 1.5 times apart between rounds (the record and two comparisons: at most 1.11; that
+   take: 5.57), the take is DISTURBED, gives no verdict, and `regress` exits 2: run it again. The screen reads the
+   latency rounds; a throughput step held up on Java's side alone is not seen by it.
 
 It is a benchmark, so it runs where benchmarks run: by hand or in a benchmark lane on a quiet machine, never in the
-PR lane (a loaded runner would turn it red). It takes about @MINUTES@ minutes. @PROOF@
+PR lane (a loaded runner would turn it red). It takes about 19 minutes (18 to 20 over nine takes).
+
+**The proof** (2026-12-22, every take on the machine in use described above; measured):
+
+- `selftest`: 20 cases hold -- each kind of row just under its line green and just over it red, on a machine half as
+  fast too; a row with no allowance, a side not measured, a disturbed take.
+- **Controls**, held to `record-20261222-1421` with the committed allowances, neither take an input of the
+  allowances: two takes green, 52 numbers and 0 red each (18:30 and 19:39).
+- **The screen at work**: of the nine regress takes of the day, four were disturbed and gave no verdict (17:17,
+  18:07, 18:51, 19:13: 7 to 14 latencies 1.6 to 7.4 times apart between rounds); each was taken again.
+- **Seeded regression 1, the system allocator** (`BENCH_ALLOCATOR=system`, 20:18): red, 30 of the 52 numbers -- every
+  timed row (pass, percentiles, throughput) of the small set's three doors and of `pmcd` over the medium and large
+  texts; the lexer's rows over the medium and large texts (it allocates little), the 7 exact `alloc` rows and the 3
+  peaks stay green --
+  among them the rows a comparison loses to Java under that allocator (the medium `pmcd` 12-thread row at 2.13 times
+  the record's cost, the small p95s and p99s at 1.3 to 2.1 times). The same holds for the two comparisons' own
+  system side put in Rust's place (`bench.py check`): 31 and 30 red.
+- **Seeded regression 2, the shared empty list** (a patch under which every record's drop takes its lists out and
+  leaves std's process-wide empty list in their place: the one cache line every thread writes, "Threads" above;
+  19:59): red, 3 numbers, all 12-thread rows -- the small `lambda` at 3.51 times the record's cost (it LOSES to
+  Java: 1.03), the small `spec` at 2.45 times, the large `pmcd` at 1.29 times. These are the rows
+  the records of 2026-12-21 19:15 and 2026-12-22 00:19 lost for that cause (small `lambda` and `spec` at 12
+  threads); the medium `pmcd` 12-thread row, which the 00:19 record lost by 5.6%, stayed green here (0.97).

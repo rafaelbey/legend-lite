@@ -18,7 +18,8 @@
 # 3. the benchmark's 10% regression test against the newest committed record (item 7; needs a quiet machine on AC:
 #    PARSER_GATE_BENCH=0 skips it, and `python3 rust/tools/parser-bench/bench.py record` takes a new record). It
 #    times Rust beside main's Java in the one run (its rows are ratios to Java's): main's jars come from this Bazel
-#    (flag unset, by cquery), or from BENCH_JARS when that names a snapshot.
+#    (flag unset, by cquery), or from BENCH_JARS when that names a snapshot. A take the machine disturbed gives
+#    no verdict (exit 2, NO VERDICT in its log) and is red here: run the step again.
 # The mutation test's full size is LITE_FUZZ_SIZE=full on its two targets (docs/rust-port/PARSER_FUZZ.md).
 # Exit code: 0 when every step is green; else the number of red steps.
 set -u
