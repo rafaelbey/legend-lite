@@ -1328,6 +1328,44 @@ Each with my recommendation first.
     - **Result.** The coordinator's verify at `384e72b141`, alone on AC, flag unset: build and test exit 0; baseline
       718, now 768, moved 0, new 50, gone 0; 763 passed, 5 skipped; the ledger against `5947f98e7b`, 30 ok, all under
       `core_rust`. No Java outside `rust/`, `core_rust/` and `docs/` differs from main.
+66. **The parser gate (stage G, step G5): the owner's three rulings, the coordinator's calls, and what was measured**
+    (2026-12-23).
+    - **The owner, on an answer over 2 GiB through the Java hand-off (2026-12-22).** A proper error, listed: through
+      the hand-off such an answer is a placed "answer too large" `ParseException`, listed under a heading of its own
+      (class `behaviour-through-the-hand-off`), not among the error-only rows; native Rust keeps answering; no
+      streamed reader is built. Measured threshold: 4,919,234 links of a chain.
+    - **The owner, on the allocator (2026-12-22).** Try mimalloc in place of the hand-written
+      `rust/lite-ffi/src/alloc.rs`; keep it and delete `alloc.rs` if native Rust still wins every gated row, else
+      bring both records. Measured: the crate's default v3 C sources kill the JVM under the parser's swap (SIGSEGV in
+      `mi_thread_init` on a pool thread's first allocation, `//test-runner:equality_positions_pin_test`, 3 of 3); with
+      the same pinned crate's `v2` feature the test passes 6 of 6. The coordinator's call: v2 is within the ruling.
+      The gate's record is `docs/rust-port/parser-bench/record-20261223-0907` (mimalloc v2, alone as far as measured):
+      native Rust loses 0 of 57 gated rows; thinnest, small spec p99 at 1.047x. `alloc.rs` is deleted. Cost in main's
+      files: `MODULE.bazel` +30/-1 and its lock +127, listed in `REMAINDER.md`. That `//core_rust:ffi_test` fails to
+      build in a Linux lane with no C toolchain is inferred, not run.
+    - **The owner, on the 10% test's widest row (2026-12-23).** The test holds 52 numbers against the record, each
+      with an allowance measured from the spread between undisturbed takes (10% to 17.8%). One number, the large
+      input's `lex` p95 in native Rust, draws 3.2 to 5.1 ms per round in two bands with no relation to load found
+      (Java 7.9 to 8.9 ms: Rust wins the row in either band); its allowance is 32.5%. Ruled: accepted for sign-off and
+      listed as a weakness (a regression of up to about 42% on that row alone would pass); the cause of the two bands
+      is an open item due before the SQL gate's sign-off, after which the row returns to the measured-spread rule.
+      Also listed: no control of the new allowance was taken on an idle machine (another session built during the
+      window); the record's own window is clear of that session's Bazel commands.
+    - **The coordinator's calls.** `com.legend.ide`'s reach into main's lexer and parser (283 rows of the entry-point
+      table) is out of scope for this gate: the server stage. The 104 js/py targets bound to TeaVM, which the swap
+      flag does not reach, are listed with a reason each. The probe `declarationExtents` keeps an unplaced
+      `IllegalStateException` on 182 lane inputs (no Java caller; rulings 6 and 7): a listed open row.
+    - **The seven items, as measured at `d862d3f3ba`.** (1) 0 different answers on every saved and suite input
+      (156,277 distinct suite asks, 86,211 of them new). (2) Refusals the same both ways; differences listed (677 rows
+      and the suite's 41). (3) Main's suite with only the parser swapped: 772 targets, 3 failing cases, exactly the
+      list (2 behaviour with Rust twins, 1 structure; ruling 65). (4) 0 panics, aborts or hangs over 6,930,893 and
+      5,824,438 mutation answers on the v2 library; nesting past 65,536 and the stack's backstop are placed errors.
+      (5) 526 entry-point rows: twin 55, shared 188, out of scope 283, open 0; the reach guard runs in a lane. (6) One
+      command, `core_rust/swap/parser_gate.sh`, exit 0 end to end. (7) As above; through the Java hand-off Rust is
+      slower than Java (3x to 7x at the earlier record), reported and not gating.
+    - **Result.** The coordinator's verify at `d862d3f3ba`, on AC, flag unset: build and test exit 0; baseline 718,
+      now 772, moved 0, new 54, gone 0; the ledger against `5947f98e7b`, 34 ok. No Java of main's differs. Sign-off of
+      the parser layer is the owner's and is recorded separately.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
