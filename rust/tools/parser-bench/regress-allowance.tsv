@@ -6,11 +6,13 @@
 # those of 09:07, 09:25, 10:20, 10:37 and 11:48. Left out, each overlapped by another session's `bazel test` (that
 # server's own log gives the windows): 09:44 (its first large round read double on both sides), 10:02, and 11:29
 # (load 20 to 26). The disturbance screen passed all eight. The load average read 1.5 to 6.9 at the five takes' warm
-# rounds and up to 13.9 in their 12-thread steps (the benchmark's own threads); a video-call program idled throughout.
-# ONE ROW IS WIDE, 32.5%: the large set's `lex` p95. Rust's number there sits in two bands on a quiet machine, about
-# 3.3 to 3.8 ms and 4.6 to 5.1 ms per round (Java's stays at 8.0 to 8.9 ms; the cause of the upper band is not
-# found), and the take of 11:48 drew the upper band in all three rounds: under the first six takes' allowance (8.9%)
-# it was the one red of 52. Every other row needs at most 7.8%. The earlier file (2026-12-22, two takes on a machine
+# rounds and up to 13.9 in their 12-thread steps (the benchmark's own threads). "No overlap" is measured against
+# that one session's Bazel log only: a video-call program was running (55% of a core when looked at, 11:37) and no
+# sampler of other processes ran before 12:09.
+# ONE ROW IS WIDE, 32.5%: the large set's `lex` p95. Rust's number there ranges from 3.2 to 5.1 ms per round with
+# no relation to the load found (Java's: 7.9 to 8.9 ms; the cause of the range is not found); the record drew
+# 3.2 to 3.8 ms in its three rounds and the take of 11:48 drew 4.7 to 4.9 ms in all three: under the first six
+# takes' allowance (8.9%) it was the one red of 52. Every other row needs at most 7.8%. The earlier file (2026-12-22, two takes on a machine
 # in use, against the mimalloc v3 record) is in history. A clean row that goes red on a quiet machine is a reason to
 # measure again (the same command over more takes), not to edit a number here.
 # class	door	metric	allowance

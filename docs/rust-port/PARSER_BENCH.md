@@ -205,10 +205,12 @@ command overlapped; three were left out because another session's `bazel test` r
 gives the windows; one of the three read its first large round double on both sides, one ran at load 20 to 26), and
 the screen below had passed all eight. 21 of the 38 rows need none, 16 need at most 7.8% (the small `lambda` p50; then
 6.0%, the large `pmcd` 12-thread throughput), and ONE NEEDS 32.5%: the large set's `lex` p95. Rust's number on that
-row sits in two bands on a quiet machine, about 3.3 to 3.8 ms and 4.6 to 5.1 ms per round, while Java's stays at 8.0
-to 8.9 ms (Rust wins the row in either band); the cause of the upper band is NOT FOUND. The test takes the best of
-three rounds, so it reads the upper band only when all three rounds draw it: 1 take of the 5 did (11:48), and under
-the allowance of the first six takes (8.9%) that take was red on this one row of 52. The row's line is therefore
+row ranges from 3.2 to 5.1 ms per round, with no relation to the load found, while Java's stays at 7.9 to 8.9 ms
+(Rust wins the row anywhere in the range); the cause of the range is NOT FOUND. The record drew 3.2 to 3.8 ms in its
+three rounds. The test takes the best of three rounds, so it reads the top of the range only when all three rounds
+draw it: 1 take of the 5 did (11:48: 4.7 to 4.9 ms), and under the allowance of the first six takes (8.9%) that take
+was red on this one row of 52. ("No overlap" above is measured against that one session's Bazel log only; a
+video-call program was running, and no sampler of other processes ran before 12:09.) The row's line is therefore
 1.425 times, which is weak: a real regression of up to 42% in the large `lex` p95 alone would pass. Every other
 row's line is between 10% and 17.8%. (The first measurement, of 2026-12-22, was over two takes on a machine in use
 against the mimalloc v3 record, and reached 13.2%: in history.) A clean row that goes red on a quiet machine is a
@@ -247,7 +249,7 @@ takes; 19 to 24 when disturbed).
   fast too; a row with no allowance, a side not measured, a disturbed take of each kind.
 - **Controls of 2026-12-23**, held to `record-20261223-0907` with the re-measured allowances, neither an input of
   them: two takes green, 52 numbers and 0 red each (12:09 and 12:28); the
-  nearest row to its line was 3% under it (the large `pmcd` fastest pass, 1.03 times against 1.10). NEITHER RAN ALONE:
+  nearest row to its line was the medium `pmcd` fastest pass, 1.054 times against 1.100. NEITHER RAN ALONE:
   another session's Bazel tests and Java probes ran inside both (12:10, 12:16 to 12:25, 12:33 to 12:35; a sampler of
   the processes over 30% CPU listed them) and a video call ran from 12:20, so they show the test is not red under
   load, not what a quiet take reads. Before them, under the allowance of the first six takes: the take of 11:29 was
