@@ -27,13 +27,22 @@
 //! cast-and-case census reads through `PassedTrees`): its input a MIR query and its answer the query after the
 //! dialect's render passes, as compact MirJson.
 //!
-//! One test per dialect asserts that at least its floor (`tests/<dialect>-floor.txt`, or the file of that name among
-//! `LITE_DIALECT_FLOORS`) of its statements are identical. A statement the deliberate list names (2026-12-01, stage B's
+//! One test per dialect asserts THE EXACT ASSERTION (2026-12-23, the SQL generation gate's item 1; [`verdict`]): per
+//! op, identical + listed = total, 0 unlisted, and -- where `LITE_DIALECT_COUNTS` names the committed counts
+//! (`tests/dialect-counts.tsv`; the Bazel target, which reads every committed oracle) -- the counts and the floor
+//! (`tests/<dialect>-floor.txt`, or the file of that name among `LITE_DIALECT_FLOORS`: the identical count) are the
+//! committed ones exactly; a run over a part of the oracles names no counts and holds the floor as a lower bound. The
+//! counts are printed in the test's log, passing or not; `LITE_DIALECT_COUNTS_OUT` names a directory to write them to.
+//! What must be red is red, in three tests that need no oracle (a planted moved answer, counts that are not the
+//! committed ones, a stale row of the list, Java's crashes answered otherwise than listed).
+//! A statement the deliberate list names (2026-12-01, stage B's
 //! B3: `LITE_DIALECT_DELIBERATE`, else `rust/oracles/mir/deliberate-differences.tsv`; [`Deliberate`]) is held to the list
 //! instead -- Rust's answer the one named there, Java's frozen answer one of the two named -- and counted apart, never
 //! identical: a Java answer that is implementation-defined (register S1113). With `LITE_DIALECT_JAVA_CRASHES` set the
 //! oracles are Java's JDK crashes (the stage B lead's rule, 2026-11-30: `rust/oracles/mir/crashes.jsonl.zst`): no answer
-//! is compared and no floor read, and each dialect must answer every statement without a panic. Each prints the counts
+//! is compared and no floor read, and each dialect must answer every statement without a panic; what Rust answers each
+//! with is tallied by Java's crash class and, where `LITE_DIALECT_CRASH_CLASSES` names
+//! `rust/oracles/mir/listed-differences.tsv`, held to its `error-only crash-to-error` rows exactly. Each prints the counts
 //! by op and by MIR kind, the first mismatches, and each mismatch's likely cause: the pass whose signature its first
 //! difference carries, else the first pass, in the order the dialect runs its passes, whose trigger the statement holds
 //! (`rust/lite-dialect/PARITY.md`).
@@ -387,23 +396,39 @@ impl Deliberate {
         });
         let text =
             std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read the deliberate list {path}: {e}"));
+        Deliberate::parse(&path, &text).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// The list read from its text. A row must NAME A DIFFERENCE (2026-12-23, the SQL gate's item 1): main's two answers
+    /// are two, and Rust's is one of them -- a row whose answers are one answer lists a statement that no longer
+    /// differs, and is refused here (a stale row), as a malformed or a repeated one is.
+    fn parse(path: &str, text: &str) -> Result<Deliberate, String> {
         let mut listed = HashMap::new();
         for l in text.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
             let f: Vec<&str> = l.split('\t').collect();
-            assert_eq!(f.len(), 7, "{path}: dialect, op, config, mir, row, rust, java: {l}");
-            let hex = |s: &str| u64::from_str_radix(s, 16).unwrap_or_else(|e| panic!("{path}: {s}: {e}"));
+            if f.len() != 7 {
+                return Err(format!("{path}: dialect, op, config, mir, row, rust, java: {l}"));
+            }
+            let hex = |s: &str| u64::from_str_radix(s, 16).map_err(|e| format!("{path}: {s}: {e}"));
             let (a, b) = f[6]
                 .split_once(',')
-                .unwrap_or_else(|| panic!("{path}: two Java answers: {l}"));
-            let key = (f[0].to_owned(), f[1].to_owned(), f[2].to_owned(), hex(f[3]));
+                .ok_or_else(|| format!("{path}: two Java answers: {l}"))?;
+            let key = (f[0].to_owned(), f[1].to_owned(), f[2].to_owned(), hex(f[3])?);
             let row = Listed {
                 row: f[4].to_owned(),
-                rust: hex(f[5]),
-                java: [hex(a), hex(b)],
+                rust: hex(f[5])?,
+                java: [hex(a)?, hex(b)?],
             };
-            assert!(listed.insert(key, row).is_none(), "{path}: listed twice: {l}");
+            if row.java[0] == row.java[1] || !row.java.contains(&row.rust) {
+                return Err(format!(
+                    "{path}: a stale row: it names no difference (main's two answers are one, or Rust's is neither): {l}"
+                ));
+            }
+            if listed.insert(key, row).is_some() {
+                return Err(format!("{path}: listed twice: {l}"));
+            }
         }
-        Deliberate { listed }
+        Ok(Deliberate { listed })
     }
 
     fn listed(&self, dialect: &str) -> usize {
@@ -457,6 +482,9 @@ fn renders_as_java_does(dialect: &'static str) {
     let tally = on_a_big_stack(move || compare_all(dialect));
     let report = tally.report(dialect);
     eprintln!("{report}");
+    // the counts, in the test's log whether or not it passes (libtest holds a passing test's `eprintln!` back; a write
+    // to the process's own stderr it does not)
+    log(&tally.counts_text(dialect, crashes));
     if let Ok(dir) = std::env::var("LITE_DIALECT_MISMATCHES") {
         let out = format!("{dir}/{dialect}.txt");
         std::fs::write(
@@ -470,24 +498,139 @@ fn renders_as_java_does(dialect: &'static str) {
         )
         .unwrap_or_else(|e| panic!("cannot write {out}: {e}"));
     }
-    assert!(tally.statements > 0, "the oracles hold no {dialect} statement");
-    assert_eq!(
-        tally.deliberate, tally.listed_met,
-        "{dialect}: a statement the deliberate list names does not answer as it says"
-    );
-    // the Bazel target names the list, and reads every committed oracle: there each listed statement is met
-    if std::env::var_os("LITE_DIALECT_DELIBERATE").is_some() {
-        assert_eq!(
-            tally.listed_met, tally.listed,
-            "{dialect}: the deliberate list names statements the oracles do not hold"
-        );
+    if let Ok(dir) = std::env::var("LITE_DIALECT_COUNTS_OUT") {
+        let out = format!("{dir}/{dialect}.tsv");
+        std::fs::write(&out, tally.counts_rows(dialect, crashes)).unwrap_or_else(|e| panic!("cannot write {out}: {e}"));
     }
-    assert!(
-        tally.identical >= floor,
-        "{} of {} {dialect} statements render as Java's, below the floor of {floor}",
-        tally.identical,
-        tally.statements
-    );
+    let verdict = if crashes {
+        crash_verdict(dialect, &tally, pinned("LITE_DIALECT_CRASH_CLASSES").as_deref())
+    } else {
+        verdict(
+            dialect,
+            &tally,
+            floor,
+            // the Bazel target names the list, and reads every committed oracle: there each listed statement is met
+            std::env::var_os("LITE_DIALECT_DELIBERATE").is_some(),
+            pinned("LITE_DIALECT_COUNTS").as_deref(),
+        )
+    };
+    if let Err(red) = verdict {
+        panic!("{red}\n{report}");
+    }
+}
+
+/// A line of the test's log that a passing test shows too.
+fn log(text: &str) {
+    use std::io::Write as _;
+    let mut err = std::io::stderr().lock();
+    let _ = err.write_all(text.as_bytes());
+    let _ = err.flush();
+}
+
+/// The text of the committed table the environment variable names (the Bazel targets name them: they read every
+/// committed oracle, so the counts are held exactly; a run over a part of the oracles names none).
+fn pinned(var: &str) -> Option<String> {
+    let path = std::env::var(var).ok()?;
+    Some(std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {var}'s {path}: {e}")))
+}
+
+/// THE EXACT ASSERTION (2026-12-23, the SQL generation gate's item 1; the owner's ruling 63): per op, every distinct
+/// statement of the dialect is IDENTICAL to Java's answer (the SQL, the binds, the regions and the raise sites; a
+/// refusal its class and message) or LISTED (the deliberate list's, held to the list) -- identical + listed = total, 0
+/// unlisted -- and, where the committed counts are named (`counts`: tests/dialect-counts.tsv, per dialect and op the
+/// total, the identical, the listed and Java's refusals among them), the counts are the committed ones, so an oracle
+/// file that drops out, a statement that moves and a row that is listed without need are each red. (Until 2026-12-23
+/// the test asserted `identical >= floor` alone: 0 different was read off the floor files' own statement.)
+fn verdict(dialect: &str, tally: &Tally, floor: usize, every_row: bool, counts: Option<&str>) -> Result<(), String> {
+    if tally.statements == 0 {
+        return Err(format!("the oracles hold no {dialect} statement"));
+    }
+    if tally.deliberate != tally.listed_met {
+        return Err(format!(
+            "{dialect}: a statement the deliberate list names does not answer as it says"
+        ));
+    }
+    if every_row && tally.listed_met != tally.listed {
+        return Err(format!(
+            "{dialect}: the deliberate list names statements the oracles do not hold"
+        ));
+    }
+    let unlisted: Vec<String> = tally
+        .ops
+        .iter()
+        .filter(|(_, c)| c.identical + c.listed != c.total)
+        .map(|(op, c)| format!("{op}: {} of {}", c.total - c.identical - c.listed, c.total))
+        .collect();
+    if !unlisted.is_empty() || tally.identical + tally.deliberate != tally.statements {
+        return Err(format!(
+            "{dialect}: {} of {} statements differ from Java's and are not listed (identical {} + listed {} != total): {}",
+            tally.statements - tally.identical - tally.deliberate,
+            tally.statements,
+            tally.identical,
+            tally.deliberate,
+            unlisted.join("; ")
+        ));
+    }
+    if tally.identical < floor {
+        return Err(format!(
+            "{} of {} {dialect} statements render as Java's, below the floor of {floor}",
+            tally.identical, tally.statements
+        ));
+    }
+    if let Some(counts) = counts {
+        if tally.identical != floor {
+            return Err(format!(
+                "{dialect}: {} statements are identical, and the floor says {floor}: the floor is the count",
+                tally.identical
+            ));
+        }
+        let committed = rows_of(counts, dialect);
+        let measured = rows_of(&tally.counts_rows(dialect, false), dialect);
+        if committed != measured {
+            return Err(format!(
+                "{dialect}: the counts are not the committed ones (tests/dialect-counts.tsv)\n  committed: \
+                 {committed:?}\n  measured:  {measured:?}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Java's JDK crashes (the stage B lead's rule: compared with nothing, 0 panics): where the committed classes are named
+/// (`classes`: rust/oracles/mir/listed-differences.tsv's `error-only crash-to-error` rows -- per dialect, op and Java's
+/// crash class, what Rust answers and how many), the measured classes are the committed ones exactly.
+fn crash_verdict(dialect: &str, tally: &Tally, classes: Option<&str>) -> Result<(), String> {
+    if tally.statements == 0 {
+        return Err(format!("the oracles hold no {dialect} statement"));
+    }
+    if let Some(classes) = classes {
+        let committed = rows_of(classes, dialect);
+        let measured = rows_of(&tally.counts_rows(dialect, true), dialect);
+        if committed != measured {
+            return Err(format!(
+                "{dialect}: Java's crashes are not answered as the committed list says \
+                 (rust/oracles/mir/listed-differences.tsv)\n  committed: {committed:?}\n  measured:  {measured:?}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// A table's rows of one dialect, sorted: the lines whose first field, or whose third (the listed differences' rows:
+/// class, kind, dialect, ...), is the dialect; comments and other dialects' rows left out.
+fn rows_of(table: &str, dialect: &str) -> Vec<String> {
+    let mut rows: Vec<String> = table
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            f[0] == dialect
+                || (f[0] == "error-only" && f.get(1) == Some(&"crash-to-error") && f.get(2) == Some(&dialect))
+        })
+        .map(str::to_owned)
+        .collect();
+    rows.sort();
+    rows
 }
 
 /// The dialect's floor: its file among `LITE_DIALECT_FLOORS` (Bazel), else the crate's `tests/<dialect>-floor.txt`.
@@ -526,6 +669,10 @@ struct Tally {
     deliberate: usize,
     listed_met: usize,
     listed: usize,
+    /// op -> the exact assertion's counts
+    ops: BTreeMap<String, OpCount>,
+    /// Java's JDK crashes (`LITE_DIALECT_JAVA_CRASHES`): (op, Java's crash class, Rust's answer) -> count
+    crash_classes: BTreeMap<(String, String, String), usize>,
     /// (op or kind) -> [identical, different, refused wrongly, accepted wrongly]
     by_op: BTreeMap<String, [usize; 4]>,
     by_kind: BTreeMap<String, [usize; 4]>,
@@ -541,6 +688,16 @@ struct Tally {
 struct Mismatch {
     short: String,
     full: String,
+}
+
+/// An op's counts: its distinct statements, those identical to Java's answer, those the deliberate list holds, and
+/// Java's refusals among them (compared by class and message).
+#[derive(Default, Debug, PartialEq, Clone, Copy)]
+struct OpCount {
+    total: usize,
+    identical: usize,
+    listed: usize,
+    refusals: usize,
 }
 
 /// Java's answer, or Rust's.
@@ -567,6 +724,54 @@ const REFUSED_WRONGLY: usize = 2;
 const ACCEPTED_WRONGLY: usize = 3;
 
 impl Tally {
+    /// The counts' rows, as the committed tables hold them: `dialect, op, total, identical, listed, refusals`
+    /// (tests/dialect-counts.tsv), or over Java's crashes `error-only, crash-to-error, dialect, op, Java's class,
+    /// Rust's answer's class, its message (same, less-loader-clause, differs), count`
+    /// (rust/oracles/mir/listed-differences.tsv).
+    fn counts_rows(&self, dialect: &str, crashes: bool) -> String {
+        let mut out = String::new();
+        if crashes {
+            for ((op, java, rust), n) in &self.crash_classes {
+                let _ = writeln!(out, "error-only\tcrash-to-error\t{dialect}\t{op}\t{java}\t{rust}\t{n}");
+            }
+        } else {
+            for (op, c) in &self.ops {
+                let _ = writeln!(
+                    out,
+                    "{dialect}\t{op}\t{}\t{}\t{}\t{}",
+                    c.total, c.identical, c.listed, c.refusals
+                );
+            }
+        }
+        out
+    }
+
+    /// The counts for the log: each row, and the dialect's sum.
+    fn counts_text(&self, dialect: &str, crashes: bool) -> String {
+        let mut out = String::new();
+        for row in self.counts_rows(dialect, crashes).lines() {
+            let _ = writeln!(out, "[dialect-differential] {row}");
+        }
+        if crashes {
+            let _ = writeln!(
+                out,
+                "[dialect-differential] {dialect}: {} of Java's JDK crashes answered, 0 panics",
+                self.statements
+            );
+        } else {
+            let _ = writeln!(
+                out,
+                "[dialect-differential] {dialect}: total {} = identical {} + listed {}; unlisted {}; Java's refusals {}",
+                self.statements,
+                self.identical,
+                self.deliberate,
+                self.statements - self.identical - self.deliberate,
+                self.ops.values().map(|c| c.refusals).sum::<usize>()
+            );
+        }
+        out
+    }
+
     fn report(&self, dialect: &str) -> String {
         let mut out = String::new();
         let read: Vec<String> = self.read.iter().map(|(f, n)| format!("{n} of {f}")).collect();
@@ -631,19 +836,31 @@ impl Tally {
 
 fn compare_all(dialect: &'static str) -> Tally {
     let (entries, read) = distinct(dialect);
-    let deliberate = Deliberate::load();
+    let crashes = std::env::var_os("LITE_DIALECT_JAVA_CRASHES").is_some();
+    compare_entries(dialect, entries, &Deliberate::load(), read, crashes)
+}
+
+/// The tally of `entries`, each held to Java's answer or to the list; `crashes`: the entries are Java's JDK crashes,
+/// tallied by class too.
+fn compare_entries(
+    dialect: &str,
+    entries: Vec<Entry>,
+    deliberate: &Deliberate,
+    read: BTreeMap<String, usize>,
+    crashes: bool,
+) -> Tally {
     let mut tally = Tally {
         read,
         listed: deliberate.listed(dialect),
         ..Tally::default()
     };
     for e in entries {
-        compare(dialect, &e, &deliberate, &mut tally);
+        compare(dialect, &e, deliberate, crashes, &mut tally);
     }
     tally
 }
 
-fn compare(dialect: &str, e: &Entry, deliberate: &Deliberate, tally: &mut Tally) {
+fn compare(dialect: &str, e: &Entry, deliberate: &Deliberate, crashes: bool, tally: &mut Tally) {
     let doc = parse_with_depth(&e.line, MAX_DEPTH).unwrap();
     let doc = doc.as_obj().unwrap();
     let at = &e.at;
@@ -664,11 +881,42 @@ fn compare(dialect: &str, e: &Entry, deliberate: &Deliberate, tally: &mut Tally)
         Err(refusal) => (text(Err(refusal)), None),
     };
     tally.statements += 1;
+    let count = tally.ops.entry(op.clone()).or_default();
+    count.total += 1;
+    if matches!(java, Answer::Throws { .. }) {
+        count.refusals += 1;
+    }
+    // Java's JDK crashes: what Rust answers each with, by Java's class (2026-12-23, the SQL gate's item 2)
+    if crashes && let Answer::Throws { class, .. } = &java {
+        // Rust's answer: its refusal's class and how its message stands to Java's (`same`; `less-loader-clause`, the
+        // JVM's "(... are in unnamed module of loader 'app')" that names the JVM that threw, SEAM.md section 6; or
+        // `differs`), or ANSWERS where Rust renders what main's Java crashes on
+        let rust_answer = match (&java, &rust) {
+            (Answer::Throws { message: j, .. }, Answer::Throws { class, message: r }) => {
+                let words = if j == r {
+                    "same"
+                } else if j.strip_prefix(r.as_str()).is_some_and(|rest| {
+                    rest.starts_with(" (") && rest.ends_with("are in unnamed module of loader 'app')")
+                }) {
+                    "less-loader-clause"
+                } else {
+                    "differs"
+                };
+                format!("{class}\t{words}")
+            }
+            _ => "ANSWERS\t-".to_owned(),
+        };
+        *tally
+            .crash_classes
+            .entry((op.clone(), class.clone(), rust_answer))
+            .or_default() += 1;
+    }
     // a statement the deliberate list names: held to the list, never counted identical (2026-12-01)
     if let Some(listed) = deliberate.get(dialect, &e.line) {
         tally.listed_met += 1;
         if listed.holds(&java, &rust) {
             tally.deliberate += 1;
+            tally.ops.entry(op.clone()).or_default().listed += 1;
             return;
         }
         let cause = "deliberate (the list's answers)";
@@ -704,6 +952,7 @@ fn compare(dialect: &str, e: &Entry, deliberate: &Deliberate, tally: &mut Tally)
     tally.by_kind.entry(kind.clone()).or_default()[outcome] += 1;
     if outcome == IDENTICAL {
         tally.identical += 1;
+        tally.ops.entry(op.clone()).or_default().identical += 1;
         if let Answer::Statement { binds, regions, .. } = &java
             && (binds != "[]" || regions != "[]")
         {
@@ -1424,6 +1673,161 @@ impl SqlRewriter for Triggers {
         }
         let _ = TypeFact::Unknown;
         Ok(Rw::Same(e))
+    }
+}
+
+// ==================================================================
+// The exact assertion's own checks (no oracle needed): what must be red is red
+// ==================================================================
+
+/// One statement of the oracles (mir-dump.jsonl's), as Java froze it.
+#[cfg(test)]
+const SAMPLE: &str = r#"{"dialect":"DuckDb","config":null,"fresh":true,"op":"query.render","kind":"SqlSelect","mir":{"_type":"select","projections":[],"distinct":false,"from":{"_type":"join","left":{"_type":"table","name":"T_PERSON","alias":"t0","outputs":[],"call":false,"storedTypes":{},"quoting":{"schema":false,"table":false}},"right":{"_type":"table","name":"T_FIRM","alias":"t1","outputs":[],"call":false,"storedTypes":{},"quoting":{"schema":false,"table":false}},"kind":"CROSS","on":null,"outputs":[]},"where":null,"groupBy":[],"orderBy":[],"limit":null,"outputs":[]},"answer":{"ok":"SELECT *\nFROM T_PERSON AS t0\nCROSS JOIN T_FIRM AS t1"}}"#;
+
+/// The sample's answer as Rust gives it, and one moved (a planted difference).
+#[cfg(test)]
+const SAMPLE_ANSWER: &str = "SELECT *\nFROM T_PERSON AS t0\nCROSS JOIN T_FIRM AS t1";
+#[cfg(test)]
+const MOVED_ANSWER: &str = "SELECT *\nFROM T_PERSON AS t0\nCROSS JOIN  T_FIRM AS t1";
+
+#[cfg(test)]
+fn sample(line: &str, list: &str, crashes: bool) -> Tally {
+    let deliberate = Deliberate::parse("the test's list", list).unwrap();
+    let entry = Entry {
+        at: "sample:1".to_owned(),
+        line: line.to_owned(),
+    };
+    let mut tally = compare_entries("DuckDb", vec![entry], &deliberate, BTreeMap::new(), crashes);
+    tally.listed = deliberate.listed("DuckDb");
+    tally
+}
+
+/// The sample with its frozen answer moved to `MOVED_ANSWER`: a planted difference.
+#[cfg(test)]
+fn moved() -> String {
+    let moved = SAMPLE.replace("CROSS JOIN T_FIRM AS t1\"}}", "CROSS JOIN  T_FIRM AS t1\"}}");
+    assert_ne!(moved, SAMPLE);
+    moved
+}
+
+/// A deliberate list's row for the sample: Rust's answer, and main's two.
+#[cfg(test)]
+fn row(rust: &str, java: [&str; 2]) -> String {
+    let h = |answer: &str| format!("{:016x}", fnv(&format!("text\0{answer}")));
+    format!(
+        "DuckDb\tquery.render\tnull\t{:016x}\tS0\t{}\t{},{}\n",
+        fnv(raw_mir(SAMPLE)),
+        h(rust),
+        h(java[0]),
+        h(java[1])
+    )
+}
+
+#[test]
+fn an_identical_statement_is_green_and_a_moved_answer_is_red() {
+    let counts = "# dialect\top\ttotal\tidentical\tlisted\trefusals\nDuckDb\tquery.render\t1\t1\t0\t0\nH2\tquery.render\t9\t9\t0\t0\n";
+    let green = sample(SAMPLE, "", false);
+    assert_eq!(verdict("DuckDb", &green, 1, true, Some(counts)), Ok(()));
+    assert!(
+        green
+            .counts_text("DuckDb", false)
+            .contains("total 1 = identical 1 + listed 0; unlisted 0")
+    );
+    // a planted moved answer: unlisted, red with or without the committed counts
+    let red = sample(&moved(), "", false);
+    for counts in [None, Some(counts)] {
+        let why = verdict("DuckDb", &red, 0, true, counts).unwrap_err();
+        assert!(
+            why.contains("1 of 1 statements differ from Java's and are not listed"),
+            "{why}"
+        );
+        assert!(why.contains("query.render: 1 of 1"), "{why}");
+    }
+    // the committed counts hold the totals: an oracle that drops out, or one that grows, is red
+    for other in [
+        "DuckDb\tquery.render\t2\t2\t0\t0\n",
+        "DuckDb\tquery.render\t1\t1\t0\t1\n",
+        "DuckDb\tddl.render\t1\t1\t0\t0\n",
+        "",
+    ] {
+        let why = verdict("DuckDb", &green, 1, true, Some(other)).unwrap_err();
+        assert!(why.contains("the counts are not the committed ones"), "{why}");
+    }
+    // and the floor is the count, no longer a lower bound
+    let why = verdict("DuckDb", &green, 0, true, Some(counts)).unwrap_err();
+    assert!(why.contains("the floor is the count"), "{why}");
+    assert!(
+        verdict("DuckDb", &green, 2, true, None)
+            .unwrap_err()
+            .contains("below the floor")
+    );
+}
+
+#[test]
+fn a_listed_statement_is_held_to_its_row_and_a_stale_row_is_red() {
+    // listed: Rust's answer is one of main's two and the frozen one is the other -- never identical, counted apart
+    let list = row(SAMPLE_ANSWER, [SAMPLE_ANSWER, MOVED_ANSWER]);
+    let counts = "DuckDb\tquery.render\t1\t0\t1\t0\n";
+    let listed = sample(&moved(), &list, false);
+    assert_eq!(verdict("DuckDb", &listed, 0, true, Some(counts)), Ok(()));
+    assert!(
+        listed
+            .counts_text("DuckDb", false)
+            .contains("total 1 = identical 0 + listed 1; unlisted 0")
+    );
+    // the frozen answer may be Rust's own (main's tie falls either way run to run, S1113): still the row's, not identical
+    assert_eq!(
+        verdict("DuckDb", &sample(SAMPLE, &list, false), 0, true, Some(counts)),
+        Ok(())
+    );
+    // a row whose statement answers otherwise than it says (the frozen answer neither of the two)
+    let neither = row(SAMPLE_ANSWER, [SAMPLE_ANSWER, "SELECT 1"]);
+    let why = verdict("DuckDb", &sample(&moved(), &neither, false), 0, true, None).unwrap_err();
+    assert!(why.contains("does not answer as it says"), "{why}");
+    // a row that no longer differs: main's two answers are one, or Rust's is neither of them
+    for stale in [
+        row(SAMPLE_ANSWER, [SAMPLE_ANSWER, SAMPLE_ANSWER]),
+        row("SELECT 1", [SAMPLE_ANSWER, MOVED_ANSWER]),
+    ] {
+        let why = Deliberate::parse("the test's list", &stale).err().unwrap();
+        assert!(why.contains("a stale row"), "{why}");
+    }
+    // a row for a statement the oracles do not hold
+    let absent = list.replace("query.render", "query.renderStatement");
+    let why = verdict("DuckDb", &sample(SAMPLE, &absent, false), 1, true, None).unwrap_err();
+    assert!(why.contains("names statements the oracles do not hold"), "{why}");
+    // a row listed twice
+    assert!(
+        Deliberate::parse("the test's list", &format!("{list}{list}"))
+            .err()
+            .unwrap()
+            .contains("listed twice")
+    );
+}
+
+#[test]
+fn javas_crashes_are_held_to_the_committed_classes() {
+    let crash = SAMPLE.replace(
+        "\"answer\":{\"ok\":\"SELECT *\\nFROM T_PERSON AS t0\\nCROSS JOIN T_FIRM AS t1\"}}",
+        "\"answer\":{\"throws\":\"java.lang.NullPointerException\",\"message\":\"x\"}}",
+    );
+    assert_ne!(crash, SAMPLE);
+    let tally = sample(&crash, "", true);
+    let row = "error-only\tcrash-to-error\tDuckDb\tquery.render\tjava.lang.NullPointerException\tANSWERS\t-\t1\n";
+    assert_eq!(tally.counts_rows("DuckDb", true), row);
+    let other = "error-only\tcrash-to-error\tH2\tquery.render\tjava.lang.NullPointerException\tANSWERS\t-\t7\n";
+    assert_eq!(
+        crash_verdict("DuckDb", &tally, Some(&format!("# a comment\n{row}{other}"))),
+        Ok(())
+    );
+    assert_eq!(crash_verdict("DuckDb", &tally, None), Ok(()));
+    for committed in [
+        other,
+        "",
+        &row.replace("ANSWERS\t-", "java.lang.NullPointerException\tsame"),
+    ] {
+        let why = crash_verdict("DuckDb", &tally, Some(committed)).unwrap_err();
+        assert!(why.contains("not answered as the committed list says"), "{why}");
     }
 }
 

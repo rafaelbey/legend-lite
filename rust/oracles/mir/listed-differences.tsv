@@ -1,0 +1,58 @@
+# THE SQL LAYER'S LISTED DIFFERENCES (the SQL generation gate's item 2, the owner's ruling 63: "same refusals both ways,
+# differences each listed, error-only and behaviour apart"; 2026-12-23, stage S step S2). Two classes, never mixed:
+#   error-only   main refuses or crashes on the input and Rust refuses too; only the error's words or class differ
+#   behaviour    an ANSWER differs (each row ruled by the owner; anything else is a STOP)
+# Tab-separated. Rows of class `error-only`, kind `crash-to-error` are read by //rust/lite-dialect:dialect_crash_test
+# (tests/dialect_differential.rs, `crash_verdict`), which holds its measured classes to them EXACTLY:
+#   error-only  crash-to-error  <dialect>  <op>  <main's JDK crash class>  <Rust's refusal's class>  <its message>  <count>
+# `its message`: same (Rust's message is Java's, byte for byte), less-loader-clause (Java's message less the JVM's
+# trailing "(... are in unnamed module of loader 'app')", which names the JVM that threw: SEAM.md section 6), differs.
+#
+# ---- error-only: JAVA'S JDK CRASHES (rust/oracles/mir/crashes.jsonl.zst, 7,097 lines; the stage B lead's rule of
+# 2026-11-30: main's answer is a raw java.lang exception -- an IndexOutOfBoundsException, a ClassCastException, a
+# NullPointerException out of the renderer -- so it is "compared with nothing"). THE RULE THEY ARE HELD BY, MEASURED
+# 2026-12-23 (port-scratch/stageS/s2/diff/runs/crash1): every one of the 7,097 is answered by Rust WITHOUT A PANIC, by a
+# REFUSAL OF THE SAME JAVA CLASS (the seam's kinds INDEX_OUT_OF_BOUNDS, CLASS_CAST and NULL_POINTER, which the JVM's
+# shim throws again as that class: SEAM.md section 5), 0 answered where main crashes; the message is Java's on 6,051,
+# Java's less the loader clause on 1,044 (every ClassCastException), and differs on 2 (crashes.jsonl lines 3946 --
+# SQLite: main "Index 0 out of bounds for length 0", Rust "Index 1 ..." -- and 5265 -- ClickHouse: main "Index 1 out of
+# bounds for length 0", Rust "Index 0 ..."; each a query.render of a call with NO argument, SQLite's LIST_AT and
+# ClickHouse's MOD (measured); that the two sides read arguments 0 and 1 in the other order is inferred from the
+# indices). So under the swap the caller sees the same exception class on all 7,097, and the same words on all but
+# those 2 and the loader clause.
+error-only	crash-to-error	DuckDb	query.render	java.lang.ClassCastException	java.lang.ClassCastException	less-loader-clause	72
+error-only	crash-to-error	DuckDb	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	522
+error-only	crash-to-error	H2	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	389
+error-only	crash-to-error	H2	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	4
+error-only	crash-to-error	Postgres	query.render	java.lang.ClassCastException	java.lang.ClassCastException	less-loader-clause	72
+error-only	crash-to-error	Postgres	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	787
+error-only	crash-to-error	Postgres	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	1
+error-only	crash-to-error	SQLite	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	differs	1
+error-only	crash-to-error	SQLite	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	1040
+error-only	crash-to-error	SQLite	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	2
+error-only	crash-to-error	Trino	query.render	java.lang.ClassCastException	java.lang.ClassCastException	less-loader-clause	72
+error-only	crash-to-error	Trino	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	285
+error-only	crash-to-error	Trino	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	3
+error-only	crash-to-error	Trino	query.renderStatement	java.lang.NullPointerException	java.lang.NullPointerException	same	1
+error-only	crash-to-error	Databricks	query.render	java.lang.ClassCastException	java.lang.ClassCastException	less-loader-clause	36
+error-only	crash-to-error	Databricks	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	243
+error-only	crash-to-error	Databricks	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	3
+error-only	crash-to-error	ClickHouse	query.render	java.lang.ClassCastException	java.lang.ClassCastException	less-loader-clause	396
+error-only	crash-to-error	ClickHouse	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	differs	1
+error-only	crash-to-error	ClickHouse	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	824
+error-only	crash-to-error	ClickHouse	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	3
+error-only	crash-to-error	ClickHouse	query.renderStatement	java.lang.NullPointerException	java.lang.NullPointerException	same	1
+error-only	crash-to-error	BigQuery	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	278
+error-only	crash-to-error	BigQuery	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	3
+error-only	crash-to-error	Snowflake	query.render	java.lang.ClassCastException	java.lang.ClassCastException	less-loader-clause	396
+error-only	crash-to-error	Snowflake	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	765
+error-only	crash-to-error	Snowflake	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	3
+error-only	crash-to-error	Snowflake	query.renderStatement	java.lang.NullPointerException	java.lang.NullPointerException	same	1
+error-only	crash-to-error	MariaDb	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	319
+error-only	crash-to-error	MariaDb	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	5
+error-only	crash-to-error	MariaDb	query.renderStatement	java.lang.NullPointerException	java.lang.NullPointerException	same	1
+error-only	crash-to-error	MySql	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	319
+error-only	crash-to-error	MySql	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	5
+error-only	crash-to-error	MySql	query.renderStatement	java.lang.NullPointerException	java.lang.NullPointerException	same	1
+error-only	crash-to-error	MongoDb	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	235
+error-only	crash-to-error	MongoDb	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	8

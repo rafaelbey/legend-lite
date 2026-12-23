@@ -11,6 +11,9 @@ exports_files(
         # the MIR oracles' deliberate differences (mir/MANIFEST.tsv; 2026-12-01, the merge of main at 8d6bc27c5, part
         # B3: register S1113's six SQLite statements): the dialects' differential reads them
         "mir/deliberate-differences.tsv",
+        # the SQL layer's listed differences (2026-12-23, the SQL generation gate's item 2): Java's JDK crashes by
+        # class and what Rust answers each with, which //rust/lite-dialect:dialect_crash_test holds exactly
+        "mir/listed-differences.tsv",
         # the records the parser's doors can return (front/MANIFEST.tsv): what the front end's codec covers
         "front/schema.json",
         # the type family's answers (types/MANIFEST.tsv; 2026-11-11, phase 3 slice 1a): lite-types' differential reads
