@@ -312,3 +312,30 @@ fn the_levels_of_a_nest_of_selects_are_told_apart_by_their_content() {
         }
     });
 }
+
+#[test]
+fn a_deep_nest_of_lambdas_is_bound_in_a_time_that_does_not_cube() {
+    on_a_big_stack(|| {
+        // `list_transform(xs, e -> list_transform(xs, e -> ...))`, 1,500 lambdas deep: each lambda's body is bound
+        // within itself, a walk of the body at each level (a second: quadratic, as Java's). Once each level's walk
+        // asked `holds_lambda` again at every node, and each node of the pooled tree kept a set of its subtree's names
+        // and a copy of its subtree: cubic, 12 s at 600 deep (measured, optimised), minutes here
+        let xs = || build::derived(None, "xs");
+        let nest = (0..1_500).fold(build::derived(None, "e"), |body, _| {
+            build::call(SqlFn::ListTransform, vec![xs(), build::lambda(&["e"], body)])
+        });
+        let began = std::time::Instant::now();
+        assert_eq!(shared_of(&nest), None);
+        assert!(began.elapsed().as_secs() < 30, "{:?}", began.elapsed());
+    });
+}
+
+#[test]
+fn a_node_bound_under_a_chain_is_found_again_in_its_expression() {
+    // no copy of every large node is kept: the node bound is the expression's first subtree of that node
+    let x = chain(n(), 20);
+    let wrap = |e: SqlExpr| (0..50).fold(e, |e, _| build::group(e));
+    let (alias, inner, outer) = bind_of(&shared_of(&wrap(times(x.clone(), x.clone()))).expect("bound"));
+    assert_eq!((alias.as_str(), inner), ("__cse0", x));
+    assert_eq!(outer, wrap(times(reference("__cse0"), reference("__cse0"))));
+}
