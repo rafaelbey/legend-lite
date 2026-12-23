@@ -793,7 +793,9 @@ impl Many {
 }
 
 /// The copies of a multiplying mutation's pilots: an input of more copies is asked with 2, 3, 4 and 5 first, and it
-/// is asked whole only where the answer its pilots' answers grow towards ([`grown_to`]) is at most [`PILOT_BYTES`]
+/// is asked whole only where the answer its pilots' answers grow towards ([`grown_to`]) is at most [`PILOT_BYTES`];
+/// the fourth and the fifth copy are themselves asked only where the answers before them, growing as they did, stay
+/// within it
 /// ([`Rec::open`]). The seam writes texts that grow faster than their input -- a call that writes an operand twice
 /// doubles with each nesting, MariaDB's GREATEST of n operands is n COALESCEs of n -- and a thousand copies of such a
 /// node are no text a call can write: the test's own bound, as a ladder's.
@@ -2861,6 +2863,8 @@ pub struct Rec {
     ladders: Vec<String>,
     /// the pilots' answers' bytes by group (`None`: a refusal)
     pilots: BTreeMap<u32, Vec<Option<usize>>>,
+    /// the pilot groups a pilot's own growth closed
+    outgrown: BTreeSet<u32>,
     /// the asks left out for their pilots' growth: the label and the pilots' bytes
     grown: Vec<String>,
 }
@@ -2876,6 +2880,36 @@ impl Rec {
     pub fn open(&mut self, ask: &Ask) -> bool {
         let open = ask.ladder.is_none_or(|g| !self.closed.contains(&g));
         self.left_out += u64::from(!open);
+        if let Some((group, stage, _)) = ask.pilot {
+            if self.outgrown.contains(&group) {
+                return false;
+            }
+            // a pilot is itself an input of the kind: the next one is asked only where the last two answers,
+            // growing as they did (b^2 / a), stay within the size -- a text that grows 18-fold a copy is 1.5 GB
+            // at the fifth
+            let seen = self.pilots.get(&group).map_or(&[][..], Vec::as_slice);
+            if (2..4).contains(&stage)
+                && let [.., Some(a), Some(b)] = seen
+                && b > a
+                && (*b as f64) * (*b as f64) / (*a as f64) > PILOT_BYTES as f64
+            {
+                let next = (*b as f64) * (*b as f64) / (*a as f64);
+                let bytes = |i: usize| seen.get(i).copied().flatten().map_or("-".to_owned(), |b| b.to_string());
+                let label = ask
+                    .label
+                    .rsplit_once(", a pilot of ")
+                    .map_or(ask.label.as_str(), |x| x.0);
+                self.grown.push(format!(
+                    "{label}\t{}\t{}\t{}\t-\t{}\t{next:.3e}",
+                    bytes(0),
+                    bytes(1),
+                    bytes(2),
+                    PILOTS[stage as usize]
+                ));
+                self.outgrown.insert(group);
+                return false;
+            }
+        }
         if let Some((group, 4, copies)) = ask.pilot
             && let Some([Some(b2), Some(b3), Some(b4), Some(b5)]) = self.pilots.get(&group).map(Vec::as_slice)
         {
@@ -3027,6 +3061,7 @@ fn ask_case(case: &Case, trace: bool, ask: &AskFn) -> Rec {
         slow: (0, 0, String::new()),
         ladders: Vec::new(),
         pilots: BTreeMap::new(),
+        outgrown: BTreeSet::new(),
         grown: Vec::new(),
     };
     ask(case, &mut rec);
