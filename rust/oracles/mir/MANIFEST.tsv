@@ -550,12 +550,15 @@ suite-5947f98e7b-settings.jsonl.zst	h2-dump.jsonl's line format, config {"settin
 # exported Rust member), seam identical 196,990, 0 different; renderInline 252,370 inputs = 248,443 identical + 3,927
 # tagged, 0 different. 3,028 lines are of ops this tree's seam does not have yet (the shadows' ops: inlineRows,
 # quotedIdentifier, duckdb.joinCondition, ddlSpelling.*, h2.*, operandsInAQuery; lexicon and catalogTypes outside
-# DuckDb): MEASURED against the `shadows` helper's Rust at b46e9dcdef (runs/shadow1.log, shadow2.log), where the seam
-# answers them. In no file the render differential or the MIR's round trip reads.
+# DuckDb): MEASURED against the `shadows` helper's Rust at b46e9dcdef (port-scratch/stageS/s2/diff/runs/shadow2.log:
+# this test file over that branch's crate), where the seam has them: seam identical 199,999, 0 different, 19 lines
+# left with no seam op (lexicon and catalogTypes outside DuckDb, which the seam serves for DuckDb alone; held by the
+# direct call). OPERANDS_IN_A_QUERY is a Set: held as a set (the seam's list is in another order than the EnumSet's).
+# In no file the render differential or the MIR's round trip reads.
 ops-arms.jsonl.zst	the dumps' line format, `mir` the op's argument; OpsArms.java make; the ops listed above	d4bb3dfe09b55d63317912027d82d5a5ca5d654b3582c21473fec362f1688e33
 ops-suite-side.jsonl.zst	the same; main's suite's side calls at 5947f98e7b, OpsArms.java answer	a3a70696413d45b1cda3942a17d0a439bf515271cfcac60fa79f70061abdd8fc
 ops-suite-hostops.jsonl.zst	the same; main's suite's host operations at 5947f98e7b, OpsArms.java hostops; op host.statements (24 of the 25 record kinds)	90103f2dab9a9362d1b492da797048308db6f67fd600d51cbad72cd4695f55d6
 ops-derived.jsonl.zst	the same; OpsArms.java derive over the 71 files above; ops inlineRows, duckdb.joinCondition	02aa13f125cfe955743fc851738350f60c61245f534296b0c7fc2d5b9a493f43
 inline-answers.tsv.zst	dialect, config, fnv1a64 of the MirJson text, text|throws, fnv1a64 of the answer, class; OpsArms.java derive; op query.renderInline	83b0c7e49a4bb6154a98639724518baf37fc3fc3fbbfa929e36c05605fc0fa84
 suite-uncovered-targets.tsv	NOT an oracle (uncompressed, read by no test): the coverage statement of "every suite input" for this layer -- the targets of main's suite outside the suite-5947f98e7b probe, a reason each	-
-listed-differences.tsv	NOT an oracle (uncompressed; its crash rows are held by //rust/lite-dialect:dialect_crash_oracle_test): the gate's item 2 list, error-only and behaviour apart	-
+listed-differences.tsv	NOT an oracle (uncompressed; its crash rows are held by //rust/lite-dialect:dialect_crash_test): the gate's item 2 list, error-only and behaviour apart	-
