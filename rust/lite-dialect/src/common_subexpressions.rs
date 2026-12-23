@@ -67,7 +67,14 @@ pub struct CommonSubexpressions {
     fresh: usize,
     /// the selects already rewritten, by content, bucketed by a cheap fingerprint
     rewritten: HashMap<u64, Vec<(SqlSelect, SqlQuery)>>,
+    /// the buckets grown to [`CROWDED`] selects, bucketed again by their whole content ([`content`]): the levels of a
+    /// nest of selects have one fingerprint, and a lookup among them compares each pair of levels to the depth of the
+    /// shallower -- cubic in the nest's depth
+    crowded: HashMap<u64, HashMap<u64, Vec<(SqlSelect, SqlQuery)>>>,
 }
+
+/// The selects of one fingerprint from which they are told apart by their content's hash before they are compared.
+const CROWDED: usize = 8;
 
 impl CommonSubexpressions {
     pub fn new() -> CommonSubexpressions {
@@ -212,7 +219,12 @@ impl SqlRewriter for CommonSubexpressions {
     /// Java's `select`: an equal select met again is handed the first one's rewrite.
     fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
         let key = fingerprint(&s);
-        if let Some(bucket) = self.rewritten.get(&key)
+        let whole = self.crowded.contains_key(&key).then(|| content(&s));
+        let bucket = match whole {
+            Some(whole) => self.crowded.get(&key).and_then(|by| by.get(&whole)),
+            None => self.rewritten.get(&key),
+        };
+        if let Some(bucket) = bucket
             && let Some((_, known)) = bucket.iter().find(|(k, _)| *k == s)
         {
             return Ok(Rw::New(known.clone()));
@@ -221,7 +233,27 @@ impl SqlRewriter for CommonSubexpressions {
             Some(rewritten) => Rw::New(build::query(rewritten)),
             None => Rw::Same(build::query(s.clone())),
         };
-        self.rewritten.entry(key).or_default().push((s, out.get().clone()));
+        // (`select_once` rewrites no select: the buckets are as they were looked up)
+        let entry = (s, out.get().clone());
+        match whole {
+            Some(whole) => self
+                .crowded
+                .entry(key)
+                .or_default()
+                .entry(whole)
+                .or_default()
+                .push(entry),
+            None => {
+                let bucket = self.rewritten.entry(key).or_default();
+                bucket.push(entry);
+                if bucket.len() >= CROWDED {
+                    let by = self.crowded.entry(key).or_default();
+                    for entry in self.rewritten.remove(&key).unwrap_or_default() {
+                        by.entry(content(&entry.0)).or_default().push(entry);
+                    }
+                }
+            }
+        }
         Ok(out)
     }
 }
@@ -258,6 +290,24 @@ fn column(e: &SqlExpr) -> Option<lite_sql::OutputCol> {
 /// Whether a lambda is anywhere in `e` (a subtree with none is its own `lambdasBound`).
 fn holds_lambda(e: &SqlExpr) -> bool {
     matches!(e, SqlExpr::Lambda(_)) || children(e).iter().any(|k| holds_lambda(k))
+/// A fingerprint of a select's whole content, equal for equal selects (Java's `hashCode` of the record, which its
+/// `HashMap` asks before `equals`): the derived Debug's text of a type whose derived equality reads the same fields
+/// (no map, and a double is its text), hashed as it is written.
+fn content(s: &SqlSelect) -> u64 {
+    use std::fmt::Write;
+    use std::hash::Hasher;
+    struct Hashed(std::collections::hash_map::DefaultHasher);
+    impl Write for Hashed {
+        fn write_str(&mut self, text: &str) -> std::fmt::Result {
+            self.0.write(text.as_bytes());
+            Ok(())
+        }
+    }
+    let mut h = Hashed(std::collections::hash_map::DefaultHasher::new());
+    let _ = write!(h, "{s:?}");
+    h.0.finish()
+}
+
 }
 
 /// Java's `replace`: `e` with every subtree equal to `target` (Java's identity over the pooled tree) replaced by

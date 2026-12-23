@@ -243,3 +243,72 @@ fn of_two_repeated_nodes_of_one_size_the_first_met_is_bound() {
     let (alias, inner, _) = bind_of(&shared_of(&both).unwrap());
     assert_eq!((alias.as_str(), inner), ("__cse0", a));
 }
+
+// ---- the pass's work on deep trees (stage S's mutation test, docs/rust-port/SQL_FUZZ.md)
+
+/// A test's body on a thread whose stack holds a deep tree's walks and its drop.
+fn on_a_big_stack(body: impl FnOnce() + Send + 'static) {
+    std::thread::Builder::new()
+        .stack_size(1 << 30)
+        .spawn(body)
+        .expect("a thread")
+        .join()
+        .expect("the body");
+}
+
+/// `SELECT x FROM (SELECT x FROM ( ... ) AS s) AS s`, `k` selects deep.
+fn nest_of_selects(k: usize) -> SqlSelect {
+    let level = |from: SqlSource| {
+        build::select_of(
+            vec![build::projection(n(), Some("x".into()), None).unwrap()],
+            from,
+            Vec::new(),
+        )
+        .unwrap()
+    };
+    (1..k).fold(level(SqlSource::Dual), |inner, _| {
+        level(build::subselect(build::query(inner), "s", None))
+    })
+}
+
+#[test]
+fn the_levels_of_a_nest_of_selects_are_told_apart_by_their_content() {
+    on_a_big_stack(|| {
+        // equal selects, one content; every level of a nest has the clauses of every other (one fingerprint), and
+        // only what it holds tells them apart
+        assert_eq!(content(&nest_of_selects(40)), content(&nest_of_selects(40)));
+        assert_eq!(fingerprint(&nest_of_selects(40)), fingerprint(&nest_of_selects(41)));
+        let contents: HashSet<u64> = (1..=200).map(|k| content(&nest_of_selects(k))).collect();
+        assert_eq!(contents.len(), 200);
+        // a nest's levels crowd one fingerprint's bucket, and from CROWDED on they are looked up by content: a
+        // lookup compares a level with its equals alone (compared with every level before it, each to the depth of
+        // the shallower, the pass is cubic in the nest's depth)
+        let mut pass = CommonSubexpressions::new();
+        assert!(!rewrite(&mut pass, build::query(nest_of_selects(200))).unwrap().is_new());
+        assert!(pass.rewritten.values().all(|bucket| bucket.len() < CROWDED));
+        let crowded: Vec<usize> = pass.crowded.values().flat_map(|by| by.values().map(Vec::len)).collect();
+        assert_eq!((crowded.len(), crowded.iter().max()), (200, Some(&1)));
+        // an equal select met again is still handed the first one's rewrite, crowded or not
+        for levels in [3, 200] {
+            let x = chain(n(), 20);
+            let level = |from: SqlSource| {
+                build::select_of(
+                    vec![build::projection(times(x.clone(), x.clone()), Some("x".into()), None).unwrap()],
+                    from,
+                    Vec::new(),
+                )
+                .unwrap()
+            };
+            let nest = (1..levels).fold(level(SqlSource::Dual), |inner, _| {
+                level(build::subselect(build::query(inner), "s", None))
+            });
+            let mut pass = CommonSubexpressions::new();
+            let first = rewrite(&mut pass, build::query(nest.clone())).unwrap();
+            let fresh = pass.fresh;
+            assert_eq!(fresh, levels);
+            // the same walk again meets each level's select as the first walk made it: no select is rewritten anew
+            let again = rewrite(&mut pass, build::query(nest)).unwrap();
+            assert_eq!((again.get(), pass.fresh), (first.get(), fresh));
+        }
+    });
+}
