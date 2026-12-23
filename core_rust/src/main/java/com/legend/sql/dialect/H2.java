@@ -31,8 +31,9 @@ public class H2 extends AnsiSqlRenderer {
             new Setting("DEFAULT_NULL_ORDERING", "LOW"));
 
     /** H2's session statement, the engine's non-keywords set on every connection (main's public constant): the
-     *  library's product H2's {@code sessionSetup} (rust/lite-dialect src/h2.rs). */
-    public static final List<String> SESSION_SETUP = RustDialects.provider().dialect("H2").sessionSetup();
+     *  library's product H2's {@code sessionSetup} (rust/lite-dialect src/h2.rs), unmodifiable as main's is. */
+    public static final List<String> SESSION_SETUP = List.copyOf(RustDialects.provider().dialect("H2")
+            .sessionSetup());
 
     /** H2 2.5.252's own keywords that the engine's list leaves bare (main's package-private constant, which
      *  {@code H2KeywordsTest} reads): the library's set (src/h2.rs {@code FREED_BY_THE_ENGINE}). */
