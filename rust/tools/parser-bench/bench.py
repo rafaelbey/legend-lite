@@ -486,22 +486,25 @@ def fresh_cost(rounds, klass, door, metric):
     return min(both) if both else None
 
 
-# A take is DISTURBED when a side's median latency of a class and door in one round is over this many times its least
-# round's: something else had the machine for a round. Measured 2026-12-22: at most 1.11 in the record and two
-# comparisons, 5.57 in a regress take during which another program ran.
-DISTURBED = 1.5
+# A take is DISTURBED when a side's number of a class and door in one round is over this many times its least
+# round's: something else had the machine for a round. Measured 2026-12-22 on a machine in use. The median latency
+# (p50_ns): at most 1.11 in the record and the takes nothing else touched, 1.56 to 7.43 in the takes during which
+# another program ran. The throughputs (Java's 12-thread figure for the large texts moves by itself): at most 1.59
+# in the first, 2.0 to 57 in the second -- among them a take whose latency rounds were clean.
+DISTURBED = {"p50_ns": 1.5, "calls_per_s_1t": 2.0, "calls_per_s_Nt": 2.0}
 
 
 def disturbed(rounds):
-    """The (side, class, door, worst round / least round) of every p50 whose rounds are over DISTURBED apart. Such a
-    take gives no verdict: the ratio rule reads the best round, and a round in which JAVA was held up flatters Rust
-    (a real loss would pass), as one in which Rust was held up could turn a clean row red."""
+    """The (side, class, door, metric, worst round / least round) of every median latency and throughput whose rounds
+    are over DISTURBED apart. Such a take gives no verdict: the ratio rule reads the best round, and a round in which
+    JAVA was held up flatters Rust (a real loss would pass), as one in which Rust was held up could turn a clean row
+    red."""
     out = []
     for (side, klass, door, metric), by_round in sorted(rounds.items()):
-        if metric == "p50_ns" and side in ("java", "rust") and klass != "refusal" and len(by_round) > 1:
+        if metric in DISTURBED and side in ("java", "rust") and klass != "refusal" and len(by_round) > 1:
             least = min(by_round.values())
-            if least > 0 and max(by_round.values()) / least > DISTURBED:
-                out.append((side, klass, door, max(by_round.values()) / least))
+            if least > 0 and max(by_round.values()) / least > DISTURBED[metric]:
+                out.append((side, klass, door, metric, max(by_round.values()) / least))
     return out
 
 
@@ -510,11 +513,12 @@ def held(record_path, rounds, allowance):
     1 red, 2 no verdict (a disturbed take: run it again on a quiet machine)."""
     red, checked = regress_check(record_path, rounds, allowance)
     upset = disturbed(rounds)
-    for side, klass, door, apart in upset:
-        print(f"DISTURBED\t{side}\t{klass}\t{door}\tp50_ns\tits rounds are {apart:.2f}x apart (the line: {DISTURBED}x)")
+    for side, klass, door, metric, apart in upset:
+        print(f"DISTURBED\t{side}\t{klass}\t{door}\t{metric}\tits rounds are {apart:.2f}x apart "
+              f"(the line: {DISTURBED[metric]}x)")
     print(f"{checked} numbers held to the record ({os.path.basename(record_path)}; allocator {ALLOCATOR}), {len(red)} red "
           "(worse by more than 10% plus the row's allowance, or not measured)"
-          + (f"; NO VERDICT: the take was disturbed ({len(upset)} latencies over {DISTURBED}x apart between rounds): "
+          + (f"; NO VERDICT: the take was disturbed ({len(upset)} numbers too far apart between rounds): "
              "run it again on a quiet machine" if upset else ""))
     if not checked:
         print(f"no record to hold a fresh run to: {record_path} holds no number yet (`bench.py record` writes it)")
@@ -649,8 +653,14 @@ def selftest():
     upset[("rust", "small", "spec", "p50_ns")] = {"0": 320.0, "1": 320.0, "2": 320.0}
     calm = dict(upset)
     calm[("java", "small", "spec", "p50_ns")] = {"0": 1100.0, "1": 1000.0, "2": 1000.0}
+    slow = dict(calm)
+    slow[("java", "small", "spec", "calls_per_s_Nt")] = {"0": 400000.0, "1": 1000000.0, "2": 1000000.0}
+    wavy = dict(calm)
+    wavy[("java", "small", "spec", "calls_per_s_Nt")] = {"0": 650000.0, "1": 1000000.0, "2": 1000000.0}
     for name, rounds, want in (("Java held up threefold in one round: the take is disturbed", upset, 1),
-                               ("Java's rounds 10% apart: not disturbed", calm, 0)):
+                               ("Java's rounds 10% apart: not disturbed", calm, 0),
+                               ("Java's 12-thread calls 2.5x apart between rounds: disturbed", slow, 1),
+                               ("Java's 12-thread calls 1.54x apart between rounds: not disturbed", wavy, 0)):
         ok = len(disturbed(rounds)) == want
         print(f"{'ok  ' if ok else 'FAIL'} {name}: {len(disturbed(rounds))} flagged, wanted {want}")
         if not ok:
@@ -662,7 +672,7 @@ def selftest():
         if not ok:
             fails.append(name)
     os.unlink(f.name)
-    print(f"selftest: {len(cases) + 2 - len(fails)} of {len(cases) + 2} cases hold")
+    print(f"selftest: {len(cases) + 4 - len(fails)} of {len(cases) + 4} cases hold")
     sys.exit(1 if fails else 0)
 
 
@@ -725,7 +735,7 @@ def spread(out_path, raws):
         entry = (path, load(path), load_rounds(path))
         if disturbed(entry[2]):
             print(f"# LEFT OUT, a disturbed take: {path}: "
-                  + ", ".join(f"{s} {k} {d} {q:.2f}x" for s, k, d, q in disturbed(entry[2])))
+                  + ", ".join(f"{s} {k} {d} {m} {q:.2f}x" for s, k, d, m, q in disturbed(entry[2])))
             continue
         fresh.append(entry)
         if not only_fresh:
