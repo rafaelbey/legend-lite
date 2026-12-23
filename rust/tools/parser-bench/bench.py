@@ -1128,6 +1128,8 @@ def main():
         sys.exit(0)
     if mode == "check":
         # the regression rule again over a finished run's raw.tsv (no measuring)
+        if not os.path.isfile(RECORD):
+            sys.exit(f"no record to hold a run to: {RECORD} is written by `bench.py record`")
         sys.exit(held(RECORD, load_rounds(sys.argv[2]), read_allowance(ALLOWANCE)))
     if mode not in LENGTH:
         sys.exit(__doc__)

@@ -14,8 +14,8 @@ gated rows.
 ## One command
 
 ```
-python3 rust/tools/parser-bench/bench.py sql record      # the record: 80 to 120 minutes (inferred, below)
-python3 rust/tools/parser-bench/bench.py sql regress     # the 10% test: 45 to 60 minutes; exit 1 red, 2 no verdict
+python3 rust/tools/parser-bench/bench.py sql record      # the record: 60 to 90 minutes (inferred, below)
+python3 rust/tools/parser-bench/bench.py sql regress     # the 10% test: 30 to 45 minutes; exit 1 red, 2 no verdict
 python3 rust/tools/parser-bench/bench.py sql verify      # both sides' answers held to Java's frozen SQL; nothing timed
 python3 rust/tools/parser-bench/bench.py sql trial       # every step at a fraction of the length: never a record
 ```
@@ -195,23 +195,26 @@ VERDICT (exit 2) when a side's `p50_ns` rounds are over 1.5 times apart or its t
 
 ## Duration
 
-INFERRED, not measured: scaled from the step times of one trial on a machine at load 12 to 34; a record's and a
-regress take's lengths were never timed. A record: 80 to 120 minutes on a quiet machine (3 rounds x 36
-dialect-classes x 2 sides, each a JVM start and the class's trees read, a warm-up of up to 6 s, 1.5 to 4.5 s of
-latency and 2 x 2 s of throughput: 45 to 70 minutes; verification 4; memory, peak and 30 cold processes a
-dialect-class: 15 to 20; the views and the setup ops: about 16). A regress take: 45 to 60 minutes. The parser's are
-25 and 18 minutes for 7 doors; this is 72.
+INFERRED, not measured: scaled from the step times of one trial (14.5 minutes end to end on a machine at load 6 to
+15); a record's and a regress take's lengths were never timed. A record: 60 to 90 minutes on a quiet machine (3
+rounds x 36 dialect-classes x 2 sides, each a JVM start and the class's trees read, a warm-up of up to 6 s, 1.5 to
+4.5 s of latency and 2 x 2 s of throughput: 40 to 50 minutes; 30 cold processes a dialect-class, memory and peak:
+about 8; the views and the setup ops: 12 to 20; verification under 1). A regress take: 30 to 45 minutes. The
+parser's are 25 and 18 minutes for 7 doors; this is 72. A busy machine multiplies it: the same trial took 40 minutes
+at load 12 to 34.
 
 ## The trial
 
 A trial is no record, and this file publishes none of its numbers (no helper publishes numbers; they are the stage
 lead's, in the stage's scratch). What it settled, 2026-12-23, on a machine other work was using:
 
-- **The harnesses work** (measured): every gated row was measured, both sides and the hand-off were verified
-  first, every view and setup op answered, and the regression test's rule ran over the trial's raw file (540
+- **The harnesses work** (measured, twice, the second time by the driver end to end at the committed head): every
+  gated row was measured, both sides and the hand-off were verified first, every view and setup op answered, the
+  driver wrote its own tables, and `bench.py sql regress` ran as a mode to its verdict against the trial (540
   numbers; with no allowance file every ratio and peak row is red: no silent pass).
 - **Native Rust LOSES gated rows**: bytes a call on every door (an exact count, which load cannot move) and warm
-  latency and throughput on most; it wins every cold-start and peak-RSS row. A narrow re-take of six groups held
+  latency and throughput on most doors in the busier trial, on every door (median latency, both throughputs) in the
+  quieter one; it wins every cold-start and peak-RSS row. A narrow re-take of six groups held
   the loss, and a held dialect did not change it. A profile (`sample`, top of stack, whole process) puts the
   largest share of the Rust side's time in the rewriter's per-pass tree walk (`ansi::passed`: every pass of
   `render_passes` takes the whole tree by value and rebuilds it), not in the writing of text.
