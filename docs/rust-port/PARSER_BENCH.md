@@ -141,7 +141,8 @@ mimalloc 4,489,216 / 13,860,864 / 459,816,960 bytes; hand-written 4,096,000 / 14
 4,866,048 / 15,040,512 / 461,389,824. Bytes a call are the same under all three (the counting binary). Instructions
 retired over the sets' fixed passes (the least of 3): mimalloc 2,397,368,877 / 6,305,417,633 / 20,201,378,190;
 hand-written 2,719,161,777 / 6,890,693,912 / 21,310,240,589; system 4,904,363,960 / 10,369,271,111 /
-29,882,060,203.
+29,882,060,203. A second comparison after the deletion (15:36 to 16:16, the same machine in use, its rounds
+undisturbed): mimalloc loses 0 of 57, the system allocator 11.
 
 ## Threads
 
@@ -185,13 +186,14 @@ measured allowance. 52 numbers, four kinds:
 - **peak** (3): `peak_rss_bytes` of the Rust side against the record's.
 
 **The allowance** of a ratio or peak row (`rust/tools/parser-bench/regress-allowance.tsv`, written by
-`bench.py spread`) is measured, not chosen: the most the test's number of a clean take was past the record's number
-(`bench.py spread OUT <the record's raw.tsv> fresh=<a take's raw.tsv>...`). Measured 2026-12-22 against
-`record-20261222-1421` over three takes (two comparisons at record length, one regress take) on A MACHINE IN USE --
-the owner at it, the 1-minute load average 3 to 8 with no run of the benchmark's -- so wider than a quiet machine's:
-19 of the 38 rows need none, 14 need at most 10%, and 5 need more: the small set's `lex` p50 11.1%, p95 10.6% and p99
-16.2%, `lambda` p99 15.7%, `spec` p99 10.3% (numbers of 2 to 90 ticks of the 41.67 ns clock: one tick is 1% to 50% of such a
-number). A row's line is therefore between 10% and 26.2%. Three takes are few: a clean row that goes red on a quiet
+`bench.py spread`) is measured, not chosen: the most the test's number of an undisturbed take was past the record's
+number (`bench.py spread OUT <the record's raw.tsv> fresh=<a take's raw.tsv>...`; a run's `raw.tsv` is in its
+directory, not committed). Measured 2026-12-22 against
+`record-20261222-1421` over the two takes of five that the screen below passed (a comparison at record length, a
+regress take) on A MACHINE IN USE -- the owner at it, the 1-minute load average 3 to 8 with no run of the
+benchmark's -- so they may be wider than a quiet machine's: 20 of the 38 rows need none, 16 need at most 10%, and 2
+need more, the small set's `lex` p50 11.1% and p99 13.2% (Rust's numbers there are 2 and 9 ticks of the 41.67 ns
+clock). A row's line is therefore between 10% and 23.2%. Two takes are few: a clean row that goes red on a quiet
 machine is a reason to measure again with more takes, never to edit a number. A row with no allowance is red, and so
 is a row of the record that the run did not measure (no silent skip). The cold rows (first call of a fresh process)
 are gated by the record and not held by this test.
@@ -200,37 +202,42 @@ are gated by the record and not held by this test.
 against Java's same round is more than 10% + `a` past the record's ratio.
 
 1. *The record's number is not the test's.* A record holds each side's median over its rounds, and one take of a
-   throughput; the test reads the best round. On some rows a clean take therefore sits UNDER the record, and a loss
-   must use that slack up before it shows: in both clean takes at record length, the medium `pmcd` p99 by 16%, its
-   p95 by 13%, its p50 by 9% and 10%, the large `lex` p95 by 15% and 28%, the medium `lex` p99 by 7% and 9%, the
-   large `pmcd` 12-thread row by 7%. On those rows red starts near 20% to 30%, not 10%. Closing it needs a record
-   that keeps its rounds (and takes each throughput three times), so that both sides of the comparison are the same
-   statistic: not done.
+   throughput; the test reads the best round. On some rows an undisturbed take therefore sits UNDER the record, and
+   a loss must use that slack up before it shows. Over the four undisturbed takes of the day: the large `lex` p95 in
+   every take (by 11% to 21%); in some takes the medium `pmcd` p99, p95 and p50 (by up to 18%, 16%, 9%) and its
+   throughputs (one thread up to 28%, 12 threads up to 16%), the medium `lex` p99 (up to 9%) and 12-thread row (up
+   to 14%), the large `pmcd` 12-thread row (up to 26%). Where a take sits under the record by `s`, red starts near
+   10% + `s`, not 10%. Closing it needs a record that keeps its rounds (and takes each throughput three times), so
+   that both sides of the comparison are the same statistic: not done.
 2. *A round in which Java was held up flatters Rust.* In a regress take during which another program had the machine,
    Java's small `lambda` p50 was 3,167 ns in one round and 1,125 in the others; that round became Rust's best, at
-   0.16 to 0.35 of the record's cost: a fivefold loss would have passed. So a take is screened: when the p50 of any
-   side, class and door is over 1.5 times apart between rounds (the record and two comparisons: at most 1.11; that
-   take: 5.57), the take is DISTURBED, gives no verdict, and `regress` exits 2: run it again. The screen reads the
-   latency rounds; a throughput step held up on Java's side alone is not seen by it.
+   0.16 to 0.35 of the record's cost: a fivefold loss would have passed. In another, whose latency rounds were clean,
+   Java's 12-thread figure for the large texts was 57 times apart between rounds, and the row's cost a tenth of the
+   record's. So a take is screened: when a side's p50 of any class and door is over 1.5 times apart between rounds,
+   or its calls a second over 2.0 times (the takes nothing else touched: at most 1.11 and 1.59 -- Java's 12-thread
+   figure for the large texts moves by itself; the others: 1.56 to 7.43 and 2.0 to 57), the take is DISTURBED,
+   gives no verdict, and `regress` exits 2: run it again.
 
 It is a benchmark, so it runs where benchmarks run: by hand or in a benchmark lane on a quiet machine, never in the
-PR lane (a loaded runner would turn it red). It takes about 19 minutes (18 to 20 over nine takes).
+PR lane (a loaded runner would turn it red). It takes about 19 minutes (18 to 20 over ten takes).
 
 **The proof** (2026-12-22, every take on the machine in use described above; measured):
 
-- `selftest`: 20 cases hold -- each kind of row just under its line green and just over it red, on a machine half as
-  fast too; a row with no allowance, a side not measured, a disturbed take.
+- `selftest`: 22 cases hold -- each kind of row just under its line green and just over it red, on a machine half as
+  fast too; a row with no allowance, a side not measured, a disturbed take of each kind.
 - **Controls**, held to `record-20261222-1421` with the committed allowances, neither take an input of the
-  allowances: two takes green, 52 numbers and 0 red each (18:30 and 19:39).
-- **The screen at work**: of the nine regress takes of the day, four were disturbed and gave no verdict (17:17,
-  18:07, 18:51, 19:13: 7 to 14 latencies 1.6 to 7.4 times apart between rounds); each was taken again.
+  allowances: two takes green, 52 numbers and 0 red each (19:39 and 20:43); the nearest row to its line was 3% under
+  it (the large `pmcd` p95).
+- **The screen at work**: of the ten regress takes of the day, five were disturbed and gave no verdict (17:17, 18:07,
+  18:30, 18:51, 19:13: 4 to 27 numbers too far apart between rounds), and one of the two comparisons (16:16); each
+  job was taken again.
 - **Seeded regression 1, the system allocator** (`BENCH_ALLOCATOR=system`, 20:18): red, 30 of the 52 numbers -- every
   timed row (pass, percentiles, throughput) of the small set's three doors and of `pmcd` over the medium and large
   texts; the lexer's rows over the medium and large texts (it allocates little), the 7 exact `alloc` rows and the 3
   peaks stay green --
   among them the rows a comparison loses to Java under that allocator (the medium `pmcd` 12-thread row at 2.13 times
-  the record's cost, the small p95s and p99s at 1.3 to 2.1 times). The same holds for the two comparisons' own
-  system side put in Rust's place (`bench.py check`): 31 and 30 red.
+  the record's cost, the small p95s and p99s at 1.3 to 2.1 times). The same holds for the undisturbed
+  comparison's own system side put in Rust's place (`bench.py check`): 31 red.
 - **Seeded regression 2, the shared empty list** (a patch under which every record's drop takes its lists out and
   leaves std's process-wide empty list in their place: the one cache line every thread writes, "Threads" above;
   19:59): red, 3 numbers, all 12-thread rows -- the small `lambda` at 3.51 times the record's cost (it LOSES to
