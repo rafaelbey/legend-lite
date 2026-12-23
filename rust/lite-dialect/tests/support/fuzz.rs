@@ -1,0 +1,3583 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! The SQL layer's seeded mutation test's engine (stage S, S2 item 4; docs/rust-port/SQL_FUZZ.md), shared by
+//! `tests/dialect_fuzz.rs` (the seam natively, `lite_dialect::dispatch`) and
+//! `rust/lite-ffi/tests/ffi_dialect_fuzz.rs` (the C export `lite_dialect`). The method is the parser's
+//! (`rust/lite-front/tests/support/fuzz.rs`, docs/rust-port/PARSER_FUZZ.md); the input is the layer's own: the
+//! MirJson texts of the golden oracles (`LITE_ORACLES`: every dialect, every op they hold), each mutated a fixed
+//! number of times at the TREE level and at the TEXT level, and a fixed list of calls of its own (every op at every
+//! dialect, the deepest shapes at and past MirJson's limit, wide lists, operand-nesting ladders).
+//!
+//! WHAT IS ASKED is a function of [`SEED`], the size and the oracles alone: a case's generator is seeded by the case's
+//! index, never by a clock, a thread or the order the cases run in. The oracles are 7 GB of text, so no process holds
+//! them: each reads them through once for the POOL (what a tree mutation grafts and the grammar it learned: which tags
+//! stand in which slot, which strings a key holds) and the lane's selection, and once more for its own cases.
+//!
+//! The cases run in CHILD PROCESSES (this test binary, run again with `LITE_FUZZ_CHILD`), because a stack overflow
+//! aborts its process and a hang never returns. A child announces each case and each call before it asks; the parent
+//! holds every announcement to a time bound, and on a child's death or silence names the case and the call, then
+//! starts another child after that case. A panic is caught around the call and reported the same way.
+//!
+//! THE TEST'S OWN BOUNDS. The seam writes texts that grow faster than their input by design -- a call written with
+//! an operand twice doubles at each nesting, MariaDB's GREATEST of n operands is n COALESCEs of n -- and no bound of
+//! the seam's stops such a text before it is written, so a mutation that multiplies a node a thousand times can ask
+//! for a text no call can write. Such an input is not asked whole: an operand ladder stops at the first answer over
+//! [`LADDER_BYTES`], and a multiplied input (the pump, the widening) is asked with 2, 3, 4 and 5 copies first
+//! ([`PILOTS`]) and whole only where those answers grow to at most [`PILOT_BYTES`] ([`grown_to`]). What was left
+//! out is counted and printed by what multiplied; a call that is asked and does not answer within the time bound is
+//! a hang, whatever its text.
+//!
+//! Knobs (none changes what a case asks): `LITE_FUZZ_SIZE` = `lane` (default) or `full`; `LITE_FUZZ_JOBS`, the child
+//! processes (default: the machine's parallelism, at most 8); `LITE_FUZZ_BOUND_SECS`, the time bound per call
+//! (default [`BOUND_SECS`]); `LITE_FUZZ_DUMP`, a directory a failing case's calls are written to; `LITE_FUZZ_ONLY`,
+//! one case's index, asked in this process with each call printed; `LITE_FUZZ_UPTO`, a number of cases to stop at (a
+//! look at the first ones, not a run of the size); `LITE_FUZZ_LIST`, to print the fixed cases' names and ask nothing;
+//! `LITE_FUZZ_SHAPE` = `<a deep or wide shape's name>@<levels>,<levels>,...` (with `LITE_FUZZ_DIALECT`, `LITE_FUZZ_OP`),
+//! to ask one shape at those levels with each call's time printed (a growth table) and nothing else.
+
+use lite_json::{Node, parse_with_depth};
+use lite_sql::MAX_DEPTH;
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+/// The seed of every run ("LITES2", item 4).
+pub const SEED: u64 = 0x4C49_5445_5332_0004;
+/// Mutations of each oracle line at the lane size, and at the full size.
+pub const LANE_ROUNDS: usize = 1;
+pub const FULL_ROUNDS: usize = 1;
+/// The lane's share of the oracles: every [`LANE_STRIDE`]th line, and the first line of each (dialect, op, kind).
+pub const LANE_STRIDE: usize = 48;
+/// The pool's share: every [`POOL_STRIDE`]th line, and the first [`POOL_RARE`] lines of each rare op.
+pub const POOL_STRIDE: usize = 149;
+pub const POOL_RARE: usize = 24;
+/// The samples the pool keeps of each tag, and the nodes of the largest one.
+pub const POOL_SAMPLES: usize = 16;
+pub const POOL_NODES: u32 = 80;
+/// The longest args text a mutation makes, in bytes.
+pub const MAX_BYTES: usize = 4_000_000;
+/// The time bound of one call, in seconds (docs/rust-port/SQL_FUZZ.md, "The time bound").
+pub const BOUND_SECS: u64 = 120;
+/// The mutation kinds ([`mutate`]).
+pub const KINDS: usize = 20;
+/// The stack a call is given natively: the seam's promise (`lite_ffi::DIALECT_STACK_BYTES`, SEAM.md section 1).
+pub const DIALECT_STACK_BYTES: usize = 256 << 20;
+/// An operand ladder stops at the first answer longer than this.
+pub const LADDER_BYTES: usize = 1 << 20;
+
+/// The seam's dialects and ops (`lite_dialect::seam::DIALECTS`, `OPS`): the tests hold these lists to the seam's.
+pub const DIALECTS: &[&str] = &[
+    "DuckDb",
+    "H2",
+    "Postgres",
+    "SQLite",
+    "Trino",
+    "Databricks",
+    "ClickHouse",
+    "BigQuery",
+    "Snowflake",
+    "MariaDb",
+    "MySql",
+    "MongoDb",
+];
+pub const OPS: &[&str] = &[
+    "facts",
+    "query.render",
+    "query.renderInline",
+    "query.renderStatement",
+    "ddl.render",
+    "dml.render",
+    "dml.renderStatement",
+    "csvLoad",
+    "deliver",
+    "physicalName",
+    "storedName",
+    "insertColumnName",
+    "wireTypeName",
+    "typingWireName",
+    "deliversOwn",
+    "script",
+    "catalogType",
+    "catalogColumnsQuery",
+    "bareNameReaches",
+    "copySelectList",
+    "host.openDatabase",
+    "host.useDatabase",
+    "host.closeDatabase",
+    "host.statements",
+    "host.transaction",
+    "duckdb.tables",
+    "duckdb.readsStored",
+    "readsStored",
+    "tableName",
+    "sharedRelationsInPlace",
+    "passed",
+];
+const QUERY_OPS: &[&str] = &[
+    "query.render",
+    "query.renderInline",
+    "query.renderStatement",
+    "passed",
+    "sharedRelationsInPlace",
+];
+
+/// splitmix64.
+#[derive(Clone)]
+pub struct Rng(u64);
+
+impl Rng {
+    pub fn of(seed: u64, a: u64, b: u64) -> Rng {
+        let mut r = Rng(seed ^ a.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ b.wrapping_mul(0xC2B2_AE3D_27D4_EB4F));
+        r.next();
+        r
+    }
+
+    #[allow(clippy::should_implement_trait)]
+    pub fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    /// A number below `n` (0 when `n` is 0).
+    pub fn below(&mut self, n: usize) -> usize {
+        if n == 0 { 0 } else { (self.next() % n as u64) as usize }
+    }
+
+    pub fn pick<'a, T>(&mut self, of: &'a [T]) -> &'a T {
+        &of[self.below(of.len())]
+    }
+
+    pub fn one_in(&mut self, n: usize) -> bool {
+        self.below(n) == 0
+    }
+}
+
+/// FNV-1a, 64 bits.
+pub fn fnv(bytes: impl IntoIterator<Item = u8>) -> u64 {
+    let mut h = 0xCBF2_9CE4_8422_2325u64;
+    for b in bytes {
+        h = (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01B3);
+    }
+    h
+}
+
+// ==================================================================
+// A JSON tree a mutation can bend out of JSON
+// ==================================================================
+
+/// A JSON value as the mutations hold it: a number is its token, and [`J::Raw`] is text written as it stands (a
+/// number no JSON holds, a lone surrogate's escape, a nesting).
+#[derive(Clone, Debug, PartialEq)]
+pub enum J {
+    Obj(Vec<(String, J)>),
+    Arr(Vec<J>),
+    Str(String),
+    Num(String),
+    Bool(bool),
+    Null,
+    Raw(String),
+}
+
+impl J {
+    pub fn of(node: &Node) -> J {
+        match node {
+            Node::Obj(o) => J::Obj(o.iter().map(|(k, v)| (k.to_owned(), J::of(v))).collect()),
+            Node::Arr(a) => J::Arr(a.iter().map(J::of).collect()),
+            Node::Str(s) => J::Str(s.clone()),
+            Node::Num(n) => J::Num(n.token().to_owned()),
+            Node::Bool(b) => J::Bool(*b),
+            Node::Null => J::Null,
+        }
+    }
+
+    pub fn parse(text: &str) -> J {
+        J::of(&parse_with_depth(text, MAX_DEPTH + 8).unwrap_or_else(|e| panic!("{e}: {}", head(text, 200))))
+    }
+
+    pub fn write(&self, out: &mut String) {
+        match self {
+            J::Obj(fields) => {
+                out.push('{');
+                for (i, (k, v)) in fields.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    string(out, k);
+                    out.push(':');
+                    v.write(out);
+                }
+                out.push('}');
+            }
+            J::Arr(items) => {
+                out.push('[');
+                for (i, v) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    v.write(out);
+                }
+                out.push(']');
+            }
+            J::Str(s) => string(out, s),
+            J::Num(t) | J::Raw(t) => out.push_str(t),
+            J::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+            J::Null => out.push_str("null"),
+        }
+    }
+
+    pub fn text(&self) -> String {
+        let mut out = String::new();
+        self.write(&mut out);
+        out
+    }
+
+    fn tag(&self) -> Option<&str> {
+        match self {
+            J::Obj(fields) => fields.iter().find(|(k, _)| k == "_type").and_then(|(_, v)| match v {
+                J::Str(s) => Some(s.as_str()),
+                _ => None,
+            }),
+            _ => None,
+        }
+    }
+
+    fn nodes(&self) -> u32 {
+        match self {
+            J::Obj(fields) => 1 + fields.iter().map(|(_, v)| v.nodes()).sum::<u32>(),
+            J::Arr(items) => 1 + items.iter().map(J::nodes).sum::<u32>(),
+            _ => 1,
+        }
+    }
+}
+
+/// A JSON string literal: a quote, a backslash and a control character escaped, every other character as it is.
+fn string(out: &mut String, s: &str) {
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+fn head(text: &str, n: usize) -> String {
+    text.chars().take(n).collect()
+}
+
+/// One node of a surveyed tree, in preorder.
+struct Site {
+    parent: usize,
+    /// its place in its parent: a field's position, an element's index
+    pos: usize,
+    kind: u8,
+    /// the nearest ancestor that is a tagged object (`usize::MAX`: none)
+    anchor: usize,
+    /// where it stands: `<the anchor's tag>\t<the keys from it>` (an array's elements stand where the array does)
+    slot: u32,
+    /// the key of the field that holds it (through arrays)
+    key: u32,
+    nodes: u32,
+    tagged: bool,
+}
+
+const OBJ: u8 = 0;
+const ARR: u8 = 1;
+const STR: u8 = 2;
+const NUM: u8 = 3;
+const NONE: usize = usize::MAX;
+
+#[derive(Default)]
+struct Names {
+    ids: BTreeMap<String, u32>,
+    texts: Vec<String>,
+}
+
+impl Names {
+    fn id(&mut self, text: &str) -> u32 {
+        if let Some(id) = self.ids.get(text) {
+            return *id;
+        }
+        let id = self.texts.len() as u32;
+        self.ids.insert(text.to_owned(), id);
+        self.texts.push(text.to_owned());
+        id
+    }
+
+    fn text(&self, id: u32) -> &str {
+        &self.texts[id as usize]
+    }
+}
+
+struct Survey {
+    sites: Vec<Site>,
+    names: Names,
+}
+
+struct At<'a> {
+    parent: usize,
+    pos: usize,
+    anchor: usize,
+    anchor_tag: &'a str,
+    keys: &'a str,
+    key: &'a str,
+}
+
+impl Survey {
+    fn of(root: &J, root_key: &str) -> Survey {
+        let mut s = Survey {
+            sites: Vec::new(),
+            names: Names::default(),
+        };
+        s.walk(
+            root,
+            &At {
+                parent: NONE,
+                pos: 0,
+                anchor: NONE,
+                anchor_tag: "",
+                keys: root_key,
+                key: root_key,
+            },
+        );
+        s
+    }
+
+    fn walk(&mut self, node: &J, at: &At) -> u32 {
+        let me = self.sites.len();
+        let slot = self.names.id(&format!("{}\t{}", at.anchor_tag, at.keys));
+        let key = self.names.id(at.key);
+        self.sites.push(Site {
+            parent: at.parent,
+            pos: at.pos,
+            kind: match node {
+                J::Obj(_) => OBJ,
+                J::Arr(_) => ARR,
+                J::Str(_) => STR,
+                J::Num(_) => NUM,
+                _ => 4,
+            },
+            anchor: at.anchor,
+            slot,
+            key,
+            nodes: 1,
+            tagged: node.tag().is_some(),
+        });
+        let mut nodes = 1;
+        match node {
+            J::Obj(fields) => {
+                let tag = node.tag();
+                for (pos, (k, v)) in fields.iter().enumerate() {
+                    let keys = match tag {
+                        Some(_) => k.clone(),
+                        None => format!("{}/{k}", at.keys),
+                    };
+                    nodes += self.walk(
+                        v,
+                        &At {
+                            parent: me,
+                            pos,
+                            anchor: if tag.is_some() { me } else { at.anchor },
+                            anchor_tag: tag.unwrap_or(at.anchor_tag),
+                            keys: &keys,
+                            key: k,
+                        },
+                    );
+                }
+            }
+            J::Arr(items) => {
+                for (pos, v) in items.iter().enumerate() {
+                    nodes += self.walk(
+                        v,
+                        &At {
+                            parent: me,
+                            pos,
+                            anchor: at.anchor,
+                            anchor_tag: at.anchor_tag,
+                            keys: at.keys,
+                            key: at.key,
+                        },
+                    );
+                }
+            }
+            _ => {}
+        }
+        self.sites[me].nodes = nodes;
+        nodes
+    }
+
+    fn path(&self, mut n: usize) -> Vec<usize> {
+        let mut path = Vec::new();
+        while self.sites[n].parent != NONE {
+            path.push(self.sites[n].pos);
+            n = self.sites[n].parent;
+        }
+        path.reverse();
+        path
+    }
+
+    fn pick(&self, rng: &mut Rng, keep: impl Fn(usize, &Site) -> bool) -> Option<usize> {
+        let found: Vec<usize> = self
+            .sites
+            .iter()
+            .enumerate()
+            .filter(|(i, s)| keep(*i, s))
+            .map(|(i, _)| i)
+            .collect();
+        if found.is_empty() {
+            None
+        } else {
+            Some(*rng.pick(&found))
+        }
+    }
+}
+
+fn node_at<'a>(root: &'a mut J, path: &[usize]) -> &'a mut J {
+    let mut node = root;
+    for step in path {
+        node = match node {
+            J::Obj(fields) => &mut fields[*step].1,
+            J::Arr(items) => &mut items[*step],
+            _ => unreachable!("a path leads through objects and arrays"),
+        };
+    }
+    node
+}
+
+fn node_ref<'a>(root: &'a J, path: &[usize]) -> &'a J {
+    let mut node = root;
+    for step in path {
+        node = match node {
+            J::Obj(fields) => &fields[*step].1,
+            J::Arr(items) => &items[*step],
+            _ => unreachable!("a path leads through objects and arrays"),
+        };
+    }
+    node
+}
+
+// ==================================================================
+// The pool: what the oracles hold, sampled
+// ==================================================================
+
+/// What a tree mutation grafts, and the grammar the oracles show: read from every [`POOL_STRIDE`]th line.
+#[derive(Default)]
+pub struct Pool {
+    /// tag -> sample subtrees
+    samples: BTreeMap<String, Vec<J>>,
+    seen: BTreeMap<String, u64>,
+    /// slot -> the tags that stand there
+    slots: BTreeMap<String, BTreeSet<String>>,
+    /// key -> the strings it holds (at most [`VALUES`]; more: an open vocabulary)
+    values: BTreeMap<String, BTreeSet<String>>,
+    open: BTreeSet<String>,
+    /// input key (`query`, `ddl`, ...) -> whole small inputs
+    roots: BTreeMap<String, Vec<J>>,
+    tags: Vec<String>,
+}
+
+const VALUES: usize = 48;
+
+impl Pool {
+    fn learn(&mut self, root: &J, root_key: &str, rng: &mut Rng) {
+        let survey = Survey::of(root, root_key);
+        if survey.sites[0].nodes <= 4 * POOL_NODES {
+            let held = self.roots.entry(root_key.to_owned()).or_default();
+            if held.len() < POOL_SAMPLES {
+                held.push(root.clone());
+            }
+        }
+        for (i, site) in survey.sites.iter().enumerate() {
+            let node = node_ref(root, &survey.path(i));
+            match node {
+                J::Str(s) => {
+                    let key = survey.names.text(site.key);
+                    if key != "_type" && !self.open.contains(key) {
+                        let held = self.values.entry(key.to_owned()).or_default();
+                        held.insert(s.clone());
+                        if held.len() > VALUES {
+                            self.open.insert(key.to_owned());
+                        }
+                    }
+                }
+                J::Obj(_) => {
+                    let Some(tag) = node.tag() else { continue };
+                    self.slots
+                        .entry(survey.names.text(site.slot).to_owned())
+                        .or_default()
+                        .insert(tag.to_owned());
+                    if site.nodes > POOL_NODES {
+                        continue;
+                    }
+                    // a reservoir of each tag's subtrees
+                    let seen = self.seen.entry(tag.to_owned()).or_default();
+                    *seen += 1;
+                    let held = self.samples.entry(tag.to_owned()).or_default();
+                    if held.len() < POOL_SAMPLES {
+                        held.push(node.clone());
+                    } else {
+                        let at = rng.below(*seen as usize);
+                        if at < POOL_SAMPLES {
+                            held[at] = node.clone();
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn sample(&self, tag: &str, rng: &mut Rng) -> Option<J> {
+        self.samples
+            .get(tag)
+            .filter(|s| !s.is_empty())
+            .map(|s| rng.pick(s).clone())
+    }
+
+    fn any(&self, rng: &mut Rng) -> J {
+        if self.tags.is_empty() {
+            return J::Null;
+        }
+        let tag = rng.pick(&self.tags).clone();
+        self.sample(&tag, rng).unwrap_or(J::Null)
+    }
+
+    /// A sample that may stand in the slot, by a tag seen there.
+    fn fitting(&self, slot: &str, rng: &mut Rng) -> Option<J> {
+        let tags: Vec<&String> = self.slots.get(slot)?.iter().collect();
+        for _ in 0..4 {
+            if let Some(found) = self.sample(rng.pick(&tags), rng) {
+                return Some(found);
+            }
+        }
+        None
+    }
+
+    fn fits(&self, slot: &str, tag: &str) -> bool {
+        self.slots.get(slot).is_some_and(|tags| tags.contains(tag))
+    }
+}
+
+// ==================================================================
+// The mutations
+// ==================================================================
+
+/// Strings a name, a literal or a pattern may be: quotes, NUL, non-BMP, case-folding letters, format and pattern
+/// characters, numbers and dates at and past their edges.
+const STRINGS: &[&str] = &[
+    "",
+    " ",
+    "'",
+    "''",
+    "\"",
+    "\"\"",
+    "\"x\"",
+    "\"a\".\"b\"",
+    "`",
+    "``",
+    "\\",
+    "\\\\",
+    "\\'",
+    "\u{0}",
+    "a\u{0}b",
+    "\u{1}",
+    "\n",
+    "\r\n",
+    "\t",
+    "\u{1F600}",
+    "\u{10FFFF}",
+    "\u{FFFF}",
+    "\u{FEFF}",
+    "\u{202E}",
+    "\u{E9}",
+    "\u{DF}",
+    "\u{130}",
+    "\u{1C5}",
+    "\u{3A3}\u{3C2}",
+    "%",
+    "_",
+    "%s",
+    "%1$s",
+    "%999999999999d",
+    "%.99999999999f",
+    "{}",
+    "$1",
+    "?",
+    "??",
+    ":x",
+    "--",
+    "/*",
+    "*/",
+    ";",
+    ".",
+    "..",
+    "a.b",
+    ".a",
+    "a.",
+    "[",
+    "]",
+    "[]",
+    "(",
+    ")",
+    "select",
+    "ORDER",
+    "key",
+    "NULL",
+    "null",
+    "true",
+    "1e999",
+    "NaN",
+    "Infinity",
+    "-Infinity",
+    "-0",
+    "-0.0",
+    "+1",
+    ".5",
+    "1.",
+    "1e",
+    "0x10",
+    "1_000",
+    "\u{661}\u{662}\u{663}",
+    "9223372036854775807",
+    "9223372036854775808",
+    "-9223372036854775809",
+    "1E+2147483647",
+    "1E-2147483648",
+    "1E+2147483648",
+    "0E-9999999999",
+    "99999999999999999999999999999999999999.999999999999999999999999999999999999999",
+    "2024-02-30",
+    "0000-00-00",
+    "+10000-01-01",
+    "-0001-01-01",
+    "999999999-12-31",
+    "1900-01-01",
+    "2299-12-31",
+    "2300-01-01",
+    "2024-01-01T00:00:00.1234567891",
+    "2024-01-01T24:00:00",
+    "2024-01-01 00:00:00",
+    "2024-01-01T00:00:00Z",
+    "2024-01-01T00:00:00+18:01",
+    "9999-12-31T23:59:60",
+    "25:61:61",
+    "1:2:3",
+    "(?<n",
+    "(?<n>",
+    "(a|b)*",
+    "[[:alpha:]]",
+    "\\p{L}",
+    "\\",
+    "(?i)",
+    "a{1000000}",
+    "a{2,1}",
+    "(((((",
+    "[a",
+    "*",
+    "+?",
+    "\\Q",
+    "\\x",
+    "\\u12",
+    "data:application/json,[",
+    "data:application/json,[1,2",
+    "data:application/json,{\"a\":",
+    "file:///tmp/x.csv",
+    "https://u:p@h/x?t=1",
+    "{\"a\":1}",
+    "[1,",
+    "{",
+];
+
+/// Numbers at the edges of an int, a long, a precision and JSON.
+const NUMBERS: &[&str] = &[
+    "0",
+    "-0",
+    "1",
+    "-1",
+    "2",
+    "9",
+    "10",
+    "38",
+    "39",
+    "76",
+    "77",
+    "255",
+    "256",
+    "1000",
+    "65535",
+    "65536",
+    "1048576",
+    "1048577",
+    "2147483647",
+    "2147483648",
+    "-2147483648",
+    "-2147483649",
+    "4294967296",
+    "4294967297",
+    "9223372036854775807",
+    "9223372036854775808",
+    "-9223372036854775808",
+    "-9223372036854775809",
+    "1.5",
+    "0.1",
+    "1e2",
+    "1E2",
+    "1e400",
+    "-1e400",
+    "1e-400",
+    "1.0",
+    "0.0",
+    "1e0",
+    "123456789012345678901234567890123456789012345678901234567890",
+];
+
+/// What no JSON number is: written raw.
+const RAW_NUMBERS: &[&str] = &[
+    "NaN",
+    "Infinity",
+    "-Infinity",
+    "01",
+    "+1",
+    "1.",
+    ".5",
+    "0x10",
+    "1e",
+    "--1",
+    "1e+",
+    "\"\\ud800\"",
+    "\"\\udc00\\ud800\"",
+    "\"\\u12\"",
+    "\"\\x\"",
+];
+
+fn nasty_string(rng: &mut Rng) -> J {
+    match rng.below(40) {
+        0 => J::Str("A".repeat(*rng.pick(&[255, 256, 65_536, 100_000]))),
+        1 => J::Str("'".repeat(*rng.pick(&[3, 1_000, 10_000]))),
+        2 => J::Str("\"".repeat(*rng.pick(&[3, 1_000]))),
+        3 => J::Str("(".repeat(*rng.pick(&[100, 5_000, 50_000]))),
+        4 => J::Str("(a".repeat(5_000) + &")".repeat(5_000)),
+        5 => J::Str("\u{1F600}".repeat(*rng.pick(&[2, 1_000]))),
+        6 => J::Raw(rng.pick(&RAW_NUMBERS[11..]).to_string()),
+        _ => J::Str(rng.pick(STRINGS).to_string()),
+    }
+}
+
+/// The copies a multiplying mutation (the pump, kind 13; the widening, kind 14) makes: at most `cap` of them where a
+/// pilot is asked for, and what it would have made without the cap.
+pub struct Many {
+    cap: Option<usize>,
+    asked: usize,
+}
+
+impl Many {
+    fn of(&mut self, times: usize) -> usize {
+        self.asked = times;
+        self.cap.map_or(times, |cap| times.min(cap))
+    }
+}
+
+/// The copies of a multiplying mutation's pilots: an input of more copies is asked with 2, 3, 4 and 5 first, and it
+/// is asked whole only where the answer its pilots' answers grow towards ([`grown_to`]) is at most [`PILOT_BYTES`]
+/// ([`Rec::open`]). The seam writes texts that grow faster than their input -- a call that writes an operand twice
+/// doubles with each nesting, MariaDB's GREATEST of n operands is n COALESCEs of n -- and a thousand copies of such a
+/// node are no text a call can write: the test's own bound, as a ladder's.
+const PILOTS: [usize; 4] = [2, 3, 4, 5];
+/// The answer past which a multiplied input is not asked whole.
+pub const PILOT_BYTES: usize = 64 << 20;
+
+/// The bytes an answer of `copies` copies grows to, from its pilots' answers (2, 3, 4 and 5 copies): by the last
+/// step again at each copy where the steps are even; by a step that grows as the last two did where they grow evenly
+/// (a square's); by a step multiplied as the last was where the steps' growth itself grows (a power's).
+pub fn grown_to(pilots: [usize; 4], copies: usize) -> f64 {
+    let b: Vec<f64> = pilots.iter().map(|b| *b as f64).collect();
+    let (d1, d2, d3) = (b[1] - b[0], b[2] - b[1], b[3] - b[2]);
+    let more = copies.saturating_sub(PILOTS[3]) as f64;
+    if d3 <= 0.0 {
+        return b[3];
+    }
+    let (s1, s2) = (d2 - d1, d3 - d2);
+    if s1 > 0.0 && s2 > s1 + 8.0 + s1 / 8.0 && d2 > 0.0 {
+        let r = d3 / d2;
+        return b[3] + d3 * (r.powf(more + 1.0) - r) / (r - 1.0);
+    }
+    b[3] + d3 * more + s2.max(0.0) * more * (more + 1.0) / 2.0
+}
+
+/// One tree mutation of kind `kind` (1 to 17) on `root`, the input that stands under the args' `root_key`: what it
+/// did, or `None` when the tree has no place for it.
+fn tree_mutation(
+    kind: usize,
+    root: &mut J,
+    root_key: &str,
+    rng: &mut Rng,
+    pool: &Pool,
+    budget: usize,
+    many: &mut Many,
+) -> Option<String> {
+    let survey = Survey::of(root, root_key);
+    let sites = &survey.sites;
+    let name = |id: u32| survey.names.text(id);
+    match kind {
+        // two elements of a list swapped
+        1 => {
+            let n = survey.pick(rng, |i, s| {
+                s.kind == ARR && sites.get(i + 1).is_some_and(|c| c.parent == i) && s.nodes > 2
+            })?;
+            let J::Arr(items) = node_at(root, &survey.path(n)) else {
+                return None;
+            };
+            if items.len() < 2 {
+                return None;
+            }
+            let (a, b) = (rng.below(items.len()), rng.below(items.len()));
+            items.swap(a, b);
+            Some(format!("swap {a}<->{b} of {}", name(sites[n].slot)))
+        }
+        // an element dropped
+        2 => {
+            let n = survey.pick(rng, |_, s| s.kind == ARR && s.nodes > 1)?;
+            let J::Arr(items) = node_at(root, &survey.path(n)) else {
+                return None;
+            };
+            let at = rng.below(items.len());
+            items.remove(at);
+            Some(format!("drop element {at} of {}", name(sites[n].slot)))
+        }
+        // an element duplicated
+        3 => {
+            let n = survey.pick(rng, |_, s| s.kind == ARR && s.nodes > 1)?;
+            let J::Arr(items) = node_at(root, &survey.path(n)) else {
+                return None;
+            };
+            let at = rng.below(items.len());
+            let copy = items[at].clone();
+            for _ in 0..1 + rng.below(3) {
+                items.insert(at, copy.clone());
+            }
+            Some(format!("duplicate element {at} of {}", name(sites[n].slot)))
+        }
+        // a field dropped
+        4 => {
+            let n = survey.pick(rng, |_, s| s.kind == OBJ && s.nodes > 1)?;
+            let J::Obj(fields) = node_at(root, &survey.path(n)) else {
+                return None;
+            };
+            let at = rng.below(fields.len());
+            let (key, _) = fields.remove(at);
+            Some(format!("drop field {key} of {}", name(sites[n].slot)))
+        }
+        // a field made null
+        5 => {
+            let n = survey.pick(rng, |_, s| {
+                s.parent != NONE && sites[s.parent].kind == OBJ && s.kind != 4
+            })?;
+            *node_at(root, &survey.path(n)) = J::Null;
+            Some(format!("null at {}", name(sites[n].slot)))
+        }
+        // a tag changed: to one that stands in the same slot, to any, to none the reader knows
+        6 => {
+            let n = survey.pick(rng, |_, s| s.tagged)?;
+            let slot = name(sites[n].slot).to_owned();
+            let to = match rng.below(20) {
+                0..=9 => {
+                    let tags: Vec<&String> = pool.slots.get(&slot).map(|t| t.iter().collect()).unwrap_or_default();
+                    if tags.is_empty() {
+                        return None;
+                    }
+                    rng.pick(&tags).to_string()
+                }
+                10..=16 if !pool.tags.is_empty() => rng.pick(&pool.tags).clone(),
+                _ => rng
+                    .pick(&[
+                        "",
+                        "Select",
+                        "SELECT",
+                        "x",
+                        "select ",
+                        "sel\u{0}ect",
+                        "\u{1F600}",
+                        "_type",
+                    ])
+                    .to_string(),
+            };
+            let J::Obj(fields) = node_at(root, &survey.path(n)) else {
+                return None;
+            };
+            let field = fields.iter_mut().find(|(k, _)| k == "_type")?;
+            let from = std::mem::replace(&mut field.1, J::Str(to.clone()));
+            Some(format!("retag {} -> {to:?} at {slot}", from.text()))
+        }
+        // an enum constant changed: to another the key holds, or to none
+        7 => {
+            let n = survey.pick(rng, |_, s| {
+                s.kind == STR
+                    && name(s.key) != "_type"
+                    && pool.values.contains_key(name(s.key))
+                    && !pool.open.contains(name(s.key))
+            })?;
+            let key = name(sites[n].key).to_owned();
+            let values: Vec<&String> = pool.values[&key].iter().collect();
+            let node = node_at(root, &survey.path(n));
+            let J::Str(old) = node.clone() else { return None };
+            let to = match rng.below(10) {
+                0..=6 => rng.pick(&values).to_string(),
+                7 => old.to_lowercase(),
+                8 => format!("{old} "),
+                _ => rng.pick(&["", "X", "NULL", "\u{0}", "UNKNOWN", "OTHER"]).to_string(),
+            };
+            *node = J::Str(to.clone());
+            Some(format!("enum {key}: {old:?} -> {to:?}"))
+        }
+        // a number at an edge
+        8 => {
+            let n = survey.pick(rng, |_, s| s.kind == NUM)?;
+            let to = if rng.one_in(8) {
+                J::Raw(rng.pick(&RAW_NUMBERS[..11]).to_string())
+            } else if rng.one_in(12) {
+                J::Num("9".repeat(*rng.pick(&[40, 400, 5_000])))
+            } else {
+                J::Num(rng.pick(NUMBERS).to_string())
+            };
+            let what = format!("number {} at {}", head(&to.text(), 40), name(sites[n].slot));
+            *node_at(root, &survey.path(n)) = to;
+            Some(what)
+        }
+        // a type changed: another that stands there, none, or the unknown fact
+        9 => {
+            let n = survey.pick(rng, |_, s| {
+                s.tagged && {
+                    let key = name(s.key);
+                    key.contains("ype")
+                        || key == "element"
+                        || key == "out"
+                        || key == "target"
+                        || key == "stored"
+                        || key == "slot"
+                }
+            })?;
+            let slot = name(sites[n].slot).to_owned();
+            let to = match rng.below(8) {
+                0 => J::Null,
+                1 => J::parse(r#"{"_type":"unknown"}"#),
+                2 => J::parse(r#"{"_type":"bottom"}"#),
+                3 => J::parse(r#"{"_type":"raises"}"#),
+                _ => pool.fitting(&slot, rng)?,
+            };
+            *node_at(root, &survey.path(n)) = to;
+            Some(format!("type at {slot}"))
+        }
+        // a string with quotes, NUL, non-BMP, a pattern, a number or a date at its edge
+        10 => {
+            let open = survey.pick(rng, |_, s| {
+                s.kind == STR && name(s.key) != "_type" && pool.open.contains(name(s.key))
+            });
+            let n = open.or_else(|| survey.pick(rng, |_, s| s.kind == STR && name(s.key) != "_type"))?;
+            let node = node_at(root, &survey.path(n));
+            let to = match (nasty_string(rng), &*node, rng.below(3)) {
+                (J::Str(new), J::Str(old), 0) => J::Str(format!("{old}{new}")),
+                (J::Str(new), J::Str(old), 1) => J::Str(format!("{new}{old}")),
+                (new, _, _) => new,
+            };
+            let what = format!(
+                "string {} at {}",
+                head(&to.text(), 40).escape_debug(),
+                name(sites[n].slot)
+            );
+            *node = to;
+            Some(what)
+        }
+        // a subtree replaced by another input's that may stand there
+        11 => {
+            let n = survey.pick(rng, |_, s| s.tagged && s.parent != NONE)?;
+            let slot = name(sites[n].slot).to_owned();
+            let graft = pool.fitting(&slot, rng)?;
+            let what = format!("graft {} at {slot}", graft.tag().unwrap_or("?"));
+            *node_at(root, &survey.path(n)) = graft;
+            Some(what)
+        }
+        // a subtree replaced by anything
+        12 => {
+            let n = survey.pick(rng, |_, s| s.parent != NONE)?;
+            let to = match rng.below(12) {
+                0..=5 => pool.any(rng),
+                6 => J::Null,
+                7 => J::Bool(rng.one_in(2)),
+                8 => J::Num(rng.pick(NUMBERS).to_string()),
+                9 => nasty_string(rng),
+                10 => J::Arr(Vec::new()),
+                _ => J::Obj(Vec::new()),
+            };
+            let what = format!(
+                "replace at {} by {}",
+                name(sites[n].slot),
+                head(&to.text(), 30).escape_debug()
+            );
+            *node_at(root, &survey.path(n)) = to;
+            Some(what)
+        }
+        // a node nested in itself: the PUMP
+        13 => {
+            let fitting = survey.pick(rng, |_, s| {
+                s.tagged && s.anchor != NONE && {
+                    let anchor = &sites[s.anchor];
+                    node_ref(root, &survey.path(s.anchor))
+                        .tag()
+                        .is_some_and(|tag| pool.fits(name(s.slot), tag))
+                        && anchor.nodes - s.nodes < 4_000
+                }
+            });
+            let n = match fitting {
+                Some(n) if !rng.one_in(8) => n,
+                _ => survey.pick(rng, |_, s| {
+                    s.tagged && s.anchor != NONE && sites[s.anchor].nodes - s.nodes < 4_000
+                })?,
+            };
+            let anchor = sites[n].anchor;
+            let (outer, inner) = (survey.path(anchor), survey.path(n));
+            let within = &inner[outer.len()..];
+            let slot = name(sites[n].slot).to_owned();
+            let mut frame = node_ref(root, &outer).clone();
+            let mut core = std::mem::replace(node_at(&mut frame, within), J::Null);
+            let bytes = frame.text().len().max(1);
+            let most = (budget / bytes).max(1);
+            let times = (*rng.pick(&[
+                1, 2, 3, 4, 8, 16, 64, 256, 1_024, 2_040, 2_047, 2_048, 4_090, 4_096, 5_000,
+            ]))
+            .min(most);
+            let times = many.of(times);
+            for _ in 0..times {
+                let mut next = frame.clone();
+                *node_at(&mut next, within) = core;
+                core = next;
+            }
+            *node_at(root, &inner) = core;
+            Some(format!("pump x{times} through {slot}"))
+        }
+        // a list made wide
+        14 => {
+            let n = survey.pick(rng, |_, s| s.kind == ARR && s.nodes > 1)?;
+            let J::Arr(items) = node_at(root, &survey.path(n)) else {
+                return None;
+            };
+            let at = rng.below(items.len());
+            let copy = items[at].clone();
+            let bytes = copy.text().len().max(1);
+            let times = many.of((*rng.pick(&[50, 1_000, 20_000])).min(budget / bytes));
+            items.splice(at..at, std::iter::repeat_n(copy, times));
+            Some(format!("widen x{times} at {}", name(sites[n].slot)))
+        }
+        // a list or an object emptied or cut to one
+        15 => {
+            let n = survey.pick(rng, |_, s| {
+                (s.kind == ARR || s.kind == OBJ) && s.nodes > 1 && s.parent != NONE
+            })?;
+            match node_at(root, &survey.path(n)) {
+                J::Arr(items) => {
+                    if rng.one_in(3) {
+                        items.truncate(1);
+                    } else {
+                        items.clear();
+                    }
+                }
+                J::Obj(fields) => fields.clear(),
+                _ => return None,
+            }
+            Some(format!("empty at {}", name(sites[n].slot)))
+        }
+        // a value as another kind of JSON
+        16 => {
+            let n = survey.pick(rng, |_, s| s.parent != NONE)?;
+            let node = node_at(root, &survey.path(n));
+            let to = match &*node {
+                J::Str(s) => match rng.below(4) {
+                    0 => J::Num("1".to_owned()),
+                    1 => J::Bool(true),
+                    2 => J::Arr(vec![J::Str(s.clone())]),
+                    _ => J::Obj(vec![("_type".to_owned(), J::Str(s.clone()))]),
+                },
+                J::Num(t) => match rng.below(3) {
+                    0 => J::Str(t.clone()),
+                    1 => J::Bool(false),
+                    _ => J::Num(format!("{t}.0")),
+                },
+                J::Bool(b) => match rng.below(3) {
+                    0 => J::Str(b.to_string()),
+                    1 => J::Num("1".to_owned()),
+                    _ => J::Null,
+                },
+                J::Null => match rng.below(4) {
+                    0 => J::Str(String::new()),
+                    1 => J::Num("0".to_owned()),
+                    2 => J::Arr(Vec::new()),
+                    _ => J::Obj(Vec::new()),
+                },
+                J::Obj(_) => match rng.below(3) {
+                    0 => J::Arr(vec![node.clone()]),
+                    1 => J::Str(node.text()),
+                    _ => J::Bool(true),
+                },
+                J::Arr(items) => match rng.below(3) {
+                    0 => items.first().cloned().unwrap_or(J::Null),
+                    1 => J::Obj(Vec::new()),
+                    _ => J::Arr(vec![node.clone()]),
+                },
+                J::Raw(_) => J::Null,
+            };
+            *node = to;
+            Some(format!("another kind of JSON at {}", name(sites[n].slot)))
+        }
+        // a key renamed, written twice, or one no reader knows
+        17 => {
+            let n = survey.pick(rng, |_, s| s.kind == OBJ && s.nodes > 1)?;
+            let J::Obj(fields) = node_at(root, &survey.path(n)) else {
+                return None;
+            };
+            let at = rng.below(fields.len());
+            match rng.below(4) {
+                0 => fields[at].0 = fields[at].0.to_uppercase(),
+                1 => {
+                    let mut twice = fields[at].clone();
+                    twice.1 = J::Null;
+                    fields.push(twice);
+                }
+                2 => {
+                    let twice = fields[at].clone();
+                    fields.insert(0, twice);
+                }
+                _ => fields.push((
+                    rng.pick(&["x", "", "_type", "type", "style", "server"]).to_string(),
+                    nasty_string(rng),
+                )),
+            }
+            Some(format!("key {} of {}", at, name(sites[n].slot)))
+        }
+        _ => None,
+    }
+}
+
+/// A mutation of the args' TEXT: characters, truncation, nesting past MirJson's limit, numbers no long holds.
+fn text_mutation(text: &str, rng: &mut Rng) -> (String, String) {
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let at = |rng: &mut Rng| chars.get(rng.below(chars.len())).map_or(text.len(), |c| c.0);
+    const UNITS: &[&str] = &[
+        "{",
+        "}",
+        "[",
+        "]",
+        "\"",
+        ",",
+        ":",
+        "\\",
+        "0",
+        "9",
+        "e",
+        ".",
+        "-",
+        "\u{0}",
+        "\u{FFFF}",
+        "\u{1F600}",
+        " ",
+        "\n",
+        "null",
+        "true",
+        "\\u0000",
+        "\\ud800",
+        "\u{FEFF}",
+        "/*",
+        "'",
+    ];
+    match rng.below(12) {
+        0 => {
+            let from = at(rng);
+            let mut to = from;
+            for _ in 0..1 + rng.below(8) {
+                to += text[to..].chars().next().map_or(0, char::len_utf8);
+            }
+            (
+                format!("{}{}", &text[..from], &text[to..]),
+                "characters deleted".to_owned(),
+            )
+        }
+        1 => {
+            let p = at(rng);
+            (
+                format!("{}{}{}", &text[..p], rng.pick(UNITS), &text[p..]),
+                "a character inserted".to_owned(),
+            )
+        }
+        2 => {
+            let p = at(rng);
+            let next = p + text[p..].chars().next().map_or(0, char::len_utf8);
+            (
+                format!("{}{}{}", &text[..p], rng.pick(UNITS), &text[next..]),
+                "a character replaced".to_owned(),
+            )
+        }
+        3 => (text[..at(rng)].to_owned(), "truncated".to_owned()),
+        4 => {
+            let (mut a, mut b) = (at(rng), at(rng));
+            if a > b {
+                std::mem::swap(&mut a, &mut b);
+            }
+            let b = b.min(a + 100_000);
+            (
+                format!("{}{}{}", &text[..b], &text[a..b], &text[b..]),
+                "a range written twice".to_owned(),
+            )
+        }
+        5 => {
+            // a number token replaced by one no long, no double holds
+            let digits: Vec<usize> = chars
+                .windows(2)
+                .filter(|w| matches!(w[0].1, ':' | '[' | ',') && w[1].1.is_ascii_digit())
+                .map(|w| w[1].0)
+                .collect();
+            if digits.is_empty() {
+                return (format!("{text} 1e999"), "a number after the text".to_owned());
+            }
+            let p = *rng.pick(&digits);
+            let end = p + text[p..].find(|c: char| !c.is_ascii_digit()).unwrap_or(text.len() - p);
+            let huge = match rng.below(5) {
+                0 => "9".repeat(400),
+                1 => "1e999999".to_owned(),
+                2 => "-0.0e-999999".to_owned(),
+                3 => "9".repeat(100_000),
+                _ => "18446744073709551616".to_owned(),
+            };
+            (
+                format!("{}{huge}{}", &text[..p], &text[end..]),
+                format!("a huge number, {} characters", huge.len()),
+            )
+        }
+        6 | 7 => {
+            // the input wrapped in arrays or objects to and past the reader's depth
+            let n = *rng.pick(&[4_090, 4_094, 4_095, 4_096, 4_097, 4_098, 5_000, 20_000, 100_000]);
+            let colon = text.find(':').map_or(0, |c| c + 1);
+            let (open, close) = if rng.one_in(2) { ("[", "]") } else { ("{\"a\":", "}") };
+            (
+                format!(
+                    "{}{}{}{}",
+                    &text[..colon],
+                    open.repeat(n),
+                    &text[colon..],
+                    close.repeat(n)
+                ),
+                format!("wrapped {n} deep in {open}"),
+            )
+        }
+        8 => {
+            let n = *rng.pick(&[4_096, 4_097, 100_000, 1_000_000]);
+            (
+                format!("{}{}", "[".repeat(n), text),
+                format!("{n} open brackets before the text"),
+            )
+        }
+        9 => (format!("\u{FEFF}{text}"), "a BOM before the text".to_owned()),
+        10 => (
+            format!("{text}{}", rng.pick(UNITS)),
+            "a character after the text".to_owned(),
+        ),
+        _ => {
+            let (mut a, mut b) = (at(rng), at(rng));
+            if a > b {
+                std::mem::swap(&mut a, &mut b);
+            }
+            (format!("{}{}", &text[..a], &text[b..]), "a range deleted".to_owned())
+        }
+    }
+}
+
+/// The input mutated: what was done, the args' text, and the copies its multiplying step made without a cap (0: it
+/// has none). A mutation of several steps has at most one multiplying step, its last: under a cap its other steps
+/// are the same.
+fn mutate(
+    kind: usize,
+    root: &J,
+    root_key: &str,
+    rng: &mut Rng,
+    pool: &Pool,
+    cap: Option<usize>,
+) -> (String, String, usize) {
+    let args = |root: &J| {
+        let mut out = String::with_capacity(64);
+        out.push('{');
+        string(&mut out, root_key);
+        out.push(':');
+        root.write(&mut out);
+        out.push('}');
+        out
+    };
+    if kind == 0 {
+        return ("as the oracle holds it".to_owned(), args(root), 0);
+    }
+    if kind == 19 {
+        let (text, what) = text_mutation(&args(root), rng);
+        return (format!("text: {what}"), text, 0);
+    }
+    let multiplies = |k: usize| k == 13 || k == 14;
+    let mut tree = root.clone();
+    let mut done = Vec::new();
+    let mut many = Many { cap, asked: 0 };
+    let mut none = Many { cap: None, asked: 0 };
+    let steps = if kind == 18 { 2 + rng.below(3) } else { 1 };
+    let mut last = if kind == 18 {
+        None
+    } else {
+        Some(kind).filter(|k| multiplies(*k))
+    };
+    for step in 0..steps {
+        let mut k = if kind == 18 { 1 + rng.below(17) } else { kind };
+        if multiplies(k) {
+            // the multiplying step is the last one; a second one is another kind
+            if last.is_none() {
+                last = Some(k);
+                continue;
+            }
+            if kind == 18 {
+                k = 15;
+            } else {
+                continue;
+            }
+        }
+        // a kind the tree has no place for: the next one that has (no multiplying one)
+        for _ in 0..17 {
+            let budget = MAX_BYTES / (steps - step);
+            if !multiplies(k)
+                && let Some(what) = tree_mutation(k, &mut tree, root_key, rng, pool, budget, &mut none)
+            {
+                done.push(what);
+                break;
+            }
+            k = k % 17 + 1;
+        }
+    }
+    if let Some(k) = last {
+        let other = if k == 13 { 14 } else { 13 };
+        for k in [k, other] {
+            if let Some(what) = tree_mutation(k, &mut tree, root_key, rng, pool, MAX_BYTES, &mut many) {
+                done.push(what);
+                break;
+            }
+        }
+    }
+    let text = args(&tree);
+    if done.is_empty() || text.len() > 4 * MAX_BYTES {
+        let (text, what) = text_mutation(&args(root), rng);
+        return (format!("text: {what}"), text, 0);
+    }
+    (done.join("; "), text, many.asked)
+}
+
+// ==================================================================
+// The cases
+// ==================================================================
+
+/// One call of the seam.
+pub struct Ask {
+    pub label: String,
+    pub spec: String,
+    pub op: String,
+    pub args: String,
+    /// asks of one ladder share a group: once an answer is longer than [`LADDER_BYTES`] the group's later asks
+    /// are left out (the test's own bound on an answer that grows with each nesting)
+    pub ladder: Option<u32>,
+    /// a fixed shape's verdict: `Some(true)` must not be refused for its depth, `Some(false)` must be
+    pub fits: Option<bool>,
+    /// a width's ask: its time is printed with its width
+    pub scale: Option<usize>,
+    /// a multiplying mutation's ask: its group in the case, its stage (0 to 3: the pilots of [`PILOTS`]; 4: the
+    /// input itself, left out where the pilots' answers grow to more than [`PILOT_BYTES`]) and its copies
+    pub pilot: Option<(u32, u8, usize)>,
+}
+
+/// One input: the calls it is asked as.
+pub struct Case {
+    pub index: usize,
+    pub what: String,
+    pub asks: Vec<Ask>,
+    /// the bytes of its args' texts
+    pub bytes: usize,
+}
+
+fn spec_of(dialect: &str, config: Option<&J>) -> String {
+    let mut fields = vec![
+        ("dialect".to_owned(), J::Str(dialect.to_owned())),
+        ("server".to_owned(), J::Null),
+    ];
+    if let Some(J::Obj(config)) = config {
+        fields.extend(config.iter().cloned());
+    }
+    J::Obj(fields).text()
+}
+
+fn ask(label: String, spec: String, op: &str, args: String) -> Ask {
+    Ask {
+        label,
+        spec,
+        op: op.to_owned(),
+        args,
+        ladder: None,
+        fits: None,
+        scale: None,
+        pilot: None,
+    }
+}
+
+/// The seam's argument key of an op's input (the ops the oracles hold).
+pub fn input_key(op: &str) -> &'static str {
+    match op {
+        "query.render" | "query.renderInline" | "query.renderStatement" | "sharedRelationsInPlace" | "passed" => {
+            "query"
+        }
+        "ddl.render" => "ddl",
+        "dml.render" | "dml.renderStatement" => "dml",
+        "deliver" => "payload",
+        "csvLoad" => "load",
+        _ => "",
+    }
+}
+
+/// The ops that take the same input as `op`.
+fn siblings(op: &str) -> &'static [&'static str] {
+    match input_key(op) {
+        "query" => QUERY_OPS,
+        "dml" | "load" => &["dml.render", "dml.renderStatement", "csvLoad"],
+        "ddl" => &["ddl.render"],
+        "payload" => &["deliver"],
+        _ => &["facts"],
+    }
+}
+
+/// A call bent into none the shim makes: the spec, the op or the args.
+fn bend(spec: &str, op: &str, args: &str, rng: &mut Rng) -> (String, String, String, String) {
+    let (s, o, a) = (spec.to_owned(), op.to_owned(), args.to_owned());
+    match rng.below(24) {
+        0 => (
+            r#"{"dialect":"Oracle","server":null}"#.to_owned(),
+            o,
+            a,
+            "an unknown dialect".to_owned(),
+        ),
+        1 => (
+            r#"{"dialect":"duckdb"}"#.to_owned(),
+            o,
+            a,
+            "a dialect in lower case".to_owned(),
+        ),
+        2 => (
+            r#"{"dialect":"EngineStyleH2","server":null}"#.to_owned(),
+            o,
+            a,
+            "a dialect that went".to_owned(),
+        ),
+        3 => (r#"{"dialect":null}"#.to_owned(), o, a, "a null dialect".to_owned()),
+        4 => (r#"{"server":null}"#.to_owned(), o, a, "no dialect".to_owned()),
+        5 => (
+            s.replacen("\"server\":null", "\"server\":\"2.1.214\"", 1),
+            o,
+            a,
+            "a server version".to_owned(),
+        ),
+        6 => (
+            s.replacen('{', "{\"style\":\"upstream\",", 1),
+            o,
+            a,
+            "a style".to_owned(),
+        ),
+        7 => (
+            s.replacen('{', "{\"settings\":[],", 1),
+            o,
+            a,
+            "an empty settings list".to_owned(),
+        ),
+        8 => (
+            s.replacen(
+                '{',
+                "{\"settings\":[[\"MODE\",\"LEGACY\"],[\"DEFAULT_NULL_ORDERING\",\"HIGH\"]],",
+                1,
+            ),
+            o,
+            a,
+            "legend-engine's settings".to_owned(),
+        ),
+        9 => {
+            let (name, value) = (nasty_string(rng).text(), nasty_string(rng).text());
+            (
+                format!("{{\"dialect\":\"H2\",\"settings\":[[{name},{value}]]}}"),
+                o,
+                a,
+                "H2 with a setting of no name".to_owned(),
+            )
+        }
+        10 => {
+            let name = *rng.pick(&[
+                "MODE",
+                "DEFAULT_NULL_ORDERING",
+                "DATABASE_TO_UPPER",
+                "CASE_INSENSITIVE_IDENTIFIERS",
+                "x",
+            ]);
+            let value = *rng.pick(&[
+                "LEGACY",
+                "REGULAR",
+                "HIGH",
+                "LOW",
+                "FIRST",
+                "LAST",
+                "PostgreSQL",
+                "TRUE",
+                "",
+                "\u{0}",
+            ]);
+            (
+                format!(
+                    "{{\"dialect\":\"H2\",\"server\":null,\"settings\":[[\"{name}\",{}]]}}",
+                    J::Str(value.to_owned()).text()
+                ),
+                o,
+                a,
+                format!("H2 with {name}={value:?}"),
+            )
+        }
+        11 => (
+            r#"{"dialect":"H2","settings":[["MODE"],"x",["a","b","c"],[1,2],null]}"#.to_owned(),
+            o,
+            a,
+            "malformed settings".to_owned(),
+        ),
+        12 => (
+            format!("{}{}{}", "[".repeat(600), s, "]".repeat(600)),
+            o,
+            a,
+            "a spec 600 deep".to_owned(),
+        ),
+        13 => (text_mutation(spec, rng).0, o, a, "a spec's text mutated".to_owned()),
+        14 => (s, "query.Render".to_owned(), a, "an op in another case".to_owned()),
+        15 => (s, String::new(), a, "an empty op".to_owned()),
+        16 => (s, format!("{op}\u{0}x"), a, "an op with a NUL".to_owned()),
+        17 => (
+            s,
+            rng.pick(&[
+                "forServer",
+                "failingStatement",
+                "engine.render",
+                "raw",
+                "fromEngineText",
+                "\u{1F600}",
+            ])
+            .to_string(),
+            a,
+            "an op that went".to_owned(),
+        ),
+        18 => (s, rng.pick(OPS).to_string(), a, "another op over these args".to_owned()),
+        19 => (s, o, "[]".to_owned(), "args that are an array".to_owned()),
+        20 => (s, o, "{}".to_owned(), "empty args".to_owned()),
+        21 => (s, o, "null".to_owned(), "null args".to_owned()),
+        22 => (s, o, String::new(), "no args".to_owned()),
+        _ => {
+            let key = input_key(op);
+            (
+                s,
+                o,
+                a.replacen(&format!("\"{key}\":"), "\"x\":", 1),
+                "args under another key".to_owned(),
+            )
+        }
+    }
+}
+
+/// A line of the oracles, read: its dialect, configuration, op and input.
+struct Line {
+    dialect: String,
+    config: Option<J>,
+    op: String,
+    mir: J,
+}
+
+fn read_line(line: &str) -> Line {
+    let doc = parse_with_depth(line, MAX_DEPTH + 8).unwrap_or_else(|e| panic!("{e}: {}", head(line, 200)));
+    let doc = doc.as_obj().expect("an oracle line is an object");
+    Line {
+        dialect: doc.str("dialect").expect("a line's dialect").to_owned(),
+        config: doc.get_or_null("config").map(J::of),
+        op: doc.str("op").expect("a line's op").to_owned(),
+        mir: J::of(doc.get("mir").expect("a line's mir")),
+    }
+}
+
+/// The line's first fields as text, without reading it: `(dialect, op, kind)`.
+fn line_head(line: &str) -> (&str, &str, &str) {
+    let field = |name: &str| {
+        let key = format!("\"{name}\":\"");
+        let from = line[..line.len().min(4_000)].find(&key).map(|at| at + key.len());
+        from.map_or("", |from| &line[from..from + line[from..].find('"').unwrap_or(0)])
+    };
+    (field("dialect"), field("op"), field("kind"))
+}
+
+/// The case of oracle line `s` (among the size's lines), round `round`.
+fn line_case(index: usize, s: usize, round: usize, line: &str, pool: &Pool) -> Case {
+    let read = read_line(line);
+    let mut rng = Rng::of(SEED, s as u64, round as u64);
+    let kind = (s + 7 * round) % KINDS;
+    let key = input_key(&read.op);
+    let own = if DIALECTS.contains(&read.dialect.as_str()) {
+        read.dialect.clone()
+    } else {
+        rng.pick(DIALECTS).to_string()
+    };
+    let spec = spec_of(&own, read.config.as_ref());
+    let mut asks = Vec::new();
+    let what;
+    if key.is_empty() {
+        // `facts`: no input; its args are not read
+        let (text, did) = text_mutation("{}", &mut rng);
+        what = format!("line {s} ({own} {}), round {round}: {did}", read.op);
+        asks.push(ask(format!("{own} {}", read.op), spec.clone(), &read.op, text));
+    } else {
+        let before = rng.clone();
+        let (did, args, copies) = mutate(kind, &read.mir, key, &mut rng, pool, None);
+        // a multiplying mutation of more copies than the pilots': the same mutation with 2, 3 and 4 copies first
+        let pilots: Vec<String> = if copies > PILOTS[3] {
+            PILOTS
+                .iter()
+                .map(|cap| mutate(kind, &read.mir, key, &mut before.clone(), pool, Some(*cap)).1)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        what = format!("line {s} ({own} {}), round {round}: {did}", read.op);
+        let other = rng.pick(DIALECTS).to_string();
+        let sibling = *rng.pick(siblings(&read.op));
+        let mut groups = 0;
+        let mut push = |asks: &mut Vec<Ask>, label: String, spec: String, op: &str| {
+            for (stage, (few, text)) in PILOTS.iter().zip(&pilots).enumerate() {
+                let mut pilot = ask(format!("{label}, a pilot of {few}"), spec.clone(), op, text.clone());
+                pilot.pilot = Some((groups, stage as u8, *few));
+                asks.push(pilot);
+            }
+            let mut whole = ask(label, spec, op, args.clone());
+            if !pilots.is_empty() {
+                whole.pilot = Some((groups, 4, copies));
+            }
+            asks.push(whole);
+            groups += 1;
+        };
+        push(&mut asks, format!("{own} {}", read.op), spec.clone(), &read.op);
+        if sibling != read.op {
+            push(&mut asks, format!("{own} {sibling}"), spec.clone(), sibling);
+        }
+        if kind == 0 {
+            // the oracle's own input: at two more dialects it was never asked at
+            let third = rng.pick(DIALECTS).to_string();
+            push(&mut asks, format!("{third} {sibling}"), spec_of(&third, None), sibling);
+        }
+        push(
+            &mut asks,
+            format!("{other} {}", read.op),
+            spec_of(&other, None),
+            &read.op,
+        );
+    }
+    if rng.one_in(8) {
+        let first = asks.iter().find(|a| a.pilot.is_none_or(|p| p.1 == 4)).expect("an ask");
+        let (spec, op, args, did) = bend(&first.spec, &first.op, &first.args, &mut rng);
+        asks.push(ask(format!("bent: {did}"), spec, &op, args));
+    }
+    let bytes = asks.iter().map(|a| a.args.len()).sum();
+    Case {
+        index,
+        what,
+        asks,
+        bytes,
+    }
+}
+
+// ---- the fixed cases
+
+const T_INT: &str = r#"{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":true}"#;
+const T_BOOL: &str = r#"{"_type":"typed","sqlType":{"_type":"scalar","name":"BOOLEAN"},"nullable":true}"#;
+const T_TEXT: &str = r#"{"_type":"typed","sqlType":{"_type":"scalar","name":"VARCHAR"},"nullable":true}"#;
+const TABLE: &str = r#"{"_type":"table","name":"T","alias":"t0","outputs":[],"call":false,"storedTypes":{},"quoting":{"schema":false,"table":false}}"#;
+
+fn lit(n: usize) -> String {
+    format!(r#"{{"_type":"intLit","type":{T_INT},"value":{n}}}"#)
+}
+
+fn text_lit(s: &str) -> String {
+    format!(r#"{{"_type":"stringLit","type":{T_TEXT},"value":"{s}"}}"#)
+}
+
+fn column(name: &str) -> String {
+    format!(r#"{{"_type":"column","type":{T_INT},"table":"t0","name":"{name}","origin":"PHYSICAL"}}"#)
+}
+
+fn truth() -> String {
+    format!(
+        r#"{{"_type":"call","type":{T_BOOL},"fn":"EQUAL","args":[{},{}]}}"#,
+        column("ID"),
+        lit(1)
+    )
+}
+
+fn call(name: &str, args: &[String]) -> String {
+    format!(
+        r#"{{"_type":"call","type":{T_INT},"fn":"{name}","args":[{}]}}"#,
+        args.join(",")
+    )
+}
+
+fn projections(exprs: &[String]) -> String {
+    let all: Vec<String> = exprs
+        .iter()
+        .enumerate()
+        .map(|(i, e)| format!(r#"{{"expr":{e},"alias":"c{i}","out":null}}"#))
+        .collect();
+    all.join(",")
+}
+
+fn select_of(projections: &str, from: &str, r#where: &str) -> String {
+    format!(
+        r#"{{"_type":"select","projections":[{projections}],"distinct":false,"from":{from},"where":{where},"groupBy":[],"orderBy":[],"limit":null,"outputs":[]}}"#
+    )
+}
+
+fn select(expr: &str) -> String {
+    select_of(&projections(&[expr.to_owned()]), TABLE, "null")
+}
+
+/// `open` x n, `core`, `close` x n.
+fn nest(open: &str, core: &str, close: &str, n: usize) -> String {
+    let mut out = String::with_capacity((open.len() + close.len()) * n + core.len());
+    for _ in 0..n {
+        out.push_str(open);
+    }
+    out.push_str(core);
+    for _ in 0..n {
+        out.push_str(close);
+    }
+    out
+}
+
+/// A nesting shape: its name, the op family it is asked at, and its query (or statement) at `n` levels.
+struct Shape {
+    name: &'static str,
+    key: &'static str,
+    build: fn(usize) -> String,
+}
+
+/// THE DEEPEST SHAPES (the brief: nested calls, selects, CTEs, unions, case chains -- and every other record of the
+/// MIR that holds itself): each is asked at, just under and just past MirJson's 4,096 levels.
+const SHAPES: &[Shape] = &[
+    Shape {
+        name: "groups",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                &format!(r#"{{"_type":"group","type":{T_INT},"inner":"#),
+                &lit(1),
+                "}",
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "calls of one argument",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                &format!(r#"{{"_type":"call","type":{T_INT},"fn":"ABS","args":["#),
+                &column("ID"),
+                "]}",
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "NOT calls in a filter",
+        key: "query",
+        build: |n| {
+            let deep = nest(
+                &format!(r#"{{"_type":"call","type":{T_BOOL},"fn":"NOT","args":["#),
+                &truth(),
+                "]}",
+                n,
+            );
+            select_of(&projections(&[column("ID")]), TABLE, &deep)
+        },
+    },
+    Shape {
+        name: "PLUS chain to the left",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                &format!(r#"{{"_type":"call","type":{T_INT},"fn":"PLUS","args":["#),
+                &column("ID"),
+                &format!(",{}]}}", lit(1)),
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "PLUS chain to the right",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                &format!(r#"{{"_type":"call","type":{T_INT},"fn":"PLUS","args":[{},"#, lit(1)),
+                &column("ID"),
+                "]}",
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "AND chain in a filter",
+        key: "query",
+        build: |n| {
+            let deep = nest(
+                &format!(r#"{{"_type":"call","type":{T_BOOL},"fn":"AND","args":["#),
+                &truth(),
+                &format!(",{}]}}", truth()),
+                n,
+            );
+            select_of(&projections(&[column("ID")]), TABLE, &deep)
+        },
+    },
+    Shape {
+        name: "CONCAT chain",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                &format!(r#"{{"_type":"call","type":{T_TEXT},"fn":"CONCAT","args":["#),
+                &text_lit("a"),
+                &format!(",{}]}}", text_lit("b")),
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "case chain in otherwise",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                &format!(
+                    r#"{{"_type":"caseExpr","type":{T_INT},"whens":[{{"condition":{},"then":{}}}],"reason":"USER","otherwise":"#,
+                    truth(),
+                    lit(1)
+                ),
+                &lit(2),
+                "}",
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "case chain in then",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                &format!(
+                    r#"{{"_type":"caseExpr","type":{T_INT},"whens":[{{"condition":{},"then":"#,
+                    truth()
+                ),
+                &lit(2),
+                &format!(r#"}}],"otherwise":{},"reason":"USER"}}"#, lit(3)),
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "case chain in condition",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                &format!(r#"{{"_type":"caseExpr","type":{T_BOOL},"whens":[{{"condition":"#),
+                &truth(),
+                &format!(r#","then":{}}}],"otherwise":null,"reason":"USER"}}"#, truth()),
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "casts",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                &format!(
+                    r#"{{"_type":"cast","type":{T_INT},"target":{{"_type":"scalar","name":"BIGINT"}},"reason":"USER","value":"#
+                ),
+                &column("ID"),
+                "}",
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "selects in FROM",
+        key: "query",
+        build: |n| {
+            nest(
+                r#"{"_type":"select","projections":[],"distinct":false,"where":null,"groupBy":[],"orderBy":[],"limit":null,"outputs":[],"from":{"_type":"subselect","alias":"s","frameName":null,"inner":"#,
+                &select(&column("ID")),
+                "}}",
+                n,
+            )
+        },
+    },
+    Shape {
+        name: "scalar subqueries",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                &format!(
+                    r#"{{"_type":"scalarSubquery","type":{T_INT},"subquery":{{"_type":"select","distinct":false,"from":{TABLE},"where":null,"groupBy":[],"orderBy":[],"limit":null,"outputs":[],"projections":[{{"alias":"v","out":null,"expr":"#
+                ),
+                &column("ID"),
+                "}]}}",
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "EXISTS in a filter",
+        key: "query",
+        build: |n| {
+            let deep = nest(
+                &format!(
+                    r#"{{"_type":"exists","type":{T_BOOL},"subquery":{{"_type":"select","projections":[],"distinct":false,"from":{TABLE},"groupBy":[],"orderBy":[],"limit":null,"outputs":[],"where":"#
+                ),
+                &truth(),
+                "}}",
+                n,
+            );
+            select_of(&projections(&[column("ID")]), TABLE, &deep)
+        },
+    },
+    Shape {
+        name: "IN subqueries",
+        key: "query",
+        build: |n| {
+            let deep = nest(
+                &format!(
+                    r#"{{"_type":"inSubquery","type":{T_BOOL},"value":{},"subquery":{{"_type":"select","projections":[{}],"distinct":false,"from":{TABLE},"groupBy":[],"orderBy":[],"limit":null,"outputs":[],"where":"#,
+                    column("ID"),
+                    projections(&[column("ID")])
+                ),
+                &truth(),
+                "}}",
+                n,
+            );
+            select_of(&projections(&[column("ID")]), TABLE, &deep)
+        },
+    },
+    Shape {
+        name: "CTEs in the body",
+        key: "query",
+        build: |n| {
+            nest(
+                &format!(
+                    r#"{{"_type":"with","recursive":false,"ctes":[{{"name":"c","materialized":false,"query":{}}}],"body":"#,
+                    select(&column("ID"))
+                ),
+                &select(&column("ID")),
+                "}",
+                n,
+            )
+        },
+    },
+    Shape {
+        name: "CTEs in a definition",
+        key: "query",
+        build: |n| {
+            nest(
+                &format!(
+                    r#"{{"_type":"with","recursive":false,"body":{},"ctes":[{{"name":"c","materialized":false,"query":"#,
+                    select(&column("ID"))
+                ),
+                &select(&column("ID")),
+                "}]}",
+                n,
+            )
+        },
+    },
+    Shape {
+        name: "unions to the left",
+        key: "query",
+        build: |n| {
+            nest(
+                r#"{"_type":"union","all":true,"outputs":[],"branches":["#,
+                &select(&column("ID")),
+                &format!(",{}]}}", select(&column("ID"))),
+                n,
+            )
+        },
+    },
+    Shape {
+        name: "unions to the right",
+        key: "query",
+        build: |n| {
+            nest(
+                &format!(
+                    r#"{{"_type":"union","all":false,"outputs":[],"branches":[{},"#,
+                    select(&column("ID"))
+                ),
+                &select(&column("ID")),
+                "]}",
+                n,
+            )
+        },
+    },
+    Shape {
+        name: "joins to the left",
+        key: "query",
+        build: |n| {
+            let deep = nest(
+                r#"{"_type":"join","kind":"INNER","outputs":[],"left":"#,
+                TABLE,
+                &format!(r#","right":{TABLE},"on":{}}}"#, truth()),
+                n,
+            );
+            select_of(&projections(&[column("ID")]), &deep, "null")
+        },
+    },
+    Shape {
+        name: "joins to the right",
+        key: "query",
+        build: |n| {
+            let deep = nest(
+                &format!(r#"{{"_type":"join","kind":"LEFT","outputs":[],"on":null,"left":{TABLE},"right":"#),
+                TABLE,
+                "}",
+                n,
+            );
+            select_of(&projections(&[column("ID")]), &deep, "null")
+        },
+    },
+    Shape {
+        name: "array types",
+        key: "query",
+        build: |n| {
+            let deep = nest(
+                r#"{"_type":"array","element":"#,
+                r#"{"_type":"scalar","name":"BIGINT"}"#,
+                "}",
+                n,
+            );
+            select(&format!(
+                r#"{{"_type":"column","type":{{"_type":"typed","sqlType":{deep},"nullable":true}},"table":"t0","name":"xs","origin":"PHYSICAL"}}"#
+            ))
+        },
+    },
+    Shape {
+        name: "struct types",
+        key: "query",
+        build: |n| {
+            let deep = nest(
+                r#"{"_type":"struct","fields":[{"name":"f","type":"#,
+                r#"{"_type":"scalar","name":"BIGINT"}"#,
+                "}]}",
+                n,
+            );
+            select(&format!(
+                r#"{{"_type":"nullLit","type":{{"_type":"typed","sqlType":{deep},"nullable":true}}}}"#
+            ))
+        },
+    },
+    Shape {
+        name: "array literals",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                r#"{"_type":"arrayLit","type":{"_type":"unknown"},"elements":["#,
+                &lit(1),
+                "]}",
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "struct literals",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                r#"{"_type":"structLit","type":{"_type":"unknown"},"fields":[{"name":"f","declared":null,"value":"#,
+                &lit(1),
+                "}]}",
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "struct reads",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                &format!(r#"{{"_type":"structGet","type":{T_INT},"field":"f","source":"#),
+                &column("s"),
+                "}",
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "lambdas",
+        key: "query",
+        build: |n| {
+            select(&nest(
+                &format!(
+                    r#"{{"_type":"call","type":{{"_type":"unknown"}},"fn":"LIST_TRANSFORM","args":[{},{{"_type":"lambda","type":{{"_type":"unknown"}},"params":["e"],"body":"#,
+                    column("xs")
+                ),
+                &column("e"),
+                "}]}",
+                n,
+            ))
+        },
+    },
+    Shape {
+        name: "a delete's filter",
+        key: "dml",
+        build: |n| {
+            let deep = nest(
+                &format!(r#"{{"_type":"group","type":{T_BOOL},"inner":"#),
+                &truth(),
+                "}",
+                n,
+            );
+            format!(
+                r#"{{"_type":"deleteWhere","schema":null,"table":"T","quoting":{{"schema":false,"table":false}},"alias":"t0","storedTypes":{{}},"where":{deep}}}"#
+            )
+        },
+    },
+    Shape {
+        name: "an insert's query",
+        key: "dml",
+        build: |n| {
+            let deep = nest(
+                r#"{"_type":"select","projections":[],"distinct":false,"where":null,"groupBy":[],"orderBy":[],"limit":null,"outputs":[],"from":{"_type":"subselect","alias":"s","frameName":null,"inner":"#,
+                &select(&column("ID")),
+                "}}",
+                n,
+            );
+            format!(
+                r#"{{"_type":"insertSelect","schema":null,"table":"T","quoting":{{"schema":false,"table":false}},"columns":["ID"],"quotedColumns":[],"query":{deep}}}"#
+            )
+        },
+    },
+];
+
+/// A deep or wide shape's args at `n` levels, by its name.
+pub fn shape_text(name: &str, n: usize) -> String {
+    let deep = SHAPES.iter().find(|s| s.name == name).map(|s| (s.key, (s.build)(n)));
+    let wide = WIDES.iter().find(|s| s.name == name).map(|s| ("query", (s.build)(n)));
+    let (key, input) = deep.or(wide).expect("a shape of that name");
+    format!("{{\"{key}\":{input}}}")
+}
+
+/// The JSON nesting of a text (strings skipped).
+fn depth_of(text: &str) -> usize {
+    let (mut depth, mut deepest, mut quoted, mut escaped) = (0usize, 0usize, false, false);
+    for b in text.bytes() {
+        if quoted {
+            match b {
+                _ if escaped => escaped = false,
+                b'\\' => escaped = true,
+                b'"' => quoted = false,
+                _ => {}
+            }
+        } else {
+            match b {
+                b'"' => quoted = true,
+                b'{' | b'[' => {
+                    depth += 1;
+                    deepest = deepest.max(depth);
+                }
+                b'}' | b']' => depth -= 1,
+                _ => {}
+            }
+        }
+    }
+    deepest
+}
+
+/// The most levels of the shape whose input MirJson's reader takes: its JSON nests [`MAX_DEPTH`] deep.
+fn deepest(shape: &Shape) -> usize {
+    // measured where the nesting is the deepest part of the text
+    let (one, two) = (depth_of(&(shape.build)(100)), depth_of(&(shape.build)(101)));
+    let per = two - one;
+    let base = one - 100 * per;
+    (MAX_DEPTH - base) / per
+}
+
+/// A list shape: its name and its query with `n` members.
+struct Wide {
+    name: &'static str,
+    build: fn(usize) -> String,
+}
+
+/// THE WIDE SHAPES: width has no limit, so a list is where more than linear time would show.
+const WIDES: &[Wide] = &[
+    Wide {
+        name: "projections",
+        build: |n| {
+            let all: Vec<String> = (0..n).map(|i| column(&format!("c{i}"))).collect();
+            select_of(&projections(&all), TABLE, "null")
+        },
+    },
+    Wide {
+        name: "one call's arguments",
+        build: |n| {
+            let all: Vec<String> = (0..n).map(lit).collect();
+            select(&call("COALESCE", &all))
+        },
+    },
+    Wide {
+        name: "an array literal's elements",
+        build: |n| {
+            let all: Vec<String> = (0..n).map(lit).collect();
+            select(&format!(
+                r#"{{"_type":"arrayLit","type":{{"_type":"unknown"}},"elements":[{}]}}"#,
+                all.join(",")
+            ))
+        },
+    },
+    Wide {
+        name: "an IN list",
+        build: |n| {
+            let mut all = vec![column("ID")];
+            all.extend((0..n).map(lit));
+            let list = format!(
+                r#"{{"_type":"call","type":{T_BOOL},"fn":"IN","args":[{}]}}"#,
+                all.join(",")
+            );
+            select_of(&projections(&[column("ID")]), TABLE, &list)
+        },
+    },
+    Wide {
+        name: "an AND of many",
+        build: |n| {
+            let all: Vec<String> = (0..n).map(|_| truth()).collect();
+            let and = format!(
+                r#"{{"_type":"call","type":{T_BOOL},"fn":"AND","args":[{}]}}"#,
+                all.join(",")
+            );
+            select_of(&projections(&[column("ID")]), TABLE, &and)
+        },
+    },
+    Wide {
+        name: "case arms",
+        build: |n| {
+            let whens: Vec<String> = (0..n)
+                .map(|i| format!(r#"{{"condition":{},"then":{}}}"#, truth(), lit(i)))
+                .collect();
+            select(&format!(
+                r#"{{"_type":"caseExpr","type":{T_INT},"whens":[{}],"otherwise":null,"reason":"USER"}}"#,
+                whens.join(",")
+            ))
+        },
+    },
+    Wide {
+        name: "VALUES rows",
+        build: |n| {
+            let rows: Vec<String> = (0..n).map(|i| format!("[{},{}]", lit(i), text_lit("a"))).collect();
+            let values = format!(
+                r#"{{"_type":"values","rows":[{}],"columns":["a","b"],"alias":"v0","outputs":[{{"name":"a","type":{{"_type":"scalar","name":"BIGINT"}},"nullable":true,"origin":"PHYSICAL"}},{{"name":"b","type":{{"_type":"scalar","name":"VARCHAR"}},"nullable":true,"origin":"PHYSICAL"}}]}}"#,
+                rows.join(",")
+            );
+            select_of("", &values, "null")
+        },
+    },
+    Wide {
+        name: "union branches",
+        build: |n| {
+            let all: Vec<String> = (0..n).map(|_| select(&column("ID"))).collect();
+            format!(
+                r#"{{"_type":"union","all":true,"outputs":[],"branches":[{}]}}"#,
+                all.join(",")
+            )
+        },
+    },
+    Wide {
+        name: "CTEs",
+        build: |n| {
+            let all: Vec<String> = (0..n)
+                .map(|i| {
+                    format!(
+                        r#"{{"name":"c{i}","materialized":false,"query":{}}}"#,
+                        select(&column("ID"))
+                    )
+                })
+                .collect();
+            format!(
+                r#"{{"_type":"with","recursive":false,"ctes":[{}],"body":{}}}"#,
+                all.join(","),
+                select(&column("ID"))
+            )
+        },
+    },
+    Wide {
+        name: "group keys",
+        build: |n| {
+            let keys: Vec<String> = (0..n).map(|i| column(&format!("c{i}"))).collect();
+            format!(
+                r#"{{"_type":"select","projections":[{}],"distinct":false,"from":{TABLE},"where":null,"groupBy":[{}],"orderBy":[],"limit":null,"outputs":[]}}"#,
+                projections(&keys[..1]),
+                keys.join(",")
+            )
+        },
+    },
+    Wide {
+        name: "equal subexpressions",
+        build: |n| {
+            let big = call("PLUS", &[call("ABS", &[column("ID")]), call("ABS", &[column("ID")])]);
+            let all: Vec<String> = (0..n).map(|_| big.clone()).collect();
+            select_of(&projections(&all), TABLE, "null")
+        },
+    },
+    Wide {
+        name: "joins side by side",
+        build: |n| {
+            // a chain as deep as it is wide, held under the reader's depth
+            let n = n.min(2_000);
+            let deep = nest(
+                r#"{"_type":"join","kind":"INNER","outputs":[],"left":"#,
+                TABLE,
+                &format!(r#","right":{TABLE},"on":{}}}"#, truth()),
+                n,
+            );
+            select_of(&projections(&[column("ID")]), &deep, "null")
+        },
+    },
+];
+
+/// The args of each op the oracles hold no input of (SEAM.md sections 3 and 4): one or more that the op takes.
+fn templates(op: &str) -> &'static [&'static str] {
+    match op {
+        "facts" | "duckdb.tables" => &["{}"],
+        "physicalName" => &[
+            r#"{"name":"Orders"}"#,
+            r#"{"name":"\"Order Lines\""}"#,
+            r#"{"name":"select"}"#,
+        ],
+        "storedName" | "insertColumnName" => &[
+            r#"{"name":"Orders","declaredQuoted":true}"#,
+            r#"{"name":"order$1","declaredQuoted":false}"#,
+        ],
+        "wireTypeName" | "typingWireName" => &[
+            r#"{"driverTypeName":"Nullable(Int64)"}"#,
+            r#"{"driverTypeName":null}"#,
+            r#"{"driverTypeName":"Nullable( Tuple(a Int8) )"}"#,
+            r#"{"driverTypeName":"FLOAT64"}"#,
+        ],
+        "deliversOwn" => &[
+            r#"{"label":{"_type":"scalar","name":"JSON"},"wire":"VARCHAR"}"#,
+            r#"{"label":{"_type":"map","key":{"_type":"scalar","name":"VARCHAR"},"value":{"_type":"scalar","name":"BIGINT"}},"wire":"ARRAY"}"#,
+            r#"{"label":{"_type":"decimal","precision":38,"scale":38},"wire":"BIGNUMERIC"}"#,
+            r#"{"label":{"_type":"struct","fields":[{"name":"a","type":{"_type":"scalar","name":"DATE"}}]},"wire":"JSON"}"#,
+        ],
+        "script" => &[r#"{"statements":["SELECT 1","SELECT 2"]}"#, r#"{"statements":[]}"#],
+        "catalogType" => &[
+            r#"{"column":{"name":"c","dataType":"DECIMAL(10,2)","logicalType":null,"precision":10,"scale":2,"notNull":true}}"#,
+            r#"{"column":{"name":"c","dataType":"numeric","precision":null,"scale":null,"notNull":false}}"#,
+            r#"{"column":{"name":"c","dataType":"timestamptz","notNull":false}}"#,
+            r#"{"column":{"name":"c","dataType":"STRUCT(a INTEGER, b VARCHAR[])","logicalType":"x","notNull":false}}"#,
+            r#"{"column":{"name":"c","dataType":"ENUM('a', 'b')","notNull":false}}"#,
+            r#"{"column":{"name":"c","dataType":"TIMESTAMP WITH TIME ZONE","notNull":false}}"#,
+        ],
+        "catalogColumnsQuery" => &[r#"{"schema":"main","table":"T"}"#],
+        "bareNameReaches" => &[r#"{"catalogName":"orders"}"#, r#"{"catalogName":"Orders"}"#],
+        "copySelectList" => &[
+            r#"{"conversions":[{"column":"c","sql":"CAST(%s AS TIMESTAMP)"}]}"#,
+            r#"{"conversions":[]}"#,
+            r#"{"conversions":[{"column":"a","sql":"x"},{"column":"a","sql":"y"}]}"#,
+        ],
+        "host.openDatabase" | "host.useDatabase" | "host.closeDatabase" => &[r#"{"name":"db"}"#],
+        "host.transaction" => &["{}"],
+        "host.statements" => &[
+            r#"{"operation":{"op":"relation","kind":"table","target":{"database":"d","schema":"s","name":"t","declared":"t"},"replace":true,"convert":[{"name":"c","dataType":"TIMESTAMP WITH TIME ZONE","notNull":false}],"from":{"relation":{"name":"u"}}}}"#,
+            r#"{"operation":{"op":"relation","kind":"view","target":{"name":"t"},"from":{"hostFile":{"format":"csv"}}}}"#,
+            r#"{"operation":{"op":"relation","kind":"table","target":{"name":"t"},"from":{"remote":{"location":{"url":"https://h/x.parquet"},"format":"parquet"}}}}"#,
+            r#"{"operation":{"op":"relation","kind":"table","target":{"name":"t"},"from":{"remote":{"location":{"variable":"lite_url_0a"},"format":"iceberg"}}}}"#,
+            r#"{"operation":{"op":"insert","target":{"name":"t"},"columns":[{"target":"a","from":"b"}],"from":{"relation":{"schema":"s","name":"u"}}}}"#,
+            r#"{"operation":{"op":"synthesize","target":{"name":"t"},"count":2,"columns":[{"_type":"alternate","column":"b","every":1},{"_type":"cycle","column":"c","values":[{"text":"a","number":false},{"text":"1","number":true}],"every":2},{"_type":"numbered","column":"n","prefix":"p","k":3,"every":1},{"_type":"spread","column":"s","lo":"0.5","hi":"9.5","scale":2,"multiplier":7},{"_type":"days","column":"d","from":"2020-01-01","to":"2021-01-01","seconds":true,"multiplier":3}]}}"#,
+            r#"{"operation":{"op":"drop","kind":"view","target":{"name":"t"}}}"#,
+            r#"{"operation":{"op":"schema","database":"d","name":"s"}}"#,
+            r#"{"operation":{"op":"dropSchema","name":"s"}}"#,
+            r#"{"operation":{"op":"count","from":{"relation":{"name":"u"}}}}"#,
+            r#"{"operation":{"op":"secret","name":"s","scope":"s3://b","fields":["KEY_ID","SECRET","USE_SSL"]}}"#,
+            r#"{"operation":{"op":"setVariable","held":"lite_url_0a"}}"#,
+            r#"{"operation":{"op":"resetVariable","held":"lite_url_0a"}}"#,
+            r#"{"operation":{"op":"dropSecret","name":"s"}}"#,
+            r#"{"operation":{"op":"extensions","names":["httpfs","iceberg"]}}"#,
+            r#"{"operation":{"op":"extensionRepository","url":"https://h/r"}}"#,
+            r#"{"operation":{"op":"extensionDirectory","folder":"/tmp/x"}}"#,
+            r#"{"operation":{"op":"fileSearchPath","folder":"/tmp/x"}}"#,
+            r#"{"operation":{"op":"transaction","step":"begin"}}"#,
+            r#"{"operation":{"op":"nameTaken","name":"t"}}"#,
+            r#"{"operation":{"op":"relationExists","name":{"schema":"s","name":"t"}}}"#,
+            r#"{"operation":{"op":"tablesIn","database":"d","schema":"s"}}"#,
+            r#"{"operation":{"op":"schemaExists","schema":"s"}}"#,
+            r#"{"operation":{"op":"currentDatabase"}}"#,
+            r#"{"operation":{"op":"platform"}}"#,
+            r#"{"operation":{"op":"icebergManifestLists","url":"https://h/t"}}"#,
+            r#"{"operation":{"op":"icebergManifests","lists":["a","b"]}}"#,
+            r#"{"operation":{"op":"icebergDataFiles","url":"https://h/t"}}"#,
+        ],
+        "duckdb.readsStored" | "readsStored" => &[
+            r#"{"type":{"_type":"plain","kind":"OTHER"}}"#,
+            r#"{"type":{"_type":"sized","kind":"VARCHAR","size":20}}"#,
+            r#"{"type":{"_type":"scaled","kind":"DECIMAL","precision":10,"scale":2}}"#,
+            r#"{"type":{"_type":"plain","kind":"JSON"}}"#,
+        ],
+        "tableName" => &[
+            r#"{"name":"s.T","quoting":{"schema":false,"table":true}}"#,
+            r#"{"name":"legend_stage_rowsA","quoting":{"schema":false,"table":false}}"#,
+            r#"{"name":".T","quoting":{"schema":true,"table":true}}"#,
+        ],
+        _ => &[],
+    }
+}
+
+/// What a fixed case is.
+enum Fixed {
+    /// op, dialect, variant
+    Op(usize, usize, usize),
+    /// shape, levels, whether the reader takes it (`None`: far past the limit)
+    Deep(usize, usize, Option<bool>),
+    /// shape, members
+    Wide(usize, usize),
+    /// function, arity, the argument nested
+    Ladder(usize, usize, usize),
+}
+
+/// The widths asked at the lane size, and those the full size adds.
+const LANE_WIDTHS: &[usize] = &[250, 1_000, 4_000];
+const FULL_WIDTHS: &[usize] = &[16_000];
+/// The levels of an operand ladder: one by one while a text that grows by a factor at each level is small, so that
+/// the answer that closes the ladder is not many times [`LADDER_BYTES`].
+const LADDER: &[usize] = &[
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20, 24, 32, 48, 64, 96, 128,
+];
+
+/// What a size asks: the oracles' lines and the fixed cases, and how each case's index names its input.
+pub struct Plan {
+    pub full: bool,
+    pub rounds: usize,
+    files: Vec<String>,
+    pool: Pool,
+    fixed: Vec<Fixed>,
+    /// which of the oracles' lines the size asks, in the files' order
+    chosen: Vec<bool>,
+    pub lines: usize,
+    functions: Vec<&'static str>,
+}
+
+fn each_line(files: &[String], mut f: impl FnMut(usize, &str) -> bool) {
+    let mut g = 0usize;
+    let mut buffer = Vec::new();
+    for path in files {
+        let file = std::fs::File::open(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let mut reader = BufReader::with_capacity(1 << 20, file);
+        loop {
+            buffer.clear();
+            if reader.read_until(b'\n', &mut buffer).expect("an oracle is read") == 0 {
+                break;
+            }
+            let line = std::str::from_utf8(&buffer)
+                .expect("an oracle is UTF-8")
+                .trim_end_matches('\n');
+            if !line.is_empty() {
+                if !f(g, line) {
+                    return;
+                }
+                g += 1;
+            }
+        }
+    }
+}
+
+impl Plan {
+    pub fn load() -> Plan {
+        let full = match std::env::var("LITE_FUZZ_SIZE").as_deref() {
+            Ok("full") => true,
+            Ok("lane") | Err(_) => false,
+            Ok(other) => panic!("LITE_FUZZ_SIZE is {other}, not lane or full"),
+        };
+        let files: Vec<String> = std::env::var("LITE_ORACLES")
+            .expect("LITE_ORACLES names the MIR oracles")
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect();
+        // in the order of their names, whatever order the build names them in
+        let mut files = files;
+        files.sort_by(|a, b| a.rsplit('/').next().cmp(&b.rsplit('/').next()));
+        let mut pool = Pool::default();
+        let mut pool_rng = Rng::of(SEED, 0x504F_4F4C, 0);
+        let mut chosen = Vec::new();
+        let mut heads: BTreeSet<String> = BTreeSet::new();
+        let mut rare: BTreeMap<String, usize> = BTreeMap::new();
+        each_line(&files, |g, line| {
+            let (dialect, op, kind) = line_head(line);
+            let first = heads.insert(format!("{dialect}\t{op}\t{kind}"));
+            chosen.push(full || first || g % LANE_STRIDE == 0);
+            let key = input_key(op);
+            let is_rare = matches!(op, "deliver" | "csvLoad" | "dml.render" | "ddl.render") && {
+                let n = rare.entry(op.to_owned()).or_default();
+                *n += 1;
+                *n <= POOL_RARE
+            };
+            if !key.is_empty() && (g % POOL_STRIDE == 0 || is_rare) {
+                pool.learn(&read_line(line).mir, key, &mut pool_rng);
+            }
+            true
+        });
+        pool.tags = pool.samples.keys().cloned().collect();
+        let lines = chosen.iter().filter(|c| **c).count();
+        let functions: Vec<&'static str> = lite_sql::SqlFn::ALL.iter().map(|f| f.as_str()).collect();
+        let mut fixed = Vec::new();
+        let variants = if full { 40 } else { 6 };
+        for op in 0..OPS.len() {
+            for dialect in 0..DIALECTS.len() {
+                for variant in 0..variants {
+                    fixed.push(Fixed::Op(op, dialect, variant));
+                }
+            }
+        }
+        for (i, shape) in SHAPES.iter().enumerate() {
+            let most = deepest(shape);
+            for levels in [1, 16, 256, most / 2] {
+                fixed.push(Fixed::Deep(i, levels, None));
+            }
+            fixed.push(Fixed::Deep(i, most - 1, Some(true)));
+            fixed.push(Fixed::Deep(i, most, Some(true)));
+            fixed.push(Fixed::Deep(i, most + 1, Some(false)));
+            fixed.push(Fixed::Deep(i, most + 2, Some(false)));
+            fixed.push(Fixed::Deep(i, 10_000, Some(false)));
+            if full {
+                fixed.push(Fixed::Deep(i, 100_000, Some(false)));
+            }
+        }
+        for i in 0..WIDES.len() {
+            for n in LANE_WIDTHS.iter().chain(if full { FULL_WIDTHS } else { &[] }) {
+                fixed.push(Fixed::Wide(i, *n));
+            }
+        }
+        for f in 0..functions.len() {
+            for arity in 1..=3 {
+                for nested in 0..arity {
+                    // the lane nests the first and the last argument
+                    if full || nested == 0 || nested == arity - 1 {
+                        fixed.push(Fixed::Ladder(f, arity, nested));
+                    }
+                }
+            }
+        }
+        Plan {
+            full,
+            rounds: if full { FULL_ROUNDS } else { LANE_ROUNDS },
+            files,
+            pool,
+            fixed,
+            chosen,
+            lines,
+            functions,
+        }
+    }
+
+    pub fn fixed(&self) -> usize {
+        self.fixed.len()
+    }
+
+    /// The cases asked: all of them, or with `LITE_FUZZ_UPTO` those below it.
+    pub fn cases(&self) -> usize {
+        let all = self.fixed.len() + self.lines * self.rounds;
+        match std::env::var("LITE_FUZZ_UPTO") {
+            Ok(n) => all.min(n.parse().expect("LITE_FUZZ_UPTO is a number of cases")),
+            Err(_) => all,
+        }
+    }
+
+    fn fixed_case(&self, index: usize) -> Case {
+        let mut rng = Rng::of(SEED, 0xF1_5ED, index as u64);
+        let mut asks = Vec::new();
+        let what = match &self.fixed[index] {
+            Fixed::Op(op, dialect, variant) => {
+                let (op, dialect) = (OPS[*op], DIALECTS[*dialect]);
+                let key = input_key(op);
+                // the op's input: a template, or a whole small input of the oracles
+                let (root, root_key): (J, &str) = if key.is_empty() {
+                    let all = templates(op);
+                    (J::parse(all[rng.below(all.len())]), "")
+                } else {
+                    let held = self.pool.roots.get(key).map(Vec::as_slice).unwrap_or_default();
+                    (
+                        if held.is_empty() {
+                            J::Null
+                        } else {
+                            rng.pick(held).clone()
+                        },
+                        key,
+                    )
+                };
+                let (did, args) = match (*variant, root_key) {
+                    (0, "") => ("as the seam documents it".to_owned(), root.text()),
+                    (0, _) => {
+                        let (did, args, _) = mutate(0, &root, root_key, &mut rng, &self.pool, None);
+                        (did, args)
+                    }
+                    (1, _) => ("empty args".to_owned(), "{}".to_owned()),
+                    (_, "") => {
+                        // the args object itself is the tree: mutated under no key
+                        let kind = *rng.pick(&[4, 5, 8, 10, 10, 10, 12, 15, 16, 17, 18, 19]);
+                        let mut tree = root.clone();
+                        let mut many = Many {
+                            cap: Some(PILOTS[3]),
+                            asked: 0,
+                        };
+                        let did = tree_mutation(kind, &mut tree, "", &mut rng, &self.pool, MAX_BYTES, &mut many);
+                        match did {
+                            Some(did) => (did, tree.text()),
+                            None => {
+                                let (text, did) = text_mutation(&root.text(), &mut rng);
+                                (format!("text: {did}"), text)
+                            }
+                        }
+                    }
+                    // (a multiplying mutation makes at most the pilots' copies here: the lines' cases make more)
+                    (v, _) => {
+                        let kind = 1 + (v + index) % (KINDS - 1);
+                        let (did, args, _) = mutate(kind, &root, root_key, &mut rng, &self.pool, Some(PILOTS[3]));
+                        (did, args)
+                    }
+                };
+                asks.push(ask(format!("{dialect} {op}"), spec_of(dialect, None), op, args));
+                format!("fixed: {op} at {dialect}, variant {variant}: {did}")
+            }
+            Fixed::Deep(shape, levels, fits) => {
+                let shape = &SHAPES[*shape];
+                let args = format!("{{\"{}\":{}}}", shape.key, (shape.build)(*levels));
+                let ops: &[&str] = if shape.key == "query" {
+                    QUERY_OPS
+                } else {
+                    &["dml.render", "dml.renderStatement"]
+                };
+                for dialect in DIALECTS {
+                    for op in ops {
+                        let mut a = ask(format!("{dialect} {op}"), spec_of(dialect, None), op, args.clone());
+                        a.fits = *fits;
+                        asks.push(a);
+                    }
+                }
+                format!("fixed: deep: {} x{levels}", shape.name)
+            }
+            Fixed::Wide(shape, n) => {
+                let shape = &WIDES[*shape];
+                let args = format!("{{\"query\":{}}}", (shape.build)(*n));
+                for dialect in DIALECTS {
+                    for op in ["query.render", "query.renderStatement", "passed"] {
+                        let mut a = ask(format!("{dialect} {op}"), spec_of(dialect, None), op, args.clone());
+                        a.scale = Some(*n);
+                        asks.push(a);
+                    }
+                }
+                format!("fixed: wide: {} x{n}", shape.name)
+            }
+            Fixed::Ladder(function, arity, nested) => {
+                let function = self.functions[*function];
+                let others = [lit(2), text_lit("a"), lit(3)];
+                let (mut before, mut after) = (Vec::new(), Vec::new());
+                for (i, other) in others.iter().enumerate().take(*arity) {
+                    if i < *nested {
+                        before.push(other.clone());
+                    } else if i > *nested {
+                        after.push(other.clone());
+                    }
+                }
+                let open = format!(
+                    r#"{{"_type":"call","type":{T_INT},"fn":"{function}","args":[{}"#,
+                    before.iter().map(|b| format!("{b},")).collect::<String>()
+                );
+                let close = format!("{}]}}", after.iter().map(|a| format!(",{a}")).collect::<String>());
+                for (d, dialect) in DIALECTS.iter().enumerate() {
+                    for levels in LADDER {
+                        let args = format!("{{\"query\":{}}}", select(&nest(&open, &column("ID"), &close, *levels)));
+                        let mut a = ask(
+                            format!("{dialect} x{levels}"),
+                            spec_of(dialect, None),
+                            "query.render",
+                            args,
+                        );
+                        a.ladder = Some(d as u32);
+                        asks.push(a);
+                    }
+                }
+                format!("fixed: ladder: {function} of {arity}, argument {nested} nested")
+            }
+        };
+        let bytes = asks.iter().map(|a| a.args.len()).sum();
+        Case {
+            index,
+            what,
+            asks,
+            bytes,
+        }
+    }
+
+    /// Case `index`, read from the oracles (one case alone: a child reads its cases in one pass, [`Plan::each`]).
+    pub fn case(&self, index: usize) -> Case {
+        if index < self.fixed.len() {
+            return self.fixed_case(index);
+        }
+        let k = index - self.fixed.len();
+        let (want, round) = (k / self.rounds, k % self.rounds);
+        let mut found = None;
+        let mut s = 0usize;
+        each_line(&self.files, |g, line| {
+            if !self.chosen[g] {
+                return true;
+            }
+            if s == want {
+                found = Some(line_case(index, s, round, line, &self.pool));
+                return false;
+            }
+            s += 1;
+            true
+        });
+        found.expect("the case's line")
+    }
+
+    /// Every case from `from` on that `mine` takes, in order: the fixed cases, then each line's rounds.
+    fn each(&self, from: usize, mine: impl Fn(usize) -> bool, mut f: impl FnMut(Case)) {
+        let cases = self.cases();
+        for index in from..self.fixed.len().min(cases) {
+            if mine(index) {
+                f(self.fixed_case(index));
+            }
+        }
+        let mut s = 0usize;
+        each_line(&self.files, |g, line| {
+            if !self.chosen[g] {
+                return true;
+            }
+            let first = self.fixed.len() + s * self.rounds;
+            if first >= cases {
+                return false;
+            }
+            if mine(s) {
+                for round in 0..self.rounds {
+                    let index = first + round;
+                    if index >= from && index < cases {
+                        f(line_case(index, s, round, line, &self.pool));
+                    }
+                }
+            }
+            s += 1;
+            true
+        });
+    }
+}
+
+// ==================================================================
+// The verdict
+// ==================================================================
+
+/// What a call answered.
+pub enum Out {
+    /// The op's answer: its hash, its bytes.
+    Answer(u64, usize),
+    /// The op's refusal: the class (or the seam's kind) it names, its hash.
+    Refusal(String, u64),
+    /// The refusal of an input nested past the reader's limit (`Nesting depth exceeds limit of`): its hash.
+    Depth(u64),
+    /// The boundary's refusal of a call that is no call (a null pointer, bytes that are not UTF-8): its hash.
+    Boundary(u64),
+    /// What must not happen (a panic, an `INTERNAL` answer that is one, an answer of no documented form): why.
+    Fail(String),
+}
+
+/// One case's tally, kept by the child.
+pub struct Rec {
+    index: usize,
+    trace: bool,
+    calls: u64,
+    answers: u64,
+    refusals: u64,
+    depth: u64,
+    boundary: u64,
+    fails: u64,
+    /// the calls whose input the MirJson reader read (the renderer was entered), and those of them answered
+    read: u64,
+    read_answered: u64,
+    classes: BTreeMap<String, u64>,
+    hash: u64,
+    /// the ladder groups an answer has closed
+    closed: BTreeSet<u32>,
+    left_out: u64,
+    scales: Vec<String>,
+    /// the case's slowest call: its microseconds, its answer's bytes (0: a refusal), its label
+    slow: (u64, usize, String),
+    /// the ladder groups an answer over the size closed: the closing call's label, bytes and microseconds
+    ladders: Vec<String>,
+    /// the pilots' answers' bytes by group (`None`: a refusal)
+    pilots: BTreeMap<u32, Vec<Option<usize>>>,
+    /// the asks left out for their pilots' growth: the label and the pilots' bytes
+    grown: Vec<String>,
+}
+
+fn say(line: &str) {
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "{line}");
+    let _ = out.flush();
+}
+
+impl Rec {
+    /// Whether the ask is still to be made (a ladder's group is open).
+    pub fn open(&mut self, ask: &Ask) -> bool {
+        let open = ask.ladder.is_none_or(|g| !self.closed.contains(&g));
+        self.left_out += u64::from(!open);
+        if let Some((group, 4, copies)) = ask.pilot
+            && let Some([Some(b2), Some(b3), Some(b4), Some(b5)]) = self.pilots.get(&group).map(Vec::as_slice)
+        {
+            let grown = grown_to([*b2, *b3, *b4, *b5], copies);
+            if grown > PILOT_BYTES as f64 {
+                self.grown
+                    .push(format!("{}\t{b2}\t{b3}\t{b4}\t{b5}\t{copies}\t{grown:.3e}", ask.label));
+                return false;
+            }
+        }
+        open
+    }
+
+    /// One call: announced, then made with a panic caught, then tallied. `read` says whether the MirJson reader
+    /// took the input (`None`: the op takes none).
+    pub fn call(&mut self, ask: &Ask, read: Option<bool>, call: impl FnOnce() -> Out) {
+        let label = &ask.label;
+        say(&format!("@@d {} {label}", self.index));
+        let started = Instant::now();
+        let mut out = catch_unwind(AssertUnwindSafe(call)).unwrap_or_else(|payload| {
+            let message = payload
+                .downcast_ref::<&str>()
+                .map(|s| (*s).to_owned())
+                .or_else(|| payload.downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "a panic with no message".to_owned());
+            Out::Fail(format!("PANIC {message}"))
+        });
+        // a fixed shape at the reader's limit is read, and one past it is refused for its depth
+        match (ask.fits, &out) {
+            (Some(true), Out::Depth(_)) => {
+                out = Out::Fail("LIMIT a shape MirJson's reader takes was refused for its depth".to_owned());
+            }
+            (Some(false), Out::Answer(..) | Out::Refusal(..)) => {
+                out = Out::Fail("LIMIT a shape past MirJson's limit was not refused for its depth".to_owned());
+            }
+            _ => {}
+        }
+        self.calls += 1;
+        let micros = started.elapsed().as_micros() as u64;
+        if micros >= self.slow.0 {
+            let bytes = if let Out::Answer(_, bytes) = &out { *bytes } else { 0 };
+            self.slow = (micros, bytes, label.clone());
+        }
+        if let Some((group, stage, _)) = ask.pilot
+            && stage < 4
+        {
+            let bytes = if let Out::Answer(_, bytes) = &out {
+                Some(*bytes)
+            } else {
+                None
+            };
+            self.pilots.entry(group).or_default().push(bytes);
+        }
+        let (tag, hash) = match out {
+            Out::Answer(h, bytes) => {
+                self.answers += 1;
+                self.read += u64::from(read == Some(true));
+                self.read_answered += u64::from(read == Some(true));
+                if let Some(group) = ask.ladder
+                    && bytes > LADDER_BYTES
+                {
+                    self.closed.insert(group);
+                    self.ladders
+                        .push(format!("{label}\t{bytes}\t{}", started.elapsed().as_micros()));
+                }
+                if let Some(width) = ask.scale {
+                    self.scales
+                        .push(format!("{label}\t{width}\t{}\t{bytes}", started.elapsed().as_micros()));
+                }
+                ('A', h)
+            }
+            Out::Refusal(class, h) => {
+                self.refusals += 1;
+                self.read += u64::from(read == Some(true));
+                let key = if read == Some(true) { format!("{class}+") } else { class };
+                *self.classes.entry(key).or_default() += 1;
+                if let Some(group) = ask.ladder {
+                    self.closed.insert(group);
+                }
+                ('E', h)
+            }
+            Out::Depth(h) => {
+                self.refusals += 1;
+                self.depth += 1;
+                ('E', h)
+            }
+            Out::Boundary(h) => {
+                self.boundary += 1;
+                ('B', h)
+            }
+            Out::Fail(why) => {
+                self.fails += 1;
+                say(&format!(
+                    "@@p {} {label}\t{}",
+                    self.index,
+                    why.replace(['\n', '\r'], " ")
+                ));
+                ('F', 0)
+            }
+        };
+        let folded = fnv(label
+            .bytes()
+            .chain([tag as u8])
+            .chain(hash.to_le_bytes())
+            .chain((self.index as u64).to_le_bytes()));
+        self.hash = self.hash.wrapping_add(folded);
+        if self.trace {
+            say(&format!("     {label}: {tag} {hash:016x} in {:?}", started.elapsed()));
+        }
+    }
+}
+
+pub type AskFn = dyn Fn(&Case, &mut Rec) + Sync;
+
+fn ask_case(case: &Case, trace: bool, ask: &AskFn) -> Rec {
+    say(&format!("@@c {}", case.index));
+    if trace {
+        say(&format!("     {} ({} bytes of args)", case.what, case.bytes));
+    }
+    let mut rec = Rec {
+        index: case.index,
+        trace,
+        calls: 0,
+        answers: 0,
+        refusals: 0,
+        depth: 0,
+        boundary: 0,
+        fails: 0,
+        read: 0,
+        read_answered: 0,
+        classes: BTreeMap::new(),
+        hash: case.asks.iter().fold(0u64, |h, a| {
+            h.wrapping_add(fnv(a.spec.bytes().chain(a.op.bytes()).chain(a.args.bytes())))
+        }),
+        closed: BTreeSet::new(),
+        left_out: 0,
+        scales: Vec::new(),
+        slow: (0, 0, String::new()),
+        ladders: Vec::new(),
+        pilots: BTreeMap::new(),
+        grown: Vec::new(),
+    };
+    ask(case, &mut rec);
+    rec
+}
+
+/// A child's run: the cases from `from` on that are its job's, each announced and tallied on stdout.
+fn child(spec: &str, ask: &AskFn) {
+    let f: Vec<usize> = spec
+        .split('/')
+        .map(|p| p.parse().expect("LITE_FUZZ_CHILD is job/jobs/from"))
+        .collect();
+    let (job, jobs, from) = (f[0], f[1], f[2]);
+    let plan = Plan::load();
+    say(&format!("@@ready {}", plan.cases()));
+    plan.each(
+        from,
+        |n| n % jobs == job,
+        |case| {
+            let started = Instant::now();
+            let rec = ask_case(&case, false, ask);
+            for scale in &rec.scales {
+                say(&format!("@@s {}\t{scale}", case.what));
+            }
+            for ladder in &rec.ladders {
+                say(&format!("@@l {}\t{ladder}", case.what));
+            }
+            for grown in &rec.grown {
+                say(&format!("@@g {}\t{grown}", case.what.replace(['\n', '\r', '\t'], " ")));
+            }
+            say(&format!(
+                "@@t {} {} {}\t{}\t{}",
+                case.index,
+                rec.slow.0,
+                rec.slow.1,
+                case.what.replace(['\n', '\r', '\t'], " "),
+                rec.slow.2.replace(['\n', '\r', '\t'], " ")
+            ));
+            let classes: Vec<String> = rec.classes.iter().map(|(c, n)| format!("{c}={n}")).collect();
+            say(&format!(
+                "@@r {} {} {} {} {} {} {} {:016x} {} {} {} {} {} {}\t{}",
+                case.index,
+                rec.calls,
+                rec.answers,
+                rec.refusals,
+                rec.depth,
+                rec.boundary,
+                rec.fails,
+                rec.hash,
+                case.bytes,
+                started.elapsed().as_millis(),
+                rec.read,
+                rec.read_answered,
+                rec.left_out,
+                if classes.is_empty() {
+                    "-".to_owned()
+                } else {
+                    classes.join(",")
+                },
+                case.what.replace(['\n', '\r', '\t'], " ")
+            ));
+        },
+    );
+    say("@@done");
+}
+
+#[derive(Default)]
+struct Totals {
+    cases: u64,
+    bytes: u64,
+    calls: u64,
+    answers: u64,
+    refusals: u64,
+    depth: u64,
+    boundary: u64,
+    read: u64,
+    read_answered: u64,
+    left_out: u64,
+    classes: BTreeMap<String, u64>,
+    hash: u64,
+    failures: Vec<(usize, String)>,
+    /// the slowest cases (milliseconds, index, what): printed, never judged (the time bound judges)
+    slowest: Vec<(u64, usize, String)>,
+    scales: Vec<String>,
+    /// the slowest calls (microseconds, case, bytes of answer, what and label): printed; the time bound judges
+    slow_calls: Vec<(u64, usize, usize, String)>,
+    /// the ladders an answer over the size closed
+    ladders: Vec<String>,
+    /// the asks left out for their pilots' growth
+    grown: Vec<String>,
+}
+
+/// One job's children, supervised: every announcement held to the time bound; a child that dies or goes silent names
+/// its case and call, and another child takes the cases after it.
+fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
+    let mut totals = Totals::default();
+    let mut from = 0usize;
+    loop {
+        let mut child = Command::new(std::env::current_exe().expect("the test binary's path"))
+            .args(["--ignored", "--exact", test, "--nocapture", "--test-threads=1"])
+            .env("LITE_FUZZ_CHILD", format!("{job}/{jobs}/{from}"))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the test binary runs again as a child");
+        let (lines, inbox) = mpsc::channel::<String>();
+        let stdout = child.stdout.take().unwrap();
+        let reader = std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if line.starts_with("@@") && lines.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        let mut stderr = child.stderr.take().unwrap();
+        let errors = std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            let _ = stderr.read_to_end(&mut bytes);
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            let tail: Vec<&str> = text.lines().rev().take(6).collect();
+            tail.into_iter().rev().collect::<Vec<_>>().join(" | ")
+        });
+        let (mut last_case, mut last_call, mut done, mut silent) = (None::<usize>, String::new(), false, false);
+        // the oracles are read through before the first case, and between a job's cases
+        let mut wait = bound.max(Duration::from_secs(600));
+        loop {
+            match inbox.recv_timeout(wait) {
+                Ok(line) => {
+                    let f: Vec<&str> = line.splitn(3, ' ').collect();
+                    match f[0] {
+                        "@@c" => {
+                            last_case = f[1].parse().ok();
+                            last_call = "(before its first call)".to_owned();
+                            wait = bound;
+                        }
+                        "@@d" => last_call = f.get(2).copied().unwrap_or("").to_owned(),
+                        "@@p" => {
+                            eprintln!("  {line}");
+                            let index = f[1].parse().unwrap_or(usize::MAX);
+                            totals
+                                .failures
+                                .push((index, f.get(2).copied().unwrap_or("").to_owned()));
+                        }
+                        "@@s" => totals.scales.push(line[4..].to_owned()),
+                        "@@l" => totals.ladders.push(line[4..].to_owned()),
+                        "@@g" => totals.grown.push(line[4..].to_owned()),
+                        "@@t" => {
+                            let (numbers, what) = line.split_once('\t').unwrap_or((&line, ""));
+                            let n: Vec<&str> = numbers.split(' ').collect();
+                            let num = |i: usize| n[i].parse::<u64>().unwrap_or(0);
+                            totals.slow_calls.push((
+                                num(2),
+                                num(1) as usize,
+                                num(3) as usize,
+                                what.replace('\t', ": "),
+                            ));
+                            totals.slow_calls.sort_unstable_by(|a, b| b.cmp(a));
+                            totals.slow_calls.truncate(12);
+                        }
+                        "@@r" => {
+                            let (numbers, what) = line.split_once('\t').unwrap_or((&line, ""));
+                            let n: Vec<&str> = numbers.split(' ').collect();
+                            let num = |i: usize| n[i].parse::<u64>().unwrap();
+                            totals.cases += 1;
+                            if totals.cases % 2_000 == 0 {
+                                eprintln!("  job {job}: {} cases, at case {}", totals.cases, n[1]);
+                            }
+                            totals.calls += num(2);
+                            totals.answers += num(3);
+                            totals.refusals += num(4);
+                            totals.depth += num(5);
+                            totals.boundary += num(6);
+                            totals.hash = totals.hash.wrapping_add(u64::from_str_radix(n[8], 16).unwrap());
+                            totals.bytes += num(9);
+                            totals.read += num(11);
+                            totals.read_answered += num(12);
+                            totals.left_out += num(13);
+                            if n[14] != "-" {
+                                for pair in n[14].split(',') {
+                                    let (class, count) = pair.rsplit_once('=').unwrap();
+                                    *totals.classes.entry(class.to_owned()).or_default() +=
+                                        count.parse::<u64>().unwrap();
+                                }
+                            }
+                            totals.slowest.push((num(10), num(1) as usize, what.to_owned()));
+                            totals.slowest.sort_unstable_by(|a, b| b.cmp(a));
+                            totals.slowest.truncate(8);
+                            last_call = "(after its last call)".to_owned();
+                            wait = bound.max(Duration::from_secs(600));
+                        }
+                        "@@done" => done = true,
+                        _ => {}
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    silent = true;
+                    let _ = child.kill();
+                    break;
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        let status = child.wait().expect("the child is waited for");
+        let _ = reader.join();
+        let stderr_tail = errors.join().unwrap_or_default();
+        if done && status.success() {
+            return totals;
+        }
+        let Some(case) = last_case else {
+            totals.failures.push((
+                usize::MAX,
+                format!("a child of job {job} failed before its first case: {status}; {stderr_tail}"),
+            ));
+            return totals;
+        };
+        let why = if silent {
+            format!("HANG no answer within {} s at call {last_call}", wait.as_secs())
+        } else {
+            format!("ABORT the process died ({status}) at call {last_call}: {stderr_tail}")
+        };
+        eprintln!("  case {case}: {why}");
+        totals.failures.push((case, why));
+        from = case + 1;
+    }
+}
+
+/// The classes a refusal of the seam may name (SEAM.md section 5): the eight kinds' classes, and the three the
+/// dialects' code throws beside them, answered `INTERNAL` with the class in the message.
+pub const NAMED: &[&str] = &[
+    "com.legend.sql.DialectCapability",
+    "java.lang.IllegalStateException",
+    "java.lang.IllegalArgumentException",
+    "java.lang.UnsupportedOperationException",
+    "com.legend.error.NotImplementedException",
+    "java.lang.NullPointerException",
+    "java.lang.ClassCastException",
+    "java.lang.IndexOutOfBoundsException",
+];
+pub const NAMED_INTERNAL: &[&str] = &[
+    "java.lang.NumberFormatException",
+    "java.lang.StringIndexOutOfBoundsException",
+    "java.lang.ArithmeticException",
+];
+
+/// The test: as a child, its share of the cases; with `LITE_FUZZ_ONLY`, one case, traced; else the parent, which runs
+/// the children, prints the numbers and fails on any panic, abort or hang.
+pub fn run(name: &str, test: &str, ask: &AskFn) {
+    // a mutated tree nests deeper than a test thread's stack holds
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(1 << 30)
+            .spawn_scoped(scope, || run_here(name, test, ask))
+            .expect("the engine's thread")
+            .join()
+            .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+    });
+}
+
+fn run_here(name: &str, test: &str, ask: &AskFn) {
+    if let Ok(spec) = std::env::var("LITE_FUZZ_CHILD") {
+        child(&spec, ask);
+        return;
+    }
+    let plan = Plan::load();
+    if std::env::var("LITE_FUZZ_LIST").is_ok() {
+        for index in 0..plan.fixed() {
+            let case = plan.fixed_case(index);
+            println!(
+                "[{name}] fixed {index}\t{}\t{} calls\t{} bytes",
+                case.what,
+                case.asks.len(),
+                case.bytes
+            );
+        }
+        return;
+    }
+    if let Ok(asked) = std::env::var("LITE_FUZZ_SHAPE") {
+        // `<a deep or wide shape's name>@<levels>,<levels>,...`: each call's answer and time, for a growth table
+        let (shape, levels) = asked.split_once('@').expect("LITE_FUZZ_SHAPE is <name>@<levels>,...");
+        for n in levels
+            .split(',')
+            .map(|n| n.parse::<usize>().expect("a number of levels"))
+        {
+            let deep = SHAPES.iter().find(|s| s.name == shape).map(|s| (s.key, (s.build)(n)));
+            let wide = WIDES.iter().find(|s| s.name == shape).map(|s| ("query", (s.build)(n)));
+            let (key, input) = deep.or(wide).expect("a shape of that name");
+            let args = format!("{{\"{key}\":{input}}}");
+            let ops: &[&str] = if key == "query" {
+                QUERY_OPS
+            } else {
+                &["dml.render", "dml.renderStatement"]
+            };
+            let only_op = std::env::var("LITE_FUZZ_OP").ok();
+            let only_dialect = std::env::var("LITE_FUZZ_DIALECT").ok();
+            let mut asks = Vec::new();
+            for dialect in DIALECTS
+                .iter()
+                .filter(|d| only_dialect.as_deref().is_none_or(|o| o == **d))
+            {
+                for op in ops.iter().filter(|o| only_op.as_deref().is_none_or(|x| x == **o)) {
+                    asks.push(self::ask(
+                        format!("{dialect} {op} x{n}"),
+                        spec_of(dialect, None),
+                        op,
+                        args.clone(),
+                    ));
+                }
+            }
+            let case = Case {
+                index: 0,
+                what: format!("{shape} x{n}"),
+                bytes: args.len(),
+                asks,
+            };
+            ask_case(&case, true, ask);
+        }
+        return;
+    }
+    if let Ok(only) = std::env::var("LITE_FUZZ_ONLY") {
+        let index: usize = only.parse().expect("LITE_FUZZ_ONLY is a case's index");
+        let case = plan.case(index);
+        if let Ok(dir) = std::env::var("LITE_FUZZ_DUMP") {
+            dump(&dir, &case);
+        }
+        let rec = ask_case(&case, true, ask);
+        println!(
+            "[{name}] case {index}: {} bytes of args, {} calls, {} failures",
+            case.bytes, rec.calls, rec.fails
+        );
+        assert_eq!(rec.fails, 0, "case {index} failed");
+        return;
+    }
+    let jobs: usize = std::env::var("LITE_FUZZ_JOBS")
+        .ok()
+        .map(|j| j.parse().expect("LITE_FUZZ_JOBS is a number"))
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get()).min(8));
+    let bound = Duration::from_secs(
+        std::env::var("LITE_FUZZ_BOUND_SECS")
+            .ok()
+            .map(|s| s.parse().expect("LITE_FUZZ_BOUND_SECS is a number"))
+            .unwrap_or(BOUND_SECS),
+    );
+    let started = Instant::now();
+    let per_job: Vec<Totals> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..jobs)
+            .map(|job| scope.spawn(move || supervise(test, job, jobs, bound)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().expect("a supervisor ends"))
+            .collect()
+    });
+    let mut all = Totals::default();
+    for t in per_job {
+        all.cases += t.cases;
+        all.bytes += t.bytes;
+        all.calls += t.calls;
+        all.answers += t.answers;
+        all.refusals += t.refusals;
+        all.depth += t.depth;
+        all.boundary += t.boundary;
+        all.read += t.read;
+        all.read_answered += t.read_answered;
+        all.left_out += t.left_out;
+        for (class, n) in t.classes {
+            *all.classes.entry(class).or_default() += n;
+        }
+        all.hash = all.hash.wrapping_add(t.hash);
+        all.failures.extend(t.failures);
+        all.slowest.extend(t.slowest);
+        all.scales.extend(t.scales);
+        all.slow_calls.extend(t.slow_calls);
+        all.ladders.extend(t.ladders);
+        all.grown.extend(t.grown);
+    }
+    all.slow_calls.sort_unstable_by(|a, b| b.cmp(a));
+    for (micros, index, bytes, what) in all.slow_calls.iter().take(12) {
+        println!(
+            "[{name}]   slowest call: {} ms, {bytes} bytes of answer, case {index} ({})",
+            micros / 1_000,
+            head(what, 200)
+        );
+    }
+    ladders(name, &all.ladders);
+    grown(name, &all.grown);
+    all.slowest.sort_unstable_by(|a, b| b.cmp(a));
+    for (millis, index, what) in all.slowest.iter().take(8) {
+        println!("[{name}]   slowest: {millis} ms, case {index} ({})", head(what, 160));
+    }
+    growth(name, &all.scales);
+    all.failures.sort();
+    let count = |tag: &str| all.failures.iter().filter(|f| f.1.contains(tag)).count();
+    let (panics, aborts, hangs) = (count("PANIC"), count("ABORT"), count("HANG"));
+    let size = if plan.full { "full" } else { "lane" };
+    println!(
+        "[{name}] seed {SEED:#018x}, size {size}: {} oracle lines x {} mutations + {} fixed cases = {} inputs ({} bytes of args)",
+        plan.lines,
+        plan.rounds,
+        plan.fixed(),
+        plan.cases(),
+        all.bytes
+    );
+    println!(
+        "[{name}] {} calls: {} answers, {} refusals ({} of them of an input nested past MirJson's limit), {} refusals at the boundary; {} calls with an input MirJson's reader read (the renderer entered): {} answers, {} refusals; {} ladder calls left out past a {LADDER_BYTES}-byte answer",
+        all.calls,
+        all.answers,
+        all.refusals,
+        all.depth,
+        all.boundary,
+        all.read,
+        all.read_answered,
+        all.read - all.read_answered,
+        all.left_out
+    );
+    // a class with `+`: the refusals of an input the reader read
+    let mut classes: BTreeMap<&str, (u64, u64)> = BTreeMap::new();
+    for (class, n) in &all.classes {
+        let entry = classes.entry(class.trim_end_matches('+')).or_default();
+        entry.0 += n;
+        if class.ends_with('+') {
+            entry.1 += n;
+        }
+    }
+    for (class, (n, read)) in &classes {
+        let note = if NAMED.contains(class) {
+            ""
+        } else if NAMED_INTERNAL.contains(class) {
+            "  <- answered INTERNAL at the seam, the class in the message (SEAM.md section 5)"
+        } else {
+            "  <- NOT A NAMED REFUSAL of SEAM.md section 5"
+        };
+        println!("[{name}]   refusals of class {class}: {n} ({read} of an input the reader read){note}");
+    }
+    println!(
+        "[{name}] panics {panics}, aborts (stack overflows) {aborts}, hangs {hangs}, other failures {}; digest {:016x}; {} inputs answered whole; {:.1} s on {jobs} jobs; the time bound {} s a call",
+        all.failures.len() - panics - aborts - hangs,
+        all.hash,
+        all.cases,
+        started.elapsed().as_secs_f64(),
+        bound.as_secs()
+    );
+    let dir = std::env::var("LITE_FUZZ_DUMP").ok();
+    for (index, why) in all.failures.iter().take(60) {
+        if *index == usize::MAX {
+            println!("[{name}]   {why}");
+            continue;
+        }
+        println!("[{name}]   case {index}: {}", head(why, 600));
+    }
+    if let Some(dir) = &dir {
+        let mut dumped = BTreeSet::new();
+        for (index, _) in all.failures.iter().filter(|f| f.0 != usize::MAX) {
+            if dumped.len() < 40 && dumped.insert(*index) {
+                dump(dir, &plan.case(*index));
+            }
+        }
+    }
+    assert!(
+        all.failures.is_empty(),
+        "{name}: {panics} panics, {aborts} aborts, {hangs} hangs, {} failures in all (LITE_FUZZ_ONLY=<case> asks one again)",
+        all.failures.len()
+    );
+    assert_eq!(
+        all.cases as usize,
+        plan.cases(),
+        "{name}: every input was answered whole"
+    );
+}
+
+/// A case's calls, written to `dir`: `case-<index>.txt` (what it is, each call's label, spec and op) and each call's
+/// args as `case-<index>.<n>.args.json`.
+fn dump(dir: &str, case: &Case) {
+    let mut list = format!("{}\n", case.what);
+    for (n, a) in case.asks.iter().enumerate() {
+        list.push_str(&format!("{n}\t{}\t{}\t{}\n", a.label, a.op, a.spec));
+        std::fs::write(format!("{dir}/case-{}.{n}.args.json", case.index), &a.args).unwrap();
+    }
+    std::fs::write(format!("{dir}/case-{}.txt", case.index), list).unwrap();
+}
+
+/// The asks left out for their pilots' growth: how many, and what multiplied, by its count.
+fn grown(name: &str, left_out: &[String]) {
+    // what multiplied (the case's mutation without its numbers) and the dialect -> (count, an example)
+    let mut by: BTreeMap<String, (usize, String)> = BTreeMap::new();
+    for line in left_out {
+        let f: Vec<&str> = line.split('\t').collect();
+        let did = f[0].split_once(": ").map_or(f[0], |x| x.1);
+        let did = did.rsplit("; ").next().unwrap_or(did);
+        let key: String = did.chars().filter(|c| !c.is_ascii_digit()).collect();
+        let dialect = f.get(1).map_or("", |l| l.split(' ').next().unwrap_or(""));
+        let entry = by.entry(format!("{key}, {dialect}")).or_default();
+        entry.0 += 1;
+        if entry.1.is_empty() {
+            entry.1 = format!(
+                "{} bytes at 2 copies, {} at 3, {} at 4, {} at 5: {} bytes at {} copies",
+                f.get(2).unwrap_or(&"?"),
+                f.get(3).unwrap_or(&"?"),
+                f.get(4).unwrap_or(&"?"),
+                f.get(5).unwrap_or(&"?"),
+                f.get(7).unwrap_or(&"?"),
+                f.get(6).unwrap_or(&"?")
+            );
+        }
+    }
+    println!(
+        "[{name}] {} calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than {PILOT_BYTES} bytes; by what multiplied, the 24 most met of {}:",
+        left_out.len(),
+        by.len()
+    );
+    let mut rows: Vec<(usize, &String, &String)> = by.iter().map(|(k, (n, example))| (*n, k, example)).collect();
+    rows.sort_unstable_by(|a, b| b.cmp(a));
+    for (n, key, example) in rows.iter().take(24) {
+        println!("[{name}]   {n}: {key} ({example})");
+    }
+}
+
+/// The ladders an answer over the size closed: how many, and the largest answers and the longest calls among them.
+fn ladders(name: &str, closed: &[String]) {
+    // (bytes, micros, what and label)
+    let mut rows: Vec<(u64, u64, String)> = closed
+        .iter()
+        .filter_map(|line| {
+            let f: Vec<&str> = line.split('\t').collect();
+            Some((
+                f.get(2)?.parse().ok()?,
+                f.get(3)?.parse().ok()?,
+                format!("{}: {}", f[0], f[1]),
+            ))
+        })
+        .collect();
+    println!(
+        "[{name}] {} ladders closed by an answer of more than {LADDER_BYTES} bytes; the 6 largest answers and the 6 longest calls among them:",
+        rows.len()
+    );
+    rows.sort_unstable_by(|a, b| b.cmp(a));
+    for (bytes, micros, what) in rows.iter().take(6) {
+        println!("[{name}]   {bytes} bytes in {} ms: {}", micros / 1_000, head(what, 200));
+    }
+    rows.sort_unstable_by(|a, b| (b.1, b.0, &b.2).cmp(&(a.1, a.0, &a.2)));
+    for (bytes, micros, what) in rows.iter().take(6) {
+        println!(
+            "[{name}]   {} ms for {bytes} bytes: {}",
+            micros / 1_000,
+            head(what, 200)
+        );
+    }
+}
+
+/// The wide shapes' times by width: a shape whose time grows faster than its width is named.
+fn growth(name: &str, scales: &[String]) {
+    // (what without its width, label) -> (width, micros, bytes)
+    type Row = Vec<(usize, u64, usize)>;
+    let mut rows: BTreeMap<(String, String), Row> = BTreeMap::new();
+    for line in scales {
+        let f: Vec<&str> = line.split('\t').collect();
+        if f.len() != 5 {
+            continue;
+        }
+        let shape = f[0].rsplit_once(" x").map_or(f[0], |s| s.0).to_owned();
+        rows.entry((shape, f[1].to_owned())).or_default().push((
+            f[2].parse().unwrap_or(0),
+            f[3].parse().unwrap_or(0),
+            f[4].parse().unwrap_or(0),
+        ));
+    }
+    let mut worst: Vec<(f64, String)> = Vec::new();
+    for ((shape, label), mut points) in rows {
+        points.sort_unstable();
+        let (Some(first), Some(last)) = (points.first(), points.last()) else {
+            continue;
+        };
+        if first.0 == last.0 || first.1 == 0 {
+            continue;
+        }
+        let exponent = (last.1 as f64 / first.1 as f64).ln() / (last.0 as f64 / first.0 as f64).ln();
+        let times: Vec<String> = points
+            .iter()
+            .map(|p| format!("{}: {} us, {} bytes", p.0, p.1, p.2))
+            .collect();
+        worst.push((
+            exponent,
+            format!("{shape}, {label}: {} => exponent {exponent:.2}", times.join("; ")),
+        ));
+    }
+    worst.sort_by(|a, b| b.0.total_cmp(&a.0));
+    println!(
+        "[{name}] the wide shapes' time by width, the {} steepest of {}:",
+        worst.len().min(12),
+        worst.len()
+    );
+    for (exponent, row) in worst.iter().take(12) {
+        let mark = if *exponent > 1.5 { "  <- MORE THAN LINEAR" } else { "" };
+        println!("[{name}]   {row}{mark}");
+    }
+}
