@@ -25,24 +25,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Sender};
 
-pub mod alloc;
-
 /// The library's allocator: every allocation of the Rust side, on whichever thread -- the parse on a calling thread's
 /// worker, [`lite_free`] on the caller's. mimalloc (the owner's ruling of 2026-12-22; the workspace's one crates.io
 /// crate, pinned in rust/Cargo.toml; docs/rust-port/PARSER_BENCH.md, "The allocator"). The parser benchmark's timed
 /// binary sets the same one.
-#[cfg(not(feature = "own-alloc"))]
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
-
-/// Under the cargo feature `own-alloc`: the hand-written allocator ([`alloc`]), kept buildable until the benchmark's
-/// record decides (its tests run under either).
-#[cfg(feature = "own-alloc")]
-#[global_allocator]
-static ALLOCATOR: alloc::LiteAlloc = alloc::LiteAlloc;
-
-/// The allocator this build of the library set: `mimalloc` or `own`.
-pub const ALLOCATOR_NAME: &str = if cfg!(feature = "own-alloc") { "own" } else { "mimalloc" };
 
 /// The answers handed out and not yet given back to [`lite_free`].
 static UNFREED: AtomicI64 = AtomicI64::new(0);
@@ -1640,7 +1628,7 @@ mod tests {
             let _lowered = Limits::lowered(300, 300);
             let asked = front("spec", &format!("{}{}", "tokenA ".repeat(200), "'"));
             assert!(asked.len() <= 300, "{}", asked.len());
-            assert_eq!(front("elementSites", &"Class a::A {}\n".repeat(1)), "OK\nA\n1");
+            assert_eq!(front("elementSites", "Class a::A {}\n"), "OK\nA\n1");
             let sites = front("sectionHeaders", &"###Pure\n".repeat(60));
             assert_eq!(sites, format!("OK\nE\n{}", too_large(300)));
             // an export that is no parser door has no text to place a refusal in: the boundary's own

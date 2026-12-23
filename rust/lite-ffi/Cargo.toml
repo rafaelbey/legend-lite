@@ -17,8 +17,3 @@ lite-dialect = { path = "../lite-dialect" }
 lite-error = { path = "../lite-error" }
 lite-front = { path = "../lite-front" }
 mimalloc = { workspace = true }
-
-# own-alloc: the library's global allocator is the hand-written src/alloc.rs instead of mimalloc (kept buildable
-# until the parser benchmark's record decides between them: docs/rust-port/PARSER_BENCH.md, "The allocator")
-[features]
-own-alloc = []

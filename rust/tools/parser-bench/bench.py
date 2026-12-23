@@ -8,10 +8,11 @@
                       never overwrites (commit them)
   bench.py trial      the same steps at a fraction of the length: proves the harnesses, is never a record
   bench.py regress    the 10% regression test: Rust beside Java in one run, against the newest committed record
-                      (exit 1 when red); the rows and their allowances: regress-allowance.tsv
+                      (exit 1 when red, 2 when the take was disturbed and gives no verdict); the rows and their
+                      allowances: regress-allowance.tsv
   bench.py selftest   the regression rule held to doctored records, each kind of row: over its line red, under it green
   bench.py compare    a record-length run with the Rust side under each allocator in turn (the library's, the
-                      hand-written one, the system's) beside one Java side; writes OUT/compare.md, never a record
+                      system's) beside one Java side; writes OUT/compare.md, never a record
   bench.py compared RAW   a comparison run's table again from its raw.tsv; `check RAW`: the regression rule again
   bench.py spread OUT.tsv RAW...  the run-to-run spread of every gated row over several runs' raw.tsv, and the
                       allowance each row of the regression test needs (`fresh=RAW` adds a regress run's raw.tsv)
@@ -23,7 +24,7 @@ with cp.txt and head.txt naming the JDK, as stageG/tools/jars.sh writes; default
 BENCH_BAZEL (the bazel command, default `bazel`), BENCH_BAZEL_ARGS (its cache flags), BENCH_HANDOFF=0 (skip the
 through-the-hand-off view), BENCH_FORCE=1 (a record on a machine whose load average is above 3), BENCH_RECORD (another results file for
 `regress` to hold a run to, e.g. a trial's results.tsv), BENCH_ALLOCATOR (the allocator of the Rust side: `mimalloc`,
-the library's and the default; `own`, the hand-written one, lite-ffi's cargo feature own-alloc; `system`),
+the library's and the default; `system`, which the library does not link: a seeded regression),
 BENCH_ALLOWANCE (another allowance file for `regress`), BENCH_REPS (how often each throughput step is taken; the best
 is kept: 1 for a record and a trial, 2 for a comparison, which takes a third when two disagree by over 10%).
 """
@@ -71,8 +72,7 @@ GATED = {
     "alloc_bytes_per_call": True, "peak_rss_bytes": True,
 }
 # the Rust harness's binaries by the global allocator each sets (rust/lite-front/benches); each prints `# allocator`
-ALLOCATORS = {"mimalloc": "parser_bench_native", "own": "parser_bench_own", "system": "parser_bench",
-              "counting": "parser_bench_alloc"}
+ALLOCATORS = {"mimalloc": "parser_bench_native", "system": "parser_bench", "counting": "parser_bench_alloc"}
 ALLOCATOR = os.environ.get("BENCH_ALLOCATOR", "mimalloc")
 ALLOWANCE = os.environ.get("BENCH_ALLOWANCE") or os.path.join(HERE, "regress-allowance.tsv")
 REPORTED = ("pass_ns", "pass_min_ns", "mean_ns", "mb_per_s_1t", "mb_per_s_Nt", "peak_footprint_bytes", "allocs_per_call",
@@ -152,8 +152,8 @@ class Run:
             return max(found, key=os.path.getmtime)
         # the timed binary is the harness under the library's allocator; the yardstick's stays on the system's.
         # A binary is held to the allocator it is timed as by the `# allocator` line it prints (measure).
-        if ALLOCATOR not in ("mimalloc", "own", "system"):
-            sys.exit(f"BENCH_ALLOCATOR={ALLOCATOR}: mimalloc, own or system")
+        if ALLOCATOR not in ("mimalloc", "system"):
+            sys.exit(f"BENCH_ALLOCATOR={ALLOCATOR}: mimalloc or system")
         self.bins = {name: newest(binary) for name, binary in ALLOCATORS.items()}
         self.allocator_of = {path: name for name, path in self.bins.items()}
         self.rust, self.rust_alloc = self.bins[ALLOCATOR], self.bins["counting"]
@@ -162,8 +162,7 @@ class Run:
                   f"(opt-level 3, panic unwind; Bazel's shipped library is opt-level 3 too: MODULE.bazel rust.toolchain)")
         self.note(f"allocator {ALLOCATOR}: rust binary {self.rust}"
                   + (" (the library's allocator: lite-ffi's default build links the same crate and features)"
-                     if ALLOCATOR == "mimalloc" else " (lite-ffi's cargo feature own-alloc)" if ALLOCATOR == "own"
-                     else " (NOT what the library links)")
+                     if ALLOCATOR == "mimalloc" else " (NOT what the library links)")
                   + f"; calibration {self.rust_sys} (the system allocator); bytes per call {self.rust_alloc} "
                   f"(the counting allocator: the sizes asked for, whichever allocator serves them)")
 
@@ -244,7 +243,7 @@ class Run:
 
     def measure(self, cmd, round_=0, wrap_time=False, side=None, rename=None):
         """Run one harness process; its metric lines go to raw.tsv, its `#` lines to head.txt once. `side` names the
-        side its lines are written as (a Rust binary under another allocator: `rust-own`, `rust-system`)."""
+        side its lines are written as (a Rust binary under another allocator: `rust-system`)."""
         full = (["/usr/bin/time", "-l"] if wrap_time else []) + cmd
         p = subprocess.run(full, capture_output=True, text=True)
         if p.returncode != 0:
@@ -295,10 +294,10 @@ class Run:
         return bool(apart)
 
     def sides(self):
-        """Java, then Rust under the gate's allocator; `compare` adds Rust under the other two, in the same run."""
+        """Java, then Rust under the gate's allocator; `compare` adds Rust under the other one, in the same run."""
         out = [("java", self.java_cmd), ("rust", [self.rust])]
         if self.mode == "compare":
-            out += [("rust-" + name, [self.bins[name]]) for name in ("mimalloc", "own", "system") if name != ALLOCATOR]
+            out += [("rust-" + name, [self.bins[name]]) for name in ("mimalloc", "system") if name != ALLOCATOR]
         return out
 
     def cold(self, klass):
@@ -487,6 +486,46 @@ def fresh_cost(rounds, klass, door, metric):
     return min(both) if both else None
 
 
+# A take is DISTURBED when a side's number of a class and door in one round is over this many times its least
+# round's: something else had the machine for a round. Measured 2026-12-22 on a machine in use. The median latency
+# (p50_ns): at most 1.11 in the record and the takes nothing else touched, 1.56 to 7.43 in the takes during which
+# another program ran. The throughputs (Java's 12-thread figure for the large texts moves by itself): at most 1.59
+# in the first, 2.0 to 57 in the second -- among them a take whose latency rounds were clean.
+DISTURBED = {"p50_ns": 1.5, "calls_per_s_1t": 2.0, "calls_per_s_Nt": 2.0}
+
+
+def disturbed(rounds):
+    """The (side, class, door, metric, worst round / least round) of every median latency and throughput whose rounds
+    are over DISTURBED apart. Such a take gives no verdict: the ratio rule reads the best round, and a round in which
+    JAVA was held up flatters Rust (a real loss would pass), as one in which Rust was held up could turn a clean row
+    red."""
+    out = []
+    for (side, klass, door, metric), by_round in sorted(rounds.items()):
+        if metric in DISTURBED and side in ("java", "rust") and klass != "refusal" and len(by_round) > 1:
+            least = min(by_round.values())
+            if least > 0 and max(by_round.values()) / least > DISTURBED[metric]:
+                out.append((side, klass, door, metric, max(by_round.values()) / least))
+    return out
+
+
+def held(record_path, rounds, allowance):
+    """The regression rule over a take, after the disturbance screen: prints, and returns the exit code -- 0 green,
+    1 red, 2 no verdict (a disturbed take: run it again on a quiet machine)."""
+    red, checked = regress_check(record_path, rounds, allowance)
+    upset = disturbed(rounds)
+    for side, klass, door, metric, apart in upset:
+        print(f"DISTURBED\t{side}\t{klass}\t{door}\t{metric}\tits rounds are {apart:.2f}x apart "
+              f"(the line: {DISTURBED[metric]}x)")
+    print(f"{checked} numbers held to the record ({os.path.basename(record_path)}; allocator {ALLOCATOR}), {len(red)} red "
+          "(worse by more than 10% plus the row's allowance, or not measured)"
+          + (f"; NO VERDICT: the take was disturbed ({len(upset)} numbers too far apart between rounds): "
+             "run it again on a quiet machine" if upset else ""))
+    if not checked:
+        print(f"no record to hold a fresh run to: {record_path} holds no number yet (`bench.py record` writes it)")
+        return 1
+    return 2 if upset else 1 if red else 0
+
+
 def read_allowance(path):
     """regress-allowance.tsv: (class, door, metric) -> the fraction a clean run was measured to move past a clean
     record, added to the 10%."""
@@ -608,6 +647,24 @@ def selftest():
         ("Java's side not measured", run(drop=[("java", "small", "spec", "p99_ns")]), allowance, 1),
         ("everything 20% worse", run(pass_=1.2, alloc=1.2, p99=(1.2, 1.2, 1.2), nt=(1.2, 1.2, 1.2), rss=1.2), allowance, 5),
     )
+    # the screen: Java held up in one round would hide a Rust p50 60% worse in every round; the take gives no verdict
+    upset = run()
+    upset[("java", "small", "spec", "p50_ns")] = {"0": 3000.0, "1": 1000.0, "2": 1000.0}
+    upset[("rust", "small", "spec", "p50_ns")] = {"0": 320.0, "1": 320.0, "2": 320.0}
+    calm = dict(upset)
+    calm[("java", "small", "spec", "p50_ns")] = {"0": 1100.0, "1": 1000.0, "2": 1000.0}
+    slow = dict(calm)
+    slow[("java", "small", "spec", "calls_per_s_Nt")] = {"0": 400000.0, "1": 1000000.0, "2": 1000000.0}
+    wavy = dict(calm)
+    wavy[("java", "small", "spec", "calls_per_s_Nt")] = {"0": 650000.0, "1": 1000000.0, "2": 1000000.0}
+    for name, rounds, want in (("Java held up threefold in one round: the take is disturbed", upset, 1),
+                               ("Java's rounds 10% apart: not disturbed", calm, 0),
+                               ("Java's 12-thread calls 2.5x apart between rounds: disturbed", slow, 1),
+                               ("Java's 12-thread calls 1.54x apart between rounds: not disturbed", wavy, 0)):
+        ok = len(disturbed(rounds)) == want
+        print(f"{'ok  ' if ok else 'FAIL'} {name}: {len(disturbed(rounds))} flagged, wanted {want}")
+        if not ok:
+            fails.append(name)
     for name, rounds, allow, want_red in cases:
         red, checked = regress_check(f.name, rounds, allow)
         ok = len(red) == want_red and checked == 5
@@ -615,7 +672,7 @@ def selftest():
         if not ok:
             fails.append(name)
     os.unlink(f.name)
-    print(f"selftest: {len(cases) - len(fails)} of {len(cases)} cases hold")
+    print(f"selftest: {len(cases) + 4 - len(fails)} of {len(cases) + 4} cases hold")
     sys.exit(1 if fails else 0)
 
 
@@ -632,6 +689,7 @@ def gated_rows(got, side="rust"):
 def compare_tables(raw, label):
     """One Java side, the Rust side under each allocator of the same run: every gated row, and the rows each loses."""
     got = load(raw)
+    # (`rust-own`: the hand-written allocator's side in a comparison taken before it was deleted, 2026-12-22)
     sides = [s for s in ("rust", "rust-mimalloc", "rust-own", "rust-system") if any(k[0] == s for k in got)]
     names = {"rust": ALLOCATOR, "rust-mimalloc": "mimalloc", "rust-own": "own", "rust-system": "system"}
     rows = sorted(gated_rows(got, sides[0]), key=lambda k: (CLASSES.index(k[0]), k[1], k[2]))
@@ -675,6 +733,10 @@ def spread(out_path, raws):
         only_fresh = raw.startswith("fresh=")
         path = raw.split("=", 1)[1] if only_fresh else raw
         entry = (path, load(path), load_rounds(path))
+        if disturbed(entry[2]):
+            print(f"# LEFT OUT, a disturbed take: {path}: "
+                  + ", ".join(f"{s} {k} {d} {m} {q:.2f}x" for s, k, d, m, q in disturbed(entry[2])))
+            continue
         fresh.append(entry)
         if not only_fresh:
             records.append(entry)
@@ -747,9 +809,7 @@ def main():
         sys.exit(0)
     if mode == "check":
         # the regression rule again over a finished run's raw.tsv (no measuring)
-        red, checked = regress_check(RECORD, load_rounds(sys.argv[2]), read_allowance(ALLOWANCE))
-        print(f"{checked} numbers held to the record {RECORD}, {len(red)} red")
-        sys.exit(1 if red or not checked else 0)
+        sys.exit(held(RECORD, load_rounds(sys.argv[2]), read_allowance(ALLOWANCE)))
     if mode not in LENGTH:
         sys.exit(__doc__)
     if mode == "regress" and not os.path.isfile(RECORD):
@@ -758,12 +818,7 @@ def main():
     raw = run.run()
     if mode == "regress":
         run.note(f"held to the record {RECORD}; allowances {ALLOWANCE}")
-        red, checked = regress_check(RECORD, load_rounds(raw), read_allowance(ALLOWANCE))
-        if not checked:
-            sys.exit(f"no record to hold a fresh run to: {RECORD} holds no number yet (`bench.py record` writes it)")
-        print(f"{checked} numbers held to the record ({os.path.basename(RECORD)}; allocator {ALLOCATOR}), {len(red)} red "
-              "(worse by more than 10% plus the row's allowance, or not measured)")
-        sys.exit(1 if red or not checked else 0)
+        sys.exit(held(RECORD, load_rounds(raw), read_allowance(ALLOWANCE)))
     head = open(os.path.join(run.out, "head.txt"), encoding="utf-8").read().splitlines()
     if mode == "compare":
         md, tsv, lost = compare_tables(raw, "COMPARISON (not a record) -- " + head[0] + "; " + head[1] + "; " + head[2])

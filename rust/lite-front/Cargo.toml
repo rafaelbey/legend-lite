@@ -27,8 +27,3 @@ harness = false
 [[bench]]
 name = "parser_bench_native"
 harness = false
-
-# parser_bench under the hand-written allocator (lite-ffi's src/alloc.rs, its feature own-alloc)
-[[bench]]
-name = "parser_bench_own"
-harness = false
