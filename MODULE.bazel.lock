@@ -853,7 +853,7 @@
           "REPO_MAPPING:rules_rust+,rules_cc rules_cc+",
           "REPO_MAPPING:rules_rust+,rules_rust rules_rust+",
           "FILE:@@//rust/Cargo.lock 56c9084ed445f3dbbf7ad15b5d1bff4f737dfc2faaed22469276040d7c5058e0",
-          "FILE:@@//rust/Cargo.toml b6079dfe36f247e1b940e2cd810af00ed9a8d184819733e90705de2c5667feae",
+          "FILE:@@//rust/Cargo.toml 18fb3ed2c1c7f3600fab214a5755094e3144ba720dd7d46914ba6165a63033d7",
           "FILE:@@//rust/lite-base/Cargo.toml 7908388be869f7fe32484d1a6ecd0792e871dfefee42b3739d63a1fe223702b4",
           "FILE:@@//rust/lite-builtin/Cargo.toml 0cd16c868c3812b681fcbb38306f75245e08d29f82a1f5009552898f02807f66",
           "FILE:@@//rust/lite-dialect/Cargo.toml 0bfd9836f09af9538610136722bb732297cf12ec8eaa743ed02dc7123937c6f2",
