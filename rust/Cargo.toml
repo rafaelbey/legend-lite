@@ -29,7 +29,10 @@ members = [
 [workspace.dependencies]
 # local_dynamic_tls: the library is loaded with dlopen (the JVM's System.load), where mimalloc's default initial-exec
 # thread-local model can fail to load on Linux; the benchmark links the same build of it.
-mimalloc = { version = "=0.1.52", default-features = false, features = ["local_dynamic_tls"] }
+# v2: the crate's default C sources (mimalloc v3) killed the JVM -- SIGSEGV in mi_thread_init on a pool thread's first
+# allocation, //test-runner:equality_positions_pin_test under the parser's swap, 3 runs of 3 (stage G5, 2026-12-22);
+# with v2's sources the same test passes 6 runs of 6.
+mimalloc = { version = "=0.1.52", default-features = false, features = ["local_dynamic_tls", "v2"] }
 
 [workspace.package]
 edition = "2024"

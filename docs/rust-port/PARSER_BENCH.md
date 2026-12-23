@@ -102,8 +102,13 @@ lite-front into a process) sets its own global allocator, because the platform's
 scale across threads.
 
 **mimalloc** (the owner's ruling of 2026-12-22): the crates.io crate `mimalloc`, pinned exactly in `rust/Cargo.toml`
-(`[workspace.dependencies]`, `=0.1.52`; `libmimalloc-sys` 0.1.49, which compiles mimalloc v3.3.2's C sources;
-`rust/Cargo.lock` holds every checksum), with the feature `local_dynamic_tls` (the library is loaded with `dlopen`).
+(`[workspace.dependencies]`, `=0.1.52`; `libmimalloc-sys` 0.1.49; `rust/Cargo.lock` holds every checksum), with the features `local_dynamic_tls` (the
+library is loaded with `dlopen`) and `v2` (the crate then compiles mimalloc v2.3.2's C sources). The crate's default
+sources, mimalloc v3.3.2, were tried first and KILLED THE JVM: a SIGSEGV in `mi_thread_init` at a pool thread's first
+allocation inside `lite_front_model`, in `//test-runner:equality_positions_pin_test` under the parser's swap, 3 runs
+of 3 (2026-12-22, the full swapped suite at abbc35539b and two reruns); with v2's sources the same test passed 6 runs
+of 6. The record of 2026-12-22 14:01 (`record-20261222-1421`) was taken with v3's sources and stays as history; the
+gate's record is the first one dated after this change.
 It is the workspace's one crates.io crate; `rust/lite-guards/crate-layers.txt` lists it and the guard refuses any
 other.
 
