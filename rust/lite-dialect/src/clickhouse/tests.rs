@@ -502,3 +502,26 @@ fn an_unused_slot_of_a_never_null_type_holds_its_default() {
     // the product's own NULL of a Map is not a slot: it is not made a value
     assert!(!render(&slot(map, lite_sql::Reason::Declared)).contains("defaultValueOfTypeName"));
 }
+
+#[test]
+fn a_raise_in_the_condition_of_a_lambdas_raising_branch_is_javas_stack_overflow() {
+    // `list_transform(xs, e -> CASE WHEN error('a') = 1 THEN error('b') ELSE 2 END)`: inside a lambda a branch's raise
+    // carries the condition its branch is taken on (`error`, Java's `raiseGuards`), the condition is written again
+    // there, and its own raise carries the same condition: Java writes it until its stack overflows (a
+    // StackOverflowError). Refused as that class at the first condition written within itself -- the worker's stack
+    // overflowed here too, which no export catches: the process died (stage S's mutation test,
+    // docs/rust-port/SQL_FUZZ.md)
+    let raise = |m: &str| call(SqlFn::Error, vec![build::string_lit(m)]);
+    let case = build::case(
+        vec![build::when(
+            call(SqlFn::Equal, vec![raise("a"), build::int_lit(1)]),
+            raise("b"),
+        )],
+        Some(build::int_lit(2)),
+    );
+    let lambda = SqlExpr::Lambda(build::lambda_of(vec!["e".to_owned()], case.clone()));
+    let refused = render_result(&call(SqlFn::ListTransform, vec![list("xs", Scalar::Bigint), lambda])).unwrap_err();
+    assert_eq!(refused.class, "java.lang.StackOverflowError");
+    // outside a lambda no raise carries a condition: written as ever
+    assert!(render(&case).starts_with("CASE WHEN "));
+}
