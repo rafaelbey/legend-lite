@@ -864,3 +864,44 @@ fn a_where_that_can_drop_a_row_ends_the_chain() {
         );
     }
 }
+
+/// THE INDEX: a NaN -- unequal to itself, printed alike -- is one key (its bits not read by the hash), a value's
+/// expression is found again, and expressions that differ in a variant, a name, a function, a literal or a child
+/// are other keys.
+#[test]
+fn a_nan_is_one_key_and_another_shape_another() {
+    let nan = build::float_lit(f64::NAN);
+    assert!(nan != nan.clone(), "a NaN is unequal to itself");
+    assert_eq!(super::shape_hash(&nan), super::shape_hash(&build::float_lit(-f64::NAN)));
+    assert!(super::same_text(&nan, &nan.clone()));
+    let one = build::float_lit(1.0);
+    assert!(!super::same_text(&nan, &one));
+    let mut defs = super::Defs::default();
+    let first = defs.def(nan.clone(), false).unwrap();
+    assert_eq!(
+        defs.def(nan.clone(), false).unwrap(),
+        first,
+        "the same text is the same value"
+    );
+    let others = [
+        one,
+        int_lit(1),
+        int_lit(2),
+        col("t0", "a"),
+        col("t0", "b"),
+        col("t1", "a"),
+        call(SqlFn::Plus, vec![col("t0", "a"), int_lit(1)]),
+        call(SqlFn::Plus, vec![col("t0", "a"), int_lit(2)]),
+        call(SqlFn::Minus, vec![col("t0", "a"), int_lit(1)]),
+        call(SqlFn::Plus, vec![col("t0", "a"), nan]),
+    ];
+    let mut ids = vec![first];
+    for e in &others {
+        let id = defs.def(e.clone(), false).unwrap();
+        assert!(!ids.contains(&id), "another expression is another value: {e:?}");
+        ids.push(id);
+    }
+    for (e, id) in others.iter().zip(&ids[1..]) {
+        assert_eq!(defs.def(e.clone(), false).unwrap(), *id, "found again: {e:?}");
+    }
+}

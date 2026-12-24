@@ -24,6 +24,7 @@ use lite_sql::{
 };
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 use std::ops::ControlFlow;
 
 #[cfg(test)]
@@ -999,14 +1000,164 @@ impl Def {
 
 /// The chain's values and the index of each expression (Java's `defs` and `byExpr`, a `HashMap` of the records'
 /// equality: an expression is known by its whole structure, its `Debug` text here).
+///
+/// THE INDEX holds no text. An expression's key was its `Debug` text, made (a string as long as the tree's
+/// spelling, through the formatter) at every question; it is now a hash of the expression's SHAPE ([`shape_hash`]:
+/// no text made), and an entry under the same hash is the expression only when [`same_text`] says so. The partition
+/// is the text's, exactly:
+/// - two expressions of one text hash alike: the hash reads only what the text spells -- each node's variant, a
+///   column's name and table, a call's function, a string's, an integer's and a boolean's value, a reducer's and
+///   a window's function, flags, sort directions and frame kinds, and the node's children (`typing::each_child`'s
+///   or the fields themselves, a function of the node's fields) -- and no `f64`. Derived `Debug` spells every field
+///   (a variant by its name, a string quoted and escaped, a list in brackets), so two expressions of one text are of
+///   one variant at every node with the same strings, integers and children; a NaN alone is spelled alike whatever
+///   its bits, and a double's value is not read;
+/// - `same_text(a, b)` is `a == b`, else the two texts compared. `a == b` gives one text: `SqlExpr`'s `PartialEq`
+///   and `Debug` are both derived, over the same fields (lite-sql writes neither by hand), so equal fields print
+///   alike; where `a != b` the texts themselves decide (a NaN `Double` is unequal to itself and prints alike; a
+///   hash met by another shape is another expression).
+///
+/// A key is kept as the expression it is the text of: a value's own (`Def::expr`, never written again once the
+/// value is made) or a window's expanded form. Nothing reads the index in order. In a debug build every question is
+/// asked of the text-keyed map too and the two held to one answer (`shadow`).
 #[derive(Default)]
 struct Defs {
     defs: Vec<Def>,
-    by_expr: HashMap<String, usize>,
+    /// the first key of each hash
+    by_expr: HashMap<u64, Keyed>,
+    /// the keys whose hash another key holds (two texts of one hash: none met yet), with their hash
+    more: Vec<(u64, Keyed)>,
+    #[cfg(debug_assertions)]
+    shadow: HashMap<String, usize>,
 }
 
-fn key(e: &SqlExpr) -> String {
-    format!("{e:?}")
+/// A key of the index and the value it names.
+enum Keyed {
+    /// the value's own expression
+    Own(usize),
+    /// another expression of the value (a window's expanded form)
+    Form(SqlExpr, usize),
+}
+
+/// The hash of `e`'s shape (see [`Defs`]): equal for two expressions of one `Debug` text.
+fn shape_hash(e: &SqlExpr) -> u64 {
+    let mut h = ShapeHash(0);
+    shape(e, &mut h);
+    h.finish()
+}
+
+fn shape(e: &SqlExpr, h: &mut ShapeHash) {
+    std::mem::discriminant(e).hash(h);
+    match e {
+        SqlExpr::Column(c) => {
+            c.name.hash(h);
+            c.table.hash(h);
+        }
+        SqlExpr::Call { r#fn, .. } => r#fn.hash(h),
+        SqlExpr::StringLit { value, .. } => value.hash(h),
+        SqlExpr::IntLit { value, .. } => value.hash(h),
+        SqlExpr::BoolLit { value, .. } => value.hash(h),
+        SqlExpr::Reducer(r) => {
+            reducer_shape(r, h);
+            return;
+        }
+        // (a window's parts read where they are: `each_child` hands its reducer as a copy)
+        SqlExpr::WindowCall {
+            r#fn,
+            partition_by,
+            order_by,
+            frame,
+            ..
+        } => {
+            std::mem::discriminant(r#fn.as_ref()).hash(h);
+            match r#fn.as_ref() {
+                SqlAgg::Reducer(r) => reducer_shape(r, h),
+                SqlAgg::RankingFn { r#fn, args } | SqlAgg::ValueFn { r#fn, args } => {
+                    r#fn.hash(h);
+                    shapes(args, h);
+                }
+            }
+            shapes(partition_by, h);
+            sort_shapes(order_by, h);
+            if let Some(f) = frame {
+                std::mem::discriminant(&f.kind).hash(h);
+                std::mem::discriminant(&f.from).hash(h);
+                std::mem::discriminant(&f.to).hash(h);
+                f.checked.hash(h);
+            }
+            frame.is_some().hash(h);
+            return;
+        }
+        _ => {}
+    }
+    let mut children = 0u32;
+    let _ = crate::typing::each_child(e, |k| {
+        shape(k, h);
+        children += 1;
+        ControlFlow::<()>::Continue(())
+    });
+    children.hash(h);
+}
+
+fn shapes(es: &[SqlExpr], h: &mut ShapeHash) {
+    for e in es {
+        shape(e, h);
+    }
+    es.len().hash(h);
+}
+
+fn reducer_shape(r: &lite_sql::Reducer, h: &mut ShapeHash) {
+    r.r#fn.hash(h);
+    r.distinct.hash(h);
+    shapes(&r.args, h);
+    sort_shapes(&r.order_by, h);
+}
+
+fn sort_shapes(keys: &[SortKey], h: &mut ShapeHash) {
+    for k in keys {
+        shape(&k.expr, h);
+        k.ascending.hash(h);
+        k.null_order.as_ref().map(std::mem::discriminant).hash(h);
+    }
+    keys.len().hash(h);
+}
+
+/// Whether `a` and `b` have one `Debug` text (see [`Defs`]).
+fn same_text(a: &SqlExpr, b: &SqlExpr) -> bool {
+    a == b || format!("{a:?}") == format!("{b:?}")
+}
+
+/// The index's hasher: each word multiplied in (a function of what is written to it, in order).
+struct ShapeHash(u64);
+
+impl ShapeHash {
+    fn mix(&mut self, word: u64) {
+        self.0 = (self.0.rotate_left(5) ^ word).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+}
+
+impl Hasher for ShapeHash {
+    fn finish(&self) -> u64 {
+        self.0 ^ (self.0 >> 32)
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        let mut words = bytes.chunks_exact(8);
+        for w in &mut words {
+            self.mix(u64::from_le_bytes(w.try_into().expect("eight bytes")));
+        }
+        let rest = words.remainder();
+        if !rest.is_empty() {
+            let mut word = [0u8; 8];
+            word[..rest.len()].copy_from_slice(rest);
+            self.mix(u64::from_le_bytes(word));
+        }
+        self.mix(bytes.len() as u64);
+    }
+
+    fn write_u64(&mut self, n: u64) {
+        self.mix(n);
+    }
 }
 
 impl Defs {
@@ -1031,10 +1182,47 @@ impl Defs {
         Ok(Some(id))
     }
 
+    /// The value the index holds under `e`'s text (`hash` its [`shape_hash`]), if any.
+    fn known(&self, hash: u64, e: &SqlExpr) -> Option<usize> {
+        let is = |k: &Keyed| match k {
+            Keyed::Own(id) => same_text(e, &self.defs[*id].expr).then_some(*id),
+            Keyed::Form(form, id) => same_text(e, form).then_some(*id),
+        };
+        let found = match self.by_expr.get(&hash) {
+            None => None,
+            Some(first) => is(first).or_else(|| self.more.iter().filter(|(h, _)| *h == hash).find_map(|(_, k)| is(k))),
+        };
+        #[cfg(debug_assertions)]
+        assert_eq!(
+            found,
+            self.shadow.get(&format!("{e:?}")).copied(),
+            "the index by hash and the index by text differ"
+        );
+        found
+    }
+
+    /// `key` under `hash`, a text the index does not hold yet.
+    fn keep(&mut self, hash: u64, key: Keyed) {
+        #[cfg(debug_assertions)]
+        {
+            let (text, id) = match &key {
+                Keyed::Own(id) => (format!("{:?}", self.defs[*id].expr), *id),
+                Keyed::Form(form, id) => (format!("{form:?}"), *id),
+            };
+            assert!(self.shadow.insert(text, id).is_none(), "a text kept twice");
+        }
+        match self.by_expr.entry(hash) {
+            std::collections::hash_map::Entry::Vacant(v) => {
+                v.insert(key);
+            }
+            std::collections::hash_map::Entry::Occupied(_) => self.more.push((hash, key)),
+        }
+    }
+
     /// The one value of `e`: the one already of it, else a new one (Java's `def`).
     fn def(&mut self, e: SqlExpr, window: bool) -> Result<usize, Refusal> {
-        let k = key(&e);
-        if let Some(&known) = self.by_expr.get(&k) {
+        let k = shape_hash(&e);
+        if let Some(known) = self.known(k, &e) {
             return Ok(known);
         }
         let base = matches!(&e, SqlExpr::Column(c) if c.table.as_deref() != Some(REF));
@@ -1061,7 +1249,7 @@ impl Defs {
             column: None,
             col: None,
         });
-        self.by_expr.insert(k, id);
+        self.keep(k, Keyed::Own(id));
         Ok(id)
     }
 
@@ -1102,12 +1290,16 @@ impl Defs {
             }
             // one window whichever spelling of its reads a level wrote: known by its expanded form, written as the
             // first spelling met
-            let k = key(&self.expanded(x.clone())?);
-            let known = match self.by_expr.get(&k) {
-                Some(&known) => known,
+            let form = self.expanded(x.clone())?;
+            let k = shape_hash(&form);
+            let known = match self.known(k, &form) {
+                Some(known) => known,
                 None => {
                     let known = self.def(x, true)?;
-                    self.by_expr.entry(k).or_insert(known);
+                    // (the window's own text may be its expanded form's, kept by `def` just now)
+                    if self.known(k, &form).is_none() {
+                        self.keep(k, Keyed::Form(form, known));
+                    }
                     known
                 }
             };
