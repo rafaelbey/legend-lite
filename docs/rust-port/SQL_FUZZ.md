@@ -4,8 +4,11 @@ Item 4 of the gate's bar is "0 panics": a committed, seeded mutation test over t
 layer's input is MirJson (the SQL MIR as JSON) at the seam `lite_dialect::dispatch(spec, op, args)` (SEAM.md) and at
 the C export `lite_dialect` that the Java shim calls.
 
-**Verdict (2026-12-23): the lane size is green; the full size is NOT.** 0 panics and 0 aborts at both sizes and at
-both the seam and the C boundary. At the full size two inputs get no answer: one drives the carrier rewrite to
+**Verdict (2026-12-23): the lane size is green; the full size is NOT.** 0 Rust panics (unwinds caught around a
+call) and 0 aborts at both sizes, at the seam and at the C boundary. "0 panics" in the brief's sense -- which counts
+every `ERR INTERNAL` answer of the C boundary as one -- does not hold: the C boundary answers `INTERNAL` with a Java
+class or a NUL in the message 114 times at the lane size and 5,496 times at the full size (the table below; "Open",
+3 and 5), 40 of them of a class SEAM.md section 5 does not name. At the full size two inputs get no answer: one drives the carrier rewrite to
 50 GB of memory in 25 s from 60 KB of args, the other is an oracle line of the golden suite, unmutated, asked at
 Postgres, whose SQL text grows sixfold with each nested list transform. Both are main's own algorithms (read, not
 run), neither is bounded by anything the seam has, and neither can be answered without a refusal main does not make:
@@ -16,7 +19,8 @@ it says inferred or read.
 |---|---|---|
 | inputs | 18,856 | 732,474 |
 | calls at the seam | 276,725 | 3,201,500 |
-| panics / aborts | 0 / 0 | 0 / 0 |
+| Rust panics / aborts | 0 / 0 | 0 / 0 |
+| `ERR INTERNAL` at the C boundary: a NUL in the message / `NumberFormatException` / `StackOverflowError` | 109 / 5 / 0 | 5,097 / 359 / 40 |
 | hangs / past the memory bound | 0 / 0 | **1 / 1 at the seam; 0 / 2 at the C boundary: the same two inputs** |
 | digest, seam | `409472c7e0dad82a` | `0e25f3762c1da162` |
 | digest, C boundary | `269bfb8750a89914` | `c22a58f7ef5bc443` |
@@ -248,7 +252,7 @@ between doublings:
 | CTEs side by side (wide) | Snowflake | 16,000: 3.0 s | 1.9 |
 | joins side by side (wide) | H2, MongoDb | 2,000: 0.4 s, 0.6 s | 1.9 up to 2,000; flat past it (not looked into) |
 
-DuckDb is linear on every one of them; the others are quadratic and bounded by MirJson's depth limit: the slowest
+DuckDb is linear on the five shapes it was probed on (the first five rows); the others are quadratic and bounded by MirJson's depth limit: the slowest
 call at the limit is 7.0 s. A profile (`sql-fuzz/deep-profile.txt`) names several causes, none fixed here:
 `CommonSubexpressions` keeps each nested select by value and hashes a crowded bucket's selects by their whole
 content; `CteReads` rewrites each level's body again; MongoDb's pipeline clones each level's select. That Java is
@@ -256,9 +260,9 @@ quadratic on the same shapes is inferred from the port's fidelity, not measured.
 
 ## What it found, and the fixes
 
-Five causes in `rust/lite-dialect/src`, one commit each with its test; the differential
-(`//rust/lite-dialect:dialect_differential_test`), the crash test and the crate's tests pass after them, so no
-answer moved.
+Five causes in `rust/lite-dialect/src`, one commit each with its test. The differential
+(`//rust/lite-dialect:dialect_differential_test`), the crash test and the crate's tests were run under Bazel after
+the five together (not after each one) and pass, so no answer the oracles hold moved.
 
 | commit | cause | measured |
 |---|---|---|
@@ -286,7 +290,9 @@ at the C boundary it is `INTERNAL`. All 40 `StackOverflowError` refusals of the 
    writer has no limit and grows until the host does. A cap in the writer at the C boundary's own limit (2^31-9
    bytes) would refuse what the boundary refuses anyway, after about 16 s and 6 GB (inferred from 407 MB in 3.1 s);
    a lower cap refuses answers main gives today. Each line meets one or two other dialects in a run, so one hit in
-   716,068 lines is a sample, not the population. The same absence of a bound lets one decimal literal of 16
+   716,068 lines is a sample, not the population. The line is a MIR planned for DuckDb: whether main ever plans
+   this shape for Postgres is not established (the Postgres lines of the oracles were not scanned for their
+   deepest nesting). The same absence of a bound lets one decimal literal of 16
    characters (`1.01E+2147483647`, case 632276) make a 6.4 GB answer in 18 s, which the C boundary then refuses,
    and is what the ladders' and the pilots' left-out calls (723 and 23 at the lane size; 839 and 1,122 at the full
    size) would run into.
@@ -310,8 +316,15 @@ at the C boundary it is `INTERNAL`. All 40 `StackOverflowError` refusals of the 
    elements at H2 (28 s for a 720 KB answer); a pump x1,853 through a join's left side at H2 (46 s, refused).
 5. **`java.lang.StackOverflowError` is not a class SEAM.md section 5 names** (the ClickHouse guard of `04c51ff4e8`;
    section 6 has it for SQLite). A line there is the lead's.
-6. Not run: `core_rust/swap/parser_gate.sh`. The two rows this stage added to
+6. **The lane's memory on other machines.** The lane has run on one Mac only. One child held 10.5 GB at the lane
+   size (cases 2362 and 2363; 2353 and 2354 are of the same kind and run beside them on other jobs): the sum over
+   the 8 children was not measured, and the four shard maps put both targets on CI runners whose memory this was
+   not checked against. On Windows there is no `ps`, so no memory bound. `LITE_FUZZ_JOBS` lowers the sum.
+7. The recorded outputs of the full size (`sql-fuzz/full-1.seam.txt`, `full-2.*.txt`) carry the engine's earlier
+   mark on the NUL classes ("NOT A NAMED REFUSAL"); SEAM.md section 5 does name them, and the engine's note says
+   so since.
+8. Not run: `core_rust/swap/parser_gate.sh`. The two rows this stage added to
    `core_rust/swap/parser/SWAP_REFERENCE.tsv` (both targets `PASSED`) are written by hand from the unswapped runs,
    so "passes under the swap" is inferred.
-7. Method: probes of single cases while developing the engine (one case alone, timing of old against new sources,
+9. Method: probes of single cases while developing the engine (one case alone, timing of old against new sources,
    profiles) ran outside `heavy.sh` before the first lane run; every run in this record went through it.
