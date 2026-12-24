@@ -755,7 +755,9 @@ fn projection_name(p: &Projection) -> Option<&str> {
     }
 }
 
-fn typed(s: SqlSelect) -> Result<SqlSelect, Refusal> {
+/// (A select none of whose columns is cast stays in its box, no projection of it copied: the ones before the first
+/// cast are copied when it is.)
+fn typed(s: Box<SqlSelect>) -> Result<Box<SqlSelect>, Refusal> {
     // Java's HashMap<String, SqlType>: a repeated name, the last output's type
     let mut labels: HashMap<&str, &SqlType> = HashMap::new();
     for o in &s.outputs {
@@ -763,10 +765,10 @@ fn typed(s: SqlSelect) -> Result<SqlSelect, Refusal> {
     }
     let mut passed = HashMap::new();
     labelled(&s.from, &mut passed);
-    let mut ps = Vec::with_capacity(s.projections.len());
+    let mut ps: Option<Vec<Projection>> = None;
     // Java's HashMap<SqlExpr, SqlExpr> (by equality, a repeated key's last value): only looked up
     let mut cast: Vec<(SqlExpr, SqlExpr)> = Vec::new();
-    for p in &s.projections {
+    for (i, p) in s.projections.iter().enumerate() {
         let name = output_name(p);
         let label = name.as_deref().and_then(|n| labels.get(n).copied());
         let fallback = match p.expr.r#type() {
@@ -774,17 +776,22 @@ fn typed(s: SqlSelect) -> Result<SqlSelect, Refusal> {
             _ => None,
         };
         match numeric(&p.expr, &passed, label.or(fallback)) {
-            None => ps.push(p.clone()),
+            None => {
+                if let Some(ps) = &mut ps {
+                    ps.push(p.clone());
+                }
+            }
             Some(t) => {
                 let c = build::cast(p.expr.clone(), t);
-                ps.push(build::projection(c.clone(), name, p.out.clone())?);
+                let projection = build::projection(c.clone(), name, p.out.clone())?;
+                ps.get_or_insert_with(|| s.projections[..i].to_vec()).push(projection);
                 cast.push((p.expr.clone(), c));
             }
         }
     }
-    if cast.is_empty() {
+    let Some(ps) = ps else {
         return Ok(s);
-    }
+    };
     // a DISTINCT select orders by its select list's expressions only: a key that was a cast column's expression is the
     // cast one now (the cast changes no value, so no order either)
     let order = if s.distinct {
@@ -803,11 +810,11 @@ fn typed(s: SqlSelect) -> Result<SqlSelect, Refusal> {
     } else {
         s.order_by.clone()
     };
-    build::select(SqlSelect {
+    Ok(Box::new(build::select(SqlSelect {
         projections: ps,
         order_by: order,
-        ..s
-    })
+        ..*s
+    })?))
 }
 
 impl SqlRewriter for RootNumericTypes {
@@ -817,7 +824,7 @@ impl SqlRewriter for RootNumericTypes {
 
     fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {
         match q {
-            SqlQuery::Select(s) => Ok(query(typed(*s)?)),
+            SqlQuery::Select(s) => Ok(query(typed(s)?)),
             // a new union always: its labels re-reconcile
             SqlQuery::Union(u) => {
                 let branches = u

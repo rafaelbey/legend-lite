@@ -125,6 +125,16 @@ pub fn dispatch(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
 /// 2026-12-08, the owner's ruling 54: main deleted the edge's and the tests' harness's dialects, so the product's is
 /// every dialect's one style).
 pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
+    // a spec's text this thread opened last, where it named a dialect and no settings: the same text names the same
+    // dialect, read again without being parsed again (a render opens its dialect from the same spec every call)
+    let known = LAST_PLAIN_SPEC.with(|last| {
+        let last = last.borrow();
+        if last.0 == spec { plain_dialect(last.1) } else { None }
+    });
+    if let Some(dialect) = known {
+        return Ok(dialect);
+    }
+    let text = spec;
     let spec = parse(spec).map_err(json)?;
     let Node::Obj(spec) = spec else {
         return Err(Refusal::illegal_argument("a dialect's spec is a JSON object"));
@@ -151,12 +161,33 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
             "a dialect's spec holds settings for H2 alone (main's new H2(List<Setting>)), not for {name}"
         )));
     }
-    let dialect: Box<dyn SqlDialect> = match name {
+    if let ("H2", Some(s)) = (name, settings) {
+        return Ok(Box::new(H2::with_settings(s)?));
+    }
+    let Some(dialect) = plain_dialect(name) else {
+        return Err(Refusal::illegal_argument(format!(
+            "unknown dialect '{name}': Rust answers {}",
+            DIALECTS.join(", ")
+        )));
+    };
+    if let Some(known) = DIALECTS.iter().find(|d| **d == name) {
+        LAST_PLAIN_SPEC.with(|last| *last.borrow_mut() = (text.to_owned(), known));
+    }
+    Ok(dialect)
+}
+
+thread_local! {
+    /// The text of the last spec this thread opened that named a dialect and no settings, and the dialect's name
+    /// (none: the empty name, which names no dialect).
+    static LAST_PLAIN_SPEC: std::cell::RefCell<(String, &'static str)> =
+        const { std::cell::RefCell::new((String::new(), "")) };
+}
+
+/// The dialect `name` names, with no settings: none where Rust answers no such dialect.
+fn plain_dialect(name: &str) -> Option<Box<dyn SqlDialect>> {
+    Some(match name {
         "DuckDb" => Box::new(DuckDb::new()),
-        "H2" => Box::new(match settings {
-            Some(s) => H2::with_settings(s)?,
-            None => H2::new(),
-        }),
+        "H2" => Box::new(H2::new()),
         "Postgres" => Box::new(Postgres::new()),
         "SQLite" => Box::new(Sqlite::new()),
         "Trino" => Box::new(Trino::new()),
@@ -167,14 +198,8 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
         "MariaDb" => Box::new(MariaDb::new()),
         "MySql" => Box::new(MariaDb::mysql()),
         "MongoDb" => Box::new(MongoDb::new()),
-        other => {
-            return Err(Refusal::illegal_argument(format!(
-                "unknown dialect '{other}': Rust answers {}",
-                DIALECTS.join(", ")
-            )));
-        }
-    };
-    Ok(dialect)
+        _ => return None,
+    })
 }
 
 /// A spec's `settings` (H2's), each `[name, value]`: `None` where missing or null.
