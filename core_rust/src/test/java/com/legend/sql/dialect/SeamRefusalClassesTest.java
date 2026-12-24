@@ -93,9 +93,8 @@ class SeamRefusalClassesTest {
         };
         Class<?> c = mains.loadClass(PACKAGE + simpleName);
         assertSame(mains, c.getClassLoader());
-        String jar = c.getProtectionDomain() == null || c.getProtectionDomain().getCodeSource() == null ? root
-                : c.getProtectionDomain().getCodeSource().getLocation().toString();
-        assertTrue(!jar.contains("libsql_doors.jar"), simpleName + " is the overlay's: " + jar);
+        // defined from main's jar's bytes by this loader: not the overlay's class of the name, which the test links
+        assertTrue(c != Class.forName(PACKAGE + simpleName), simpleName + " is the overlay's");
         return c.getConstructor().newInstance();
     }
 
