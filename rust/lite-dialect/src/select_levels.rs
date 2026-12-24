@@ -24,6 +24,7 @@ use lite_sql::{
 };
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::ops::ControlFlow;
 
 #[cfg(test)]
 mod alias_twin_tests;
@@ -383,7 +384,7 @@ fn constant(e: &SqlExpr) -> bool {
     if matches!(e, SqlExpr::Column(_) | SqlExpr::WindowCall { .. }) || aggregates_select(e) {
         return false;
     }
-    children(e).iter().all(|c| constant(c))
+    crate::typing::all_children(e, |c| constant(c))
 }
 
 /// Whether `e` holds an aggregate or an UNNEST: a value of its select's groups or its rows' count.
@@ -394,7 +395,7 @@ fn grouping(e: &SqlExpr) -> bool {
     if aggregates_select(e) || is_call(e, SqlFn::Unnest) {
         return true;
     }
-    children(e).iter().any(|c| grouping(c))
+    crate::typing::any_child(e, |c| grouping(c))
 }
 
 /// Whether `e` holds an aggregate, a window or an UNNEST: a value of its select's level, not of a row of its source.
@@ -402,7 +403,7 @@ fn levelled(e: &SqlExpr) -> bool {
     if matches!(e, SqlExpr::WindowCall { .. }) || aggregates_select(e) || is_call(e, SqlFn::Unnest) {
         return true;
     }
-    children(e).iter().any(|c| levelled(c))
+    crate::typing::any_child(e, |c| levelled(c))
 }
 
 /// The outer select's reads of the subselect `alias` (Java's `SelectMerge.Reads`): each column's count, the ones read
@@ -507,10 +508,13 @@ impl Reads {
             self.queried.extend(inside.count.into_keys());
             return Ok(());
         }
-        for c in children(e) {
-            self.in_queries(&c)?;
+        match crate::typing::each_child(e, |c| match self.in_queries(c) {
+            Ok(()) => ControlFlow::Continue(()),
+            Err(refused) => ControlFlow::Break(refused),
+        }) {
+            ControlFlow::Break(refused) => Err(refused),
+            ControlFlow::Continue(()) => Ok(()),
         }
-        Ok(())
     }
 
     /// Each of the subselect's columns a window in `e` reads, into `windowed`.
@@ -521,10 +525,13 @@ impl Reads {
             self.windowed.extend(inside.count.into_keys());
             return Ok(());
         }
-        for c in children(e) {
-            self.in_windows(&c)?;
+        match crate::typing::each_child(e, |c| match self.in_windows(c) {
+            Ok(()) => ControlFlow::Continue(()),
+            Err(refused) => ControlFlow::Break(refused),
+        }) {
+            ControlFlow::Break(refused) => Err(refused),
+            ControlFlow::Continue(()) => Ok(()),
         }
-        Ok(())
     }
 
     /// Java's `rewriteExpr(e)` over this reader: its `expr` hook at every node, the rewriter's own walk over `e` where

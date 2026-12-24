@@ -14,7 +14,6 @@
 use crate::build;
 use crate::refusal::{Refusal, arg};
 use crate::rewriter::{Rw, SqlRewriter};
-use crate::typing::children;
 use lite_sql::{
     AggFn, JoinKind, Origin, Projection, Scalar, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, TypeFact,
 };
@@ -349,7 +348,7 @@ fn aggregates(e: &SqlExpr) -> bool {
     if matches!(e, SqlExpr::Reducer(_) | SqlExpr::WindowCall { .. }) {
         return true;
     }
-    children(e).iter().any(|k| aggregates(k))
+    crate::typing::any_child(e, |k| aggregates(k))
 }
 
 impl SqlRewriter for SelectListUnnestAsLateral {

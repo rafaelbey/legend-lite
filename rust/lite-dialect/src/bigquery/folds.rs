@@ -23,7 +23,6 @@ use crate::build;
 use crate::explosion_markers::null_list;
 use crate::refusal::Refusal;
 use crate::rewriter::{Rw, SqlRewriter, rewrite};
-use crate::typing::children;
 use lite_sql::{Cte, OutputCol, Projection, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource};
 
 const I: &str = "__i";
@@ -117,7 +116,7 @@ impl FoldsAsRecursiveCtes {
                     && self.closed(init, bound)
                     && self.closed(&SqlExpr::Lambda(lambda.clone()), bound)
             }
-            other => children(other).iter().all(|k| self.closed(k, bound)),
+            other => crate::typing::all_children(other, |k| self.closed(k, bound)),
         }
     }
 

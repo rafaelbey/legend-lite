@@ -482,7 +482,7 @@ fn closed(e: &SqlExpr, bound: &HashSet<String>) -> bool {
     ) {
         return false;
     }
-    typing::children(e).iter().all(|k| closed(k, bound))
+    crate::typing::all_children(e, |k| closed(k, bound))
 }
 
 /// `closed(e, Set.of())`.

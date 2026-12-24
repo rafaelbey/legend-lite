@@ -2218,7 +2218,26 @@ fn expr_facts(at: &str, e: &SqlExpr, f: &mut Facts) {
         },
         _ => {}
     }
-    for c in typing::children(e) {
+    // `each_child` is `children` with no list made: the same children in the same order, on every node of the corpus
+    // (a child of the node's own is the same node, by its address; one made for the call is the same text -- a
+    // literal NaN is not equal to itself, so equality is not asked)
+    let listed = typing::children(e);
+    let mut walked = 0usize;
+    let mut same = true;
+    let _ = typing::each_child(e, |c| {
+        same &= match listed.get(walked) {
+            Some(std::borrow::Cow::Borrowed(l)) => std::ptr::eq(*l, c),
+            Some(std::borrow::Cow::Owned(l)) => format!("{l:?}") == format!("{c:?}"),
+            None => false,
+        };
+        walked += 1;
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    assert!(
+        same && walked == listed.len(),
+        "{at}: each_child and children disagree on a node"
+    );
+    for c in listed {
         expr_facts(at, &c, f);
     }
     let computed = match e {

@@ -14,7 +14,7 @@ use super::{AGGREGATE_MARKER, MongoDb, Pc, SUBQUERY_MARKER, WINDOW_MARKER, java_
 use crate::build;
 use crate::carrier;
 use crate::refusal::{Refusal, arg};
-use crate::typing::{aggregates_select, children, query_outputs, source_alias, source_outputs};
+use crate::typing::{aggregates_select, query_outputs, source_alias, source_outputs};
 use crate::writer::SqlWriter;
 use lite_sql::{
     Bound, Frame, FrameKind, JoinKind, NullOrder, Origin, OutputCol, Projection, Quantifier, SortKey, SqlAgg, SqlExpr,
@@ -1052,7 +1052,7 @@ impl Rewrite<'_> {
 
 /// Whether `e` reads a dynamic pivot's key (`KeyCell`): its value differs per copy of a per-key region.
 fn reads_key(e: &SqlExpr) -> bool {
-    matches!(e, SqlExpr::KeyCell { .. }) || children(e).iter().any(|c| reads_key(c))
+    matches!(e, SqlExpr::KeyCell { .. }) || crate::typing::any_child(e, |c| reads_key(c))
 }
 
 /// The `$group` stage when the select groups or aggregates; the clauses rewritten over its outputs.

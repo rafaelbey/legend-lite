@@ -1682,7 +1682,7 @@ fn mentions_alias(e: &SqlExpr, alias: &str) -> bool {
     {
         return true;
     }
-    children(e).iter().any(|k| mentions_alias(k, alias))
+    crate::typing::any_child(e, |k| mentions_alias(k, alias))
 }
 
 /// `CarrierStrategies.litText`: a pivot value's column-name text -- a string bare, a number plain, any other

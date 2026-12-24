@@ -19,7 +19,7 @@ use crate::java::type_fact_text;
 use crate::refusal::Refusal;
 use crate::rewriter::{Rw, SqlRewriter, rewrite};
 use crate::select_levels::{BareLabel, ProjectionWrapsFold, Queried, SelectLayers, SelectMerge};
-use crate::typing::{children, source_alias, source_outputs};
+use crate::typing::{source_alias, source_outputs};
 use lite_sql::{
     AggFn, JoinKind, OutputCol, Projection, Scalar, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType,
     StructField, TypeFact,
@@ -473,7 +473,7 @@ fn reads_column(e: &SqlExpr) -> bool {
     matches!(
         e,
         SqlExpr::Column(_) | SqlExpr::ScalarSubquery { .. } | SqlExpr::Exists { .. }
-    ) || children(e).iter().any(|c| reads_column(c))
+    ) || crate::typing::any_child(e, |c| reads_column(c))
 }
 
 /// Whether every read of an exploded struct element under `e` reads one of its fields.
@@ -487,7 +487,7 @@ fn reads_fields_only(e: &SqlExpr, ex: &Explosions) -> bool {
     if ex.element(e).is_some_and(|x| !x.fields.is_empty()) {
         return false;
     }
-    children(e).iter().all(|c| reads_fields_only(c, ex))
+    crate::typing::all_children(e, |c| reads_fields_only(c, ex))
 }
 
 /// `e` with each field read of an exploded struct element as that field's column (`None`: `e` itself).

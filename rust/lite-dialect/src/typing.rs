@@ -21,6 +21,7 @@ use lite_sql::{
 };
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::ops::ControlFlow;
 
 /// `SqlTyping.typed(t)`: a non-null fact of `t`.
 pub fn typed(t: SqlType) -> TypeFact {
@@ -719,7 +720,7 @@ fn null_strict(e: &SqlExpr) -> bool {
     {
         return false;
     }
-    children(e).iter().all(|c| null_strict(c))
+    crate::typing::all_children(e, |c| null_strict(c))
 }
 
 fn column_names(e: &SqlExpr, out: &mut HashSet<String>) {
@@ -1003,7 +1004,7 @@ pub fn aggregates_select(e: &SqlExpr) -> bool {
     match e {
         SqlExpr::Reducer(_) | SqlExpr::OrderedListAgg { .. } | SqlExpr::JsonArrayAgg { .. } => true,
         SqlExpr::WindowCall { .. } | SqlExpr::Lambda(_) => false,
-        _ => children(e).iter().any(|c| aggregates_select(c)),
+        _ => crate::typing::any_child(e, |c| aggregates_select(c)),
     }
 }
 
@@ -1500,6 +1501,172 @@ pub fn children(e: &SqlExpr) -> Vec<Cow<'_, SqlExpr>> {
     }
 }
 
+/// [`children`]'s children handed to `f` one by one, in `children`'s order, until `f` breaks: the same children with
+/// no list made (a node's own borrowed; a child Java holds as its narrow record made for the call, as `children` makes
+/// it). The match is `children`'s, arm for arm; `tests/dialect_differential.rs` holds the two to one answer on every
+/// node of the corpus.
+#[inline]
+pub fn each_child<B>(e: &SqlExpr, mut f: impl FnMut(&SqlExpr) -> ControlFlow<B>) -> ControlFlow<B> {
+    match e {
+        SqlExpr::StoredRead { column, .. } => made_column(column, &mut f),
+        SqlExpr::Membership {
+            needle,
+            collection,
+            rows,
+            ..
+        } => [needle, collection]
+            .into_iter()
+            .chain(rows)
+            .try_for_each(|x| f(x.as_ref())),
+        SqlExpr::ReduceCollection { collection, extras, .. } => {
+            f(collection.as_ref())?;
+            extras.iter().try_for_each(f)
+        }
+        SqlExpr::Group { inner, .. } => f(inner.as_ref()),
+        SqlExpr::ArrayLit { elements, .. } => elements.iter().try_for_each(f),
+        SqlExpr::OrderedListAgg { value, order_by, .. } => {
+            f(value.as_ref())?;
+            f(order_by.as_ref())
+        }
+        SqlExpr::StructLit { fields, .. } => fields.iter().try_for_each(|x| f(&x.value)),
+        SqlExpr::StructGet { source, .. } => f(source.as_ref()),
+        SqlExpr::Call { args, .. } => args.iter().try_for_each(f),
+        SqlExpr::Case { whens, otherwise, .. } => {
+            for w in whens {
+                f(&w.condition)?;
+                f(&w.then)?;
+            }
+            otherwise.iter().try_for_each(|o| f(o.as_ref()))
+        }
+        SqlExpr::InSubquery { value, .. } | SqlExpr::Quantified { value, .. } => f(value.as_ref()),
+        SqlExpr::CheckedDefects { own, hoists, .. } => {
+            f(own.as_ref())?;
+            hoists.iter().try_for_each(|h| f(&h.envelope))
+        }
+        SqlExpr::CheckedChildValue { envelope, .. } => f(envelope.as_ref()),
+        SqlExpr::CheckedOne { list, .. } | SqlExpr::CompactList { list, .. } => f(list.as_ref()),
+        SqlExpr::WindowCall {
+            r#fn,
+            partition_by,
+            order_by,
+            frame,
+            ..
+        } => {
+            if let SqlAgg::Reducer(r) = r#fn.as_ref() {
+                made_reducer(r, &mut f)?;
+            }
+            partition_by.iter().try_for_each(&mut f)?;
+            order_by.iter().try_for_each(|k| f(&k.expr))?;
+            // the offsets the database computes, last (main's fa9ecbe27)
+            if let Some(frame) = frame {
+                frame.offsets().into_iter().try_for_each(&mut f)?;
+            }
+            ControlFlow::Continue(())
+        }
+        SqlExpr::Lambda(l) => f(l.body.as_ref()),
+        SqlExpr::Cast { value, .. } => f(value.as_ref()),
+        SqlExpr::FoldCall {
+            source, lambda, init, ..
+        } => {
+            f(source.as_ref())?;
+            made_lambda(lambda, &mut f)?;
+            f(init.as_ref())
+        }
+        SqlExpr::JsonObject { kv, .. } => kv.iter().try_for_each(f),
+        SqlExpr::RaiseText { operands, .. } => operands.iter().try_for_each(f),
+        SqlExpr::Tagged {
+            tag,
+            comparable,
+            candidates,
+            ..
+        } => {
+            f(tag.as_ref())?;
+            f(comparable.as_ref())?;
+            candidates.iter().try_for_each(|c| f(&c.value))
+        }
+        SqlExpr::TaggedList {
+            positions,
+            tags,
+            comparable,
+            channels,
+            rows,
+            ..
+        } => {
+            f(positions.as_ref())?;
+            f(tags.as_ref())?;
+            f(comparable.as_ref())?;
+            channels.iter().try_for_each(|c| f(&c.values))?;
+            rows.iter().try_for_each(|r| f(r.as_ref()))
+        }
+        SqlExpr::JsonArray { elements, .. } => elements.iter().try_for_each(f),
+        SqlExpr::JsonArrayAgg { value, order_keys, .. } => {
+            f(value.as_ref())?;
+            order_keys.iter().try_for_each(|k| f(&k.expr))
+        }
+        SqlExpr::Reducer(r) => {
+            r.args.iter().try_for_each(&mut f)?;
+            r.order_by.iter().try_for_each(|k| f(&k.expr))
+        }
+        // the leaves, and the nodes whose children are queries
+        SqlExpr::Column(_)
+        | SqlExpr::RowOrder { .. }
+        | SqlExpr::StarExcept { .. }
+        | SqlExpr::Star { .. }
+        | SqlExpr::StringLit { .. }
+        | SqlExpr::IntLit { .. }
+        | SqlExpr::FloatLit { .. }
+        | SqlExpr::DecimalLit { .. }
+        | SqlExpr::BoolLit { .. }
+        | SqlExpr::NullLit { .. }
+        | SqlExpr::DateLit { .. }
+        | SqlExpr::KeyCell { .. }
+        | SqlExpr::PlanParam { .. }
+        | SqlExpr::FormatLit { .. }
+        | SqlExpr::DatePartLit { .. }
+        | SqlExpr::JsonKindLit { .. }
+        | SqlExpr::TypeNameLit { .. }
+        | SqlExpr::TimestampLit { .. }
+        | SqlExpr::TimeLit { .. }
+        | SqlExpr::Exists { .. }
+        | SqlExpr::ScalarSubquery { .. } => ControlFlow::Continue(()),
+    }
+}
+
+// the children made for the call, each in a frame of its own: a walk over the tree keeps no slot for one a level
+#[inline(never)]
+fn made_column<B>(c: &lite_sql::Column, f: &mut dyn FnMut(&SqlExpr) -> ControlFlow<B>) -> ControlFlow<B> {
+    f(&SqlExpr::Column(c.clone()))
+}
+
+#[inline(never)]
+fn made_reducer<B>(r: &lite_sql::Reducer, f: &mut dyn FnMut(&SqlExpr) -> ControlFlow<B>) -> ControlFlow<B> {
+    f(&SqlExpr::Reducer(r.clone()))
+}
+
+#[inline(never)]
+fn made_lambda<B>(l: &lite_sql::Lambda, f: &mut dyn FnMut(&SqlExpr) -> ControlFlow<B>) -> ControlFlow<B> {
+    f(&SqlExpr::Lambda(l.clone()))
+}
+
+/// `children(e).iter().any(f)`, no list made.
+#[inline]
+pub fn any_child(e: &SqlExpr, mut f: impl FnMut(&SqlExpr) -> bool) -> bool {
+    each_child(e, |c| {
+        if f(c) {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    })
+    .is_break()
+}
+
+/// `children(e).iter().all(f)`, no list made.
+#[inline]
+pub fn all_children(e: &SqlExpr, mut f: impl FnMut(&SqlExpr) -> bool) -> bool {
+    !any_child(e, |c| !f(c))
+}
+
 /// Java's `SqlExpr.raisesNothing(e)` (main's `5b7803675`, merged 2026-11-23): whether evaluating `e` can raise
 /// nothing and keeps its select's rows -- no raising call (`SqlFn::RAISING`), no UNNEST (a row per element), no checked
 /// narrowing or JSON cast, no cast that may fail to parse its text, no subquery, no plain aggregate (its select's
@@ -1508,7 +1675,9 @@ pub fn children(e: &SqlExpr) -> Vec<Cow<'_, SqlExpr>> {
 pub fn raises_nothing(e: &SqlExpr) -> bool {
     match e {
         SqlExpr::Call { r#fn, .. } => {
-            !SqlFn::RAISING.contains(r#fn) && *r#fn != SqlFn::Unnest && children(e).iter().all(|c| raises_nothing(c))
+            !SqlFn::RAISING.contains(r#fn)
+                && *r#fn != SqlFn::Unnest
+                && crate::typing::all_children(e, |c| raises_nothing(c))
         }
         SqlExpr::Cast { value, target, .. } => {
             *target != SqlType::Scalar(Scalar::Json) && !may_fail_to_parse(value, target) && raises_nothing(value)
@@ -1544,7 +1713,9 @@ pub fn raises_nothing(e: &SqlExpr) -> bool {
         | SqlExpr::StarExcept { .. } => false,
         // an aggregate of any record keeps no row of its own: dropped unread, its select's rows would be its source's
         _ => {
-            !matches!(e, SqlExpr::Reducer(_)) && !aggregates_select(e) && children(e).iter().all(|c| raises_nothing(c))
+            !matches!(e, SqlExpr::Reducer(_))
+                && !aggregates_select(e)
+                && crate::typing::all_children(e, |c| raises_nothing(c))
         }
     }
 }
