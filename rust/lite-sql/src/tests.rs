@@ -1811,3 +1811,31 @@ fn a_raise_text_is_its_kind_and_its_operands() {
     );
     assert_eq!(refusal(&unknown, read_expr), "unknown raise kind 'VALUE_NOT_HELD'");
 }
+
+// ---------------------------------------------------------------- a join's ON clause (stage S, step S3)
+
+/// Main's `MirJson.readSource` builds a `SqlSource.Join`, whose constructor refuses an ON clause that does not fit
+/// the kind (`IllegalArgumentException`: MEASURED on main's jars, docs/rust-port/SQL_FUZZ.md round 3, "LEFT requires
+/// an ON condition"). Until stage S step S3 this reader read such a join, and a dialect wrote `LEFT OUTER JOIN T` with
+/// no ON.
+#[test]
+fn a_join_whose_on_clause_does_not_fit_its_kind_is_refused_as_javas_constructor_refuses_it() {
+    const T: &str = r#"{"_type":"table","name":"T","alias":"t0","outputs":[],"call":false,"storedTypes":{},"quoting":{"schema":false,"table":false}}"#;
+    const ON: &str = r#"{"_type":"boolLit","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BOOLEAN"},"nullable":true},"value":true}"#;
+    let join = |kind: &str, on: &str| {
+        format!(r#"{{"_type":"join","left":{T},"right":{T},"kind":"{kind}","on":{on},"outputs":[]}}"#)
+    };
+    for kind in ["INNER", "LEFT", "RIGHT", "FULL", "ASOF_LEFT", "LEFT_LATERAL"] {
+        assert_eq!(
+            refusal(&join(kind, "null"), read_source),
+            format!("{kind} requires an ON condition")
+        );
+        read_source(parse_with_depth(&join(kind, ON), MAX_DEPTH).unwrap().as_obj().unwrap())
+            .unwrap_or_else(|e| panic!("{kind}: {e}"));
+    }
+    for kind in ["CROSS", "CROSS_LATERAL"] {
+        assert_eq!(refusal(&join(kind, ON), read_source), format!("{kind} takes no ON clause"));
+        read_source(parse_with_depth(&join(kind, "null"), MAX_DEPTH).unwrap().as_obj().unwrap())
+            .unwrap_or_else(|e| panic!("{kind}: {e}"));
+    }
+}
