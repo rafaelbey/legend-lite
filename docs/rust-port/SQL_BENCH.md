@@ -316,6 +316,8 @@ same spec call after call. The held-dialect views (`rust-held`, `java-held`) sti
   map after CommonSubexpressions, which makes equal selects one object, so identity there is equality; the unit
   test `a_root_select_is_known_by_its_content` holds it). Tried and withdrawn: with addresses kept beside the
   copies, the two disagreed on statements of the differential's corpus (a select below the root equal to a root
-  one), though with the same answers there.
+  one), though with the same answers there. Seen beside it and left as it was found: a root select that holds a
+  NaN is unequal to itself, so by `==` it is no root select while Java's map holds it; SQLite refuses a NaN
+  literal where it is written (`float_literal`), and the corpus's such statements answered as Java's either way.
 - The pass objects are still made per call (Trino: 13 small allocations and two lists, about a tenth of a small
   render at 6213709238): a pass holds state while it runs, so a list is not kept between calls.
