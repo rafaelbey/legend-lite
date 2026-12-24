@@ -1,2 +1,202 @@
 # THE SHARED TYPES ON THE SWAPPED PATH: every method of a shared class of main's SQL layer entered directly under the swap from an origin that is not a test (the reach run), with what its body is (class files)
 # class	member	descriptor	instructions	calls of the layer outside its own class (main's unshadowed | the shadowed)	entered from
+com.legend.sql.dialect.CatalogModel	database	(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/legend/sql/dialect/SqlDialect;Z)Lcom/legend/sql/dialect/CatalogModel$Database;	23	- | -	product: Boundary
+com.legend.sql.dialect.CatalogModel	database	(Ljava/lang/String;Ljava/util/List;Lcom/legend/sql/dialect/SqlDialect;)Lcom/legend/sql/dialect/CatalogModel$Several;	110	- | -	product: Boundary
+com.legend.sql.dialect.CatalogModel$Column	<init>	(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Z)V	21	- | -	product: Boundary HostOperationsJson
+com.legend.sql.dialect.CatalogModel$Column	dataType	()Ljava/lang/String;	3	- | -	overlay: RustDialect RustDialectJson
+com.legend.sql.dialect.CatalogModel$Column	logicalType	()Ljava/lang/String;	3	- | -	overlay: RustDialect RustDialectJson
+com.legend.sql.dialect.CatalogModel$Column	name	()Ljava/lang/String;	3	- | -	overlay: RustDialect RustDialectJson
+com.legend.sql.dialect.CatalogModel$Column	notNull	()Z	3	- | -	overlay: RustDialect RustDialectJson
+com.legend.sql.dialect.CatalogModel$Column	precision	()Ljava/lang/Integer;	3	- | -	overlay: RustDialect RustDialectJson
+com.legend.sql.dialect.CatalogModel$Column	scale	()Ljava/lang/Integer;	3	- | -	overlay: RustDialect RustDialectJson
+com.legend.sql.dialect.CatalogModel$Conversion	column	()Ljava/lang/String;	3	- | -	product: Boundary; overlay: RustDialect
+com.legend.sql.dialect.CatalogModel$Conversion	sql	()Ljava/lang/String;	3	- | -	product: Boundary; overlay: RustDialect
+com.legend.sql.dialect.CatalogModel$Database	accessor	()Ljava/lang/String;	3	- | -	product: Boundary
+com.legend.sql.dialect.CatalogModel$Database	conversions	()Ljava/util/List;	3	- | -	product: Boundary
+com.legend.sql.dialect.CatalogModel$Database	excluded	()Ljava/util/List;	3	- | -	product: Boundary
+com.legend.sql.dialect.CatalogModel$Database	text	()Ljava/lang/String;	3	- | -	product: Boundary
+com.legend.sql.dialect.CatalogModel$Several	tables	()Ljava/util/List;	3	- | -	product: Boundary
+com.legend.sql.dialect.CatalogModel$Several	text	()Ljava/lang/String;	3	- | -	product: Boundary
+com.legend.sql.dialect.CatalogModel$Table	<init>	(Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Z)V	15	- | -	product: Boundary
+com.legend.sql.dialect.CatalogType	<init>	(Lcom/legend/sql/dialect/CatalogType$Read;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V	84	- | -	overlay: RustDialect RustDialectProvider
+com.legend.sql.dialect.CatalogType$Read	valueOf	(Ljava/lang/String;)Lcom/legend/sql/dialect/CatalogType$Read;	5	- | -	overlay: RustDialect RustDialectProvider
+com.legend.sql.dialect.HostOperation$Column	<init>	(Ljava/lang/String;Ljava/lang/String;)V	9	- | -	product: LoadPlanner
+com.legend.sql.dialect.HostOperation$Column	from	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Column	target	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Count	<init>	(Lcom/legend/sql/dialect/HostOperation$Source;)V	6	- | -	product: HostOperationsJson LoadPlanner
+com.legend.sql.dialect.HostOperation$Count	from	()Lcom/legend/sql/dialect/HostOperation$Source;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Drop	<init>	(Lcom/legend/sql/dialect/HostOperation$Kind;Lcom/legend/sql/dialect/HostOperation$Name;)V	9	- | -	product: HostOperationsJson LoadPlanner SnapCopy
+com.legend.sql.dialect.HostOperation$Drop	kind	()Lcom/legend/sql/dialect/HostOperation$Kind;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Drop	target	()Lcom/legend/sql/dialect/HostOperation$Name;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$DropSchema	<init>	(Ljava/lang/String;Ljava/lang/String;)V	9	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$DropSchema	database	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$DropSchema	name	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$DropSecret	<init>	(Ljava/lang/String;)V	10	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$DropSecret	name	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$ExtensionDirectory	<init>	(Ljava/lang/String;)V	6	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$ExtensionDirectory	folder	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$ExtensionRepository	<init>	(Ljava/lang/String;)V	6	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$ExtensionRepository	url	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Extensions	<init>	(Ljava/util/List;)V	9	- | -	product: HostOperationsJson LoadPlanner
+com.legend.sql.dialect.HostOperation$Extensions	names	()Ljava/util/List;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$FileFormat	values	()[Lcom/legend/sql/dialect/HostOperation$FileFormat;	4	- | -	overlay: RustDialectJson$1
+com.legend.sql.dialect.HostOperation$FileSearchPath	<init>	(Ljava/lang/String;)V	6	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$FileSearchPath	folder	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Alternate	<init>	(Ljava/lang/String;J)V	9	- | -	product: Synthesize
+com.legend.sql.dialect.HostOperation$Formula$Alternate	column	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Alternate	every	()J	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Cycle	<init>	(Ljava/lang/String;Ljava/util/List;J)V	24	- | -	product: Synthesize
+com.legend.sql.dialect.HostOperation$Formula$Cycle	column	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Cycle	every	()J	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Cycle	values	()Ljava/util/List;	3	- | -	product: Synthesize; overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Days	<init>	(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZJ)V	18	- | -	product: Synthesize
+com.legend.sql.dialect.HostOperation$Formula$Days	column	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Days	from	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Days	multiplier	()J	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Days	seconds	()Z	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Days	to	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Numbered	<init>	(Ljava/lang/String;Ljava/lang/String;IJ)V	15	- | -	product: Synthesize
+com.legend.sql.dialect.HostOperation$Formula$Numbered	column	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Numbered	every	()J	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Numbered	k	()I	3	- | -	product: Synthesize; overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Numbered	prefix	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Spread	<init>	(Ljava/lang/String;Ljava/math/BigDecimal;Ljava/math/BigDecimal;IJ)V	18	- | -	product: Synthesize
+com.legend.sql.dialect.HostOperation$Formula$Spread	column	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Spread	hi	()Ljava/math/BigDecimal;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Spread	lo	()Ljava/math/BigDecimal;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Spread	multiplier	()J	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Formula$Spread	scale	()I	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$IcebergDataFiles	<init>	(Ljava/lang/String;)V	6	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$IcebergDataFiles	url	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$IcebergManifestLists	<init>	(Ljava/lang/String;)V	6	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$IcebergManifestLists	url	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$IcebergManifests	<init>	(Ljava/util/List;)V	9	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$IcebergManifests	lists	()Ljava/util/List;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Insert	<init>	(Lcom/legend/sql/dialect/HostOperation$Name;Ljava/util/List;Lcom/legend/sql/dialect/HostOperation$Source;)V	15	- | -	product: LoadPlanner
+com.legend.sql.dialect.HostOperation$Insert	columns	()Ljava/util/List;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Insert	from	()Lcom/legend/sql/dialect/HostOperation$Source;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Insert	target	()Lcom/legend/sql/dialect/HostOperation$Name;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Kind	values	()[Lcom/legend/sql/dialect/HostOperation$Kind;	4	- | -	overlay: RustDialectJson$1
+com.legend.sql.dialect.HostOperation$Literal	<init>	(Ljava/lang/String;Z)V	9	- | -	product: Synthesize
+com.legend.sql.dialect.HostOperation$Literal	number	()Z	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Literal	text	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Location	noUserinfo	(Ljava/lang/String;)Ljava/lang/String;	38	- | -	product: LoadPlanner$BearerLocation LoadPlanner$PlainLocation
+com.legend.sql.dialect.HostOperation$Location$Url	<init>	(Ljava/lang/String;)V	22	- | -	product: LoadPlanner
+com.legend.sql.dialect.HostOperation$Location$Url	url	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Location$Variable	<init>	(Ljava/lang/String;)V	9	- | -	product: LoadPlanner
+com.legend.sql.dialect.HostOperation$Location$Variable	held	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$MakeRelation	<init>	(Lcom/legend/sql/dialect/HostOperation$Kind;Lcom/legend/sql/dialect/HostOperation$Name;ZLjava/util/List;Lcom/legend/sql/dialect/HostOperation$Source;)V	21	- | -	product: HostOperationsJson LoadPlanner
+com.legend.sql.dialect.HostOperation$MakeRelation	convert	()Ljava/util/List;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$MakeRelation	from	()Lcom/legend/sql/dialect/HostOperation$Source;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$MakeRelation	kind	()Lcom/legend/sql/dialect/HostOperation$Kind;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$MakeRelation	replace	()Z	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$MakeRelation	target	()Lcom/legend/sql/dialect/HostOperation$Name;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$MakeSchema	<init>	(Ljava/lang/String;Ljava/lang/String;)V	9	- | -	product: HostOperationsJson LoadPlanner SnapCopy
+com.legend.sql.dialect.HostOperation$MakeSchema	database	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$MakeSchema	name	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Name	<init>	(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V	27	- | -	product: HostOperationsJson LoadPlanner SnapCopy
+com.legend.sql.dialect.HostOperation$Name	database	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Name	declared	()Z	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Name	declared	(Ljava/lang/String;Ljava/lang/String;)Lcom/legend/sql/dialect/HostOperation$Name;	8	- | -	product: LoadPlanner Synthesize
+com.legend.sql.dialect.HostOperation$Name	name	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Name	of	(Ljava/lang/String;)Lcom/legend/sql/dialect/HostOperation$Name;	8	- | -	product: LoadPlanner
+com.legend.sql.dialect.HostOperation$Name	schema	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$NameTaken	<init>	(Ljava/lang/String;)V	6	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$NameTaken	name	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$RelationExists	<init>	(Lcom/legend/sql/dialect/HostOperation$Name;)V	6	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$RelationExists	name	()Lcom/legend/sql/dialect/HostOperation$Name;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$RemoteFormat	values	()[Lcom/legend/sql/dialect/HostOperation$RemoteFormat;	4	- | -	overlay: RustDialectJson$1
+com.legend.sql.dialect.HostOperation$ResetVariable	<init>	(Ljava/lang/String;)V	9	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$ResetVariable	held	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$SchemaExists	<init>	(Ljava/lang/String;Ljava/lang/String;)V	9	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$SchemaExists	database	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$SchemaExists	schema	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Secret	<init>	(Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V	38	- | -	product: LoadPlanner
+com.legend.sql.dialect.HostOperation$Secret	fields	()Ljava/util/List;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Secret	name	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Secret	scope	()Ljava/lang/String;	3	- | -	product: LoadPlanner; overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$SetVariable	<init>	(Ljava/lang/String;)V	9	- | -	product: LoadPlanner
+com.legend.sql.dialect.HostOperation$SetVariable	held	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Source$HostFile	<init>	(Lcom/legend/sql/dialect/HostOperation$FileFormat;)V	6	- | -	product: LoadPlanner
+com.legend.sql.dialect.HostOperation$Source$HostFile	format	()Lcom/legend/sql/dialect/HostOperation$FileFormat;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Source$Relation	<init>	(Lcom/legend/sql/dialect/HostOperation$Name;)V	6	- | -	product: HostOperationsJson LoadPlanner
+com.legend.sql.dialect.HostOperation$Source$Relation	name	()Lcom/legend/sql/dialect/HostOperation$Name;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Source$Remote	<init>	(Lcom/legend/sql/dialect/HostOperation$Location;Lcom/legend/sql/dialect/HostOperation$RemoteFormat;)V	17	- | -	product: LoadPlanner
+com.legend.sql.dialect.HostOperation$Source$Remote	format	()Lcom/legend/sql/dialect/HostOperation$RemoteFormat;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Source$Remote	location	()Lcom/legend/sql/dialect/HostOperation$Location;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Synthesize	<init>	(Lcom/legend/sql/dialect/HostOperation$Name;JLjava/util/List;)V	29	- | -	product: Synthesize
+com.legend.sql.dialect.HostOperation$Synthesize	columns	()Ljava/util/List;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Synthesize	count	()J	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Synthesize	target	()Lcom/legend/sql/dialect/HostOperation$Name;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$TablesIn	<init>	(Ljava/lang/String;Ljava/lang/String;)V	9	- | -	product: HostOperationsJson
+com.legend.sql.dialect.HostOperation$TablesIn	database	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$TablesIn	schema	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Transaction	<init>	(Lcom/legend/sql/dialect/HostOperation$Transaction$Step;)V	6	- | -	product: HostOperationsJson LoadPlanner
+com.legend.sql.dialect.HostOperation$Transaction	step	()Lcom/legend/sql/dialect/HostOperation$Transaction$Step;	3	- | -	overlay: RustDialectJson
+com.legend.sql.dialect.HostOperation$Transaction$Step	values	()[Lcom/legend/sql/dialect/HostOperation$Transaction$Step;	4	- | -	overlay: RustDialectJson$1
+com.legend.sql.dialect.HostOperations	of	(Lcom/legend/sql/dialect/SqlDialect;)Lcom/legend/sql/dialect/HostOperations;	3	- | -	product: Boundary LoadPlanner ProjectData SnapCopy +2; generator: Targets
+com.legend.sql.dialect.HostOperations$TransactionStatements	<init>	(Ljava/util/List;Ljava/util/List;Ljava/util/List;)V	35	- | -	overlay: RustDialect$1
+com.legend.sql.dialect.HostOperations$TransactionStatements	begin	()Ljava/util/List;	3	- | -	product: Targets; generator: Targets
+com.legend.sql.dialect.HostOperations$TransactionStatements	commit	()Ljava/util/List;	3	- | -	product: Targets; generator: Targets
+com.legend.sql.dialect.HostOperations$TransactionStatements	rollback	()Ljava/util/List;	3	- | -	product: Targets; generator: Targets
+com.legend.sql.dialect.Lexicon	<init>	(CLjava/util/Set;)V	15	- | -	overlay: RustDialectProvider
+com.legend.sql.dialect.RaiseSite	<init>	(ILcom/legend/sql/RaiseKind;Ljava/util/List;)V	36	- | -	overlay: RustDialect
+com.legend.sql.dialect.RaiseSite	kind	()Lcom/legend/sql/RaiseKind;	3	- | -	product: LoadSteps PlanMaker; generator: LoadSteps PlanMaker
+com.legend.sql.dialect.RaiseSite	n	()I	3	- | -	product: LoadSteps PlanMaker; generator: LoadSteps PlanMaker
+com.legend.sql.dialect.RaiseSite	operands	()Ljava/util/List;	3	- | -	product: LoadSteps PlanMaker; generator: LoadSteps PlanMaker
+com.legend.sql.dialect.RenderedStatement	<init>	(Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;)V	64	- | -	overlay: RustDialect
+com.legend.sql.dialect.RenderedStatement	binds	()Ljava/util/List;	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement	regions	()Ljava/util/List;	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement	sites	()Ljava/util/List;	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement	sql	()Ljava/lang/String;	3	- | -	product: JudgePlans$1 PlanAllocations PlanMaker; generator: JudgePlans$1 PlanAllocations PlanMaker
+com.legend.sql.dialect.RenderedStatement$AsText	<init>	(Ljava/lang/Integer;)V	21	- | -	overlay: RustDialect
+com.legend.sql.dialect.RenderedStatement$Bind	<init>	(Ljava/lang/String;Lcom/legend/sql/dialect/RenderedStatement$Binding;)V	17	- | -	overlay: RustDialect
+com.legend.sql.dialect.RenderedStatement$Bind	binding	()Lcom/legend/sql/dialect/RenderedStatement$Binding;	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Bind	parameter	()Ljava/lang/String;	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Binding$Array	<init>	(Ljava/lang/String;Ljava/lang/Integer;)V	13	- | -	overlay: RustDialect
+com.legend.sql.dialect.RenderedStatement$Binding$Array	elementSqlType	()Ljava/lang/String;	3	- | -	product: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Binding$Array	fraction	()Ljava/lang/Integer;	3	- | -	product: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Binding$Key	<init>	(I)V	14	- | -	overlay: RustDialect
+com.legend.sql.dialect.RenderedStatement$Binding$Key	cell	()I	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Binding$One	<init>	(Ljava/lang/String;Lcom/legend/sql/dialect/RenderedStatement$AsText;)V	13	- | -	overlay: RustDialect
+com.legend.sql.dialect.RenderedStatement$Binding$One	asText	()Lcom/legend/sql/dialect/RenderedStatement$AsText;	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Binding$One	nullType	()Ljava/lang/String;	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Binding$Payload	<init>	(Ljava/lang/String;)V	10	- | -	overlay: RustDialect
+com.legend.sql.dialect.RenderedStatement$Binding$Payload	json	()Ljava/lang/String;	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Binding$Source	<init>	(Ljava/lang/String;)V	10	- | -	overlay: RustDialect
+com.legend.sql.dialect.RenderedStatement$Binding$Source	location	()Ljava/lang/String;	3	- | -	product: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Region	<init>	(IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;IILjava/util/List;)V	87	- | -	overlay: RustDialect
+com.legend.sql.dialect.RenderedStatement$Region	bindCount	()I	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Region	counters	()Ljava/util/List;	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Region	empty	()Ljava/lang/String;	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Region	end	()I	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Region	firstBind	()I	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Region	lead	()Ljava/lang/String;	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Region	separator	()Ljava/lang/String;	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.RenderedStatement$Region	start	()I	3	- | -	product: PlanMaker; generator: PlanMaker
+com.legend.sql.dialect.SqlDialect$CsvLoad	<init>	(Ljava/util/List;Ljava/util/List;Ljava/util/List;)V	29	- | -	overlay: RustDialect
+com.legend.sql.dialect.SqlDialect$CsvLoad	after	()Ljava/util/List;	3	- | -	product: LoadSteps; generator: LoadSteps
+com.legend.sql.dialect.SqlDialect$CsvLoad	sites	()Ljava/util/List;	3	- | -	product: LoadSteps; generator: LoadSteps
+com.legend.sql.dialect.SqlDialect$CsvLoad	statements	()Ljava/util/List;	3	- | -	product: LoadSteps; generator: LoadSteps
+com.legend.sql.dialect.SqlDialect$DataPayload	<init>	(Lcom/legend/sql/SqlSource$SourceUrl;Ljava/util/List;JZ)V	32	- | -	product: DataSources$Rewriter; generator: DataSources$Rewriter
+com.legend.sql.dialect.SqlDialect$DataPayload	array	()Ljava/lang/String;	6	- | -	product: DataSources$Rewriter; generator: DataSources$Rewriter
+com.legend.sql.dialect.SqlDialect$DataPayload	boundBefore	()J	3	- | -	overlay: RustDialect
+com.legend.sql.dialect.SqlDialect$DataPayload	elements	()Ljava/util/List;	3	- | -	overlay: RustDialect
+com.legend.sql.dialect.SqlDialect$DataPayload	runValues	()Z	3	- | -	overlay: RustDialect
+com.legend.sql.dialect.SqlDialect$DataPayload	source	()Lcom/legend/sql/SqlSource$SourceUrl;	3	- | -	overlay: RustDialect
+com.legend.sql.dialect.SqlDialect$DatabaseSettings	<init>	(Ljava/util/List;Ljava/lang/String;)V	24	- | -	overlay: RustDialect RustDialectProvider
+com.legend.sql.dialect.SqlDialect$DatabaseSettings	readBack	()Ljava/lang/String;	3	- | -	product: Targets; generator: Targets
+com.legend.sql.dialect.SqlDialect$DatabaseSettings	required	()Ljava/util/List;	3	- | -	product: Targets; generator: Targets TestBackends
+com.legend.sql.dialect.SqlDialect$KeysSnapshot	valueOf	(Ljava/lang/String;)Lcom/legend/sql/dialect/SqlDialect$KeysSnapshot;	5	- | -	overlay: RustDialect
+com.legend.sql.dialect.SqlDialect$KeysSnapshot	values	()[Lcom/legend/sql/dialect/SqlDialect$KeysSnapshot;	4	- | -	product: PlanMaker$6; generator: PlanMaker$6
+com.legend.sql.dialect.SqlDialect$RaiseReadBack	<init>	(Ljava/lang/String;Ljava/lang/String;)V	17	- | -	overlay: RustDialect
+com.legend.sql.dialect.SqlDialect$RaiseReadBack	read	()Ljava/lang/String;	3	- | -	product: Targets
+com.legend.sql.dialect.SqlDialect$RaiseReadBack	reset	()Ljava/lang/String;	3	- | -	product: Targets
+com.legend.sql.dialect.SqlDialect$Savepoint	<init>	(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V	12	- | -	overlay: RustDialect
+com.legend.sql.dialect.SqlDialect$Savepoint	release	()Ljava/lang/String;	3	- | -	product: HostAsserts JudgePlans$1
+com.legend.sql.dialect.SqlDialect$Savepoint	rollbackTo	()Ljava/lang/String;	3	- | -	product: HostAsserts JudgePlans$1
+com.legend.sql.dialect.SqlDialect$Savepoint	set	()Ljava/lang/String;	3	- | -	product: HostAsserts JudgePlans$1
+com.legend.sql.dialect.SqlDialect$Setting	<init>	(Ljava/lang/String;Ljava/lang/String;)V	17	- | -	product: Databases; generator: Databases; overlay: H2 RustDialect RustDialectProvider
+com.legend.sql.dialect.SqlDialect$Setting	equals	(Ljava/lang/Object;)Z	4	- | -	overlay: H2
+com.legend.sql.dialect.SqlDialect$Setting	name	()Ljava/lang/String;	3	- | -	product: Targets; generator: Targets TestBackends; overlay: H2 RustDialectProvider
+com.legend.sql.dialect.SqlDialect$Setting	value	()Ljava/lang/String;	3	- | -	product: Targets; generator: Targets TestBackends; overlay: H2 RustDialectProvider
