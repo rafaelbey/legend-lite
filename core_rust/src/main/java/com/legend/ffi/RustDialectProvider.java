@@ -117,16 +117,18 @@ public final class RustDialectProvider implements RustDialects {
      *  the query read back as the library writes it, nested as deep as a plan's MirJson is read. */
     @Override
     public com.legend.sql.SqlQuery sharedRelationsInPlace(com.legend.sql.SqlQuery query) {
-        Map<String, Object> args = new LinkedHashMap<>();
-        args.put("query", SeamMirJson.query(query));
-        String answer;
-        try {
-            answer = Lite.shared().dialect(spec("DuckDb"), "sharedRelationsInPlace", Json.toCompact(args));
-        } catch (LiteRefusal refusal) {
-            throw RustDialect.rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
-        }
-        return SeamMirJson.readQuery((Json.Obj) Json.parse(answer, new Json.Config(
-                com.legend.executionplan.PlanJson.MAX_DEPTH)));
+        // (a deep tree's hand-off is made again on a deep stack where its own recursion overflows: RustDialect.handed)
+        return RustDialect.handed(() -> {
+            Map<String, Object> args = new LinkedHashMap<>();
+            args.put("query", SeamMirJson.query(query));
+            String answer;
+            try {
+                answer = Lite.shared().dialect(spec("DuckDb"), "sharedRelationsInPlace", Json.toCompact(args));
+            } catch (LiteRefusal refusal) {
+                throw RustDialect.rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
+            }
+            return SeamMirJson.readQuery((Json.Obj) Json.parse(answer, new Json.Config(RustDialect.ANSWER_DEPTH)));
+        });
     }
 
     /** The seam's {@code passed}: the dialect's tree after its render passes. */
@@ -146,7 +148,7 @@ public final class RustDialectProvider implements RustDialects {
         } catch (LiteRefusal refusal) {
             throw RustDialect.rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
         }
-        return Json.parse(answer, new Json.Config(com.legend.executionplan.PlanJson.MAX_DEPTH));
+        return Json.parse(answer, new Json.Config(RustDialect.ANSWER_DEPTH));
     }
 
     @Override
@@ -209,11 +211,13 @@ public final class RustDialectProvider implements RustDialects {
     @Override
     public com.legend.sql.SqlExpr duckDbJoinCondition(com.legend.sql.SqlSource.Join.Kind kind,
             com.legend.sql.SqlExpr on) {
-        Map<String, Object> args = new LinkedHashMap<>();
-        args.put("kind", kind.name());
-        args.put("on", SeamMirJson.expr(on));
-        Json.Obj o = (Json.Obj) asked("DuckDb", "duckdb.joinCondition", args);
-        // kept: Java's method returns its argument, the same object
-        return o.getBool("kept") ? on : SeamMirJson.readExpr(o.getObj("on"));
+        return RustDialect.handed(() -> {
+            Map<String, Object> args = new LinkedHashMap<>();
+            args.put("kind", kind.name());
+            args.put("on", SeamMirJson.expr(on));
+            Json.Obj o = (Json.Obj) asked("DuckDb", "duckdb.joinCondition", args);
+            // kept: Java's method returns its argument, the same object
+            return o.getBool("kept") ? on : SeamMirJson.readExpr(o.getObj("on"));
+        });
     }
 }

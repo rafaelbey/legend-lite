@@ -665,6 +665,10 @@ junit_test(
         # a refusal that was INTERNAL at the C boundary (a NumberFormatException, a StackOverflowError, a message with
         # a NUL) arrives as main's class with main's message: main's dialect run beside the shadow (S2 item 4)
         "com.legend.sql.dialect.SeamRefusalClassesTest",
+        # a tree as deep as main's deepest measured answer crosses the hand-off and is answered with main's text, the
+        # hand-off made again on a deep stack where its own recursion overflows; past the seam's limit, main's class
+        # (stage S, step S3)
+        "com.legend.sql.dialect.SeamDepthTest",
     ]],
     runtime_deps = [
         ":sql",
