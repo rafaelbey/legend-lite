@@ -579,6 +579,9 @@ junit_test(
         "com.legend.executionplan.MirJsonStatementsTest",
         # the members main's callers and same-package tests link against beyond SqlDialect's own, answered by Rust
         "com.legend.sql.dialect.SqlShadowMembersTest",
+        # a refusal that was INTERNAL at the C boundary (a NumberFormatException, a StackOverflowError, a message with
+        # a NUL) arrives as main's class with main's message: main's dialect run beside the shadow (S2 item 4)
+        "com.legend.sql.dialect.SeamRefusalClassesTest",
     ]],
     runtime_deps = [
         ":sql",
