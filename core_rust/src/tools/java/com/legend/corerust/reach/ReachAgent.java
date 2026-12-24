@@ -65,6 +65,7 @@ public final class ReachAgent {
                 }
                 try {
                     String className = name.replace('/', '.');
+                    extended(layer, loader, bytes);
                     ReachLog.loaded(layer, className, jar);
                     return instrument(loader, className, bytes);
                 } catch (Throwable t) {
@@ -73,6 +74,26 @@ public final class ReachAgent {
                 }
             }
         }, false);
+    }
+
+    /** Tells the record which classes outside the layer (and the JDK) this class of the layer extends, read from
+     *  class FILES up the line: their frames between two of the layer's are the layer's own. */
+    private static void extended(ReachLayer layer, ClassLoader loader, byte[] bytes) throws java.io.IOException {
+        ClassLoader resources = loader == null ? ClassLoader.getSystemClassLoader() : loader;
+        ClassModel model = ClassFile.of().parse(bytes);
+        for (int depth = 0; depth < 32 && model.superclass().isPresent(); depth++) {
+            String name = model.superclass().get().asInternalName();
+            if (name.startsWith("java/") || name.startsWith("jdk/") || layer.holds(name)) {
+                return;
+            }
+            ReachLog.extended(layer, name.replace('/', '.'));
+            try (java.io.InputStream in = resources.getResourceAsStream(name + ".class")) {
+                if (in == null) {
+                    return;
+                }
+                model = ClassFile.of().parse(in.readAllBytes());
+            }
+        }
     }
 
     /** The class with {@code ReachLog.enter("<class>#<method><descriptor>")} first in every method that has code and

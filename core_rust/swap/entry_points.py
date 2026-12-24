@@ -326,7 +326,7 @@ with open(os.path.join(out_dir, T + '_ENTRY_POINTS.tsv'), 'w') as o:
 
 # THE REACH TABLE: every class of the layer
 with open(os.path.join(out_dir, T + '_REACH.tsv'), 'w') as o:
-    o.write('# class\tpublic\tdisposition\tJVMs that loaded it\tJVMs that entered it\t' + '\t'.join('entries from %s (JVMs)' % k for k in KINDS) + '\tlinked from outside the layer by' + ('\tnote' if SQL else '') + '\n')
+    o.write('# class\tpublic\tdisposition\tJVMs that loaded it\tJVMs that entered it\t' + '\t'.join('entries from %s (JVMs)' % k for k in KINDS) + '\tlinked from outside the layer by' + ('\tloads, by origin kind\tnote' if SQL else '') + '\n')
     rc = collections.Counter(); reach_of = {}
     for cls, kind, name, desc, static in main:
         if kind not in ('class', 'internal'): continue
@@ -339,7 +339,7 @@ with open(os.path.join(out_dir, T + '_REACH.tsv'), 'w') as o:
             who, text = NOTES.get(cls, (None, '-'))
             if who and r is not None and who not in ' '.join(o2 for (c2, m2), ks in entered.items() if c2 == cls for o2 in ks.get('test', ())):
                 sql_warnings.append("the note of %s names %s, which did not enter it in this reach run" % (cls, who))
-            note = [text]
+            note = ['; '.join('%s %d' % (k, loads[k]) for k in KINDS if loads[k]) or '-', text]
         if cls in overlay_classes: disp = 'shadow'                       # main's class of this name is never loaded
         elif cls in SHARED: disp = 'shared'
         elif r is None: disp = 'not-loaded'
@@ -349,9 +349,11 @@ with open(os.path.join(out_dir, T + '_REACH.tsv'), 'w') as o:
                 faults.append("%s is reached under the swap from main's product code outside com.legend.ide: %s" % (cls, ' '.join(other) or '?'))
                 disp = 'PRODUCT'
             else: disp = IDE_REACH                                        # from com.legend.ide alone: listed, the server stage's
+        elif SQL and ent['generator'].startswith('0 '):   # sql goes by ENTRIES: a class a build action only loads is loaded-only
+            disp = 'test-direct' if not ent['test'].startswith('0 ') else 'overlay' if not ent['overlay'].startswith('0 ') else 'loaded-only'
         elif has('generator'): disp = 'generator'
         elif not ent['test'].startswith('0 '): disp = 'test-direct'
-        elif has('overlay'): disp = 'overlay'
+        elif has('overlay') and not (SQL and ent['overlay'].startswith('0 ')): disp = 'overlay'
         else: disp = 'loaded-only'                                        # a test's class scan or link; never entered
         if disp == 'shadow' and r is not None: faults.append("main's %s was loaded under the swap although the overlay shadows it" % cls)
         if disp == 'overlay': faults.append('%s is entered from the overlay but is not in SHARED' % cls)

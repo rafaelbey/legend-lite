@@ -21,7 +21,9 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * The record {@link ReachAgent} keeps: every load of a class of a layer of main's ({@link ReachLayer}) and every entry
  * into one of its methods, each with its ORIGIN -- the nearest frame of the calling stack that is neither that layer
- * (a class of it this agent instrumented) nor the JDK. An entry is {@code direct} when the origin is the method's immediate caller (the
+ * (a class of it this agent instrumented) nor the JDK, nor a class the layer's classes EXTEND (main's
+ * {@code com.legend.sql.SqlRewriter}, the base of the SQL layer's passes: its walk calling a pass's own hooks is the
+ * layer working for whoever started the pass, not a caller of the layer). An entry is {@code direct} when the origin is the method's immediate caller (the
  * boundary into the layer) and {@code via} when frames of the layer lie between (the layer working for that origin).
  *
  * <p>One row per (event, class, member, direct/via, origin class): a count, the origin's jar, and the first stack
@@ -58,6 +60,15 @@ public final class ReachLog {
     /** every class of main's the agent instrumented, with its layer; and with its jar */
     private static final Map<String, ReachLayer> LAYER = new ConcurrentHashMap<>();
     private static final Map<String, String> LAYER_JAR = new ConcurrentHashMap<>();
+    /** per layer, the classes outside it (and outside the JDK) that a class of it extends: frames of theirs are the
+     *  layer's own for an origin (a base class calling the subclass's methods) */
+    private static final Map<ReachLayer, java.util.Set<String>> FRAMEWORK = new java.util.EnumMap<>(ReachLayer.class);
+
+    static {
+        for (ReachLayer layer : ReachLayer.values()) {
+            FRAMEWORK.put(layer, ConcurrentHashMap.newKeySet());
+        }
+    }
     private static final Map<Key, Cell> CELLS = new ConcurrentHashMap<>();
     private static final List<String> FAILURES = new ArrayList<>();
     private static final ThreadLocal<boolean[]> BUSY = ThreadLocal.withInitial(() -> new boolean[1]);
@@ -134,6 +145,29 @@ public final class ReachLog {
         record("load", className, "-");
     }
 
+    /** A class outside the layer that a class of the layer extends (by its binary name). */
+    static void extended(ReachLayer layer, String className) {
+        FRAMEWORK.get(layer).add(className);
+    }
+
+    /** The classes outside each layer that its classes extend, as this JVM saw them. */
+    public static java.util.Set<String> extendedBy(ReachLayer layer) {
+        return new java.util.TreeSet<>(FRAMEWORK.get(layer));
+    }
+
+    /** True for a frame that is the layer's own: a class of it, or one its classes extend (and that one's nested). */
+    private static boolean ofLayer(ReachLayer layer, String name) {
+        if (LAYER.get(name) == layer) {
+            return true;
+        }
+        java.util.Set<String> framework = FRAMEWORK.get(layer);
+        if (framework.isEmpty()) {
+            return false;
+        }
+        int nested = name.indexOf('$');
+        return framework.contains(nested < 0 ? name : name.substring(0, nested));
+    }
+
     static synchronized void failed(String name, Throwable t) {
         FAILURES.add(name + ": " + t);
     }
@@ -173,7 +207,7 @@ public final class ReachLog {
                 }
                 if (own) {
                     own = false;   // the entered method itself
-                } else if (LAYER.get(name) == layer) {
+                } else if (ofLayer(layer, name)) {
                     out[1] = Boolean.TRUE;
                 } else {
                     out[0] = f.getDeclaringClass();
@@ -198,7 +232,7 @@ public final class ReachLog {
             StringBuilder out = new StringBuilder();
             int[] n = {0};
             frames.filter(f -> !jdk(f.getClassName()) && !f.getClassName().startsWith("org.junit.")
-                    && LAYER.get(f.getClassName()) != layer).limit(STACK_FRAMES)
+                    && !ofLayer(layer, f.getClassName())).limit(STACK_FRAMES)
                     .forEach(f -> out.append(n[0]++ == 0 ? "" : " < ").append(f.getClassName()).append('.')
                             .append(f.getMethodName()).append(':').append(f.getLineNumber()));
             return out.toString();
@@ -255,6 +289,12 @@ public final class ReachLog {
             }
         }
         out.append("# layers\t").append(recorded).append('\n');
+        for (ReachLayer layer : ReachLayer.values()) {
+            if (!FRAMEWORK.get(layer).isEmpty()) {
+                out.append("# extends\t").append(layer.flagName()).append('\t')
+                        .append(String.join(" ", extendedBy(layer))).append('\n');
+            }
+        }
         out.append("# classes\t").append(LAYER_JAR.size()).append('\n');
         synchronized (ReachLog.class) {
             for (String failure : FAILURES) {
