@@ -65,12 +65,30 @@ const SUBQUERIES: &[SqlFn] = &[
 pub struct CommonSubexpressions {
     /// the fresh names' counter (`__cse<n>`)
     fresh: usize,
-    /// the selects already rewritten, by content, bucketed by a cheap fingerprint
-    rewritten: HashMap<u64, Vec<(SqlSelect, SqlQuery)>>,
+    /// the selects already rewritten, by content, bucketed by a cheap fingerprint: each with its rewrite, `None`
+    /// where it is the select itself (kept once, not twice)
+    rewritten: HashMap<u64, Vec<(SqlSelect, Option<SqlQuery>)>>,
     /// the buckets grown to [`CROWDED`] selects, bucketed again by their whole content ([`content`]): the levels of a
     /// nest of selects have one fingerprint, and a lookup among them compares each pair of levels to the depth of the
     /// shallower -- cubic in the nest's depth
-    crowded: HashMap<u64, HashMap<u64, Vec<(SqlSelect, SqlQuery)>>>,
+    crowded: HashMap<u64, HashMap<u64, Vec<(SqlSelect, Option<SqlQuery>)>>>,
+    /// whether the statement under way holds one select only (`rewrite_root` counts them): its hook is called once, so
+    /// no equal select is met again and none is remembered
+    lone: bool,
+}
+
+/// The selects of a statement, counted by the walk itself (every hook the identity but this count).
+struct Selects(usize);
+
+impl SqlRewriter for Selects {
+    fn name(&self) -> &'static str {
+        "CommonSubexpressions.Selects"
+    }
+
+    fn select(&mut self, _q: &mut SqlQuery) -> Result<bool, Refusal> {
+        self.0 += 1;
+        Ok(false)
+    }
 }
 
 /// The selects of one fingerprint from which they are told apart by their content's hash before they are compared.
@@ -87,40 +105,39 @@ impl CommonSubexpressions {
         if is_marker_select(s) {
             return Ok(None);
         }
-        let mut ps = Vec::with_capacity(s.projections.len());
+        // (a projection or a filter left as it is is copied only once one was bound: a select with none is not copied)
+        let mut bound: Vec<Option<lite_sql::Projection>> = Vec::new();
         let mut changed = false;
-        for p in &s.projections {
+        for (i, p) in s.projections.iter().enumerate() {
             let e = if is_unnest(&p.expr) || grouped(&p.expr) {
                 None
             } else {
                 self.shared(&p.expr)?
             };
-            match e {
-                Some(e) => {
-                    changed = true;
-                    ps.push(build::projection(e, p.alias.clone(), p.out.clone())?);
-                }
-                None => ps.push(p.clone()),
+            if let Some(e) = e {
+                changed = true;
+                bound.resize_with(i, || None);
+                bound.push(Some(build::projection(e, p.alias.clone(), p.out.clone())?));
             }
         }
-        let r#where = match &s.r#where {
-            Some(w) if !grouped(w) => match self.shared(w)? {
-                Some(bound) => {
-                    changed = true;
-                    Some(bound)
-                }
-                None => Some(w.clone()),
-            },
-            other => other.clone(),
+        let filter = match &s.r#where {
+            Some(w) if !grouped(w) => self.shared(w)?,
+            _ => None,
         };
-        if !changed {
+        if !changed && filter.is_none() {
             return Ok(None);
         }
-        Ok(Some(build::select(SqlSelect {
-            projections: ps,
-            r#where,
-            ..s.clone()
-        })?))
+        bound.resize_with(s.projections.len(), || None);
+        let ps = bound
+            .into_iter()
+            .zip(&s.projections)
+            .map(|(b, p)| b.unwrap_or_else(|| p.clone()))
+            .collect();
+        let r#where = filter.or_else(|| s.r#where.clone());
+        let mut out = s.clone();
+        out.projections = ps;
+        out.r#where = r#where;
+        Ok(Some(build::select(out)?))
     }
 
     /// Java's `shared`: `e` with its repeated large nodes bound; none when nothing was.
@@ -227,8 +244,22 @@ impl SqlRewriter for CommonSubexpressions {
         "CommonSubexpressions"
     }
 
+    /// The statement's selects counted first: where there is one, its hook runs once and remembers nothing (the walk
+    /// that counts visits the nodes this pass's walk visits; no hook of it changes or refuses a node).
+    fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {
+        let mut q = q;
+        let mut selects = Selects(0);
+        crate::rewriter::rewrite_mut(&mut selects, &mut q)?;
+        self.lone = selects.0 <= 1;
+        crate::rewriter::rewrite_mut(self, &mut q)?;
+        Ok(q)
+    }
+
     /// Java's `select`: an equal select met again is handed the first one's rewrite.
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        if self.lone {
+            return crate::rewriter::select_replaced(s, |s| Ok(self.select_once(s)?.map(build::query)));
+        }
         crate::rewriter::select_boxed(s, |s| {
             let key = fingerprint(&s);
             let whole = self.crowded.contains_key(&key).then(|| content(&s));
@@ -239,14 +270,19 @@ impl SqlRewriter for CommonSubexpressions {
             if let Some(bucket) = bucket
                 && let Some((_, known)) = bucket.iter().find(|(k, _)| *k == *s)
             {
-                return Ok(Rw::New(known.clone()));
+                // a node Java's `==` tells apart from its input, also where the first was left as it was
+                return Ok(Rw::New(match known {
+                    Some(known) => known.clone(),
+                    None => build::query(s),
+                }));
             }
-            let out = match self.select_once(&s)? {
-                Some(rewritten) => Rw::New(build::query(rewritten)),
-                None => Rw::Same(build::query(s.clone())),
-            };
+            let rewritten = self.select_once(&s)?.map(build::query);
             // (`select_once` rewrites no select: the buckets are as they were looked up)
-            let entry = (*s, out.get().clone());
+            let entry = ((*s).clone(), rewritten.clone());
+            let out = match rewritten {
+                Some(rewritten) => Rw::New(rewritten),
+                None => Rw::Same(build::query(s)),
+            };
             match whole {
                 Some(whole) => self
                     .crowded
