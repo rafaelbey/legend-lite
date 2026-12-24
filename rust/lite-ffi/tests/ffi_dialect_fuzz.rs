@@ -87,7 +87,10 @@ const KINDS: &[(&str, &str)] = &[
     ("INDEX_OUT_OF_BOUNDS", "java.lang.IndexOutOfBoundsException"),
     ("NUMBER_FORMAT", "java.lang.NumberFormatException"),
     ("STACK_OVERFLOW", "java.lang.StackOverflowError"),
-    ("STRING_INDEX_OUT_OF_BOUNDS", "java.lang.StringIndexOutOfBoundsException"),
+    (
+        "STRING_INDEX_OUT_OF_BOUNDS",
+        "java.lang.StringIndexOutOfBoundsException",
+    ),
     ("ARITHMETIC", "java.lang.ArithmeticException"),
     ("NO_SUCH_ELEMENT", "java.util.NoSuchElementException"),
 ];

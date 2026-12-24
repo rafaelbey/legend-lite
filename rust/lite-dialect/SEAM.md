@@ -665,8 +665,10 @@ matched exactly (a subclass not listed is not its parent's kind):
 
 The fourteen classes are every class the dialects' code throws (2026-12-23, stage S, S2: until then the last five
 were `INTERNAL` with the class in the message, and the JVM rethrew an `IllegalStateException` where main throws the
-class itself). Where each comes from in main's Java (read, and for the first two and a NUL run:
-`core_rust/src/test/java/com/legend/sql/dialect/SeamRefusalClassesTest.java` runs main's dialect beside the shadow):
+class itself). Where each comes from in main's Java (the sites as this section and `PARITY.md` listed them before
+that day; read again on it: ClickHouse's `inRange` and `raiseGuards`, MongoDB's `scopes.getFirst()`; RUN, main's
+dialect beside the shadow, a `NumberFormatException`, a `StackOverflowError` and three classes with a NUL in the
+message: `core_rust/src/test/java/com/legend/sql/dialect/SeamRefusalClassesTest.java`):
 `NumberFormatException` is the JDK's (a NaN or infinite float written as a decimal, `new BigDecimal(double)`'s
 refusal; a malformed JSON number in `CarrierStrategies`; `Integer.parseInt` of a printf width or precision, a regex
 count or a date's year past an int, `For input string: "<digits>"`); `StackOverflowError` is the JVM's own, of main's

@@ -523,6 +523,10 @@ public final class OpsArms {
                 case "java.lang.NullPointerException" -> "NULL_POINTER";
                 case "java.lang.ClassCastException" -> "CLASS_CAST";
                 case "java.lang.IndexOutOfBoundsException" -> "INDEX_OUT_OF_BOUNDS";
+                case "java.lang.NumberFormatException" -> "NUMBER_FORMAT";
+                case "java.lang.StringIndexOutOfBoundsException" -> "STRING_INDEX_OUT_OF_BOUNDS";
+                case "java.lang.ArithmeticException" -> "ARITHMETIC";
+                case "java.util.NoSuchElementException" -> "NO_SUCH_ELEMENT";
                 default -> "INTERNAL";
             };
             String message = kind.equals("INTERNAL") ? e.getClass().getName() + ": " + e.getMessage()

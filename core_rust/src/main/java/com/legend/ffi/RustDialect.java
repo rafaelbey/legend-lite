@@ -103,7 +103,8 @@ public final class RustDialect implements SqlDialect {
             case "CLASS_CAST" -> new ClassCastException(message);
             case "INDEX_OUT_OF_BOUNDS" -> new IndexOutOfBoundsException(message);
             case "NUMBER_FORMAT" -> new NumberFormatException(message);
-            case "STACK_OVERFLOW" -> throw message.isEmpty() ? new StackOverflowError() : new StackOverflowError(message);
+            case "STACK_OVERFLOW" ->
+                throw message.isEmpty() ? new StackOverflowError() : new StackOverflowError(message);
             case "STRING_INDEX_OUT_OF_BOUNDS" -> new StringIndexOutOfBoundsException(message);
             case "ARITHMETIC" -> new ArithmeticException(message);
             case "NO_SUCH_ELEMENT" -> message.isEmpty()
