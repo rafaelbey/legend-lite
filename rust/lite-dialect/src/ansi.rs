@@ -696,7 +696,7 @@ pub const PER_KEY_PREFIX: &str = "_pk";
 pub fn per_key_name<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, stem: &str) -> Result<(), Refusal> {
     let q = d.lexicon().quote_char().to_string();
     w.append(&format!("{q}{PER_KEY_PREFIX}")).counter()?;
-    let rest = d.delimited_body(&format!("_{stem}")) + &q;
+    let rest = d.delimited_body(&format!("_{stem}")).into_owned() + &q;
     w.append(&rest);
     Ok(())
 }
@@ -3144,14 +3144,15 @@ pub fn delimited<D: AnsiSqlRenderer>(d: &D, name: &str) -> String {
 }
 
 /// `name` escaped for the inside of a delimited identifier (Java's base `delimitedBody`): the quote character doubled.
-pub fn delimited_body<D: AnsiSqlRenderer>(d: &D, name: &str) -> String {
+pub fn delimited_body<'n, D: AnsiSqlRenderer>(d: &D, name: &'n str) -> Cow<'n, str> {
     doubled(name, d.lexicon().quote_char())
 }
 
-/// `name` with each `q` doubled (`name.replace(q, qq)`), one string made.
-fn doubled(name: &str, q: char) -> String {
+/// `name` with each `q` doubled (`name.replace(q, qq)`): the name itself where it holds no `q` (no string made:
+/// a delimited identifier was two strings, its body and the quoted whole), else one string.
+fn doubled(name: &str, q: char) -> Cow<'_, str> {
     if !name.contains(q) {
-        return name.to_owned();
+        return Cow::Borrowed(name);
     }
     let mut out = String::with_capacity(name.len() + 2 * q.len_utf8());
     for c in name.chars() {
@@ -3160,7 +3161,7 @@ fn doubled(name: &str, q: char) -> String {
             out.push(q);
         }
     }
-    out
+    Cow::Owned(out)
 }
 
 /// Whether `interior` holds `q` only doubled: read left to right, pairs taken as they come, none is left over

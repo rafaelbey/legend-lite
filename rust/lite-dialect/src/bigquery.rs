@@ -1593,8 +1593,8 @@ impl AnsiSqlRenderer for BigQuery {
 
     /// A backtick inside a quoted identifier is escaped by a backslash (GoogleSQL has no doubled-quote escape), and a
     /// backslash by one too: its lexer reads backslash escapes there (Java's `delimitedBody`).
-    fn delimited_body(&self, name: &str) -> String {
-        name.replace('\\', "\\\\").replace('`', "\\`")
+    fn delimited_body<'n>(&self, name: &'n str) -> std::borrow::Cow<'n, str> {
+        std::borrow::Cow::Owned(name.replace('\\', "\\\\").replace('`', "\\`"))
     }
 
     /// Backslash escapes: a quote `\'`, the control characters `\xHH`, a `?` `\x3f`.

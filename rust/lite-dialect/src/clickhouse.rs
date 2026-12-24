@@ -1414,8 +1414,8 @@ impl AnsiSqlRenderer for ClickHouse {
 
     /// ClickHouse's lexer reads a backslash escape inside a quoted identifier as inside a string: a backslash and the
     /// quote each escaped by a backslash (Java's `delimitedBody`, main's ruling of 2026-11-13).
-    fn delimited_body(&self, name: &str) -> String {
-        name.replace('\\', "\\\\").replace('"', "\\\"")
+    fn delimited_body<'n>(&self, name: &'n str) -> std::borrow::Cow<'n, str> {
+        std::borrow::Cow::Owned(name.replace('\\', "\\\\").replace('"', "\\\""))
     }
 
     /// A backslash and a quote escaped by a backslash, a NUL as `\0`.
