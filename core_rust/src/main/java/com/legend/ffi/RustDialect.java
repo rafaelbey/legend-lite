@@ -88,7 +88,10 @@ public final class RustDialect implements SqlDialect {
         return call(op, Map.of());
     }
 
-    /** SEAM.md §5: the kind a refusal crosses as, back to the Java class the dialect threw. */
+    /** SEAM.md §5: the kind a refusal crosses as, back to the Java class the dialect threw. A
+     *  {@code STACK_OVERFLOW} is main's {@link StackOverflowError}, an {@code Error}: thrown here, not returned. It
+     *  and a {@code NO_SUCH_ELEMENT} of no message are thrown with none (main's is {@code null}: the JVM's own
+     *  overflow, {@code ArrayDeque.getFirst}'s {@code new NoSuchElementException()}). */
     static RuntimeException rethrown(String kind, String message) {
         return switch (kind) {
             case "DIALECT_CAPABILITY" -> new DialectCapability(message);
@@ -99,6 +102,12 @@ public final class RustDialect implements SqlDialect {
             case "NULL_POINTER" -> new NullPointerException(message);
             case "CLASS_CAST" -> new ClassCastException(message);
             case "INDEX_OUT_OF_BOUNDS" -> new IndexOutOfBoundsException(message);
+            case "NUMBER_FORMAT" -> new NumberFormatException(message);
+            case "STACK_OVERFLOW" -> throw message.isEmpty() ? new StackOverflowError() : new StackOverflowError(message);
+            case "STRING_INDEX_OUT_OF_BOUNDS" -> new StringIndexOutOfBoundsException(message);
+            case "ARITHMETIC" -> new ArithmeticException(message);
+            case "NO_SUCH_ELEMENT" -> message.isEmpty()
+                    ? new java.util.NoSuchElementException() : new java.util.NoSuchElementException(message);
             default -> new IllegalStateException(kind + ": " + message);
         };
     }

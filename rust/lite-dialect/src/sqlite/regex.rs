@@ -727,8 +727,8 @@ impl Rx {
     }
 }
 
-/// The JVM's class for a stack that overflowed (an `Error`, which the seam answers as an internal refusal).
-pub const STACK_OVERFLOW: &str = "java.lang.StackOverflowError";
+/// The JVM's class for a stack that overflowed (an `Error`; the seam's kind `STACK_OVERFLOW`).
+pub const STACK_OVERFLOW: &str = Refusal::STACK_OVERFLOW;
 
 fn literal(cp: i32) -> CharSet {
     CharSet {

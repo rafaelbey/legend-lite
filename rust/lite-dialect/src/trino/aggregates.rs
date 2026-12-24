@@ -32,7 +32,7 @@ pub(super) fn interval(n: i64, unit: &str) -> Result<String, Refusal> {
         "WEEK" => match n.checked_mul(7) {
             Some(days) => Ok(format!("INTERVAL '{days}' DAY")),
             None => Err(Refusal {
-                class: "java.lang.ArithmeticException",
+                class: Refusal::ARITHMETIC,
                 message: "long overflow".to_owned(),
             }),
         },

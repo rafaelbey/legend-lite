@@ -803,7 +803,13 @@ fn refusals_fold_to_the_seams_kinds() {
         (Refusal::NULL_POINTER, "NULL_POINTER"),
         (Refusal::CLASS_CAST, "CLASS_CAST"),
         (Refusal::INDEX_OUT_OF_BOUNDS, "INDEX_OUT_OF_BOUNDS"),
+        (Refusal::NUMBER_FORMAT, "NUMBER_FORMAT"),
+        (Refusal::STACK_OVERFLOW, "STACK_OVERFLOW"),
+        (Refusal::STRING_INDEX_OUT_OF_BOUNDS, "STRING_INDEX_OUT_OF_BOUNDS"),
+        (Refusal::ARITHMETIC, "ARITHMETIC"),
+        (Refusal::NO_SUCH_ELEMENT, "NO_SUCH_ELEMENT"),
     ];
+    assert_eq!(kinds, Refusal::KINDS);
     for (class, kind) in kinds {
         let r = Refusal {
             class,
@@ -811,7 +817,10 @@ fn refusals_fold_to_the_seams_kinds() {
         };
         assert_eq!((r.kind(), r.seam_message().as_str()), (kind, "m"));
     }
-    for class in [Refusal::NUMBER_FORMAT, "java.lang.StringIndexOutOfBoundsException"] {
+    // a class the seam names no kind for -- none the dialects' code throws: `grep -rhoE '"(java|com)\.[A-Za-z.]+
+    // (Exception|Error|Capability)"' src` names the fourteen of KINDS -- is INTERNAL, the class kept in the message; a
+    // subclass is not its parent's kind
+    for class in ["java.lang.ArrayIndexOutOfBoundsException", "java.lang.OutOfMemoryError"] {
         let r = Refusal {
             class,
             message: "m".into(),
@@ -823,7 +832,7 @@ fn refusals_fold_to_the_seams_kinds() {
             class: Refusal::NUMBER_FORMAT,
             message: "x".into()
         })),
-        r#"{"refused":{"kind":"INTERNAL","message":"java.lang.NumberFormatException: x"}}"#
+        r#"{"refused":{"kind":"NUMBER_FORMAT","message":"x"}}"#
     );
 }
 

@@ -28,9 +28,15 @@ impl Refusal {
     pub const NUMBER_FORMAT: &'static str = "java.lang.NumberFormatException";
     pub const UNSUPPORTED_OPERATION: &'static str = "java.lang.UnsupportedOperationException";
     pub const NOT_IMPLEMENTED: &'static str = "com.legend.error.NotImplementedException";
+    /// A stack that overflowed (an `Error`): Java's own unbounded recursion, refused here before the stack ends.
+    pub const STACK_OVERFLOW: &'static str = "java.lang.StackOverflowError";
+    pub const STRING_INDEX_OUT_OF_BOUNDS: &'static str = "java.lang.StringIndexOutOfBoundsException";
+    pub const ARITHMETIC: &'static str = "java.lang.ArithmeticException";
+    pub const NO_SUCH_ELEMENT: &'static str = "java.util.NoSuchElementException";
 
     /// The seam's kinds (`SEAM.md`, "Refusals"): each Java class the JVM rethrows by kind, by its exact class -- a
-    /// subclass not listed (`StringIndexOutOfBoundsException`) is `INTERNAL` like any other.
+    /// subclass not listed is `INTERNAL` like any other, never its parent's kind. Every class the dialects' code
+    /// throws has a kind (stage S, S2: an `INTERNAL` answer of the C boundary is a panic and nothing else).
     pub const KINDS: &'static [(&'static str, &'static str)] = &[
         (Refusal::DIALECT_CAPABILITY, "DIALECT_CAPABILITY"),
         (Refusal::ILLEGAL_STATE, "ILLEGAL_STATE"),
@@ -40,6 +46,11 @@ impl Refusal {
         (Refusal::NULL_POINTER, "NULL_POINTER"),
         (Refusal::CLASS_CAST, "CLASS_CAST"),
         (Refusal::INDEX_OUT_OF_BOUNDS, "INDEX_OUT_OF_BOUNDS"),
+        (Refusal::NUMBER_FORMAT, "NUMBER_FORMAT"),
+        (Refusal::STACK_OVERFLOW, "STACK_OVERFLOW"),
+        (Refusal::STRING_INDEX_OUT_OF_BOUNDS, "STRING_INDEX_OUT_OF_BOUNDS"),
+        (Refusal::ARITHMETIC, "ARITHMETIC"),
+        (Refusal::NO_SUCH_ELEMENT, "NO_SUCH_ELEMENT"),
     ];
 
     /// The kind every other class is answered as, its class named in the message ([`Refusal::seam_message`]).

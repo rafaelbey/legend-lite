@@ -29,7 +29,7 @@ pub enum Json {
     Map(Vec<(String, Json)>),
 }
 
-const STRING_INDEX: &str = "java.lang.StringIndexOutOfBoundsException";
+const STRING_INDEX: &str = Refusal::STRING_INDEX_OUT_OF_BOUNDS;
 
 struct Reader {
     s: Vec<u16>,

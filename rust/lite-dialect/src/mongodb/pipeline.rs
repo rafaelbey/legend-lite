@@ -534,7 +534,7 @@ fn pivot_value_text(v: &SqlExpr) -> Result<String, Refusal> {
 /// Java's `String.substring(begin, end)` refused as it words a bad range.
 fn substring_refused(begin: i64, end: i64, length: usize) -> Refusal {
     Refusal {
-        class: "java.lang.StringIndexOutOfBoundsException",
+        class: Refusal::STRING_INDEX_OUT_OF_BOUNDS,
         message: format!("begin {begin}, end {end}, length {length}"),
     }
 }

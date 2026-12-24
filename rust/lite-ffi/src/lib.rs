@@ -228,10 +228,47 @@ fn on_big_stack<T: Send + 'static>(body: impl FnOnce() -> T + Send + 'static) ->
         .map_err(|_| "the lite-worker thread ended without an answer".to_owned())?
 }
 
+/// The phase a dialect's refusal crosses with when its message held a NUL ([`dialect_refusal`]; `SEAM.md`,
+/// "Refusals"): the message is then escaped. A dialect's refusal has no compiler phase, and no export writes this one.
+pub const NUL_ESCAPED: &str = "NUL_ESCAPED";
+
 /// A dialect's refusal at the seam: its kind folded from the Java class it carries (`SEAM.md`, "Refusals"), the class
 /// prefixed to the message where the kind is `INTERNAL`.
+///
+/// A message that holds a NUL (it quotes a string of the input) cannot stand in a C string as it is. It crosses with
+/// the phase [`NUL_ESCAPED`] and its text escaped -- every `\` written `\\`, every NUL written `\0` -- which the
+/// host undoes (`com.legend.ffi.Lite.dialect`), so the kind and the message arrive whole. A message of no NUL crosses
+/// as it is, byte for byte, a backslash in it too: the phase alone says which form the text has.
 fn dialect_refusal(r: &lite_dialect::Refusal) -> Refusal {
-    Refusal::new(r.kind(), r.seam_message())
+    let message = r.seam_message();
+    if !message.contains('\0') {
+        return Refusal::new(r.kind(), message);
+    }
+    Refusal {
+        kind: r.kind().to_owned(),
+        phase: Some(NUL_ESCAPED.to_owned()),
+        position: None,
+        message: message.replace('\\', "\\\\").replace('\0', "\\0"),
+    }
+}
+
+/// The message of a refusal that crossed as [`NUL_ESCAPED`], as the dialect wrote it: [`dialect_refusal`]'s escape
+/// undone (what the host does). `None` for a text that is not that escape's: a `\` before anything but `\` or `0`.
+pub fn nul_unescaped(escaped: &str) -> Option<String> {
+    let mut out = String::with_capacity(escaped.len());
+    let mut chars = escaped.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next()? {
+            '\\' => out.push('\\'),
+            '0' => out.push('\0'),
+            _ => return None,
+        }
+    }
+    Some(out)
 }
 
 /// One op of a dialect (`rust/lite-dialect/SEAM.md`): `spec` names the dialect (`{"dialect":"DuckDb","server":...,
@@ -771,7 +808,9 @@ fn front_error(e: &lite_front::doors::JavaError) -> String {
     w.finish()
 }
 
-/// A C string the caller owns. Text holding a NUL cannot be one, so such an answer is refused instead.
+/// A C string the caller owns. Text holding a NUL cannot be one, so such an answer is refused instead (a dialect's
+/// refusal never is: [`dialect_refusal`] escapes its message's NULs; an `OK` answer is JSON, which writes one
+/// `\u0000`; what is left is a panic's message that held one, or a probe's).
 fn into_c(text: String) -> *mut c_char {
     // the net under every export: an answer the host cannot take is never handed to it. The parser exports decide
     // their own before this (`held`: the door's placed refusal of the text), so this is a dialect's, the echo's or a
@@ -1236,14 +1275,71 @@ mod tests {
             take(unsafe { lite_dialect(spec.as_ptr(), std::ptr::null(), args.as_ptr()) }),
             "ERR\nINVALID_ARGUMENT\n-\n-\nop is null"
         );
+        // every class the dialects' code throws has a kind (stage S, S2: an INTERNAL answer is a panic alone)
+        let folded = |class: &'static str, message: &str| {
+            fold(&Answer::Err(dialect_refusal(&lite_dialect::Refusal {
+                class,
+                message: message.to_owned(),
+            })))
+        };
+        assert_eq!(
+            folded(lite_dialect::Refusal::NUMBER_FORMAT, "For input string: \"x\""),
+            "ERR\nNUMBER_FORMAT\n-\n-\nFor input string: \"x\""
+        );
+        assert_eq!(
+            folded(lite_dialect::Refusal::STACK_OVERFLOW, ""),
+            "ERR\nSTACK_OVERFLOW\n-\n-\n"
+        );
         // a class the seam names no kind for is INTERNAL, the class kept in the message
-        let r = dialect_refusal(&lite_dialect::Refusal {
-            class: lite_dialect::Refusal::NUMBER_FORMAT,
-            message: "For input string: \"x\"".to_owned(),
+        assert_eq!(
+            folded("java.lang.OutOfMemoryError", "Java heap space"),
+            "ERR\nINTERNAL\n-\n-\njava.lang.OutOfMemoryError: Java heap space"
+        );
+    }
+
+    #[test]
+    fn a_dialects_refusal_with_a_nul_in_its_message_crosses_with_its_kind_and_its_message() {
+        let _serial = serial();
+        let refusal = |message: &str| {
+            dialect_refusal(&lite_dialect::Refusal {
+                class: lite_dialect::Refusal::ILLEGAL_ARGUMENT,
+                message: message.to_owned(),
+            })
+        };
+        // no NUL: as ever, a backslash and a "\0" of two characters too
+        assert_eq!(
+            fold(&Answer::Err(refusal("a \\ b \\0 c\nd"))),
+            "ERR\nILLEGAL_ARGUMENT\n-\n-\na \\ b \\0 c\nd"
+        );
+        // a NUL: the phase says the text is escaped
+        let folded = fold(&Answer::Err(refusal("a\0b \\ c \\0 d\ne\0")));
+        assert_eq!(
+            folded,
+            "ERR\nILLEGAL_ARGUMENT\nNUL_ESCAPED\n-\na\\0b \\\\ c \\\\0 d\ne\\0"
+        );
+        let escaped = folded.splitn(5, '\n').nth(4).expect("a message");
+        assert_eq!(nul_unescaped(escaped).as_deref(), Some("a\0b \\ c \\0 d\ne\0"));
+        assert_eq!(nul_unescaped("a\\x"), None);
+        assert_eq!(nul_unescaped("a\\"), None);
+        // through the export: an unknown dialect whose name holds a NUL (the JSON escape of one) is quoted in the
+        // refusal, which before 2026-12-23 was INTERNAL `an answer held a NUL character`
+        let answer = dialect("{\"dialect\":\"Ora\\u0000cle\\\\\"}", "facts", "{}");
+        let (head, escaped) = answer.split_at("ERR\nILLEGAL_ARGUMENT\nNUL_ESCAPED\n-\n".len());
+        assert_eq!(head, "ERR\nILLEGAL_ARGUMENT\nNUL_ESCAPED\n-\n");
+        assert!(escaped.starts_with("unknown dialect 'Ora\\0cle\\\\': "), "{escaped}");
+        assert!(
+            nul_unescaped(escaped)
+                .expect("the escape's own text")
+                .starts_with("unknown dialect 'Ora\0cle\\': ")
+        );
+        // an INTERNAL class's message too, its class named before it
+        let internal = dialect_refusal(&lite_dialect::Refusal {
+            class: "java.lang.OutOfMemoryError",
+            message: "x\0".to_owned(),
         });
         assert_eq!(
-            fold(&Answer::Err(r)),
-            "ERR\nINTERNAL\n-\n-\njava.lang.NumberFormatException: For input string: \"x\""
+            fold(&Answer::Err(internal)),
+            "ERR\nINTERNAL\nNUL_ESCAPED\n-\njava.lang.OutOfMemoryError: x\\0"
         );
     }
 
