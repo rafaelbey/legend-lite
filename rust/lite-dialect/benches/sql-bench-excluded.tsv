@@ -1,0 +1,3 @@
+# The SQL generation benchmark: statements left out of the input sets (rust/tools/parser-bench/sql_inputs.py select
+# reads this): dialect, op, the statement's sha16, the reason. A statement the Rust side does not answer with Java's
+# frozen text is listed here by `bench.py sql verify`'s finding, never silently dropped.

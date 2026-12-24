@@ -11,3 +11,22 @@ rust-version.workspace = true
 lite-javacompat = { path = "../lite-javacompat" }
 lite-json = { path = "../lite-json" }
 lite-sql = { path = "../lite-sql" }
+
+# The SQL generation benchmark's native side (docs/rust-port/SQL_BENCH.md), cargo only: a fixed harness, no dependency
+# of its own. Its timed binary links the allocator the library ships with: the workspace's one pin of mimalloc, the
+# line lite-ffi's [dependencies] names (as lite-front's parser benchmark does).
+[dev-dependencies]
+mimalloc = { workspace = true }
+
+[[bench]]
+name = "sql_bench"
+harness = false
+
+[[bench]]
+name = "sql_bench_alloc"
+harness = false
+
+# sql_bench under the allocator the library ships with (mimalloc): the binary the benchmark times
+[[bench]]
+name = "sql_bench_native"
+harness = false

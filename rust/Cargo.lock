@@ -47,6 +47,7 @@ dependencies = [
  "lite-javacompat",
  "lite-json",
  "lite-sql",
+ "mimalloc",
 ]
 
 [[package]]
