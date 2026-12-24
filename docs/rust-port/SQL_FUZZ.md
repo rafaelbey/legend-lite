@@ -720,6 +720,126 @@ After each of the two source changes (Bazel, `//rust/lite-dialect:all //rust/lit
 //core_rust:seam_tests`, 10 of 10 pass each time): the differential 699,041 = 699,035 identical + 6 listed, 0
 unlisted; the ops counts and the crash test exact; both lane digests unchanged.
 
+## Round 4 (2026-12-24; stage S step S3 round 2, helper `depth`, branch `stageS-depth`): the depth limit above main's deepest answer
+
+Same machine and JDK as round 3. "Measured" is a run recorded under `sql-fuzz/s3.*`, in
+`rust/oracles/mir/depth-answers.tsv.zst` or in a named test; "inferred" is said where it applies. The earlier
+sections' numbers are those rounds' and are not changed; where this round supersedes one it says so here.
+
+### The limit
+
+Until this round the seam read 4,096 levels of JSON and refused more as an `IllegalArgumentException`; main answers
+far deeper (round 3: its deepest answer of a shape whose rendering recurses is 52,807 levels, struct literals at
+MongoDb; then 41,095 and 37,895; array types 131,079 and struct types to that measurement's cap, 393,223, with no
+overflow). Now (`rust/lite-sql/src/lib.rs`, `rust/lite-dialect/src/stack.rs`, `src/seam.rs`; SEAM.md §1, §2):
+
+| | the seam reads | main's deepest measured answer (`depth-main.tsv`) | margin |
+|---|---|---|---|
+| levels of JSON outside a type's nesting (`MAX_DEPTH`) | 65,536 | 52,807 (struct literals, MongoDb, the engine's text) | 1.24 |
+| levels of JSON in all (`MAX_JSON_DEPTH`; array, map and struct types) | 1,048,576 | 393,223 (struct types: the cap of main's measurement, no limit found); 131,079 (array types) | 2.67; 8.0 |
+
+- **Refusal past it**: `java.lang.StackOverflowError` (kind `STACK_OVERFLOW`), main's own class for a tree too deep,
+  with the message `a MIR nests more than 65536 levels of JSON outside its types` (or `1048576 levels of JSON in
+  all`); the shim throws the class with those words.
+- **The stack is the seam's own, not the caller's.** Every walk of the tree recurses (the tree holds its children by
+  value); a level takes 332 to 4,930 bytes of stack in a release build (measured over the 29 shapes at 12 dialects,
+  round 2's probe). `dispatch` counts the args' nesting: at most 4,096 levels on the C export's worker (256 MB), at
+  most 128 on any other thread (taken for 1 MB), are answered in place; a deeper MIR is answered on a thread made for
+  the call whose stack holds both limits at 3 times the measured most (2.1 GB reserved, committed as used). Type
+  nests are counted by an iterative walk (`nests_past`) and read and written by the same recursion on that stack: 336
+  bytes a level measured, 1,008 held. So **natively** (`lite_dialect::dispatch`, the public API) the answer is the
+  same on a thread of 512 KB, on an 8 MB main thread and on the worker (MEASURED: `src/seam/tests.rs`
+  `a_mir_nests_as_deep_as_mirjson_reads_it`: 65,536 levels answered and 65,537 refused on a 512 KB thread and on a
+  256 MB one; `a_types_nesting_is_read_to_the_limit_in_all`). The dialect API under `dispatch` (a `SqlDialect` method
+  called with a tree already built) recurses on its caller's stack, as before: a caller with a deep tree goes
+  through `dispatch` or `stack::on_deep_stack`.
+- **The JVM's side** (`core_rust/.../ffi/RustDialect.java`, `RustDialectProvider.java`): the hand-off's own
+  recursions (`SeamMirJson`'s writer, `Json.toCompact`, the answer's reader) overflowed a 2 MB thread from 2,300 to
+  20,544 nested (round 3). Each tree-taking method now runs its hand-off on the calling thread and, on a
+  `StackOverflowError` that is not the library's refusal, once more on a thread of 2 GiB (`RustDialect.handed`); the
+  generator and main's files are not changed. MEASURED under `--//core_rust:swap=//core_rust:sql`'s test group
+  (`//core_rust:seam_tests`, `SeamDepthTest`, the shadow called on a thread of 256 KB, main's own dialect from
+  main's jar on 2 GiB): 24,640 groups at Trino, 9,472 selects in FROM at Postgres and an 18,944-call CONCAT chain at
+  Trino give main's text; 65,600 groups are refused `StackOverflowError` with the seam's words.
+
+### Main's deepest answers, frozen and held
+
+`rust/oracles/mir/depth-answers.tsv.zst` (MANIFEST's last section; taker `rust/oracles/mir/depth_answers.py` over
+`DepthMain.java`'s new `handoff` and `answer`): for each of the 348 cells (29 shapes x 12 dialects) at the deepest
+nesting main ended properly on, the args the SHIM hands the library for main's tree and main's own end on it (an
+answer's byte count and hash, or its refusal's class and message); 162 texts, 700 MB plain, 90 KB compressed. The
+engine's shape text is NOT what the shim sends (main's records make their own types: an integer literal is not
+nullable whatever the text says, a struct literal's type is its fields'), and two differences showed only on the
+shim's text. Held by `the_seam_answers_mains_deepest_answers` and `the_c_boundary_answers_mains_deepest_answers`
+(in both mutation-test targets, lane and full), counts asserted:
+
+| | cells |
+|---|---|
+| Rust's end is main's, byte for byte (an answer's bytes and hash; a refusal's class and message) | 322 |
+| not asked: more than 8,000 MiB at main's depth (below) | 8 |
+| refused for depth where main refuses the statement at any depth (a DML statement, 131,072 levels, 9 dialects x 2 shapes) | 18 |
+| different | 0 |
+
+**Found by it and fixed** (commit `a02cd01855`): a CONCAT of more than 100 parts at SQLite. Main writes it as a
+concat of concats of 100 (`SQLite.concatParts`); Rust wrote one call (101 parts: main 553 bytes, Rust 537). No
+saved or suite input has one.
+
+### What is NOT closed (each a STOP item for the gate's lead; `rust/oracles/mir/listed-differences.tsv`)
+
+1. **Struct and array literals at main's depth cannot cross the hand-off.** Each literal carries its derived type
+   in the hand-off's JSON, so the text is as long as the square of the nesting: MEASURED 25,182,408 chars at 1,000
+   nested struct literals and 100,364,408 at 2,000. Main answers 17,600 nested (MongoDb): 7.8e9 chars (inferred
+   from the square), more than a Java String holds; the limit is near 9,250 nested (inferred). The frozen file holds
+   both shapes at 1,000 nested (the same). Round 3's `shim` rows for these two shapes say otherwise and are suspect
+   (not re-measured).
+2. **Eight cells need more than 8,000 MiB at main's depth**, where main answers on a 2 MB thread
+   (`sql-fuzz/s3.main-cells.tsv`): BigQuery selects in FROM (4,736 nested), scalar subqueries (4,240), EXISTS in a
+   filter (5,132), IN subqueries (4,251), lambdas (5,136); MongoDb scalar subqueries (6,490), EXISTS (5,600), IN
+   (5,594). Memory as the square of the nesting, about 775 bytes a pair of levels (IN at BigQuery: 1,746 MiB at
+   1,496 nested, 6,940 MiB at 2,996). Cause, sampled then read: BigQuery's `select` holds a copy of each nested
+   select while the ones under it are written (`modes_counted` returns `s.clone()`); MongoDb's
+   `Subqueries::marker` keeps a copy of each subquery. Both files are the tuning helper's in this round: not
+   changed here. With the memory the answer IS main's, byte for byte, at all eight (each alone on the frozen
+   hand-off args, `sql-fuzz/s3.over-cells.txt`: 8,473 to 27,199 MiB resident, 4.9 to 22.6 s): the difference is
+   memory alone.
+3. **The limit bounds the stack, not the work.** At the limit itself (`sql-fuzz/s3.limit-cells.tsv`, 348 cells) all
+   but the cells of `HEAVY_AT_THE_LIMIT` (`tests/support/fuzz.rs`, 37 cells of 10 shapes; `sql-fuzz/deep-shapes.tsv`'s
+   last column) answer or refuse properly inside 20 s and 2,000 MiB. The heavy ones: passes whose work is the
+   square of the nesting (CommonSubexpressions' identity of a select hashes everything under it: SQLite IN
+   subqueries 266 s at 32,764 nested, 2.1 s at main's 4,096; ClickHouse and Snowflake more than 300 s on four
+   shapes), the two copies of item 2, and answers of 0.9 GB and more (CTEs in a definition: every dialect's answer
+   is the square of the nesting; main's too, inferred from its text at main's depth). These cells are not asked at
+   the limit by the mutation test. All but one are above main's deepest answer, where main's JVM ends in
+   `StackOverflowError`; the one is struct types at Trino (349,523 nested: 38 s, 1,022 MiB), a depth main was not
+   measured at (its measurement's cap is 131,073 nested).
+4. **The literal pick** (round 3's bound; this round's brief item 4: STOPPED with measurements, the bound and its
+   listed rows unchanged). Which passes change a node under the pick's position after `CarrierStrategies` built it
+   (`LIST_GET` of 2 elements nested 6 deep, a trace of every pass comparing the first pick's position before and
+   after; scratch `runs/pick-passes.txt`): at H2 (9 later passes), Postgres (11) and MariaDb (9) NONE changes the
+   tree at all; at SQLite `CommonSubexpressions` binds the repeated position (the pick is gone from the projection:
+   672 bytes of SQL against 3,124 at H2). So sharing the position is not undone by a later pass on these inputs;
+   what it needs is a tree that can hold one node under many parents (`Box` by value cannot: an `Rc` position, or
+   a binding node, through `SqlExpr`, every walk and the writer), and main still WRITES every arm, so sharing
+   closes the memory of a pick that is folded away or bound, not the time or the text of one that is written.
+   Memory with the copies (H2, release, the pick folded away by a `LIST_LENGTH`: main answers in 50 ms at any
+   depth): 41 MiB at 14 levels, 154 at 16, 304 at 17, 604 at 18, 1,203 at 19: doubling a level, about 1.2 KB an
+   arm; written in full: 45, 167, 327, 655, 1,305 MiB for answers of 0.8, 3.2, 6.4, 12.8, 25.7 MB. With sharing a
+   folded pick would be linear in the levels (inferred: main's shape).
+
+### Depth: the mutation test's section
+
+`sql-fuzz/deep-shapes.tsv` is regenerated (the columns changed; the old limit stays as a column). A shape has nine
+cases at the lane size and ten at the full size, as before (a case's number seeds its mutation and its digest: the
+count is kept so that every later case stays the case it was). Each of the 29 shapes is asked at 1, 16, 256 levels,
+at half the old limit, at the old limit -1, +0 and +1 (the last was refused until this round and is answered now),
+at the new limit (answered or properly refused; the heavy cells left out) and one past it (refused
+`STACK_OVERFLOW` with the seam's words at every dialect); the full size adds the limit +10,000. The two cases at
+and past the new limit are asked with every op at the full size and with ONE op a dialect at the lane size, turning
+with the dialect and the shape (measured with every op: the lane took 741 s at the seam and more than 900 s at the
+C boundary, against 182 s and 92 s before).
+
+@@RECORD@@
+
 ## Open
 
 1. **No bound on the text (the owner's decision).** The oracle line
@@ -757,6 +877,9 @@ unlisted; the ops counts and the crash test exact; both lane digests unchanged.
    *Round 3: bounded, not closed. A pick of more than 10,485,749 arms is refused as `OutOfMemoryError` (main's own
    end at the 512 MB heap of core's tests); main at a larger heap, and main on a pick that is folded away, answer
    where Rust refuses: listed, not ruled (the round's section).*
+   *Round 4: the bound stays (the brief's item 4 stopped with measurements: no pass after the carrier rewrite
+   changes the pick's tree at H2, Postgres or MariaDb; sharing the position needs a tree that holds one node
+   under many parents and does not shorten a pick that is written; round 4's section).*
 3. **A refusal whose message holds a NUL is `ERR INTERNAL` at the C boundary** (`an answer held a NUL character`,
    as SEAM.md section 5 says): the message quotes a string of the input. 109 at the lane size, 5,097 at the full
    size, 25 of them of an input the reader read (16 at MongoDb). At the seam the same refusals keep their class
@@ -770,6 +893,11 @@ unlisted; the ops counts and the crash test exact; both lane digests unchanged.
    keeps each nested select by value where Java keeps a reference (read). Three slow calls of other kinds were not
    profiled: `DATETIME_CANON_TEXT` nested 12 times at BigQuery (13 s for a 2 MB answer); an array literal of 20,000
    elements at H2 (28 s for a 720 KB answer); a pump x1,853 through a join's left side at H2 (46 s, refused).
+   *Round 4: the depth limit is 65,536 levels now (above main's deepest answer), so it no longer bounds this work:
+   CommonSubexpressions' memo keeps no copy of a select (IN subqueries nested 2,045 at SQLite: 10.7 s and 3,073 MiB
+   before, 0.46 s after; at main's deepest SQLite answer, 4,096 nested, 2.1 s and 76 MiB), but eight cells at
+   BigQuery and MongoDb need more than 8,000 MiB at main's own depth, and 37 cells are over 20 s or 2,000 MiB at
+   the limit: listed, STOP items (round 4's section).*
 5. **`java.lang.StackOverflowError` is not a class SEAM.md section 5 names** (the ClickHouse guard of `04c51ff4e8`;
    section 6 has it for SQLite). A line there is the lead's.
    *Round 2: closed. The kind `STACK_OVERFLOW`; the JVM rethrows a `StackOverflowError`.*

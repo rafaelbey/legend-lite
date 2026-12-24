@@ -119,7 +119,10 @@ deepest answer of a shape whose rendering recurses is 52,807 levels (struct lite
 37,895), every such shape overflows main's stack at some dialect below 61,703 levels; array types are answered to
 131,079 levels and struct types to the measurement's cap, 393,223, with no overflow seen -- so a type's nesting has a
 limit of its own, 2.67 times that cap. Main's deepest answers themselves are frozen and held byte for byte
-(`rust/oracles/mir/depth-answers.tsv.zst`). The limit bounds the STACK, not the work: on some shapes a pass's work
+(`rust/oracles/mir/depth-answers.tsv.zst`, 348 cells: 322 held; NOT held are 8 cells at BigQuery and MongoDb that
+need more than 8,000 MiB at main's depth, 18 cells of a DML statement past the limit that main refuses for another
+reason, and nests of typed struct and array literals, frozen at 1,000 nested and not at main's 17,600 and 20,544,
+whose hand-off text is the square of the nesting: `rust/oracles/mir/listed-differences.tsv`). The limit bounds the STACK, not the work: on some shapes a pass's work
 grows as the square of the nesting (docs/rust-port/SQL_FUZZ.md, round 4, lists the cells and their cost at the
 limit).
 
