@@ -239,7 +239,8 @@ Java side, the inputs, the regions and the row set were not touched.
 What the numbers below are: **bytes and allocations a call are exact** (`sql_bench_alloc mem`, a counting
 allocator: load cannot move them). **Times are directions**: `sql_bench_native` takes of the commit before and the
 commit itself, alternated on a machine other work was using; they are no trial and no record, and are given as
-ratios. No trial's or record's number is published here: whether a gated row is won is the next record's to say.
+ratios. No trial's number is published here, and of the record's only Java's bytes a call, where a table sets
+them beside Rust's exact count: whether a gated row is won is the next record's to say.
 
 ### Round 1 (helper `tune`, merged at b4a0d473df): the pass walk and the copies around it
 
@@ -252,8 +253,8 @@ ratios. No trial's or record's number is published here: whether a gated row is 
 | 45d8daa768 | 32% of large Postgres renderStatement was readers recursing over `typing::children`, a list a node | `typing::each_child` (no list): that door 23,129,327 -> 5,277,141 bytes (under Java's) |
 | dfd75a87b9 | RootNumericTypes copied the root select (8.8% of small Databricks render); `seam::open` parsed the spec's JSON every call (9.3%); identifiers were written through the formatter (9.1%) | small DuckDb render 1,777 -> 1,487 bytes; the spec memo below |
 | 8cbcd4e008 | H2's ConstantLateralsAsRows and SourceSpelling copied every FROM they do not change | large H2 renderStatement 3,632,818 -> 948,908 bytes (under Java's) |
-| 9780792748 | MariaDb's `select` copied every select it wrote, once a level of nesting | the select a Cow, borrowed until a step makes another |
-| 3a1501c0ce | MongoDb's pipeline stages copied the clauses they leave as they are | (its message) |
+| 9780792748 | MariaDb's / MySql's `select` copied every select it wrote, once a level of nesting (SqlQuery::clone 14.5% of large MariaDb renderStatement) | the select a Cow, borrowed until a step makes another: large MariaDb render 55,066 -> 27,119 bytes, large renderStatement 697,033 -> 640,087, medium renderStatement 16,783 -> 13,002 |
+| 3a1501c0ce | MongoDb's pipeline stages `subqueries` and `windows` (9.2% and 8.5% of small render) built an owned copy of every clause of a select they leave as it is | the clauses Cows: small render 4,510 -> 3,923 bytes, medium 8,668 -> 7,574, large 38,147 -> 33,578, large renderStatement 33,045 -> 26,901 |
 
 ### Round 2 (helper `tune2`, branch `stageS-tune2`)
 
@@ -301,15 +302,20 @@ same spec call after call. The held-dialect views (`rust-held`, `java-held`) sti
   `p50`; Rust's two phases agree (1.01, 1.01, 1.00). The two loops are the same shape on both sides. So a door's
   one-thread row is won only where Rust's MEAN call is under about Java's median call: a door can win `p50_ns` and
   lose `calls_per_s_1t` with nothing wrong on the Rust side. Why Java's latency phase is the slower of its two is
-  not measured (inferred: the per-sample clock reads and the latency phase's tail, which the throughput phase
-  averages over a longer run); the Java side and both harness loops were not touched.
+  not measured. It is not the per-sample clock reads: Rust's phases run the same two loops and agree within a few
+  percent. Inferred: the latency phase's tail on the JVM (its mean is 1.1 to 1.3 times its median), which the
+  throughput phase does not meet at the same rate. The Java side and both harness loops were not touched.
 - **Bytes a call** (exact, `sql_bench_alloc mem` at 619bea998d against the record's Java): Rust is under Java on
   70 of the 72 doors (median 0.43 of Java's). The two left are large BigQuery renderStatement (2.2 times) and large
-  SQLite renderStatement (1.08 times); CommonSubexpressions, the last pass of those two dialects alone, was 50.6%
-  and 70.6% of their bytes (allocation sites at 503561c588) and 63% of large SQLite renderStatement's time (a
-  sample at c202498115). That pass and its memo were another helper's in round 2 and are not touched here.
-- SQLite's root selects are still copied under a delivering label. Keeping them by address (Java's identity map)
-  removes the copy, but it is another predicate than the port's `==` (a select below the root equal to a root one;
-  a select holding a NaN): met on 3 tests of the differential with the same answers, and left as it is.
+  SQLite renderStatement (1.08 times); CommonSubexpressions, the last pass of those two dialects alone, is 72.8%
+  and 85.3% of their bytes (allocation sites at 619bea998d; on BigQuery more bytes than Java's whole call) and 63%
+  of large SQLite renderStatement's time (a sample at c202498115). That pass and its memo were another helper's in
+  round 2 and are not touched here.
+- SQLite's root selects are still copied under a delivering label, and OPEN beside it: the port asks whether a
+  select is a root select by `==` against those copies, main's Java by identity (`selectsOf`, an IdentityHashMap).
+  The two disagree on statements of the differential's corpus, both ways (a select below the root equal to a root
+  one: root by `==` only; a root select holding a NaN: root by identity only), with the same answer on each of
+  them (the differential passes either way). Keeping the addresses would be Java's predicate and no copy; it is a
+  change of the port's predicate, so it is the lead's to rule, not a tuning commit.
 - The pass objects are still made per call (Trino: 13 small allocations and two lists, about a tenth of a small
   render at 6213709238): a pass holds state while it runs, so a list is not kept between calls.
