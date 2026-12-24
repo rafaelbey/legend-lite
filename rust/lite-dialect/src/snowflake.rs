@@ -1086,6 +1086,12 @@ impl SqlRewriter for PivotAsGroupBy {
         "Snowflake.PivotAsGroupBy"
     }
 
+    /// The pre-scan's proof: the one hook, `source`, hands back every source but a pivot (its first test); the root
+    /// is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::shapes(crate::kinds::Kinds::PIVOT))
+    }
+
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
         // `pivot_as_group_by` hands any source but a pivot back
         if !matches!(s, SqlSource::Pivot { .. }) {
@@ -2246,6 +2252,10 @@ fn is_number(driver_type_name: Option<&str>) -> bool {
 impl crate::dialect::SqlDialect for Snowflake {
     fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
         ansi::passed(self, query)
+    }
+
+    fn passed_audited(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed_audited(self, query)
     }
 
     /// S20's DOUBLE literal waits on this lane's measurement (an F-row of the edge program, 2026-11-17): the DECIMAL of

@@ -1398,6 +1398,10 @@ impl crate::dialect::SqlDialect for MongoDb {
         ansi::passed(self, query)
     }
 
+    fn passed_audited(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed_audited(self, query)
+    }
+
     /// The pipeline's own `$documents` stage, each element the document it spells (main's JSON pass, 2026-11-11):
     /// MongoDB holds no session collection.
     fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<lite_sql::SqlSource, Refusal> {

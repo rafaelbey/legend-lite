@@ -157,6 +157,13 @@ impl SqlRewriter for StarOverExplosionUnwrapped {
         "ExplosionMarkers.StarOverExplosionUnwrapped"
     }
 
+    /// The pre-scan's proof: `source` hands back every source but a subselect of a plain star over a MARKER (its
+    /// first test), and a marker's projections are UNNEST calls, one at least (`is_marker_select`): a tree with no
+    /// UNNEST call holds no marker. The root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::NONE.call(SqlFn::Unnest))
+    }
+
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
         // the body's own test, by reference: any other source is handed back
         if !matches!(s, SqlSource::Subselect { inner, .. } if matches!(inner.as_ref(), SqlQuery::Select(star) if plain_star(star) && matches!(&star.from, SqlSource::Subselect { inner, .. } if is_marker(inner))))
@@ -285,6 +292,14 @@ impl SqlRewriter for LateralUnnestAsMarker {
         "ExplosionMarkers.LateralUnnestAsMarker"
     }
 
+    /// The pre-scan's proof: `source` rewrites a lateral join only where `inlined` answers a marker, and `inlined`
+    /// answers none -- before any refusal: its tests read flags and names only -- at the first projection of the
+    /// lateral select that is no UNNEST call (the select has one projection at least). Over a tree with no UNNEST
+    /// call every source is handed back. The root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::NONE.call(SqlFn::Unnest))
+    }
+
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
         // any source but a lateral join is handed back
         if !matches!(
@@ -354,6 +369,13 @@ fn aggregates(e: &SqlExpr) -> bool {
 impl SqlRewriter for SelectListUnnestAsLateral {
     fn name(&self) -> &'static str {
         "ExplosionMarkers.SelectListUnnestAsLateral"
+    }
+
+    /// The pre-scan's proof: the one hook, `select`, hands back every select none of whose projections is an UNNEST
+    /// call (its first test's second arm; the first, `is_marker_select`, only reads), and counts `next` only past
+    /// that test. The root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::NONE.call(SqlFn::Unnest))
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {

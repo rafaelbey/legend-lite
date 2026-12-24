@@ -7,6 +7,7 @@
 //! its refusals Java's, in Java's order of evaluation.
 
 use crate::java::{big_decimal_plain, column_type_text, output_cols_text, plain, simple_name};
+use crate::kinds::{Kinds, Scope};
 use crate::passes::StoredReads;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, PlanParam};
@@ -220,11 +221,98 @@ fn write<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlWriter, Refusa
     Ok(w)
 }
 
-/// The query after this dialect's passes (Java's `passed`).
+/// The query after this dialect's passes (Java's `passed`): each pass of `render_passes` in its order, a pass whose
+/// [`Scope`] names no kind of node the tree holds not run (the pre-scan, [`crate::kinds`]: such a pass hands every
+/// node back, so not running it answers the same tree and the same refusals in the same order).
 pub fn passed<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Refusal> {
     let mut q = query;
+    // the tree's kinds, scanned when a scope first asks and again after a pass that may have written nodes
+    let mut kinds: Option<Kinds> = None;
     for mut pass in render_passes(d) {
-        q = pass.rewrite_root(q)?;
+        match pass.scope() {
+            Scope::Never => {}
+            Scope::Always => {
+                q = pass.rewrite_root(q)?;
+                kinds = None;
+            }
+            Scope::Kinds(acts_on) => {
+                if kinds.get_or_insert_with(|| Kinds::of(&q)).meets(&acts_on) {
+                    q = pass.rewrite_root(q)?;
+                    kinds = None;
+                }
+            }
+            Scope::Walk(acts_on) => {
+                if kinds.get_or_insert_with(|| Kinds::of(&q)).meets(&acts_on) && pass.walk_root(&mut q)? {
+                    kinds = None;
+                }
+            }
+            Scope::WalkAlways => {
+                if pass.walk_root(&mut q)? {
+                    kinds = None;
+                }
+            }
+            Scope::Root(acts_on) => {
+                if acts_on(&q) {
+                    q = pass.rewrite_root(q)?;
+                    kinds = None;
+                }
+            }
+        }
+    }
+    Ok(q)
+}
+
+/// [`passed`] with EVERY pass run (Java's own pipeline), the pre-scan audited as it goes (the differential's
+/// `a_pass_out_of_scope_does_nothing`): a pass `passed` would not run is run over a copy and must hand the copy back
+/// as it was and refuse nothing; a plain walk that answers "the same tree" must have left it as it was; the scan must
+/// hold every kind a recording walk is handed. A broken claim is an `IllegalStateException` naming the pass.
+#[doc(hidden)]
+pub fn passed_audited<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+    fn broken(pass: &dyn SqlRewriter, what: &str) -> Refusal {
+        Refusal::illegal_state(format!("PRE-SCAN AUDIT: {} {what}", pass.name()))
+    }
+    /// Equal, a NaN equal to itself (the trees' own `==` tells a NaN literal from itself).
+    fn same(a: &SqlQuery, b: &SqlQuery) -> bool {
+        a == b || format!("{a:?}") == format!("{b:?}")
+    }
+    let mut q = query;
+    {
+        let mut handed = crate::kinds::Handed(Kinds::NONE);
+        let mut copy = q.clone();
+        crate::rewriter::rewrite_mut(&mut handed, &mut copy)?;
+        if !Kinds::of(&q).holds(&handed.0) {
+            return Err(broken(&handed, "was handed a kind of node the scan does not hold"));
+        }
+    }
+    for mut pass in render_passes(d) {
+        let kinds = Kinds::of(&q);
+        let runs = match pass.scope() {
+            Scope::Never => false,
+            Scope::Always | Scope::WalkAlways => true,
+            Scope::Kinds(acts_on) | Scope::Walk(acts_on) => kinds.meets(&acts_on),
+            Scope::Root(acts_on) => acts_on(&q),
+        };
+        if !runs {
+            match pass.rewrite_root(q.clone()) {
+                Ok(after) if same(&after, &q) => {}
+                Ok(_) => return Err(broken(pass.as_ref(), "is out of scope and rewrote the tree")),
+                Err(r) => {
+                    return Err(broken(
+                        pass.as_ref(),
+                        &format!("is out of scope and refused: {}", r.message),
+                    ));
+                }
+            }
+            continue;
+        }
+        if matches!(pass.scope(), Scope::Walk(_) | Scope::WalkAlways) {
+            let before = q.clone();
+            if !pass.walk_root(&mut q)? && !same(&before, &q) {
+                return Err(broken(pass.as_ref(), "answered the same tree and left another"));
+            }
+        } else {
+            q = pass.rewrite_root(q)?;
+        }
     }
     Ok(q)
 }

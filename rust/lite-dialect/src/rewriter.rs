@@ -22,6 +22,7 @@
 //! ([`rewrite`], [`rewrite_expr`], [`rewrite_source`], [`rewrite_agg`]) wrap the walk for a pass's own inner calls.
 
 use crate::build;
+use crate::kinds::Scope;
 use crate::refusal::Refusal;
 use lite_sql::{
     PivotUsing, Reducer, SortKey, SqlAgg, SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlUnion, SqlWith, TypeFact,
@@ -79,6 +80,20 @@ pub trait SqlRewriter {
         let mut q = q;
         rewrite_mut(self, &mut q)?;
         Ok(q)
+    }
+
+    /// What the pass says of itself to the render pipeline's pre-scan ([`crate::kinds`]; no twin in Java): the kinds
+    /// of node it acts on, so the pipeline runs it over no tree that holds none of them. Whoever states a scope proves
+    /// beside it that over such a tree the pass does NOTHING: every hook hands every node back, nothing is refused,
+    /// no state is kept that another pass reads. Default: nothing said, the pass runs over every tree.
+    fn scope(&self) -> Scope {
+        Scope::Always
+    }
+
+    /// The default `rewrite_root` in place, answering whether the tree is now another: what the pipeline calls for a
+    /// pass whose scope says its root is that plain walk ([`Scope::Walk`], [`Scope::WalkAlways`]). Never overridden.
+    fn walk_root(&mut self, q: &mut SqlQuery) -> Result<bool, Refusal> {
+        rewrite_mut(self, q)
     }
 
     /// A select (`q` is a [`SqlQuery::Select`]), after its clauses were rewritten.

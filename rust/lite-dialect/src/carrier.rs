@@ -994,6 +994,16 @@ impl SqlRewriter for CarrierStrategies {
         "CarrierStrategies"
     }
 
+    /// The pre-scan's proof: with `native_lists` each of the three hooks hands its node back at its first test, on
+    /// every tree; the root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        if self.caps.native_lists {
+            crate::kinds::Scope::Never
+        } else {
+            crate::kinds::Scope::WalkAlways
+        }
+    }
+
     fn select(&mut self, written: &mut SqlQuery) -> Result<bool, Refusal> {
         crate::rewriter::select_boxed(written, |written| {
             if self.caps.native_lists {

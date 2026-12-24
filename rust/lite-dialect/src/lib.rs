@@ -62,6 +62,7 @@ pub mod h2_passes;
 pub mod host_ops;
 pub mod java;
 pub mod json;
+pub mod kinds;
 pub mod long_rows;
 pub mod mariadb;
 pub mod mongodb;

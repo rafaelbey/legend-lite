@@ -233,6 +233,11 @@ impl SqlRewriter for SharedRelationsInPlace {
         "SharedRelationsInPlace"
     }
 
+    /// The pre-scan's proof: the one hook, `with`, is handed a WITH alone; the root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::shapes(crate::kinds::Kinds::WITH))
+    }
+
     /// Every WITH, at any depth, after its parts are rewritten.
     fn with(&mut self, w: &mut SqlQuery) -> Result<bool, Refusal> {
         crate::rewriter::with_owned(w, |w| {

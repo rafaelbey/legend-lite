@@ -346,6 +346,14 @@ impl SqlRewriter for WindowAggregatesAsCorrelated {
         "WindowAggregatesAsCorrelated"
     }
 
+    /// The pre-scan's proof: `rewrite_root` resets this pass's own counter and walks; the one hook, `select`, hands
+    /// back every select whose projections hold no window call `collect` finds (it searches `typing::children`,
+    /// which the scan covers): over a tree with no `WindowCall` `calls` is empty at the first test, before any
+    /// refusal.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Kinds(crate::kinds::Kinds::exprs(crate::kinds::Kinds::X_WINDOW_CALL))
+    }
+
     fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {
         self.next = 0;
         Ok(rewrite(self, q)?.into_inner())
@@ -480,6 +488,14 @@ fn windows(e: &SqlExpr, out: &mut Vec<SqlExpr>) {
 impl SqlRewriter for WindowsComputedBelow {
     fn name(&self) -> &'static str {
         "WindowsComputedBelow"
+    }
+
+    /// The pre-scan's proof: `rewrite_root` resets this pass's own counter and walks; the one hook, `select`, hands
+    /// back every select whose projections hold no window call under an expression (`windows` searches
+    /// `typing::children`, which the scan covers): over a tree with no `WindowCall` `calls` is empty at the first
+    /// test, before any refusal.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Kinds(crate::kinds::Kinds::exprs(crate::kinds::Kinds::X_WINDOW_CALL))
     }
 
     fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {

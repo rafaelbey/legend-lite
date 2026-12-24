@@ -62,6 +62,12 @@ impl SqlRewriter for DateTimeTextExpansion {
         "DateTimeText.Expansion"
     }
 
+    /// The pre-scan's proof: the one hook, `expr`, hands back every node but a `DATETIME_TO_TEXT` call (its first
+    /// test), refuses nothing before that test and keeps no state; the root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::NONE.call(SqlFn::DatetimeToText))
+    }
+
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
         // any other node is handed back
         if !matches!(
@@ -100,6 +106,12 @@ pub struct DateTimeCanonTextExpansion;
 impl SqlRewriter for DateTimeCanonTextExpansion {
     fn name(&self) -> &'static str {
         "DateTimeCanonText.Expansion"
+    }
+
+    /// The pre-scan's proof: the one hook, `expr`, hands back every node but a `DATETIME_CANON_TEXT` call (its first
+    /// test), refuses nothing before that test and keeps no state; the root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::NONE.call(SqlFn::DatetimeCanonText))
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
@@ -206,6 +218,14 @@ impl SqlRewriter for CellTextsExpansion {
         "CellTexts.Expansion"
     }
 
+    /// The pre-scan's proof: `expr` hands back every node but a COALESCE call and a `ReduceCollection`. A COALESCE is
+    /// rewritten only when `joined_row` holds the join under it, and only the `ReduceCollection` arm writes
+    /// `joined_row`: over a tree with no `ReduceCollection` it stays empty, the COALESCE arm falls through to
+    /// `Rw::Same`, nothing is refused. The root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::exprs(crate::kinds::Kinds::X_REDUCE_COLLECTION))
+    }
+
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
         // any other node is handed back (and reads none of the pass's state)
         if !matches!(
@@ -309,6 +329,12 @@ pub struct CellTextsRest;
 impl SqlRewriter for CellTextsRest {
     fn name(&self) -> &'static str {
         "CellTexts.Rest"
+    }
+
+    /// The pre-scan's proof: `expr` hands back every node but a `CELL_TEXT` call (its first test), refuses nothing
+    /// before that test and keeps no state; the root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::NONE.call(SqlFn::CellText))
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {

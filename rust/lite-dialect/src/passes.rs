@@ -170,6 +170,14 @@ impl SqlRewriter for QuantileOrder {
         "QuantileOrder"
     }
 
+    /// The pre-scan's proof: `expr` hands back every node but a `Reducer` and a `WindowCall` (its first test); the
+    /// root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::exprs(
+            crate::kinds::Kinds::X_REDUCER | crate::kinds::Kinds::X_WINDOW_CALL,
+        ))
+    }
+
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
         // any other node is handed back
         if !matches!(e, SqlExpr::Reducer(_) | SqlExpr::WindowCall { .. }) {
@@ -308,6 +316,12 @@ impl SqlRewriter for UnqualifyPivotArgs {
         "UnqualifyPivotArgs"
     }
 
+    /// The pre-scan's proof: the one hook, `source`, hands back every source but a pivot (its first test); the root
+    /// is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::shapes(crate::kinds::Kinds::PIVOT))
+    }
+
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
         // any other source is handed back
         if !matches!(s, SqlSource::Pivot { .. }) {
@@ -358,6 +372,12 @@ pub struct FoldToListReduce;
 impl SqlRewriter for FoldToListReduce {
     fn name(&self) -> &'static str {
         "FoldToListReduce"
+    }
+
+    /// The pre-scan's proof: `expr` hands back every node but a `FoldCall` (its first test); the root is the plain
+    /// walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::exprs(crate::kinds::Kinds::X_FOLD_CALL))
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
@@ -595,6 +615,14 @@ impl SqlRewriter for CheckedDefectsToLists {
         "CheckedDefectsToLists"
     }
 
+    /// The pre-scan's proof: `expr` hands back every node but a `CheckedChildValue` and a `CheckedDefects` (its first
+    /// test); the root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::exprs(
+            crate::kinds::Kinds::X_CHECKED_CHILD_VALUE | crate::kinds::Kinds::X_CHECKED_DEFECTS,
+        ))
+    }
+
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
         // any other node is handed back
         if !matches!(e, SqlExpr::CheckedChildValue { .. } | SqlExpr::CheckedDefects { .. }) {
@@ -640,6 +668,12 @@ pub struct SubstringClamp;
 impl SqlRewriter for SubstringClamp {
     fn name(&self) -> &'static str {
         "SubstringClamp"
+    }
+
+    /// The pre-scan's proof: `expr` hands back every node but a SUBSTRING call (its first test); the root is the plain
+    /// walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::NONE.call(SqlFn::Substring))
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
@@ -750,6 +784,15 @@ impl ConstantKeysAsExpressions {
 impl SqlRewriter for ConstantKeysAsExpressions {
     fn name(&self) -> &'static str {
         "ConstantKeysAsExpressions"
+    }
+
+    /// The pre-scan's proof: the one hook, `select`, changes or refuses a key only in `typed_key`, which hands back
+    /// (`Rw::Same`) every key but a NULL, string, integer, float, decimal or boolean literal -- the keys
+    /// `Kinds::LITERAL_KEY` names (DuckDB's `group_by_only` reads GROUP BY's integer literals alone, fewer). Over a
+    /// tree with no such key every select's keys are moved out and back as they were, `changed` stays false and the
+    /// select is handed back in its box. The root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::shapes(crate::kinds::Kinds::LITERAL_KEY))
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
@@ -933,6 +976,13 @@ fn reads_any(e: &SqlExpr, aliases: &HashSet<String>) -> Result<bool, Refusal> {
 impl SqlRewriter for OuterJoinSubqueryFilters {
     fn name(&self) -> &'static str {
         "OuterJoinSubqueryFilters"
+    }
+
+    /// The pre-scan's proof: the one hook, `select`, hands a FROM that is a join to `moved`, which reads, refuses and
+    /// rewrites only at a join of kind LEFT (any other join: its sides `moved`, then `Rw::Same`); over a tree with
+    /// no LEFT join every select is handed back. The root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::shapes(crate::kinds::Kinds::JOIN_LEFT))
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
@@ -1247,6 +1297,15 @@ impl StoredReads {
 impl SqlRewriter for StoredReads {
     fn name(&self) -> &'static str {
         "StoredReads"
+    }
+
+    /// The pre-scan's proof: `rewrite_root` hands each query block (`query_blocks::each`: a WITH's and a union's
+    /// shell made again around the same parts, by no checked constructor) to `block`, whose collecting walk
+    /// (`ReadTables`: it only reads) notes a table only where one of its `stored_types` is read by its declared
+    /// type. Over a tree whose tables state no stored type `read` stays empty and `block` hands the block back
+    /// before this pass's own hooks see a node; nothing is refused.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Kinds(crate::kinds::Kinds::shapes(crate::kinds::Kinds::STORED_TABLE))
     }
 
     /// Per query block: an alias names its source within its block alone (main's QueryBlocks, 2026-11-05).
