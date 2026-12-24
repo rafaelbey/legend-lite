@@ -311,11 +311,11 @@ same spec call after call. The held-dialect views (`rust-held`, `java-held`) sti
   and 85.3% of their bytes (allocation sites at 619bea998d; on BigQuery more bytes than Java's whole call) and 63%
   of large SQLite renderStatement's time (a sample at c202498115). That pass and its memo were another helper's in
   round 2 and are not touched here.
-- SQLite's root selects are still copied under a delivering label, and OPEN beside it: the port asks whether a
-  select is a root select by `==` against those copies, main's Java by identity (`selectsOf`, an IdentityHashMap).
-  The two disagree on statements of the differential's corpus, both ways (a select below the root equal to a root
-  one: root by `==` only; a root select holding a NaN: root by identity only), with the same answer on each of
-  them (the differential passes either way). Keeping the addresses would be Java's predicate and no copy; it is a
-  change of the port's predicate, so it is the lead's to rule, not a tuning commit.
+- SQLite's root selects are still copied under a delivering label. They cannot be kept by address instead: the
+  port asks whether a select is a root select by `==` against the copies ON PURPOSE (main's Java asks its identity
+  map after CommonSubexpressions, which makes equal selects one object, so identity there is equality; the unit
+  test `a_root_select_is_known_by_its_content` holds it). Tried and withdrawn: with addresses kept beside the
+  copies, the two disagreed on statements of the differential's corpus (a select below the root equal to a root
+  one), though with the same answers there.
 - The pass objects are still made per call (Trino: 13 small allocations and two lists, about a tenth of a small
   render at 6213709238): a pass holds state while it runs, so a list is not kept between calls.

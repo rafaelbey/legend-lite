@@ -121,21 +121,49 @@ fn a_root_select_is_known_by_its_content() {
         Vec::new(),
     )
     .unwrap();
-    let _scope = d.enter(Vec::new());
-    // pending until the root is written
-    assert!(!d.is_root_select(&root));
     let q = build::query(root.clone());
-    let mut w = SqlWriter::new();
-    d.query(&mut w, &q, 0).unwrap();
-    // Java's identity after CommonSubexpressions (which makes equal selects one object) is equality
-    assert!(d.is_root_select(&root.clone()));
-    let other = build::select_of(
-        vec![build::projection(s(), Some("v".into()), None).unwrap()],
-        table(),
+    {
+        // (a label that delivers: the root selects are kept only under one)
+        let _scope = d.enter(vec![build::output_col("v", SqlType::Scalar(Scalar::Double), true)]);
+        // pending until the root is written
+        assert!(!d.is_root_select(&root));
+        let mut w = SqlWriter::new();
+        d.query(&mut w, &q, 0).unwrap();
+        // Java's identity after CommonSubexpressions (which makes equal selects one object) is equality
+        assert!(d.is_root_select(&root.clone()));
+        let other = build::select_of(
+            vec![build::projection(s(), Some("v".into()), None).unwrap()],
+            table(),
+            Vec::new(),
+        )
+        .unwrap();
+        assert!(!d.is_root_select(&other));
+        assert!(matches!(d.delivered(&root), Ok(Cow::Owned(_))));
+    }
+    // under labels none of which delivers no root select is kept (none is copied), and `delivered` hands every
+    // select back as it came -- what it did with them kept
+    for labels in [
         Vec::new(),
-    )
-    .unwrap();
-    assert!(!d.is_root_select(&other));
+        vec![build::output_col("v", SqlType::Scalar(Scalar::Varchar), true)],
+        vec![build::output_col("v", SqlType::Scalar(Scalar::Bigint), true)],
+    ] {
+        assert!(!delivers(&labels));
+        let _scope = d.enter(labels);
+        let mut w = SqlWriter::new();
+        d.query(&mut w, &q, 0).unwrap();
+        assert!(!d.is_root_select(&root));
+        assert!(matches!(d.delivered(&root), Ok(Cow::Borrowed(_))));
+    }
+    for t in [
+        SqlType::Scalar(Scalar::Double),
+        SqlType::Scalar(Scalar::Hugeint),
+        SqlType::Decimal {
+            precision: 10,
+            scale: 2,
+        },
+    ] {
+        assert!(delivers(&[build::output_col("v", t, true)]));
+    }
 }
 
 #[test]
