@@ -216,7 +216,7 @@ pub fn render_inline<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<Strin
 /// The query after this dialect's passes, its result's columns labeled, written.
 fn write<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlWriter, Refusal> {
     let q = labeled(d, passed(d, query)?)?;
-    let mut w = SqlWriter::new();
+    let mut w = SqlWriter::statement();
     d.query(&mut w, &q, 0)?;
     Ok(w)
 }

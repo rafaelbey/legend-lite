@@ -84,6 +84,16 @@ impl SqlWriter {
         SqlWriter::default()
     }
 
+    /// The writer of a whole statement: its text's first buffer holds a short statement (256 bytes), which is then
+    /// ONE allocation where the text grew from 8 bytes by doubling (six for 200 bytes, each a copy). The text and
+    /// everything asked of it are `new()`'s.
+    pub(crate) fn statement() -> SqlWriter {
+        SqlWriter {
+            sql: String::with_capacity(256),
+            ..SqlWriter::default()
+        }
+    }
+
     /// The text written so far.
     pub fn sql(&self) -> &str {
         &self.sql
