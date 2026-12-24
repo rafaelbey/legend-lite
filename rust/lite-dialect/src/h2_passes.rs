@@ -199,7 +199,10 @@ impl SqlRewriter for ConstantLateralsAsRows {
                 .transpose()?;
             let out = SqlSelect {
                 projections: ps,
-                from: from.into_inner(),
+                from: match from {
+                    Some(from) => from,
+                    None => s.from.clone(),
+                },
                 r#where,
                 group_by: g,
                 having,
@@ -211,13 +214,14 @@ impl SqlRewriter for ConstantLateralsAsRows {
     }
 }
 
-/// `src` with each lateral over a constant list as its rows, recorded in `out`; any other source as it is.
-fn rewrite_joins(src: &SqlSource, out: &mut Explosions) -> Result<Rw<SqlSource>, Refusal> {
+/// `src` with each lateral over a constant list as its rows, recorded in `out`; none for any other source, which is
+/// as it is (not copied).
+fn rewrite_joins(src: &SqlSource, out: &mut Explosions) -> Result<Option<SqlSource>, Refusal> {
     let SqlSource::Join {
         left, right, kind, on, ..
     } = src
     else {
-        return Ok(Rw::Same(src.clone()));
+        return Ok(None);
     };
     let new_left = rewrite_joins(left, out)?;
     if matches!(kind, JoinKind::LeftLateral | JoinKind::CrossLateral)
@@ -233,18 +237,18 @@ fn rewrite_joins(src: &SqlSource, out: &mut Explosions) -> Result<Rw<SqlSource>,
         } else {
             JoinKind::Inner
         };
-        return Ok(Rw::New(build::join(
-            new_left.into_inner(),
+        return Ok(Some(build::join(
+            new_left.unwrap_or_else(|| left.as_ref().clone()),
             rows,
             joined,
             Some(build::bool_lit(true)),
         )?));
     }
-    if !new_left.is_new() {
-        return Ok(Rw::Same(src.clone()));
-    }
-    Ok(Rw::New(build::join(
-        new_left.into_inner(),
+    let Some(new_left) = new_left else {
+        return Ok(None);
+    };
+    Ok(Some(build::join(
+        new_left,
         right.as_ref().clone(),
         *kind,
         on.as_deref().cloned(),
@@ -754,7 +758,10 @@ impl SqlRewriter for SourceSpelling {
     fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {
         crate::query_blocks::each(q, &mut |b| {
             self.scope.clear();
-            rewrite(&mut Scope(&mut self.scope), b.clone())?;
+            // (the collector reads: its walk is over the block where it is held and changes no node)
+            let mut b = b;
+            let changed = crate::rewriter::rewrite_mut(&mut Scope(&mut self.scope), &mut b)?;
+            debug_assert!(!changed, "a collector's walk changes no node");
             Ok(rewrite(self, b)?.into_inner())
         })
     }
