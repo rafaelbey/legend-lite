@@ -202,6 +202,92 @@ rust_test(
     ],
 )
 
+# THE SQL LAYER'S SEEDED MUTATION TEST (stage S, S2: the SQL generation gate's item 4, "0 panics";
+# docs/rust-port/SQL_FUZZ.md): every MirJson input of the differential's oracles and of Java's crashes, bent at the
+# tree and at the text, with the spec, the op and the args bent, each asked of the seam (`lite_dialect::dispatch`) on
+# a thread of the stack the C export gives it (256 MB); the deepest shapes at, under and past MirJson's depth limit;
+# wide shapes timed; every function's ladder. It fails on any panic, abort or hang, and on a depth the limit does not
+# hold. `LITE_FUZZ_SIZE=full` (--test_env) is the record's run.
+rust_test(
+    name = "dialect_fuzz_test",
+    size = "large",
+    srcs = [
+        "tests/dialect_fuzz.rs",
+        "tests/support/fuzz.rs",
+    ],
+    args = [
+        "--ignored",
+        "--nocapture",
+    ],
+    crate_root = "tests/dialect_fuzz.rs",
+    data = [
+        "//rust/oracles:dialect_arms",
+        "//rust/oracles:merge_arms",
+        "//rust/oracles:dialects_dump",
+        "//rust/oracles:h2_dump",
+        "//rust/oracles:mir_dump",
+        "//rust/oracles:sqlite_arms",
+        "//rust/oracles:stage_arms",
+        "//rust/oracles:suite_dump",
+        "//rust/oracles:suite_8d6bc27c5",
+        "//rust/oracles:suite_8d6bc27c5_upstream",
+        "//rust/oracles:suite_8d6bc27c5_tagged",
+        "//rust/oracles:stageb_arms",
+        "//rust/oracles:suite_f9d7c7c530",
+        "//rust/oracles:suite_f9d7c7c530_upstream",
+        "//rust/oracles:suite_f9d7c7c530_harness",
+        "//rust/oracles:stagec_arms",
+        "//rust/oracles:suite_2a35b99442",
+        "//rust/oracles:suite_2a35b99442_settings",
+        "//rust/oracles:staged_arms",
+        "//rust/oracles:suite_5947f98e7b",
+        "//rust/oracles:suite_5947f98e7b_settings",
+        "//rust/oracles:stagee_arms",
+        "//rust/oracles:crashes",
+    ],
+    edition = "2024",
+    env = {
+        "LITE_ORACLES": " ".join([
+            "$(rootpath //rust/oracles:mir_dump)",
+            "$(rootpath //rust/oracles:h2_dump)",
+            "$(rootpath //rust/oracles:dialects_dump)",
+            "$(rootpath //rust/oracles:sqlite_arms)",
+            "$(rootpath //rust/oracles:dialect_arms)",
+            "$(rootpath //rust/oracles:merge_arms)",
+            "$(rootpaths //rust/oracles:stage_arms)",
+            "$(rootpath //rust/oracles:suite_dump)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_upstream)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_tagged)",
+            "$(rootpaths //rust/oracles:stageb_arms)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530_upstream)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530_harness)",
+            "$(rootpaths //rust/oracles:stagec_arms)",
+            "$(rootpath //rust/oracles:suite_2a35b99442)",
+            "$(rootpath //rust/oracles:suite_2a35b99442_settings)",
+            "$(rootpaths //rust/oracles:staged_arms)",
+            "$(rootpath //rust/oracles:suite_5947f98e7b)",
+            "$(rootpath //rust/oracles:suite_5947f98e7b_settings)",
+            "$(rootpaths //rust/oracles:stagee_arms)",
+            "$(rootpath //rust/oracles:crashes)",
+        ]),
+    },
+    tags = ["cpu:8"],
+    visibility = ["//gates:__pkg__"],
+    deps = [
+        ":lite_dialect",
+        "//rust/lite-json:lite_json",
+        "//rust/lite-sql:lite_sql",
+    ],
+)
+
+# the mutation test's engine, for the same test at the C boundary (//rust/lite-ffi:ffi_dialect_fuzz_test)
+exports_files(
+    ["tests/support/fuzz.rs"],
+    visibility = ["//rust/lite-ffi:__pkg__"],
+)
+
 # the crate's sources and manifest, for //rust/lite-guards' source and crate-graph guards (2026-11-11,
 # docs/rust-port/PHASE3_CRATES.md §3), and for core's HookRulingTest, whose spelling-hook guard reads the upstream style
 # (2026-11-30, stage B's style replay)

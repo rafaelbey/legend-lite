@@ -79,6 +79,9 @@ pub struct ClickHouse {
     /// Java's `raiseGuards`: inside a lambda's body, the conditions under which each CASE branch being written is the one
     /// taken, outermost first (Java's deque reversed); a raise written there raises only where all hold (`error`).
     raise_guards: RefCell<RaiseGuards>,
+    /// whether a raise's guards are being written (`error`): a raise met there carries the same guards, the one being
+    /// written among them, and is refused as Java's stack's overflow
+    in_raise_guards: Cell<bool>,
 }
 
 /// Java's `raiseGuards`' deque, outermost first.

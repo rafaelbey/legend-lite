@@ -1,0 +1,44 @@
+123939 H2 query.renderStatement, 2 copies	PROBE A 9007 bytes 1.7 ms	peak rss 0 MiB
+123939 H2 query.renderStatement, 3 copies	PROBE A 27070 bytes 0.7 ms	peak rss 0 MiB
+123939 H2 query.renderStatement, 4 copies	PROBE A 81259 bytes 1.2 ms	peak rss 0 MiB
+123939 H2 query.renderStatement, 5 copies	PROBE A 243826 bytes 2.7 ms	peak rss 0 MiB
+659779 H2 query.renderStatement, 2 copies	PROBE A 2497 bytes 0.7 ms	peak rss 0 MiB
+659779 H2 query.renderStatement, 3 copies	PROBE A 5137 bytes 0.7 ms	peak rss 0 MiB
+659779 H2 query.renderStatement, 4 copies	PROBE A 10417 bytes 0.8 ms	peak rss 0 MiB
+659779 H2 query.renderStatement, 5 copies	PROBE A 20977 bytes 0.9 ms	peak rss 0 MiB
+366259 H2 query.renderStatement, 2 copies	PROBE E com.legend.sql.DialectCapability: LIST_FILTER reached a dialect without a list encoding 1.6 ms	peak rss 0 MiB
+366259 H2 query.renderStatement, 3 copies	PROBE E com.legend.sql.DialectCapability: LIST_FILTER reached a dialect without a list encoding 1.2 ms	peak rss 0 MiB
+366259 H2 query.renderStatement, 4 copies	PROBE E com.legend.sql.DialectCapability: LIST_FILTER reached a dialect without a list encoding 1.5 ms	peak rss 0 MiB
+366259 H2 query.renderStatement, 5 copies	PROBE E com.legend.sql.DialectCapability: LIST_FILTER reached a dialect without a list encoding 1.7 ms	peak rss 0 MiB
+366259 H2 query.renderStatement, whole (64 copies)	NO ANSWER in 25 s; rss at the end 50347 MiB
+366259 BigQuery query.renderStatement, whole (64 copies)	PROBE E com.legend.sql.DialectCapability: a tagged value reached the renderer: a mixed max, min, greatest, least or mode is returned, compared or printed, and any 1.7 ms	peak rss 0 MiB
+705427: LIST_TRANSFORM nested 14 deep in the mutated input
+705427 Postgres, LIST_TRANSFORM kept 1 deep (11105 bytes of args)	PROBE E com.legend.sql.DialectCapability: a list literal of Unknown[] reached Postgres: a list of unknown element type 0.8 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 1 deep (11105 bytes of args)	PROBE A 602 bytes 1.1 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 2 deep (32919 bytes of args)	PROBE E com.legend.sql.DialectCapability: a list literal of Unknown[] reached Postgres: a list of unknown element type 1.2 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 2 deep (32919 bytes of args)	PROBE A 2302 bytes 1.4 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 3 deep (63199 bytes of args)	PROBE E com.legend.sql.DialectCapability: a list literal of Unknown[] reached Postgres: a list of unknown element type 1.5 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 3 deep (63199 bytes of args)	PROBE A 4801 bytes 2.2 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 4 deep (103161 bytes of args)	PROBE E com.legend.sql.DialectCapability: a list literal of Unknown[] reached Postgres: a list of unknown element type 1.7 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 4 deep (103161 bytes of args)	PROBE A 8094 bytes 3.1 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 5 deep (137567 bytes of args)	PROBE E com.legend.sql.DialectCapability: LIST_GET over Unknown[] reached Postgres: a list of unknown element type 1.9 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 5 deep (137567 bytes of args)	PROBE A 10949 bytes 4.1 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 6 deep (166806 bytes of args)	PROBE E com.legend.sql.DialectCapability: a list literal of Unknown[] reached Postgres: a list of unknown element type 2.6 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 6 deep (166806 bytes of args)	PROBE A 13325 bytes 4.3 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 7 deep (204525 bytes of args)	PROBE E com.legend.sql.DialectCapability: a list literal of Unknown[] reached Postgres: a list of unknown element type 2.8 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 7 deep (204525 bytes of args)	PROBE A 15996 bytes 5.4 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 8 deep (274276 bytes of args)	PROBE E com.legend.sql.DialectCapability: a list literal of Unknown[] reached Postgres: a list of unknown element type 3.5 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 8 deep (274276 bytes of args)	PROBE A 21132 bytes 7.0 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 9 deep (332583 bytes of args)	PROBE E com.legend.sql.DialectCapability: LIST_GET over Unknown[] reached Postgres: a list of unknown element type 4.0 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 9 deep (332583 bytes of args)	PROBE A 25957 bytes 8.1 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 10 deep (410993 bytes of args)	PROBE E com.legend.sql.DialectCapability: a list literal of Unknown[] reached Postgres: a list of unknown element type 4.9 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 10 deep (410993 bytes of args)	PROBE A 31939 bytes 9.9 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 11 deep (480487 bytes of args)	PROBE E com.legend.sql.DialectCapability: a list literal of Unknown[] reached Postgres: a list of unknown element type 5.5 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 11 deep (480487 bytes of args)	PROBE A 38176 bytes 11.4 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 12 deep (547199 bytes of args)	PROBE E com.legend.sql.DialectCapability: a list literal of Unknown[] reached Postgres: a list of unknown element type 6.0 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 12 deep (547199 bytes of args)	PROBE A 43690 bytes 12.1 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 13 deep (564122 bytes of args)	PROBE E com.legend.sql.DialectCapability: LIST_GET over Unknown[] reached Postgres: a list of unknown element type 6.3 ms	peak rss 0 MiB
+705427 DuckDb, LIST_TRANSFORM kept 13 deep (564122 bytes of args)	PROBE A 45284 bytes 12.6 ms	peak rss 0 MiB
+705427 Postgres, LIST_TRANSFORM kept 14 deep (583628 bytes of args)	NO ANSWER in 25 s; rss at the end 3285 MiB
+705427 DuckDb, LIST_TRANSFORM kept 14 deep (583628 bytes of args)	PROBE A 46816 bytes 6.3 ms	peak rss 0 MiB
+705427: line 689021 is of suite-f9d7c7c530-harness.jsonl; keys ['answer', 'config', 'dialect', 'fresh', 'kind', 'mir', 'op']; dialect DuckDb op query.renderStatement

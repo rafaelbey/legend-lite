@@ -108,6 +108,8 @@ fn slot0(outs: &[OutputCol]) -> Option<OutputCol> {
 // ==================================================================
 
 /// `f` over each direct child, the node rebuilt through `withChildren` when one changed (`None`: the node itself).
+/// An unchanged child is copied only where the node is rebuilt: copied as it is met, every node of a chain copies
+/// its whole subtree for a walk that changes nothing, quadratic in the chain's depth.
 pub(crate) fn map_children(
     e: &SqlExpr,
     f: &mut dyn FnMut(&SqlExpr) -> Result<Option<SqlExpr>, Refusal>,
@@ -118,20 +120,20 @@ pub(crate) fn map_children(
     }
     let mut mapped = Vec::with_capacity(kids.len());
     let mut changed = false;
-    for k in kids {
-        match f(&k)? {
-            Some(m) => {
-                changed = true;
-                mapped.push(m);
-            }
-            None => mapped.push(k.into_owned()),
-        }
+    for k in &kids {
+        let m = f(k)?;
+        changed |= m.is_some();
+        mapped.push(m);
     }
-    if changed {
-        Ok(Some(with_children(e, mapped)?))
-    } else {
-        Ok(None)
+    if !changed {
+        return Ok(None);
     }
+    let rebuilt = mapped
+        .into_iter()
+        .zip(kids)
+        .map(|(m, k)| m.unwrap_or_else(|| k.into_owned()))
+        .collect();
+    Ok(Some(with_children(e, rebuilt)?))
 }
 
 /// Java's `SqlExpr.withChildren(cs)`: the node with its direct children replaced, through the constructors that

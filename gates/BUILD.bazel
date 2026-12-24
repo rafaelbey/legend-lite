@@ -171,6 +171,8 @@ test_suite(
         # every Rust dialect answers Java's crash inputs without a panic (2026-12-01, the merge of main at 8d6bc27c5)
         "//rust/lite-dialect:dialect_crash_test",
         "//rust/lite-dialect:dialect_differential_test",
+        # the SQL layer's seeded mutation test at the seam (stage S2, item 4; docs/rust-port/SQL_FUZZ.md)
+        "//rust/lite-dialect:dialect_fuzz_test",
         # the dialects in Rust: the shared renderer, DuckDB, H2 and H2Modern, held to the JVM's answers on the golden
         # oracles
         "//rust/lite-dialect:lite_dialect_test",
@@ -184,6 +186,8 @@ test_suite(
         "//rust/lite-error:lite_error_test",
         # the Rust port (docs/rust-port/ROADMAP.md, phase 0 steps 5-6): the Rust library's own tests, and the JVM's
         # shim over it
+        # the SQL layer's seeded mutation test at the C boundary (stage S2, item 4; docs/rust-port/SQL_FUZZ.md)
+        "//rust/lite-ffi:ffi_dialect_fuzz_test",
         # the parser's seeded mutation test at the C boundary (stage G5, item 4; docs/rust-port/PARSER_FUZZ.md)
         "//rust/lite-ffi:ffi_fuzz_test",
         "//rust/lite-ffi:lite_ffi_test",

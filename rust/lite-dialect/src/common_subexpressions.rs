@@ -67,7 +67,14 @@ pub struct CommonSubexpressions {
     fresh: usize,
     /// the selects already rewritten, by content, bucketed by a cheap fingerprint
     rewritten: HashMap<u64, Vec<(SqlSelect, SqlQuery)>>,
+    /// the buckets grown to [`CROWDED`] selects, bucketed again by their whole content ([`content`]): the levels of a
+    /// nest of selects have one fingerprint, and a lookup among them compares each pair of levels to the depth of the
+    /// shallower -- cubic in the nest's depth
+    crowded: HashMap<u64, HashMap<u64, Vec<(SqlSelect, SqlQuery)>>>,
 }
+
+/// The selects of one fingerprint from which they are told apart by their content's hash before they are compared.
+const CROWDED: usize = 8;
 
 impl CommonSubexpressions {
     pub fn new() -> CommonSubexpressions {
@@ -125,6 +132,11 @@ impl CommonSubexpressions {
     fn bound(&mut self, e0: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
         let lambdas = self.lambdas_bound(e0, &mut Vec::new())?;
         let e = lambdas.as_ref().unwrap_or(e0);
+        // a node bound is written twice under another: an expression of fewer than two such nodes and one has none,
+        // and its pooled tree is not made (a subquery's node there is its whole text, at each level of a nest)
+        if size(e) < 2 * MIN_SIZE + 1 {
+            return Ok(lambdas);
+        }
         let mut dag = Dag::default();
         let root = dag.intern(e)?;
         let mut uses = vec![0usize; dag.nodes.len()];
@@ -138,7 +150,7 @@ impl CommonSubexpressions {
                 continue;
             }
             let node = &dag.nodes[id];
-            if node.size >= MIN_SIZE && node.size > best_size && node.movable && node.names.is_disjoint(&params) {
+            if node.size >= MIN_SIZE && node.size > best_size && node.movable && !dag.names_any(id, &params) {
                 best = Some(id);
                 best_size = node.size;
             }
@@ -146,10 +158,7 @@ impl CommonSubexpressions {
         let Some(best) = best else {
             return Ok(lambdas);
         };
-        let best = dag.nodes[best]
-            .expr
-            .clone()
-            .expect("a node of the binding size keeps its expression");
+        let best = dag.subtree(e, best)?;
         let alias = format!("__cse{}", self.fresh);
         self.fresh += 1;
         let reference = match best.r#type() {
@@ -183,9 +192,18 @@ impl CommonSubexpressions {
         e: &SqlExpr,
         done: &mut Vec<(SqlExpr, Option<SqlExpr>)>,
     ) -> Result<Option<SqlExpr>, Refusal> {
+        // asked once, of the whole expression: asked again at each node below, the walk is quadratic in a nest's depth
         if !holds_lambda(e) {
             return Ok(None);
         }
+        self.lambdas_bound_in(e, done)
+    }
+
+    fn lambdas_bound_in(
+        &mut self,
+        e: &SqlExpr,
+        done: &mut Vec<(SqlExpr, Option<SqlExpr>)>,
+    ) -> Result<Option<SqlExpr>, Refusal> {
         if let SqlExpr::Lambda(l) = e {
             if let Some((_, known)) = done.iter().find(|(k, _)| k == e) {
                 return Ok(known.clone());
@@ -200,7 +218,7 @@ impl CommonSubexpressions {
             done.push((e.clone(), out.clone()));
             return Ok(out);
         }
-        map_children(e, &mut |k| self.lambdas_bound(k, done))
+        map_children(e, &mut |k| self.lambdas_bound_in(k, done))
     }
 }
 
@@ -212,7 +230,12 @@ impl SqlRewriter for CommonSubexpressions {
     /// Java's `select`: an equal select met again is handed the first one's rewrite.
     fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
         let key = fingerprint(&s);
-        if let Some(bucket) = self.rewritten.get(&key)
+        let whole = self.crowded.contains_key(&key).then(|| content(&s));
+        let bucket = match whole {
+            Some(whole) => self.crowded.get(&key).and_then(|by| by.get(&whole)),
+            None => self.rewritten.get(&key),
+        };
+        if let Some(bucket) = bucket
             && let Some((_, known)) = bucket.iter().find(|(k, _)| *k == s)
         {
             return Ok(Rw::New(known.clone()));
@@ -221,7 +244,27 @@ impl SqlRewriter for CommonSubexpressions {
             Some(rewritten) => Rw::New(build::query(rewritten)),
             None => Rw::Same(build::query(s.clone())),
         };
-        self.rewritten.entry(key).or_default().push((s, out.get().clone()));
+        // (`select_once` rewrites no select: the buckets are as they were looked up)
+        let entry = (s, out.get().clone());
+        match whole {
+            Some(whole) => self
+                .crowded
+                .entry(key)
+                .or_default()
+                .entry(whole)
+                .or_default()
+                .push(entry),
+            None => {
+                let bucket = self.rewritten.entry(key).or_default();
+                bucket.push(entry);
+                if bucket.len() >= CROWDED {
+                    let by = self.crowded.entry(key).or_default();
+                    for entry in self.rewritten.remove(&key).unwrap_or_default() {
+                        by.entry(content(&entry.0)).or_default().push(entry);
+                    }
+                }
+            }
+        }
         Ok(out)
     }
 }
@@ -245,6 +288,24 @@ fn fingerprint(s: &SqlSelect) -> u64 {
         o.name.hash(&mut h);
     }
     h.finish()
+}
+
+/// A fingerprint of a select's whole content, equal for equal selects (Java's `hashCode` of the record, which its
+/// `HashMap` asks before `equals`): the derived Debug's text of a type whose derived equality reads the same fields
+/// (no map, and a double is its text), hashed as it is written.
+fn content(s: &SqlSelect) -> u64 {
+    use std::fmt::Write;
+    use std::hash::Hasher;
+    struct Hashed(std::collections::hash_map::DefaultHasher);
+    impl Write for Hashed {
+        fn write_str(&mut self, text: &str) -> std::fmt::Result {
+            self.0.write(text.as_bytes());
+            Ok(())
+        }
+    }
+    let mut h = Hashed(std::collections::hash_map::DefaultHasher::new());
+    let _ = write!(h, "{s:?}");
+    h.0.finish()
 }
 
 /// Java's `column(e)`: `v`'s output, typed as `e` is, when it is typed.
@@ -410,11 +471,10 @@ struct Node {
     kids: Vec<usize>,
     size: u64,
     movable: bool,
-    names: HashSet<String>,
+    /// the unqualified column name the node itself reads
+    name: Option<String>,
     /// a lambda's parameters
     params: Vec<String>,
-    /// the subtree, kept where it is large enough to be bound
-    expr: Option<SqlExpr>,
 }
 
 /// An expression's hash-consed DAG (Java's tree after `canonical`, where equal subtrees are one object).
@@ -438,34 +498,74 @@ impl Dag {
         let kids = key.1.clone();
         let mut size = own_size(e);
         let mut movable = own_movable(e);
-        let mut names = HashSet::new();
-        if let SqlExpr::Column(c) = e
-            && c.table.is_none()
-        {
-            names.insert(c.name.clone());
-        }
+        let name = match e {
+            SqlExpr::Column(c) if c.table.is_none() => Some(c.name.clone()),
+            _ => None,
+        };
         for k in &kids {
             let kid = &self.nodes[*k];
             size = (u64::MAX / 4).min(size + kid.size);
             movable &= kid.movable;
-            names.extend(kid.names.iter().cloned());
         }
         let params = match e {
             SqlExpr::Lambda(l) => l.params.clone(),
             _ => Vec::new(),
         };
-        let expr = (size >= MIN_SIZE).then(|| e.clone());
         let id = self.nodes.len();
         self.nodes.push(Node {
             kids,
             size,
             movable,
-            names,
+            name,
             params,
-            expr,
         });
         self.ids.insert(key, id);
         Ok(id)
+    }
+
+    /// Whether the node's subtree reads an unqualified column of one of `names` (Java's `names` of the node, met
+    /// with a lambda's parameters): asked of a candidate alone, as Java asks it -- a set of every node's names, made
+    /// as the node is, is a copy of its children's at each level of a nest.
+    fn names_any(&self, id: usize, names: &HashSet<String>) -> bool {
+        if names.is_empty() {
+            return false;
+        }
+        let mut seen = vec![false; self.nodes.len()];
+        let mut todo = vec![id];
+        while let Some(at) = todo.pop() {
+            if std::mem::replace(&mut seen[at], true) {
+                continue;
+            }
+            let node = &self.nodes[at];
+            if node.name.as_ref().is_some_and(|n| names.contains(n)) {
+                return true;
+            }
+            todo.extend(&node.kids);
+        }
+        false
+    }
+
+    /// The first subtree of `e` (the expression interned) whose node is `target`, copied: the one node bound, where
+    /// a copy kept at every node large enough is a copy of each level of a nest.
+    fn subtree(&self, e: &SqlExpr, target: usize) -> Result<SqlExpr, Refusal> {
+        fn find(dag: &Dag, e: &SqlExpr, target: usize, found: &mut Option<SqlExpr>) -> Option<usize> {
+            let mut kids = Vec::new();
+            for k in children(e) {
+                kids.push(find(dag, &k, target, found)?);
+                if found.is_some() {
+                    return None;
+                }
+            }
+            let id = *dag.ids.get(&(shallow(e), kids))?;
+            if id == target {
+                *found = Some(e.clone());
+                return None;
+            }
+            Some(id)
+        }
+        let mut found = None;
+        find(self, e, target, &mut found);
+        found.ok_or_else(|| Refusal::illegal_state("a bound node is no subtree of its expression"))
     }
 
     /// Java's `visit`: each node's uses counted, its children walked at its first; every lambda's parameters

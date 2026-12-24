@@ -599,12 +599,14 @@
 //rust/lite-builtin:update_generated_1_test	PASSED	
 //rust/lite-dialect:dialect_crash_test	PASSED	
 //rust/lite-dialect:dialect_differential_test	PASSED	
+//rust/lite-dialect:dialect_fuzz_test	PASSED	
 //rust/lite-dialect:lite_dialect_test	PASSED	
 //rust/lite-element:element_differential_test	PASSED	
 //rust/lite-element:lite_element_test	PASSED	
 //rust/lite-element:update_generated_test	PASSED	
 //rust/lite-error:catalog_differential_test	PASSED	
 //rust/lite-error:lite_error_test	PASSED	
+//rust/lite-ffi:ffi_dialect_fuzz_test	PASSED	
 //rust/lite-ffi:ffi_fuzz_test	PASSED	
 //rust/lite-ffi:lite_ffi_test	PASSED	
 //rust/lite-front:front_engine_differential_test	PASSED	

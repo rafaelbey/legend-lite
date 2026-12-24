@@ -1,0 +1,73 @@
+shape	dialect	op	levels	answer	milliseconds	exponent from the level before
+IN subqueries	SQLite	query.render	250	answer	69.4	
+IN subqueries	SQLite	query.render	500	answer	267.2	1.95
+IN subqueries	SQLite	query.render	1000	answer	1047.6	1.97
+IN subqueries	SQLite	query.render	2000	answer	4214.4	2.01
+IN subqueries	BigQuery	query.render	250	answer	80.6	
+IN subqueries	BigQuery	query.render	500	answer	312.4	1.95
+IN subqueries	BigQuery	query.render	1000	answer	1236.0	1.98
+IN subqueries	BigQuery	query.render	2000	answer	4923.3	1.99
+IN subqueries	DuckDb	query.render	250	answer	2.5	
+IN subqueries	DuckDb	query.render	500	answer	4.7	0.93
+IN subqueries	DuckDb	query.render	1000	answer	9.2	0.96
+IN subqueries	DuckDb	query.render	2000	answer	19.6	1.10
+EXISTS in a filter	SQLite	query.render	250	answer	37.8	
+EXISTS in a filter	SQLite	query.render	500	answer	146.8	1.96
+EXISTS in a filter	SQLite	query.render	1000	answer	577.5	1.98
+EXISTS in a filter	SQLite	query.render	2000	answer	2295.3	1.99
+EXISTS in a filter	DuckDb	query.render	250	answer	1.5	
+EXISTS in a filter	DuckDb	query.render	500	answer	2.8	0.88
+EXISTS in a filter	DuckDb	query.render	1000	answer	5.6	1.01
+EXISTS in a filter	DuckDb	query.render	2000	answer	11.6	1.05
+scalar subqueries	SQLite	query.render	250	answer	52.6	
+scalar subqueries	SQLite	query.render	500	answer	204.3	1.96
+scalar subqueries	SQLite	query.render	1000	answer	805.2	1.98
+scalar subqueries	SQLite	query.render	2000	refusal	2.0	-8.65
+selects in FROM	BigQuery	query.render	250	answer	32.2	
+selects in FROM	BigQuery	query.render	500	answer	129.0	2.00
+selects in FROM	BigQuery	query.render	1000	answer	522.6	2.02
+selects in FROM	BigQuery	query.render	2000	answer	2082.7	1.99
+selects in FROM	DuckDb	query.render	250	answer	1.2	
+selects in FROM	DuckDb	query.render	500	answer	2.1	0.80
+selects in FROM	DuckDb	query.render	1000	answer	4.4	1.07
+selects in FROM	DuckDb	query.render	2000	answer	8.9	1.01
+CTEs in the body	Snowflake	query.render	500	answer	38.6	
+CTEs in the body	Snowflake	query.render	1000	answer	147.1	1.93
+CTEs in the body	Snowflake	query.render	2000	answer	583.8	1.99
+CTEs in the body	Snowflake	query.render	4000	answer	2340.2	2.00
+CTEs in the body	DuckDb	query.render	500	answer	4.2	
+CTEs in the body	DuckDb	query.render	1000	answer	8.5	1.01
+CTEs in the body	DuckDb	query.render	2000	answer	19.8	1.21
+CTEs in the body	DuckDb	query.render	4000	answer	43.8	1.15
+joins to the left	MongoDb	query.render	500	answer	39.1	
+joins to the left	MongoDb	query.render	1000	answer	146.3	1.90
+joins to the left	MongoDb	query.render	2000	answer	566.2	1.95
+joins to the left	MongoDb	query.render	4000	answer	2228.6	1.98
+joins to the left	DuckDb	query.render	500	answer	3.6	
+joins to the left	DuckDb	query.render	1000	answer	7.2	0.99
+joins to the left	DuckDb	query.render	2000	answer	14.6	1.01
+joins to the left	DuckDb	query.render	4000	answer	30.2	1.05
+lambdas	MySql	query.render	160	answer	5.3	
+lambdas	MySql	query.render	320	answer	18.1	1.78
+lambdas	MySql	query.render	640	answer	69.6	1.95
+lambdas	MySql	query.render	1280	answer	274.4	1.98
+lambdas	BigQuery	query.render	160	answer	18.1	
+lambdas	BigQuery	query.render	320	answer	68.4	1.92
+lambdas	BigQuery	query.render	640	answer	270.6	1.98
+lambdas	BigQuery	query.render	1280	answer	1071.2	1.98
+lambdas	SQLite	query.render	160	answer	19.2	
+lambdas	SQLite	query.render	320	answer	76.2	1.98
+lambdas	SQLite	query.render	640	answer	294.8	1.95
+lambdas	SQLite	query.render	1280	answer	1167.0	1.99
+CTEs	Snowflake	query.render	1000	answer	18.8	
+CTEs	Snowflake	query.render	2000	answer	61.3	1.70
+CTEs	Snowflake	query.render	4000	answer	215.5	1.81
+CTEs	Snowflake	query.render	8000	answer	790.8	1.88
+CTEs	Snowflake	query.render	16000	answer	2988.3	1.92
+joins side by side	H2	query.render	1000	answer	109.3	
+joins side by side	H2	query.render	2000	answer	421.9	1.95
+joins side by side	H2	query.render	4000	answer	424.1	0.01
+joins side by side	H2	query.render	8000	answer	408.7	-0.05
+joins side by side	MongoDb	query.render	1000	answer	149.2	
+joins side by side	MongoDb	query.render	2000	answer	557.2	1.90
+joins side by side	MongoDb	query.render	4000	answer	558.4	0.00

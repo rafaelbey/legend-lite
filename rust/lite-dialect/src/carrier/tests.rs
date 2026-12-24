@@ -1169,3 +1169,55 @@ fn a_pivot_whose_using_takes_no_argument_stays() {
         Rw::Same(pv)
     );
 }
+
+// ---- `map_children` on deep trees (stage S's mutation test, docs/rust-port/SQL_FUZZ.md)
+
+#[test]
+fn a_walk_that_changes_nothing_copies_nothing() {
+    // a chain 60,000 groups deep, walked to its leaf by a rule that keeps every node: a child copied as it is met is
+    // its whole subtree copied at each level (1.8 thousand million nodes: 87 s measured, optimised), where nothing is
+    // copied but for a rebuild (milliseconds)
+    fn keep(e: &SqlExpr, met: &mut usize) -> Result<Option<SqlExpr>, Refusal> {
+        *met += 1;
+        map_children(e, &mut |k| keep(k, met))
+    }
+    std::thread::Builder::new()
+        .stack_size(1 << 30)
+        .spawn(|| {
+            let chain = (0..60_000).fold(derived(None, "x"), |e, _| crate::build::group(e));
+            let began = std::time::Instant::now();
+            let mut met = 0;
+            assert_eq!(keep(&chain, &mut met).unwrap(), None);
+            assert_eq!(met, 60_001);
+            assert!(began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
+        })
+        .expect("a thread")
+        .join()
+        .expect("the body");
+}
+
+#[test]
+fn a_changed_child_rebuilds_its_parents_with_their_other_children_as_they_were() {
+    let leaf = |name: &str| derived(None, name);
+    let tree = crate::build::call(
+        SqlFn::Plus,
+        vec![
+            crate::build::call(SqlFn::Plus, vec![leaf("a"), leaf("b")]),
+            crate::build::group(leaf("c")),
+        ],
+    );
+    fn rename(e: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
+        match e {
+            SqlExpr::Column(c) if c.name == "b" => Ok(Some(derived(None, "z"))),
+            _ => map_children(e, &mut rename),
+        }
+    }
+    let expected = crate::build::call(
+        SqlFn::Plus,
+        vec![
+            crate::build::call(SqlFn::Plus, vec![leaf("a"), leaf("z")]),
+            crate::build::group(leaf("c")),
+        ],
+    );
+    assert_eq!(rename(&tree).unwrap(), Some(expected));
+}

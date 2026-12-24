@@ -1481,21 +1481,35 @@ impl ClickHouse {
         let guards = self.raise_guards.borrow().0.clone();
         let guarded = self.lambdas.get() > 0 && !guards.is_empty();
         if guarded {
-            w.append("if(");
-            if guards.len() == 1 {
-                guards[0](self, w)?;
-            } else {
-                // a branch inside another's: each condition its own operand of the AND, outermost first
-                for (i, g) in guards.iter().enumerate() {
-                    if i > 0 {
-                        w.append(" AND ");
-                    }
-                    w.append("(");
-                    g(self, w)?;
-                    w.append(")");
-                }
+            // a guard that holds a raise: that raise carries the guards too, the one being written among them, and
+            // writes it again, and its raise again, without end -- Java's stack overflows (a StackOverflowError: an
+            // `Error`, an internal refusal at the seam); this one would too, and no export catches that
+            if self.in_raise_guards.replace(true) {
+                return Err(Refusal {
+                    class: crate::sqlite::regex::STACK_OVERFLOW,
+                    message: String::new(),
+                });
             }
-            w.append(", ");
+            let written = (|| {
+                w.append("if(");
+                if guards.len() == 1 {
+                    guards[0](self, w)?;
+                } else {
+                    // a branch inside another's: each condition its own operand of the AND, outermost first
+                    for (i, g) in guards.iter().enumerate() {
+                        if i > 0 {
+                            w.append(" AND ");
+                        }
+                        w.append("(");
+                        g(self, w)?;
+                        w.append(")");
+                    }
+                }
+                w.append(", ");
+                Ok(())
+            })();
+            self.in_raise_guards.set(false);
+            written?;
         }
         w.append("concat(char(31), ");
         if a.len() > 1 {
