@@ -1038,34 +1038,45 @@ fn stored_variant(o: &OutputCol) -> bool {
     matches!(o.origin, Origin::Physical | Origin::PhysicalQuoted) && o.r#type == SqlType::Scalar(Scalar::Json)
 }
 
-fn variant_spelled(s: SqlSelect) -> Result<SqlSelect, Refusal> {
+/// (A select no star of which is spelled stays in its box, no projection of it copied: the ones before the first
+/// star spelled are copied when it is.)
+fn variant_spelled(s: Box<SqlSelect>) -> Result<Box<SqlSelect>, Refusal> {
     let leaves = Stars::sources(&s.from);
     if s.projections.is_empty() {
         if !holds_stored_variant(&leaves, None)? {
+            drop(leaves);
             return Ok(s);
         }
         let ps = Stars::columns(&leaves, None, &[], &mut |e| e)?;
-        return build::with_projections(s, ps);
+        drop(leaves);
+        return Ok(Box::new(build::with_projections(*s, ps)?));
     }
-    let mut ps = Vec::with_capacity(s.projections.len());
-    let mut any = false;
-    for p in &s.projections {
+    let mut spelled: Option<Vec<Projection>> = None;
+    for (i, p) in s.projections.iter().enumerate() {
         let (table, except) = match &p.expr {
             SqlExpr::Star { table, .. } => (table.as_deref(), &[][..]),
             SqlExpr::StarExcept { table, except, .. } => (table.as_deref(), &except[..]),
             _ => {
-                ps.push(p.clone());
+                if let Some(ps) = &mut spelled {
+                    ps.push(p.clone());
+                }
                 continue;
             }
         };
         if holds_stored_variant(&leaves, table)? {
-            ps.extend(Stars::columns(&leaves, table, except, &mut |e| e)?);
-            any = true;
-        } else {
+            let columns = Stars::columns(&leaves, table, except, &mut |e| e)?;
+            spelled
+                .get_or_insert_with(|| s.projections[..i].to_vec())
+                .extend(columns);
+        } else if let Some(ps) = &mut spelled {
             ps.push(p.clone());
         }
     }
-    if any { build::with_projections(s, ps) } else { Ok(s) }
+    drop(leaves);
+    match spelled {
+        Some(ps) => Ok(Box::new(build::with_projections(*s, ps)?)),
+        None => Ok(s),
+    }
 }
 
 impl SqlRewriter for VariantEgress {
@@ -1075,7 +1086,7 @@ impl SqlRewriter for VariantEgress {
 
     fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {
         match q {
-            SqlQuery::Select(s) => Ok(build::query(variant_spelled(*s)?)),
+            SqlQuery::Select(s) => Ok(build::query(variant_spelled(s)?)),
             SqlQuery::Union(u) => {
                 let branches = u
                     .branches

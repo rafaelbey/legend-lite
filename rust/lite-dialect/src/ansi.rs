@@ -235,7 +235,10 @@ pub fn passed<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Re
 pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
     // (the compatibility edge's spelling passes, Java's `spellingPasses()` hook run before every other: gone on main,
     // `27896bd5f9`, merged 2026-12-02 -- no dialect rewrites the tree for an audience)
-    let mut ps: Vec<Box<dyn SqlRewriter>> = Vec::new();
+    // (the list sized once: the dialect's passes are made first, run where they were -- making a pass reads and
+    // changes nothing)
+    let own = d.passes();
+    let mut ps: Vec<Box<dyn SqlRewriter>> = Vec::with_capacity(own.len() + 5);
     ps.extend::<[Box<dyn SqlRewriter>; 4]>([
         Box::new(crate::texts::DateTimeTextExpansion),
         Box::new(crate::texts::DateTimeCanonTextExpansion),
@@ -244,7 +247,7 @@ pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
     ]);
     // (FloatShortestText.Expansion: gone on main, `3a77e88968`, merged 2026-12-02 -- legend-pure's print of a Float is
     // Java's at a last step, at the edge; no SQL composes it)
-    ps.extend(d.passes());
+    ps.extend(own);
     ps.push(Box::new(StoredReads::new(D::reads_stored)));
     ps
 }
@@ -3301,17 +3304,19 @@ fn labeled_query(q: SqlQuery) -> Result<SqlQuery, Refusal> {
                 .collect::<Result<Vec<_>, _>>()?;
             SqlQuery::Union(crate::build::union(branches, u.all, u.outputs)?)
         }
-        SqlQuery::Select(s) => SqlQuery::Select(Box::new(labeled_select(*s)?)),
+        SqlQuery::Select(s) => SqlQuery::Select(labeled_select(s)?),
     })
 }
 
 /// `s`, each column it answers labeled (Java's `labeledSelect`); itself when every one already is.
-fn labeled_select(s: SqlSelect) -> Result<SqlSelect, Refusal> {
-    let star = [crate::build::projection(crate::build::star(None), None, None)?];
-    let ps: &[Projection] = if s.projections.is_empty() {
-        &star
+/// (The select stays in its box and its projections are moved, none copied: one left as it is goes back as it came.)
+fn labeled_select(mut s: Box<SqlSelect>) -> Result<Box<SqlSelect>, Refusal> {
+    let star = crate::build::projection(crate::build::star(None), None, None)?;
+    let starless = s.projections.is_empty();
+    let ps = if starless {
+        vec![star]
     } else {
-        &s.projections
+        std::mem::take(&mut s.projections)
     };
     let mut out = Vec::with_capacity(ps.len());
     let mut changed = false;
@@ -3332,23 +3337,31 @@ fn labeled_select(s: SqlSelect) -> Result<SqlSelect, Refusal> {
                 out.extend(spelled);
                 changed = true;
             } else {
-                out.push(p.clone());
+                out.push(p);
             }
         } else if p.alias.is_none()
-            && !per_key(p)
-            && let Some(name) = projection_output_name(p)
+            && !per_key(&p)
+            && let Some(name) = projection_output_name(&p)
         {
-            out.push(crate::build::projection(p.expr.clone(), Some(name), p.out.clone())?);
+            out.push(crate::build::projection(p.expr, Some(name), p.out)?);
             changed = true;
         } else {
-            out.push(p.clone());
+            out.push(p);
         }
     }
     if changed {
-        crate::build::with_projections(s, out)
-    } else {
-        Ok(s)
+        // `withProjections`: refused for an empty list
+        if out.is_empty() {
+            return Err(Refusal::illegal_argument(
+                "withProjections(empty): a star frame's outputs are caller knowledge — use withOutputs",
+            ));
+        }
+        s.projections = out;
+        crate::build::select_in(&mut s)?;
+    } else if !starless {
+        s.projections = out;
     }
+    Ok(s)
 }
 
 /// `SqlSelect.Projection.outputName()`: the alias, else a bare column's own name (a stored read's column's), else
