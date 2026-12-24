@@ -1,0 +1,27 @@
+705427: the oracle line 689021 unmutated, 583689 bytes of args; its config null
+705427 unmutated, DuckDb	PROBE A 46816 bytes 6.4 ms	peak rss 0 MiB
+705427 unmutated, Postgres	NO ANSWER in 15 s; rss at the end 2064 MiB
+705427 unmutated, H2	PROBE E com.legend.sql.DialectCapability: LIST_GET reached a dialect without a list encoding 5.7 ms	peak rss 0 MiB
+705427 unmutated, SQLite	PROBE A 109835 bytes 19.8 ms	peak rss 0 MiB
+705427 unmutated, Trino	PROBE A 107032 bytes 14.5 ms	peak rss 0 MiB
+705427 unmutated, Databricks	PROBE A 89880 bytes 12.2 ms	peak rss 0 MiB
+705427 unmutated, ClickHouse	PROBE A 132715 bytes 15.1 ms	peak rss 0 MiB
+705427 unmutated, BigQuery	PROBE A 71075720 bytes 715.3 ms	peak rss 77 MiB
+705427 unmutated, Snowflake	PROBE A 72128 bytes 8.6 ms	peak rss 0 MiB
+705427 unmutated, MariaDb	PROBE A 92263182 bytes 950.3 ms	peak rss 102 MiB
+705427 unmutated, MySql	PROBE A 126975588 bytes 950.2 ms	peak rss 266 MiB
+705427 unmutated, MongoDb	PROBE A 2249351 bytes 14.1 ms	peak rss 0 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 1 deep (135788 bytes of args)	PROBE A 57515 bytes 2.2 ms	peak rss 0 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 2 deep (153357 bytes of args)	PROBE A 362234 bytes 4.7 ms	peak rss 0 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 3 deep (176997 bytes of args)	PROBE A 2138078 bytes 18.8 ms	peak rss 0 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 4 deep (209835 bytes of args)	PROBE A 12533798 bytes 99.4 ms	peak rss 0 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 5 deep (236692 bytes of args)	PROBE A 68425526 bytes 520.7 ms	peak rss 201 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 6 deep (261232 bytes of args)	PROBE A 406776134 bytes 3082.8 ms	peak rss 1166 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 7 deep (278891 bytes of args)	NO ANSWER in 15 s; rss at the end 6044 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 8 deep (336016 bytes of args)	NO ANSWER in 15 s; rss at the end 2182 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 9 deep (378380 bytes of args)	NO ANSWER in 15 s; rss at the end 2264 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 10 deep (443876 bytes of args)	NO ANSWER in 15 s; rss at the end 2048 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 11 deep (497454 bytes of args)	NO ANSWER in 15 s; rss at the end 2234 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 12 deep (555256 bytes of args)	NO ANSWER in 15 s; rss at the end 1977 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 13 deep (567398 bytes of args)	NO ANSWER in 15 s; rss at the end 2086 MiB
+705427 mutated, Postgres, LIST_TRANSFORM kept 14 deep (583628 bytes of args)	NO ANSWER in 15 s; rss at the end 1958 MiB

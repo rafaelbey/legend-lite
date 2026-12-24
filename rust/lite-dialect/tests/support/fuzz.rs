@@ -3531,6 +3531,8 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
             ""
         } else if NAMED_INTERNAL.contains(class) {
             "  <- answered INTERNAL at the seam, the class in the message (SEAM.md section 5)"
+        } else if class.contains("[NUL-in-message]") {
+            "  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)"
         } else {
             "  <- NOT A NAMED REFUSAL of SEAM.md section 5"
         };

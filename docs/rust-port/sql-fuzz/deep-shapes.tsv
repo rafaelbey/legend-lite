@@ -1,0 +1,30 @@
+shape	input	the most levels MirJson reads	asked at or under it (levels)	asked past it (levels)
+groups	query	4090	1, 16, 256, 2045, 4089, 4090	4091, 4092, 10000
+calls of one argument	query	2045	1, 16, 256, 1022, 2044, 2045	2046, 2047, 10000
+NOT calls in a filter	query	2045	1, 16, 256, 1022, 2044, 2045	2046, 2047, 10000
+PLUS chain to the left	query	2045	1, 16, 256, 1022, 2044, 2045	2046, 2047, 10000
+PLUS chain to the right	query	2045	1, 16, 256, 1022, 2044, 2045	2046, 2047, 10000
+AND chain in a filter	query	2045	1, 16, 256, 1022, 2044, 2045	2046, 2047, 10000
+CONCAT chain	query	2045	1, 16, 256, 1022, 2044, 2045	2046, 2047, 10000
+case chain in otherwise	query	4086	1, 16, 256, 2043, 4085, 4086	4087, 4088, 10000
+case chain in then	query	1362	1, 16, 256, 681, 1361, 1362	1363, 1364, 10000
+case chain in condition	query	1362	1, 16, 256, 681, 1361, 1362	1363, 1364, 10000
+casts	query	4090	1, 16, 256, 2045, 4089, 4090	4091, 4092, 10000
+selects in FROM	query	2045	1, 16, 256, 1022, 2044, 2045	2046, 2047, 10000
+scalar subqueries	query	1022	1, 16, 256, 511, 1021, 1022	1023, 1024, 10000
+EXISTS in a filter	query	2045	1, 16, 256, 1022, 2044, 2045	2046, 2047, 10000
+IN subqueries	query	2045	1, 16, 256, 1022, 2044, 2045	2046, 2047, 10000
+CTEs in the body	query	4088	1, 16, 256, 2044, 4087, 4088	4089, 4090, 10000
+CTEs in a definition	query	1363	1, 16, 256, 681, 1362, 1363	1364, 1365, 10000
+unions to the left	query	2045	1, 16, 256, 1022, 2044, 2045	2046, 2047, 10000
+unions to the right	query	2045	1, 16, 256, 1022, 2044, 2045	2046, 2047, 10000
+joins to the left	query	4090	1, 16, 256, 2045, 4089, 4090	4091, 4092, 10000
+joins to the right	query	4093	1, 16, 256, 2046, 4092, 4093	4094, 4095, 10000
+array types	query	4090	1, 16, 256, 2045, 4089, 4090	4091, 4092, 10000
+struct types	query	1363	1, 16, 256, 681, 1362, 1363	1364, 1365, 10000
+array literals	query	2045	1, 16, 256, 1022, 2044, 2045	2046, 2047, 10000
+struct literals	query	1363	1, 16, 256, 681, 1362, 1363	1364, 1365, 10000
+struct reads	query	4090	1, 16, 256, 2045, 4089, 4090	4091, 4092, 10000
+lambdas	query	1363	1, 16, 256, 681, 1362, 1363	1364, 1365, 10000
+a delete's filter	dml	4090	1, 16, 256, 2045, 4089, 4090	4091, 4092, 10000
+an insert's query	dml	2044	1, 16, 256, 1022, 2043, 2044	2045, 2046, 10000
