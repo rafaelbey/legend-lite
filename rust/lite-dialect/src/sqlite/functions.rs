@@ -338,20 +338,8 @@ impl Sqlite {
 
             // ---- strings
             // NULL-skipping, as DuckDB's concat (SQLite's concat, 3.44)
-            F::Concat => {
-                w.append("concat(");
-                w.join(&ansi::flatten_concat(a), ", ", |w, x| {
-                    self.as_text(Cow::Borrowed(*x))(w)
-                })?;
-                w.append(")");
-                Ok(())
-            }
-            F::ConcatJoin => {
-                w.append("concat(");
-                w.join(a, ", ", |w, x| self.as_text(Cow::Borrowed(x))(w))?;
-                w.append(")");
-                Ok(())
-            }
+            F::Concat => self.concat_parts(w, &ansi::flatten_concat(a)),
+            F::ConcatJoin => self.concat_parts(w, &a.iter().collect::<Vec<_>>()),
             F::Length => {
                 w.append("length(");
                 self.as_text(Cow::Borrowed(arg(a, 0)?))(w)?;
@@ -845,6 +833,27 @@ impl Sqlite {
             w.append(")");
             Ok(())
         })
+    }
+
+    /// SQLite's `concat` over `parts`, NULL-skipping as DuckDB's (Java's `concatParts`): at most 100 arguments to one
+    /// call (SQLite's limit on a function's arguments), more nested in calls of 100 -- a concat of concats is the same
+    /// text. (Until stage S step S3 every part was written into one call: found by main's deepest answers, a CONCAT
+    /// chain of 100 calls and more, `rust/oracles/mir/depth-answers.jsonl.zst`.)
+    fn concat_parts(&self, w: &mut SqlWriter, parts: &[&SqlExpr]) -> Result<(), Refusal> {
+        const LIMIT: usize = 100;
+        w.append("concat(");
+        if parts.len() <= LIMIT {
+            w.join(parts, ", ", |w, x| self.as_text(Cow::Borrowed(*x))(w))?;
+        } else {
+            for (i, chunk) in parts.chunks(LIMIT).enumerate() {
+                if i > 0 {
+                    w.append(", ");
+                }
+                self.concat_parts(w, chunk)?;
+            }
+        }
+        w.append(")");
+        Ok(())
     }
 
     /// DuckDB's left/right: a negative count is all but that many (Java's `leftRight`).
