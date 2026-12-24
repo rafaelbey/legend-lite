@@ -9,8 +9,8 @@
 //! Jaro-Winkler similarity, a split (MariaDb.java, "JSON" to "Variant" and the list helpers).
 
 use super::{
-    MariaDb, P, closed_alone, fact_type, index_of, is_json, is_text, lambda_body, list_element, nested, offset_of, pc,
-    text, type_of,
+    MariaDb, P, closed_alone, closed_lambda, fact_type, index_of, is_json, is_text, lambda_body, lambda_body_of,
+    list_element, nested, offset_of, pc, text, type_of,
 };
 use crate::build;
 use crate::pieces::Ex;
@@ -18,6 +18,8 @@ use crate::refusal::{Refusal, arg};
 use crate::renderer::AnsiSqlRenderer;
 use crate::writer::SqlWriter;
 use lite_sql::{AggFn, Lambda, Scalar, SortKey, SqlExpr, SqlFn, SqlType};
+use std::borrow::Cow;
+use std::collections::HashSet;
 
 impl MariaDb {
     // ---- how a JSON container holds a value
@@ -408,7 +410,7 @@ impl MariaDb {
             unreachable!("a fold call")
         };
         if !self.correlates_derived()
-            && (!closed_alone(source) || !closed_alone(init) || !closed_alone(&SqlExpr::Lambda(lambda.clone())))
+            && (!closed_alone(source) || !closed_alone(init) || !closed_lambda(lambda, &HashSet::new()))
         {
             return Err(Refusal::capability(format!(
                 "a fold that reads a row reached {}, whose recursive CTE cannot read an outer column (measured: \
@@ -456,7 +458,7 @@ impl MariaDb {
             _ => return Err(self.wall(SqlFn::ListReduce, "a reduction lambda of another shape")),
         };
         let xs = arg(a, 0)?;
-        if !self.correlates_derived() && (!closed_alone(xs) || !closed_alone(&SqlExpr::Lambda(l.clone()))) {
+        if !self.correlates_derived() && (!closed_alone(xs) || !closed_lambda(l, &HashSet::new())) {
             return Err(self.wall(
                 SqlFn::ListReduce,
                 "a reduction that reads a row needs a recursive CTE over an outer column (measured: Unknown column)",
@@ -468,8 +470,8 @@ impl MariaDb {
         };
         let acc = &l.params[0];
         let x = &l.params[1];
-        let swapped = build::lambda_of(vec![x.clone(), acc.clone()], l.body.as_ref().clone());
-        let body = lambda_body(&swapped, el)?;
+        // the lambda with its parameters swapped, `(x, acc)`: its body read under them in that order
+        let body = lambda_body_of(&l.body, [x.as_str(), acc.as_str()].into_iter(), el)?;
         let table = self.json_table(
             self.ex(xs, 0),
             format!("'$[0]' COLUMNS (\"a\" {} PATH '$')", self.column_type(Some(acc_type))),
@@ -484,7 +486,14 @@ impl MariaDb {
 
     /// Java's `accumulation`: `(WITH RECURSIVE __f(__i, acc) AS (<anchor> UNION ALL <step>) <last acc>)`, the step
     /// joining the element at position `__i + 1` and applying `body`.
-    fn accumulation<'a>(&'a self, xs: &'a SqlExpr, x: String, acc: String, anchor: P<'a>, body: SqlExpr) -> P<'a> {
+    fn accumulation<'a>(
+        &'a self,
+        xs: &'a SqlExpr,
+        x: String,
+        acc: String,
+        anchor: P<'a>,
+        body: Cow<'a, SqlExpr>,
+    ) -> P<'a> {
         let spec = format!(
             "'$[*]' COLUMNS (\"__k\" FOR ORDINALITY, {} {} PATH '$')",
             self.param(&x),

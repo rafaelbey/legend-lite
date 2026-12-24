@@ -54,6 +54,7 @@ use lite_sql::{
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashSet;
+use std::rc::Rc;
 use std::sync::LazyLock;
 
 mod aggregates;
@@ -63,7 +64,7 @@ pub(crate) mod passes_family;
 
 /// The explosion markers of one select in scope: each marker's alias and its exploded columns' lists, in order (Java's
 /// `Map<String, Map<String, SqlExpr>>`, a `LinkedHashMap` of them).
-type Scope = Vec<(String, Vec<(String, SqlExpr)>)>;
+type Scope = Vec<(String, Vec<(String, Rc<SqlExpr>)>)>;
 
 /// One select's counted MODEs and ranked quantiles: each one (a grouped reducer or a window call) and the columns
 /// counting it (Java's `LinkedHashMap<SqlExpr, List<SqlExpr>>`, keyed by record equality).
@@ -439,11 +440,21 @@ fn index_of(l: &Lambda) -> Option<&str> {
 
 /// A lambda's body over elements of `element` type (Java's `lambdaBody`): a field read off a struct parameter becomes a
 /// field read of the JSON object, for every parameter.
-fn lambda_body(l: &Lambda, element: Option<&SqlType>) -> Result<SqlExpr, Refusal> {
-    let mut body = l.body.as_ref().clone();
-    for (i, p) in l.params.iter().enumerate() {
+fn lambda_body<'l>(l: &'l Lambda, element: Option<&SqlType>) -> Result<Cow<'l, SqlExpr>, Refusal> {
+    lambda_body_of(&l.body, l.params.iter().map(String::as_str), element)
+}
+
+/// [`lambda_body`] of a body under `params` in the order given (a reduction reads its two the other way round): the
+/// body itself where no parameter is read as a struct (Java's identity), no copy of it made.
+fn lambda_body_of<'b, 'p>(
+    body: &'b SqlExpr,
+    params: impl Iterator<Item = &'p str>,
+    element: Option<&SqlType>,
+) -> Result<Cow<'b, SqlExpr>, Refusal> {
+    let mut body = Cow::Borrowed(body);
+    for (i, p) in params.enumerate() {
         if let Some(b) = struct_fields(&body, p, if i == 0 { element } else { None })? {
-            body = b;
+            body = Cow::Owned(b);
         }
     }
     Ok(body)
@@ -467,9 +478,7 @@ fn struct_fields(body: &SqlExpr, param: &str, r#struct: Option<&SqlType>) -> Res
 /// Java's `closed(e, bound)`: whether `e` reads no column but the bound names, and holds no subquery.
 fn closed(e: &SqlExpr, bound: &HashSet<String>) -> bool {
     if let SqlExpr::Lambda(l) = e {
-        let mut inner = bound.clone();
-        inner.extend(l.params.iter().cloned());
-        return closed(&l.body, &inner);
+        return closed_lambda(l, bound);
     }
     if let SqlExpr::Column(c) = e {
         return bound.contains(c.table.as_deref().unwrap_or(&c.name));
@@ -484,6 +493,14 @@ fn closed(e: &SqlExpr, bound: &HashSet<String>) -> bool {
         return false;
     }
     crate::typing::all_children(e, |k| closed(k, bound))
+}
+
+/// [`closed`] of a lambda: its body under the bound names and its parameters (`closed(&SqlExpr::Lambda(l), bound)`,
+/// no copy of the lambda made to ask).
+fn closed_lambda(l: &Lambda, bound: &HashSet<String>) -> bool {
+    let mut inner = bound.clone();
+    inner.extend(l.params.iter().cloned());
+    closed(&l.body, &inner)
 }
 
 /// `closed(e, Set.of())`.
@@ -1103,7 +1120,9 @@ impl MariaDb {
     /// positions of the values written as their text (Java's `asText`, MySQL's).
     fn delivered<'s>(&self, s: Cow<'s, SqlSelect>, rooted: bool) -> Result<(Cow<'s, SqlSelect>, Vec<usize>), Refusal> {
         let has_top = self.root_selects.borrow().last().is_some();
-        let labels = self.roots.borrow().last().cloned();
+        // (the labels read where they are: nothing below asks this dialect for its roots)
+        let roots = self.roots.borrow();
+        let labels = roots.last();
         let Some(labels) = labels.filter(|l| has_top && rooted && l.len() == s.projections.len()) else {
             return Ok((s, Vec::new()));
         };
@@ -1164,8 +1183,9 @@ impl MariaDb {
     }
 
     /// Java's `explodedColumn`: an exploded column's list and the marker whose position reads it, cloned out of the
-    /// scopes so nothing is borrowed while it is written.
-    fn exploded_column(&self, c: &lite_sql::Column) -> Option<(SqlExpr, String)> {
+    /// scopes so nothing is borrowed while it is written (the list shared with its scope, not copied: a reference to
+    /// an exploded column copied its whole list each time it was written).
+    fn exploded_column(&self, c: &lite_sql::Column) -> Option<(Rc<SqlExpr>, String)> {
         let laterals = self.laterals.borrow();
         for scope in laterals.iter().rev() {
             match &c.table {
@@ -1177,7 +1197,7 @@ impl MariaDb {
                     }
                 }
                 None => {
-                    let owners: Vec<&(String, Vec<(String, SqlExpr)>)> = scope
+                    let owners: Vec<&(String, Vec<(String, Rc<SqlExpr>)>)> = scope
                         .iter()
                         .filter(|(_, cols)| cols.iter().any(|(name, _)| *name == c.name))
                         .collect();
@@ -1451,10 +1471,10 @@ fn laterals_of(src: &SqlSource, into: &mut Scope) -> Result<(), Refusal> {
             if let SqlQuery::Select(m) = inner.as_ref()
                 && is_marker_select(m)
             {
-                let mut cols: Vec<(String, SqlExpr)> = Vec::new();
+                let mut cols: Vec<(String, Rc<SqlExpr>)> = Vec::new();
                 for p in &m.projections {
                     let name = marker_column(p)?;
-                    let xs = unnest_list(&p.expr)?.clone();
+                    let xs = Rc::new(unnest_list(&p.expr)?.clone());
                     match cols.iter_mut().find(|(n, _)| *n == name) {
                         Some(slot) => slot.1 = xs,
                         None => cols.push((name, xs)),
