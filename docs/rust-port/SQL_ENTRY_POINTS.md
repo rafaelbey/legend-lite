@@ -9,13 +9,13 @@ same programs, taking the layer (`com.legend.corerust.reach.ReachLayer`, `core_r
 
 **Item 5: met with list.** No row of table A is `OPEN`; no class of main's layer that is neither a shadow nor a
 shared type is reached from main's product code, a build action or the overlay. The list is the SHARED TYPES: the
-coordinator ruled `SqlDialect`, `HostOperation(s)`, `RenderedStatement` and `RaiseSite` shared; `CatalogModel`,
-`CatalogType` and `Lexicon` are shared by this table's rule (the overlay's jars name them and do not shadow them) and
-are the lead's to confirm. Main's Java of the shared types DOES run on the swapped path, by design: table C lists it,
-32 of its rows being methods of more than 8 instructions entered from product code (the largest:
-`CatalogModel.database`, 110 and 23 instructions, from `planner.Boundary`; `HostOperation$Secret.<init>` and
-`HostOperation$Location.noUserinfo`, 38; `SqlDialect$DataPayload.<init>`, 32) -- records' checks and the carriers' own
-methods; the row's fourth and fifth columns say what each is and what it calls of the layer.
+coordinator called `SqlDialect`, `HostOperation(s)`, `RenderedStatement` and `RaiseSite` shared (S2, answer 1), and
+**`CatalogModel`, `CatalogType` and `Lexicon` are LISTED SHARED** (the coordinator's S3 call 4, 2026-12-24) --
+**flagged for the owner's ruling**: table C's section below gives, per class, what was measured, and one finding the
+ruling should see (`CatalogModel` puts a SQL fragment together in main's Java). Main's Java of the shared types DOES
+run on the swapped path, by design: table C lists it, 32 of its rows being methods of more than 8 instructions entered
+from product code -- each named below (26 of `HostOperation`'s family, 4 of `CatalogModel`'s, 2 of `SqlDialect`'s
+records; none of `CatalogType` or `Lexicon`, whose constructors are entered from the overlay only).
 
 ## The layer
 
@@ -44,7 +44,7 @@ interface; 8 with its records and enum), `HostOperation` (46), `HostOperations` 
 `RaiseSite`, `CatalogModel` (6), `CatalogType` (2), `Lexicon`.
 
 How each disposition is decided (`core_rust/swap/entry_points.py sql`; nothing is written by hand but the eight
-shared types' one-line reasons, five constants' doors and two notes):
+shared types' reasons and who called each shared, five constants' doors and two notes):
 
 - `twin`: the overlay has the member under main's name and descriptor -- its own, one the shadow inherits from the
   shadow it extends (`MySql` from `MariaDb`), or, for the renderer base, a method of `SqlDialect` that the overlay's
@@ -114,6 +114,12 @@ origin `test` and that note. The same holds, by the same measurement, for the ot
 Java (unshadowed classes with no outside caller but the test): they are not checks of Rust either. That is ruling
 65's "structure" kind passing rather than failing; whether to count or list them is the lead's call.
 
+The coordinator's S3 call 3 settles the two cases: `OPERANDS_IN_A_QUERY` is kept, and the two cases are **not evidence
+of the Rust renderer**. `core_rust/swap/sql/NOTES.md` says so beside the list, claim by claim (read in code or
+inferred), and names their Rust twins: `lite_dialect::select_levels::queried_twin_tests::select_layers_never_lifts_a_window_under_a_list_read`
+and `lite_dialect::select_levels::tests::a_window_read_through_a_list_operation_stays_a_level_where_the_list_is_a_query`
+(`//rust/lite-dialect:lite_dialect_test`).
+
 ## Table C: `core_rust/swap/sql/SQL_SHARED_REACH.tsv` -- the shared types on the swapped path
 
 Every method of a shared class entered directly, under the swap, from an origin that is not a test (main's product
@@ -122,7 +128,118 @@ code, a build action, the overlay itself), with what its body is: 200 methods (1
 `CatalogModel`'s, 5 of `HostOperations`', 4 of `RaiseSite`, 2 of `CatalogType`, 1 of `Lexicon`), 98 entered from
 product code, 110 from the overlay, 36 from build actions. This is main's Java that runs on the
 swapped path by design -- the carriers' own code. A row whose body called an unshadowed class of the layer would be a
-fault (the writer exits 1): none.
+fault (the writer exits 1): none. The table's head lists the eight shared types, each with who called it shared and
+its reason; its seventh column marks the 32.
+
+### The list: the 32 methods with logic that main's product code enters
+
+The rule (the writer's, `CARRIER_INSTRUCTIONS = 8`; MEASURED from main's class files and the reach run): a method of a
+shared class whose own body is more than 8 instructions and that main's product code enters directly under the swap.
+32 rows, the seventh column's `logic-from-product`. The instruction line is coarse: a record's canonical constructor
+of two fields is already 9. READ IN SOURCE (`HostOperation.java`, `SqlDialect.java`, `CatalogModel.java`), 13 of the
+32 are such plain constructors with no check, 16 are a record's compact constructor with its checks or defensive
+copies, 1 is a static check (`noUserinfo`) and 2 are `CatalogModel`'s builder. None of the 30 constructors and checks
+keeps a text it wrote: they build refusals' messages, and the three `*Variable` constructors call
+`HostOperation.variable`, which checks the held name and spells `lite_url_<hex>`, a value they discard.
+
+| # | method (`com.legend.sql.dialect.`) | instructions | entered from (product) | what its body is (read in source) |
+|---|---|---|---|---|
+| 1 | `CatalogModel.database(path, schema, table, columns, dialect, convertible)` | 23 | `planner.Boundary` | the builder, one table: see `CatalogModel` below |
+| 2 | `CatalogModel.database(path, tables, dialect)` | 110 | `planner.Boundary` | the builder, several tables: refuses none and a table given twice, then as 1 |
+| 3 | `CatalogModel$Column.<init>` | 21 | `Boundary`, `HostOperationsJson` | plain canonical constructor, six fields |
+| 4 | `CatalogModel$Table.<init>` | 15 | `Boundary` | plain canonical constructor, four fields |
+| 5 | `HostOperation$Column.<init>` | 9 | `LoadPlanner` | plain, two fields |
+| 6 | `HostOperation$Drop.<init>` | 9 | `HostOperationsJson`, `LoadPlanner`, `SnapCopy` | plain, two fields |
+| 7 | `HostOperation$DropSchema.<init>` | 9 | `HostOperationsJson` | plain, two fields |
+| 8 | `HostOperation$DropSecret.<init>` | 10 | `HostOperationsJson` | `name` not null |
+| 9 | `HostOperation$Extensions.<init>` | 9 | `HostOperationsJson`, `LoadPlanner` | copies its list |
+| 10 | `HostOperation$Formula$Alternate.<init>` | 9 | `Synthesize` | plain |
+| 11 | `HostOperation$Formula$Cycle.<init>` | 24 | `Synthesize` | copies its list; refuses a cycle of no value |
+| 12 | `HostOperation$Formula$Days.<init>` | 18 | `Synthesize` | plain, five fields |
+| 13 | `HostOperation$Formula$Numbered.<init>` | 15 | `Synthesize` | plain, four fields |
+| 14 | `HostOperation$Formula$Spread.<init>` | 18 | `Synthesize` | plain |
+| 15 | `HostOperation$IcebergManifests.<init>` | 9 | `HostOperationsJson` | copies its list |
+| 16 | `HostOperation$Insert.<init>` | 15 | `LoadPlanner` | copies its list |
+| 17 | `HostOperation$Literal.<init>` | 9 | `Synthesize` | plain, two fields |
+| 18 | `HostOperation$Location.noUserinfo` | 38 | `LoadPlanner$BearerLocation`, `LoadPlanner$PlainLocation` | refuses an address whose authority names a user; returns the address as it came |
+| 19 | `HostOperation$Location$Url.<init>` | 22 | `LoadPlanner` | not null; refuses a query string; `noUserinfo` |
+| 20 | `HostOperation$Location$Variable.<init>` | 9 | `LoadPlanner` | the held name is a word (`HostOperation.variable`) |
+| 21 | `HostOperation$MakeRelation.<init>` | 21 | `HostOperationsJson`, `LoadPlanner` | copies its list |
+| 22 | `HostOperation$MakeSchema.<init>` | 9 | `HostOperationsJson`, `LoadPlanner`, `SnapCopy` | plain, two fields |
+| 23 | `HostOperation$Name.<init>` | 27 | `HostOperationsJson`, `LoadPlanner`, `SnapCopy` | `name` not null; a declared `default` schema is no schema |
+| 24 | `HostOperation$ResetVariable.<init>` | 9 | `HostOperationsJson` | the held name is a word |
+| 25 | `HostOperation$SchemaExists.<init>` | 9 | `HostOperationsJson` | plain, two fields |
+| 26 | `HostOperation$Secret.<init>` | 38 | `LoadPlanner` | not null twice; copies its fields; refuses a field named twice |
+| 27 | `HostOperation$SetVariable.<init>` | 9 | `LoadPlanner` | the held name is a word |
+| 28 | `HostOperation$Source$Remote.<init>` | 17 | `LoadPlanner` | not null twice |
+| 29 | `HostOperation$Synthesize.<init>` | 29 | `Synthesize` | copies its list; refuses a row count out of range |
+| 30 | `HostOperation$TablesIn.<init>` | 9 | `HostOperationsJson` | plain, two fields |
+| 31 | `SqlDialect$DataPayload.<init>` | 32 | `DataSources$Rewriter` (also as a build action) | not null; copies its list; refuses a negative bound |
+| 32 | `SqlDialect$Setting.<init>` | 17 | `database.Databases` (also a build action, and the overlay) | not null twice |
+
+What the 32 do not show: the table lists methods entered DIRECTLY from outside the layer, and counts a method's own
+body. `CatalogModel.database` runs, inside main's `CatalogModel`, its private `part` (173 instructions), `text` (86),
+`ident` (19), `accessorName` (16), `sqlIdent` (6) and `Part.block` (12) (MEASURED: `LayerMembers ... bodies` of main's
+jar; they are entered from the layer itself, so they have no row). And the fifth column's `- | -` is of calls to
+unshadowed and shadowed classes: a call of another SHARED type is not listed there, so `part`'s call of
+`SqlDialect.catalogType` and `ident`'s of `SqlDialect.bareNameReaches` are not in the table (MEASURED from the same
+bodies file).
+
+### `CatalogModel`, `CatalogType`, `Lexicon`: listed shared -- flagged for the owner's ruling
+
+The coordinator's S3 call 4 lists the three shared, as input-side model rather than SQL-generation logic. What was
+measured, per class (main's source under `core/src/main/java/com/legend/sql/dialect/`, table A's "linked by" and
+"entered from" columns, the overlay's source under `core_rust/src/main/java/`):
+
+- **`Lexicon`** (a record: `quoteChar`, `reservedWords`; 20 lines). MEASURED: its one body with logic is the
+  constructor (15 instructions), which wraps the set unmodifiable; it computes nothing else and writes no text. Under
+  the swap its constructor is entered from the overlay's `RustDialectProvider` alone (`lexicon(name)`, from the seam's
+  answer, for the shadow's `DuckDb.LEXICON`); no product class enters any of its methods, and no class of //core
+  outside the layer links one (its readers `quoteChar` / `reservedWords` are linked by main's renderer classes, which
+  are shadowed, and by `DuckDbKeywordsTest`). It is a value Rust's answer is carried in: OUTPUT side of the seam, not
+  input. Model, not logic: holds as the call says.
+- **`CatalogType`** (a record: `read`, `declared`, `conversion`, `reason`; four factories; the enum `Read`).
+  MEASURED: the constructor (84 instructions) checks that the four fields agree with `read` and refuses otherwise
+  (the message names the values; no SQL is written); the factories (8 each) only call it. Under the swap the
+  constructor and `Read.valueOf` are entered from the overlay's `RustDialect.catalogType` and
+  `RustDialectProvider.catalogTypes` alone, building the record from the seam's answer; main's `CatalogModel` then
+  reads it (`read`, `declared`, `conversion`). Its `conversion` field HOLDS a SQL template (`CAST(%s AS ...)`), which
+  under the swap is Rust's text. OUTPUT side of the seam; model, not logic: holds as the call says.
+- **`CatalogModel`** (a final class of static methods and five public records). MEASURED: the records
+  (`Column`, `Conversion`, `Table`, `Database`, `Several`) are plain; `Column` is the one true seam INPUT (the
+  parameter of `SqlDialect.catalogType`, written by `RustDialectJson`). The class's static methods are NOT plain:
+  `database` (both forms; entered from `planner.Boundary` at three places, //wasm:boundary's catalog entry points)
+  and `copyConversions` (entered under the swap from tests only: its one caller outside tests is main's
+  `DuckDbHostOperations`, which table B shows `loaded-only` under the swap: `RustDialect` answers `HostOperations`) walk the catalog rows, refuse a column named twice, ask the
+  dialect per column (`catalogType`, `bareNameReaches`), decide which columns are declared, left out or converted,
+  and write three texts: (a) the Pure `###Relational Database ... ( Table ... )` declaration -- Pure grammar, not SQL;
+  (b) the accessor `#>{db.schema.table}#` -- Pure; (c) each conversion's **SQL fragment**:
+  `t.conversion().replace("%s", sqlIdent(c.name()))`, the dialect's template with the column's name quoted by
+  `CatalogModel.sqlIdent` (always `"`, a `"` doubled). So the statement "no SQL text is written there" does NOT hold
+  for `CatalogModel` as written: (c) is SQL text put together by main's Java on the swapped path. What bounds it,
+  MEASURED: the template is the dialect's answer (the shadow's, so Rust's), no `SqlQuery` or `SqlExpr` is rendered,
+  no pass of the layer runs, and the only SQL spelling main's Java adds is that fixed identifier quoting; the
+  dialect `Boundary.dialectOf` hands in is `database.Databases.dialect`'s `new com.legend.sql.dialect.<Name>()`
+  (read), which under the swap is the shadow (table B: main's class of no shadowed name was loaded). What Rust has,
+  READ in `rust/lite-dialect/src/catalog_model.rs`: `CatalogColumn`, `Conversion`, `CatalogType` with `Read`,
+  `CatalogRules`, `sql_ident` (Java's `sqlIdent`, the same spelling) and `copy_conversions` (Java's
+  `copyConversions`, the same steps, used by `host_ops.rs`'s made relation with the dialect's `copy_select_list`);
+  and the module's own head says `CatalogModel`'s Database writer (`database`) "stays on the JVM, over any dialect".
+  So: `copyConversions` and `sqlIdent` have Rust twins (main's `copyConversions` is entered from tests only under
+  the swap; main's `sqlIdent` still runs inside `part`);
+  `database` with its private `part` / `text` / `ident` / `accessorName` has NO Rust twin, by that stated decision,
+  and is what `Boundary` enters. INFERRED: that the fragment (c) main's `part` writes equals what Rust's
+  `copy_conversions` would write for the same column (same template, same quoting, read side by side; no test was
+  found or run that holds the two together).
+
+**For the owner's ruling.** (1) `Lexicon` and `CatalogType`: carriers of the seam's answer; listing them shared costs
+nothing that was measured. (2) `CatalogModel`: its records are carriers, and `copyConversions` / `sqlIdent` have Rust
+twins; its Database writer (`database`) is logic of main's Java that runs under the swap from product code
+(`planner.Boundary`), writes Pure text and one kind of SQL fragment, and has no Rust twin (the port's stated choice:
+it stays on the JVM). Listing the class shared says that writer is the catalog's model on the SQL layer's INPUT side
+(it turns catalog rows into a Pure Database, before any query exists) and stays main's; the alternative is a shadow
+with a Rust twin, as `DdlSpelling` and `SharedRelationsInPlace` got. Item 5 is **met with list**, as the coordinator
+called it; the `CatalogModel` Database writer is the one row of the list the owner could reopen.
 
 ## The guards
 
