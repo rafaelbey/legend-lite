@@ -154,6 +154,11 @@ test_suite(
         # a class of the overlay with the name of one of main's is the one the JVM loads when --//core_rust:swap names
         # the overlay, and main's when it does not (step O1)
         "//core_rust:shadow_wins_test",
+        # the SQL gate's bar item 5 (stage S, step S2): every public member of main's com.legend.sql.dialect is named in
+        # the entry-point table, with its Rust twin or its reason
+        "//core_rust:sql_entry_points_test",
+        # ... and under SQL generation's swap no product path reaches main's SQL Java (run under the reach agent)
+        "//core_rust:sql_reach_guard_test",
         # the typed oracle's editions line (ruling 55; //compatibility/test-runner's two test targets' until step O2)
         "//core_rust:typed_editions_line_test",
         "//core_rust:typed_editions_line_test_as_legend_engine",

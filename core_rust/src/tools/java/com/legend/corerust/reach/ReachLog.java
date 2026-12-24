@@ -14,15 +14,16 @@ import java.security.ProtectionDomain;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * The record {@link ReachAgent} keeps: every load of a class of main's parser layer and every entry into one of its
- * methods, each with its ORIGIN -- the nearest frame of the calling stack that is neither the layer (a class this
- * agent instrumented) nor the JDK. An entry is {@code direct} when the origin is the method's immediate caller (the
+ * The record {@link ReachAgent} keeps: every load of a class of a layer of main's ({@link ReachLayer}) and every entry
+ * into one of its methods, each with its ORIGIN -- the nearest frame of the calling stack that is neither that layer
+ * (a class of it this agent instrumented) nor the JDK, nor a class the layer's classes EXTEND (main's
+ * {@code com.legend.sql.SqlRewriter}, the base of the SQL layer's passes: its walk calling a pass's own hooks is the
+ * layer working for whoever started the pass, not a caller of the layer). An entry is {@code direct} when the origin is the method's immediate caller (the
  * boundary into the layer) and {@code via} when frames of the layer lie between (the layer working for that origin).
  *
  * <p>One row per (event, class, member, direct/via, origin class): a count, the origin's jar, and the first stack
@@ -56,12 +57,24 @@ public final class ReachLog {
     private static final String AGENT = ReachAgent.class.getName();
     private static final int STACK_FRAMES = 10;
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
-    private static final Set<String> LAYER = ConcurrentHashMap.newKeySet();
+    /** every class of main's the agent instrumented, with its layer; and with its jar */
+    private static final Map<String, ReachLayer> LAYER = new ConcurrentHashMap<>();
     private static final Map<String, String> LAYER_JAR = new ConcurrentHashMap<>();
+    /** per layer, the classes outside it (and outside the JDK) that a class of it extends: frames of theirs are the
+     *  layer's own for an origin (a base class calling the subclass's methods) */
+    private static final Map<ReachLayer, java.util.Set<String>> FRAMEWORK = new java.util.EnumMap<>(ReachLayer.class);
+
+    static {
+        for (ReachLayer layer : ReachLayer.values()) {
+            FRAMEWORK.put(layer, ConcurrentHashMap.newKeySet());
+        }
+    }
     private static final Map<Key, Cell> CELLS = new ConcurrentHashMap<>();
     private static final List<String> FAILURES = new ArrayList<>();
     private static final ThreadLocal<boolean[]> BUSY = ThreadLocal.withInitial(() -> new boolean[1]);
     private static volatile boolean started;
+    private static boolean dumps;
+    private static volatile java.util.Set<ReachLayer> recorded = java.util.EnumSet.noneOf(ReachLayer.class);
 
     private ReachLog() {
     }
@@ -71,22 +84,41 @@ public final class ReachLog {
         return started;
     }
 
-    static void start(String directory) {
+    /**
+     * Starts the record, or widens it. {@code arguments} is {@code [LAYERS:][DIRECTORY]}: the layers to record
+     * ({@code sql:}, {@code parser,sql:} -- a run over main's whole suite names the one it measures, since the other's
+     * Java answers there and every entry costs a stack walk) and where to write the report. With no layers named,
+     * every layer is recorded. A JVM that names the agent twice records the union and writes to the first directory
+     * named. False when the agent was started in this JVM before.
+     */
+    static synchronized boolean start(String arguments) {
+        String directory = arguments;
+        java.util.EnumSet<ReachLayer> layers = java.util.EnumSet.allOf(ReachLayer.class);
+        int colon = arguments == null ? -1 : arguments.indexOf(':');
+        if (colon >= 0 && arguments.substring(0, colon).matches("(parser|sql)(,(parser|sql))*")) {
+            layers = java.util.EnumSet.noneOf(ReachLayer.class);
+            for (String name : arguments.substring(0, colon).split(",")) {
+                layers.add(ReachLayer.named(name));
+            }
+            directory = arguments.substring(colon + 1);
+        }
+        String into = directory == null || directory.isBlank() ? null : directory;
+        java.util.EnumSet<ReachLayer> all = java.util.EnumSet.copyOf(layers);
+        all.addAll(recorded);
+        recorded = all;
+        boolean first = !started;
         started = true;
-        if (directory != null) {
+        if (into != null && !dumps) {
+            dumps = true;
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 try {
-                    dump(Path.of(directory));
+                    dump(Path.of(into));
                 } catch (RuntimeException e) {
                     System.err.println("ReachLog: no report written: " + e);
                 }
             }, "reach-log"));
         }
-    }
-
-    static boolean inLayerPackages(String internalOrBinaryName) {
-        return internalOrBinaryName.startsWith("com/legend/parser/") || internalOrBinaryName.startsWith("com/legend/lexer/")
-                || internalOrBinaryName.startsWith("com.legend.parser.") || internalOrBinaryName.startsWith("com.legend.lexer.");
+        return first;
     }
 
     /** {@code <package directory>/<jar>} of a code source ({@code core/libparser.jar}), or {@code ?}. */
@@ -102,15 +134,38 @@ public final class ReachLog {
         return path.substring(before + 1);
     }
 
-    /** Main's parser layer is the classes of the two packages in //core:parser's and //core:lexer's jars. */
-    static boolean isMainsLayerJar(String jar) {
-        return jar.equals("core/libparser.jar") || jar.equals("core/liblexer.jar");
+    /** True when this JVM records the layer ({@link #start}). */
+    public static boolean records(ReachLayer layer) {
+        return recorded.contains(layer);
     }
 
-    static void loaded(String className, String jar) {
-        LAYER.add(className);
+    static void loaded(ReachLayer layer, String className, String jar) {
+        LAYER.put(className, layer);
         LAYER_JAR.put(className, jar);
         record("load", className, "-");
+    }
+
+    /** A class outside the layer that a class of the layer extends (by its binary name). */
+    static void extended(ReachLayer layer, String className) {
+        FRAMEWORK.get(layer).add(className);
+    }
+
+    /** The classes outside each layer that its classes extend, as this JVM saw them. */
+    public static java.util.Set<String> extendedBy(ReachLayer layer) {
+        return new java.util.TreeSet<>(FRAMEWORK.get(layer));
+    }
+
+    /** True for a frame that is the layer's own: a class of it, or one its classes extend (and that one's nested). */
+    private static boolean ofLayer(ReachLayer layer, String name) {
+        if (LAYER.get(name) == layer) {
+            return true;
+        }
+        java.util.Set<String> framework = FRAMEWORK.get(layer);
+        if (framework.isEmpty()) {
+            return false;
+        }
+        int nested = name.indexOf('$');
+        return framework.contains(nested < 0 ? name : name.substring(0, nested));
     }
 
     static synchronized void failed(String name, Throwable t) {
@@ -137,6 +192,8 @@ public final class ReachLog {
     }
 
     private static void record(String kind, String className, String member) {
+        // the layer of the class loaded or entered: its own classes are "the layer" here, another layer's are callers
+        ReachLayer layer = LAYER.get(className);
         // [0] the origin, [1] true when a frame of the layer other than the entered method's own lies before it
         Object[] found = WALKER.walk(frames -> {
             Object[] out = {null, Boolean.FALSE};
@@ -150,7 +207,7 @@ public final class ReachLog {
                 }
                 if (own) {
                     own = false;   // the entered method itself
-                } else if (LAYER.contains(name)) {
+                } else if (ofLayer(layer, name)) {
                     out[1] = Boolean.TRUE;
                 } else {
                     out[0] = f.getDeclaringClass();
@@ -164,30 +221,33 @@ public final class ReachLog {
         Key key = new Key(kind, className + "#" + member, direct, origin == null ? Thread.class : origin);
         Cell cell = CELLS.get(key);
         if (cell == null) {
-            cell = CELLS.computeIfAbsent(key, k -> new Cell(stack()));
+            cell = CELLS.computeIfAbsent(key, k -> new Cell(stack(layer)));
         }
         cell.count.incrementAndGet();
     }
 
     /** The frames outside the JDK, JUnit and the layer, origin first, at most {@link #STACK_FRAMES}. */
-    private static String stack() {
+    private static String stack(ReachLayer layer) {
         return WALKER.walk(frames -> {
             StringBuilder out = new StringBuilder();
             int[] n = {0};
             frames.filter(f -> !jdk(f.getClassName()) && !f.getClassName().startsWith("org.junit.")
-                    && !LAYER.contains(f.getClassName())).limit(STACK_FRAMES)
+                    && !ofLayer(layer, f.getClassName())).limit(STACK_FRAMES)
                     .forEach(f -> out.append(n[0]++ == 0 ? "" : " < ").append(f.getClassName()).append('.')
                             .append(f.getMethodName()).append(':').append(f.getLineNumber()));
             return out.toString();
         });
     }
 
-    /** The record so far, sorted. A row whose origin is {@code java.lang.Thread} had no frame outside the JDK and the
-     *  layer under it (a thread's own start). */
-    public static List<Event> events() {
+    /** The record so far of one layer (of every layer when null), sorted. A row whose origin is
+     *  {@code java.lang.Thread} had no frame outside the JDK and the layer under it (a thread's own start). */
+    public static List<Event> events(ReachLayer layer) {
         Map<String, Event> sorted = new TreeMap<>();
         CELLS.forEach((key, cell) -> {
             int hash = key.member().indexOf('#');
+            if (layer != null && LAYER.get(key.member().substring(0, hash)) != layer) {
+                return;
+            }
             Event e = new Event(key.kind(), key.member().substring(0, hash), key.member().substring(hash + 1),
                     key.direct(), key.origin().getName(), jarOf(key.origin().getProtectionDomain()),
                     cell.count.get(), cell.stack);
@@ -202,21 +262,38 @@ public final class ReachLog {
     }
 
     /** The classes of main's layer this JVM defined, each with its jar. */
-    public static Map<String, String> layerClasses() {
-        return new TreeMap<>(LAYER_JAR);
+    public static Map<String, String> layerClasses(ReachLayer layer) {
+        Map<String, String> out = new TreeMap<>();
+        LAYER.forEach((name, its) -> {
+            if (its == layer) {
+                out.put(name, LAYER_JAR.getOrDefault(name, "?"));
+            }
+        });
+        return out;
     }
 
-    /** Writes {@code reach-<pid>-<nanos>.tsv}: {@code #} head lines (the JVM's command, where the three shadowed
-     *  names come from on its class path, the classes defined), then {@link Event}s as tab-separated lines. */
+    /** Writes {@code reach-<pid>-<nanos>.tsv}: {@code #} head lines (the JVM's command, where each layer's shadowed
+     *  names come from on its class path, the classes defined), then every layer's {@link Event}s as tab-separated
+     *  lines (core_rust/swap/reach_report.py takes a layer's by the classes' packages). */
     public static Path dump(Path directory) {
         StringBuilder out = new StringBuilder();
         out.append("# command\t").append(System.getProperty("sun.java.command", "?").replace('\t', ' ')).append('\n');
-        for (String shadowed : List.of("PmcdParser", "SpecParser", "SectionGrammarRegistry", "RustParsers")) {
-            URL at = ClassLoader.getSystemResource("com/legend/parser/" + shadowed + ".class");
-            String where = at == null ? "absent" : at.getPath().replaceFirst("!.*$", "");
-            int last = where.lastIndexOf('/');
-            int before = last <= 0 ? -1 : where.lastIndexOf('/', last - 1);
-            out.append("# first\t").append(shadowed).append('\t').append(where.substring(before + 1)).append('\n');
+        for (ReachLayer layer : ReachLayer.values()) {
+            for (String shadowed : layer.sentinels()) {
+                URL at = ClassLoader.getSystemResource(layer.sentinelPackage() + shadowed + ".class");
+                String where = at == null ? "absent" : at.getPath().replaceFirst("!.*$", "");
+                int last = where.lastIndexOf('/');
+                int before = last <= 0 ? -1 : where.lastIndexOf('/', last - 1);
+                out.append("# first\t").append(shadowed).append('\t').append(where.substring(before + 1))
+                        .append('\n');
+            }
+        }
+        out.append("# layers\t").append(recorded).append('\n');
+        for (ReachLayer layer : ReachLayer.values()) {
+            if (!FRAMEWORK.get(layer).isEmpty()) {
+                out.append("# extends\t").append(layer.flagName()).append('\t')
+                        .append(String.join(" ", extendedBy(layer))).append('\n');
+            }
         }
         out.append("# classes\t").append(LAYER_JAR.size()).append('\n');
         synchronized (ReachLog.class) {
@@ -224,7 +301,7 @@ public final class ReachLog {
                 out.append("# FAILED\t").append(failure.replace('\t', ' ').replace('\n', ' ')).append('\n');
             }
         }
-        for (Event e : events()) {
+        for (Event e : events(null)) {
             out.append(e.line()).append('\n');
         }
         try {

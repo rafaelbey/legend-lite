@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""census_g5.py EXECROOT JARS.rel OUT.json: constant-pool references of main's first-party jars (product AND test,
-taken by cquery) to the classes of main's parser layer (com.legend.parser.**, com.legend.lexer.**): for each
-(owner class, kind, member name, descriptor) the referring classes with their jar. After stageO/o3/census.py."""
+"""layer_census.py [LAYER] EXECROOT JARS.rel OUT.json: constant-pool references of main's first-party jars (product AND
+test, taken by cquery or from a run's build events -- never `ls bazel-bin`: turbine's header jars and stale jars are
+there) to the classes of a layer of main's (layers.py: the parser's com.legend.parser.**, com.legend.lexer.** when
+none is named; `sql` = com.legend.sql.dialect): for each (owner class, kind, member name, descriptor) the referring
+classes with their jar. A header jar (-hjar, -tjar, -ijar) in the list is skipped. After stageO/o3/census.py."""
 import subprocess, sys, re, zipfile, collections, json, os
+from layers import LAYERS, layer_arg
+layer = layer_arg(sys.argv); PACKAGES = LAYERS[layer]['packages']
 er, rel, out = sys.argv[1:4]
-jars = [os.path.join(er, l.strip()) for l in open(rel) if l.strip()]
-LAYER = (b'com/legend/parser/', b'com/legend/lexer/')
+jars = [os.path.join(er, l.strip()) for l in open(rel) if l.strip()
+        and not re.search(r'-(hjar|tjar|ijar|native-header)\.jar$', l.strip())]
+LAYER = tuple(p.encode() for p in PACKAGES)
 pat = re.compile(r'= (Methodref|InterfaceMethodref|Fieldref)\s+\S+\s+//\s+"?(\S+?)"?\.(\S+?):(\S+)')
-cls = re.compile(r'= Class\s+\S+\s+//\s+"?\[*L?(com/legend/(?:parser|lexer)/[\w/$]+);?"?')
+cls = re.compile(r'= Class\s+\S+\s+//\s+"?\[*L?((?:%s)[\w/$]+);?"?' % '|'.join(re.escape(p) for p in PACKAGES))
 refs = collections.defaultdict(set); seen = {}; scanned = 0
 for j in jars:
     try: z = zipfile.ZipFile(j)
@@ -28,7 +33,7 @@ for j in jars:
                 if m: cur = m.group(1).replace('.', '/')
                 continue
             p = pat.search(line)
-            if p and (p.group(2).startswith('com/legend/parser/') or p.group(2).startswith('com/legend/lexer/')):
+            if p and p.group(2).startswith(PACKAGES):
                 refs[(p.group(2), p.group(1), p.group(3), p.group(4))].add(cur)
             c = cls.search(line)
             if c: refs[(c.group(1), 'Class', '', '')].add(cur)

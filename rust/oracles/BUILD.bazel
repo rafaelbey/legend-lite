@@ -58,7 +58,11 @@ zstd_decompress(
     testonly = True,
     src = "mir/mir-dump.jsonl.zst",
     out = "mir/mir-dump.jsonl",
-    visibility = ["//rust:__subpackages__"],
+    visibility = [
+        # the SQL gate's reach guard asks a sample of it through the product's doors
+        "//core_rust:__pkg__",
+        "//rust:__subpackages__",
+    ],
 )
 
 # The H2 family's renders and engine-text entry points over the whole suite, the corpus lanes included (phase 1 step 4;

@@ -398,10 +398,12 @@ junit_test(
     ],
 )
 
-# WHO REACHES MAIN'S PARSER LAYER (stage G, step G5, bar item 5): a Java agent (com.legend.corerust.reach) that records
-# every load of, and every entry into, a class of com.legend.parser.** / com.legend.lexer.** defined from MAIN'S jars,
-# with the caller that is not the layer itself. The measurement over main's suite, re-run when main is merged
-# (docs/rust-port/PARSER_ENTRY_POINTS.md says how); :parser_reach_guard_test runs under it in a lane.
+# WHO REACHES A LAYER OF MAIN'S (bar item 5: the parser's at stage G, step G5; SQL generation's at stage S, step S2): a
+# Java agent (com.legend.corerust.reach) that records every load of, and every entry into, a class of a layer's packages
+# (ReachLayer: com.legend.parser.** / com.legend.lexer.**; com.legend.sql.dialect) defined from MAIN'S jars, with the
+# caller that is not the layer itself. The measurement over main's suite, re-run when main is merged
+# (docs/rust-port/PARSER_ENTRY_POINTS.md, SQL_ENTRY_POINTS.md say how); :parser_reach_guard_test and
+# :sql_reach_guard_test run under it in a lane.
 # (java.lang.classfile is the JDK's since 24: this one library is compiled for the runtime, remotejdk_25)
 legend_java_library(
     name = "reach_agent_lib",
@@ -436,6 +438,12 @@ package_jars(
     deps = [":parser"],
 )
 
+package_jars(
+    name = "overlay_sql_jars",
+    package = "core_rust",
+    deps = [":sql"],
+)
+
 _PARSER_TABLES = [
     "swap/parser/PARSER_ENTRY_POINTS.tsv",
     "swap/parser/PARSER_IDE_REACH.tsv",
@@ -447,7 +455,10 @@ _PARSER_TABLES = [
 junit_test(
     name = "parser_entry_points_test",
     size = "small",
-    srcs = ["src/tools-test/java/com/legend/corerust/reach/ParserEntryPointsTest.java"],
+    srcs = [
+        "src/tools-test/java/com/legend/corerust/reach/LayerTables.java",
+        "src/tools-test/java/com/legend/corerust/reach/ParserEntryPointsTest.java",
+    ],
     data = _PARSER_TABLES + [
         ":mains_core_jars",
         ":overlay_parser_jars",
@@ -499,6 +510,78 @@ junit_test(
     ],
     memory_mb = 4096,
     select = ["--select-class=com.legend.corerust.reach.ParserReachGuardTest"],
+    deps = [
+        ":reach_agent_lib",
+        "//core",
+        "//core:test_backends",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+# SQL GENERATION'S ENTRY-POINT TABLE AND REACH GUARD (stage S, step S2, bar item 5; docs/rust-port/SQL_ENTRY_POINTS.md):
+# the same agent, member reader and tables' writer as the parser's, taking the layer
+_SQL_TABLES = [
+    "swap/sql/SQL_ENTRY_POINTS.tsv",
+    "swap/sql/SQL_REACH.tsv",
+]
+
+_REACH_SHARED_TEST_SRCS = ["src/tools-test/java/com/legend/corerust/reach/LayerTables.java"]
+
+# every public member of main's com.legend.sql.dialect is named in the table; a twin is a member the overlay has; every
+# method of SqlDialect is declared by each dialect shadow; //core links only shared types and twins of the layer
+junit_test(
+    name = "sql_entry_points_test",
+    size = "small",
+    srcs = _REACH_SHARED_TEST_SRCS + ["src/tools-test/java/com/legend/corerust/reach/SqlEntryPointsTest.java"],
+    data = _SQL_TABLES + [
+        ":mains_core_jars",
+        ":overlay_sql_jars",
+    ],
+    javacopts = [
+        "--release",
+        "25",
+    ],
+    jvm_flags = [
+        "-Dsql.mains_jars=$(rootpath :mains_core_jars)",
+        "-Dsql.overlay_jars=$(rootpath :overlay_sql_jars)",
+        "-Dsql.entry_points=$(rootpath swap/sql/SQL_ENTRY_POINTS.tsv)",
+        "-Dsql.reach=$(rootpath swap/sql/SQL_REACH.tsv)",
+    ],
+    memory_mb = 512,
+    select = ["--select-class=com.legend.corerust.reach.SqlEntryPointsTest"],
+    deps = [
+        ":reach_agent_lib",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+# under SQL generation's swap no product path reaches main's SQL Java but the shared types, and no default of main's
+# SqlDialect answers (the doors: the MIR oracle's queries on every database's dialect, the dialects' facts, the DDL
+# type text, the shared-relations pass, a plan); the flag unset, it says so and passes. Runs under the reach agent.
+junit_test(
+    name = "sql_reach_guard_test",
+    # the swapped doors are Rust's; unswapped, main's renderer answers a few queries under the agent
+    size = "large",
+    srcs = _REACH_SHARED_TEST_SRCS + ["src/tools-test/java/com/legend/corerust/reach/SqlReachGuardTest.java"],
+    data = [
+        "swap/sql/SQL_REACH.tsv",
+        ":reach_agent_deploy.jar",
+        ":swap_name",
+        "//rust/oracles:mir_dump",
+    ],
+    javacopts = [
+        "--release",
+        "25",
+    ],
+    jvm_flags = [
+        "-javaagent:$(rootpath :reach_agent_deploy.jar)",
+        "-Dcore_rust.guard.swap=$(rootpath :swap_name)",
+        "-Dsql.reach=$(rootpath swap/sql/SQL_REACH.tsv)",
+        "-Dmir.dump=$(rlocationpath //rust/oracles:mir_dump)",
+    ],
+    memory_mb = 4096,
+    select = ["--select-class=com.legend.corerust.reach.SqlReachGuardTest"],
     deps = [
         ":reach_agent_lib",
         "//core",
