@@ -19,6 +19,7 @@
 //! `substParam`, `literalNullTests`) keep its identity rule: a node none of whose children changed is the node itself
 //! (here `None`), else it is rebuilt through `withChildren`'s constructors ([`with_children`]).
 
+use std::ops::ControlFlow;
 use crate::build::{self, call, cast, int_lit, string_lit, when};
 use crate::json::{self, Json};
 use crate::refusal::{Refusal, arg};
@@ -109,29 +110,40 @@ fn slot0(outs: &[OutputCol]) -> Option<OutputCol> {
 
 /// `f` over each direct child, the node rebuilt through `withChildren` when one changed (`None`: the node itself).
 /// An unchanged child is copied only where the node is rebuilt: copied as it is met, every node of a chain copies
-/// its whole subtree for a walk that changes nothing, quadratic in the chain's depth.
+/// its whole subtree for a walk that changes nothing, quadratic in the chain's depth. And no list is made for a
+/// node none of whose children changed (the children are met through `each_child`, `children`'s own in its order;
+/// the changed ones alone are kept, by position): two lists a node were most of what a walk that changes little
+/// allocated.
 pub(crate) fn map_children(
     e: &SqlExpr,
     f: &mut dyn FnMut(&SqlExpr) -> Result<Option<SqlExpr>, Refusal>,
 ) -> Result<Option<SqlExpr>, Refusal> {
-    let kids = children(e);
-    if kids.is_empty() {
+    let mut changed: Vec<(usize, SqlExpr)> = Vec::new();
+    let mut at = 0usize;
+    let walked = crate::typing::each_child(e, |k| match f(k) {
+        Ok(m) => {
+            if let Some(m) = m {
+                changed.push((at, m));
+            }
+            at += 1;
+            ControlFlow::Continue(())
+        }
+        Err(refusal) => ControlFlow::Break(refusal),
+    });
+    if let ControlFlow::Break(refusal) = walked {
+        return Err(refusal);
+    }
+    if changed.is_empty() {
         return Ok(None);
     }
-    let mut mapped = Vec::with_capacity(kids.len());
-    let mut changed = false;
-    for k in &kids {
-        let m = f(k)?;
-        changed |= m.is_some();
-        mapped.push(m);
-    }
-    if !changed {
-        return Ok(None);
-    }
-    let rebuilt = mapped
+    let mut changed = changed.into_iter().peekable();
+    let rebuilt = children(e)
         .into_iter()
-        .zip(kids)
-        .map(|(m, k)| m.unwrap_or_else(|| k.into_owned()))
+        .enumerate()
+        .map(|(i, k)| match changed.next_if(|(at, _)| *at == i) {
+            Some((_, m)) => m,
+            None => k.into_owned(),
+        })
         .collect();
     Ok(Some(with_children(e, rebuilt)?))
 }
