@@ -7,16 +7,25 @@ measured (2026-12-23, on AC, at 991b219f45 plus this work) unless marked inferre
 `PARSER_ENTRY_POINTS.md`; the agent, the member reader, the census, the reach report and the tables' writer are the
 same programs, taking the layer (`com.legend.corerust.reach.ReachLayer`, `core_rust/swap/layers.py`).
 
-**Item 5: met.** No row of table A is `OPEN`.
+**Item 5: met with list.** No row of table A is `OPEN`; no class of main's layer that is neither a shadow nor a
+shared type is reached from main's product code, a build action or the overlay. The list is the SHARED TYPES: the
+coordinator ruled `SqlDialect`, `HostOperation(s)`, `RenderedStatement` and `RaiseSite` shared; `CatalogModel`,
+`CatalogType` and `Lexicon` are shared by this table's rule (the overlay's jars name them and do not shadow them) and
+are the lead's to confirm. Main's Java of the shared types DOES run on the swapped path, by design: table C lists it,
+32 of its rows being methods of more than 8 instructions entered from product code (the largest:
+`CatalogModel.database`, 110 and 23 instructions, from `planner.Boundary`; `HostOperation$Secret.<init>` and
+`HostOperation$Location.noUserinfo`, 38; `SqlDialect$DataPayload.<init>`, 32) -- records' checks and the carriers' own
+methods; the row's fourth and fifth columns say what each is and what it calls of the layer.
 
 ## The layer
 
 Main's SQL generation layer is the classes of `com.legend.sql.dialect` in //core's jar `core/libsql_dialect.jar`
 (74 source classes): 244 class files, 106 of them public as source sees it, with 785 public constructors, methods and
 fields (read from the class files by `LayerMembers`; compiler-made members left out). Stage S1's census said 107 and
-1,009: the 107th is `AnsiSqlRenderer$Infix`, a protected nested class whose class file's flag says public (`javap
--public` counts it; with it, 790 members); the 1,009 is not reproduced by either count (inferred: it counted members
-that are not public). The overlay (`--//core_rust:swap=//core_rust:sql`) puts a class of main's name ahead of main's
+1,009, both reproduced with `javap -public` over the 244 class files: 107 classes carry the public flag (the 107th is
+`AnsiSqlRenderer$Infix`, a protected nested class whose class file's flag says public), and 1,009 is the public-flag
+members of ALL 244 class files, those of classes that are not public included (790 in the 107). This table counts
+what source can reach from outside the package. The overlay (`--//core_rust:swap=//core_rust:sql`) puts a class of main's name ahead of main's
 for 15 of them: the renderer base `AnsiSqlRenderer`, the twelve dialects, `DdlSpelling` and `SharedRelationsInPlace`.
 The layer's input (`com.legend.sql`: the SQL tree, `SqlTyping`, `SqlRewriter`) stays main's Java.
 
@@ -41,8 +50,10 @@ shared types' one-line reasons, five constants' doors and two notes):
   shadow it extends (`MySql` from `MariaDb`), or, for the renderer base, a method of `SqlDialect` that the overlay's
   base leaves abstract and each of the twelve dialect shadows declares. The row names the Rust door, READ FROM THE
   OVERLAY'S CLASS FILES (`LayerMembers ... bodies`): the calls the member's body makes, through the overlay's own
-  methods -- `RustDialects.<op>` or the delegate's `SqlDialect.<method>` (the delegate is `com.legend.ffi.RustDialect`:
-  one seam call per method, `lite-ffi`'s `lite_dialect`, `rust/lite-dialect`). A member with no such call says "the
+  methods -- `RustDialects.<op>` or the delegate's `SqlDialect.<method>` (MEASURED from class files: the delegate is
+  `com.legend.ffi.RustDialect` and it declares the method. INFERRED, from core_rust/BUILD.bazel's and
+  `rust/lite-dialect`'s own statements: that each of its methods is one seam call into `lite-ffi`'s `lite_dialect`;
+  `RustDialect`'s body is outside the layer's package and is not read here). A member with no such call says "the
   overlay's own Java" with its size (`AnsiSqlRenderer.terminatedEach`, a constant).
 - `shared`: a member of one of the hand-off's own types -- the classes of main's layer that the overlay's jars' constant
   pools name and the overlay does not shadow (a census of the overlay's three jars; exact: a class entered from the
@@ -51,8 +62,9 @@ shared types' one-line reasons, five constants' doors and two notes):
   call of the layer outside its own class: an accessor, a plain constructor -- the line is this file's, the count is in
   the row); `logic, answered by main's Java itself` (a record's checks, a carrier's own methods: the row gives the
   instruction count and what it calls of the layer); `a default, never run on the swapped path` (the 25 default methods
-  of `SqlDialect`: every one is declared by each of the twelve dialect shadows, which answer from Rust -- held
-  statically by the table's test and dynamically by the guard).
+  of `SqlDialect`: every one of its 41 methods is declared by each of the twelve dialect shadows AND by
+  `com.legend.ffi.RustDialect`, the dialect behind them -- held statically by the table's test, from class files;
+  dynamically, the reach run and the guard saw no default entered from an origin that is not a test).
 - `out-of-scope`: `no-outside-caller` (no class outside main's layer links it), `test-direct` (linked from outside the
   layer by main's tests only: they test main's Java itself, ruling 65's kind; where the member is one a shadow does not
   carry, the row says whether every linking test class is listed in `SWAP_DIFFERENCES.tsv`), `generator`.
@@ -85,9 +97,10 @@ classes the origin `SqlRewriter`, "product": an artefact, every one started by a
 | `generator` | 0 | a class that is neither, entered from a build action |
 
 **Product origins.** Main's product code enters main's layer under the swap in the shared types ONLY: 17 product classes
-(`database.Databases`; `planner.Boundary`, `DataSources$Rewriter`, `HostOperationsJson`, `LoadPlanner` with its two
-locations, `PlanAllocations`, `PlanMaker`, `PlanMaker$6`, `SnapCopy`, `Synthesize`, `Targets`; `setup.LoadSteps`,
-`ProjectData`; `testplan.HostAsserts`, `JudgePlans$1`) enter 98 methods of 65 shared classes -- constructors and
+(`com.legend.database.Databases`; `com.legend.planner.DataSources$Rewriter`, `LoadPlanner` with its two locations,
+`PlanAllocations`, `PlanMaker`, `PlanMaker$6`, `SnapCopy`, `Synthesize`, `Targets`; `com.legend.setup.LoadSteps`,
+`ProjectData`; `com.legend.testplan.HostAsserts`, `JudgePlans$1`; and `planner.Boundary`, `planner.HostOperationsJson`
+of //wasm:boundary, whose package is `planner`) enter 98 methods of 65 shared classes -- constructors and
 accessors of the carriers and `CatalogModel.database`. `DdlSpelling` and `SharedRelationsInPlace`, which
 `setup.Ddl` and `testplan.BodyDriver` call, are shadows: main's classes of those names were loaded in no swapped JVM
 (with the two shadows taken out, the guard is red on both: the negative check below). No default of `SqlDialect` was
@@ -116,7 +129,7 @@ fault (the writer exits 1): none.
 - `//core_rust:sql_entry_points_test` (lane `core`), from class files: table A names every public class and member of
   the layer in //core's jar and no other; every `twin` is a member the overlay's jars have (its own, an extended
   shadow's, or every dialect shadow's); each of `SqlDialect`'s 41 methods is declared by each of the 12 dialect shadows
-  (so no default of main's answers through a shadow); table B names every class, a shadow being exactly a class the
+  and by `com.legend.ffi.RustDialect` (so no default of main's answers through a shadow or behind one); table B names every class, a shadow being exactly a class the
   overlay has; and no class of //core's 34 jars outside the layer links a class of it that is neither a shadow nor
   shared, or a member of a shadowed class that has no twin (3,012 classes read; they link 14 members of shadowed
   classes). Its reach is //core's jars: `testplan.BodyDriver` (test-runner, product code of another Bazel package,

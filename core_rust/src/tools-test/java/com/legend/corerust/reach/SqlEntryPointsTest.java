@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
  * is red until the table says what answers it -- and {@code SQL_REACH.tsv} names every class of the layer. A row that
  * claims a Rust twin names a member the overlay's jars really have under main's name and descriptor (its own, one a
  * shadow inherits from the shadow it extends, or -- for the renderer base -- one every dialect shadow declares);
- * every method of {@code SqlDialect} is declared by each of the twelve dialect shadows, so none of main's defaults
- * answers through a shadow; and no class of //core outside the layer links a class of it that is neither a shadow nor
+ * every method of {@code SqlDialect} is declared by each of the twelve dialect shadows and by
+ * {@code com.legend.ffi.RustDialect}, the dialect behind them, so none of main's defaults answers on the swapped path; and no class of //core outside the layer links a class of it that is neither a shadow nor
  * a shared type, or a member of a shadowed class the overlay does not answer.
  */
 class SqlEntryPointsTest {
@@ -137,15 +137,47 @@ class SqlEntryPointsTest {
                 + " descriptor (its own, an extended shadow's, or every dialect shadow's)");
     }
 
+    /** The public instance methods ({@code name + descriptor}) {@code com.legend.ffi.RustDialect} itself declares:
+     *  the dialect behind every shadow (what {@code RustDialects.provider().dialect} makes), read from its class
+     *  file in the overlay's jars. */
+    private static Set<String> rustDialectMethods() throws IOException {
+        for (Path jar : LayerTables.jars("sql.overlay_jars")) {
+            try (JarFile file = new JarFile(jar.toFile())) {
+                JarEntry entry = file.getJarEntry("com/legend/ffi/RustDialect.class");
+                if (entry == null) {
+                    continue;
+                }
+                Set<String> out = new TreeSet<>();
+                try (InputStream in = file.getInputStream(entry)) {
+                    for (java.lang.classfile.MethodModel m : ClassFile.of().parse(in.readAllBytes()).methods()) {
+                        if (m.flags().has(java.lang.reflect.AccessFlag.PUBLIC)
+                                && !m.flags().has(java.lang.reflect.AccessFlag.STATIC)
+                                && !m.flags().has(java.lang.reflect.AccessFlag.ABSTRACT)) {
+                            out.add(m.methodName().stringValue() + m.methodType().stringValue());
+                        }
+                    }
+                }
+                return out;
+            }
+        }
+        throw new AssertionError("com.legend.ffi.RustDialect is in none of the overlay's jars");
+    }
+
     @Test
     void everyMethodOfSqlDialectIsDeclaredByEveryDialectShadow() throws IOException {
         Overlay overlay = Overlay.read();
         Set<String> dialects = overlay.dialects();
+        Set<String> rust = rustDialectMethods();
         List<String> defaulted = new ArrayList<>();
         int methods = 0;
         for (LayerMembers.Member m : LayerMembers.of(ReachLayer.SQL, LayerTables.jars("sql.mains_jars"))) {
             if (m.className().equals(DIALECT) && m.kind().equals("method") && !m.isStatic()) {
                 methods++;
+                // the dialect behind the shadows: a method it left to the interface would be main's default (Java)
+                // answering THROUGH a shadow
+                if (!rust.contains(m.name() + m.descriptor())) {
+                    defaulted.add("com.legend.ffi.RustDialect does not declare " + m.name() + m.descriptor());
+                }
                 for (String d : dialects) {
                     if (!overlay.answers(d, "method", m.name(), m.descriptor(), "-")) {
                         defaulted.add(d + " does not declare " + m.name() + m.descriptor());
@@ -154,10 +186,12 @@ class SqlEntryPointsTest {
             }
         }
         assertTrue(methods > 40, "main's SqlDialect was not read: " + methods + " methods");
-        assertEquals("", String.join("\n", defaulted), "methods of main's SqlDialect a dialect shadow leaves to the"
-                + " interface: main's default (Java) would answer on the swapped path, or nothing would");
+        assertEquals("", String.join("\n", defaulted), "methods of main's SqlDialect a dialect shadow, or the Rust"
+                + " dialect behind the shadows, leaves to the interface: main's default (Java) would answer on the"
+                + " swapped path, or nothing would");
         System.out.println("SqlEntryPointsTest: " + methods + " methods of main's SqlDialect, each declared by each of"
-                + " the " + dialects.size() + " dialect shadows (its own or an extended shadow's)");
+                + " the " + dialects.size() + " dialect shadows (its own or an extended shadow's) and by"
+                + " com.legend.ffi.RustDialect, the dialect behind them");
     }
 
     @Test
