@@ -348,7 +348,7 @@ fn aggregates(e: &SqlExpr) -> bool {
     if matches!(e, SqlExpr::Reducer(_) | SqlExpr::WindowCall { .. }) {
         return true;
     }
-    crate::typing::any_child(e, |k| aggregates(k))
+    crate::typing::any_child(e, aggregates)
 }
 
 impl SqlRewriter for SelectListUnnestAsLateral {

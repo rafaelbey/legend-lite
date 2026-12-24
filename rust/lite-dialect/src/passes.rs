@@ -906,7 +906,7 @@ impl<F: FnMut(&SqlExpr) -> bool> SqlRewriter for Find<F> {
 
     fn expr(&mut self, x: &mut SqlExpr) -> Result<bool, Refusal> {
         crate::rewriter::expr_read(x, |x| {
-            if (self.0)(&x) {
+            if (self.0)(x) {
                 self.1 = true;
             }
             Ok(())

@@ -384,7 +384,7 @@ fn constant(e: &SqlExpr) -> bool {
     if matches!(e, SqlExpr::Column(_) | SqlExpr::WindowCall { .. }) || aggregates_select(e) {
         return false;
     }
-    crate::typing::all_children(e, |c| constant(c))
+    crate::typing::all_children(e, constant)
 }
 
 /// Whether `e` holds an aggregate or an UNNEST: a value of its select's groups or its rows' count.
@@ -395,7 +395,7 @@ fn grouping(e: &SqlExpr) -> bool {
     if aggregates_select(e) || is_call(e, SqlFn::Unnest) {
         return true;
     }
-    crate::typing::any_child(e, |c| grouping(c))
+    crate::typing::any_child(e, grouping)
 }
 
 /// Whether `e` holds an aggregate, a window or an UNNEST: a value of its select's level, not of a row of its source.
@@ -403,7 +403,7 @@ fn levelled(e: &SqlExpr) -> bool {
     if matches!(e, SqlExpr::WindowCall { .. }) || aggregates_select(e) || is_call(e, SqlFn::Unnest) {
         return true;
     }
-    crate::typing::any_child(e, |c| levelled(c))
+    crate::typing::any_child(e, levelled)
 }
 
 /// The outer select's reads of the subselect `alias` (Java's `SelectMerge.Reads`): each column's count, the ones read

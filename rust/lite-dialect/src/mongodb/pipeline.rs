@@ -1069,7 +1069,7 @@ impl Rewrite<'_> {
 
 /// Whether `e` reads a dynamic pivot's key (`KeyCell`): its value differs per copy of a per-key region.
 fn reads_key(e: &SqlExpr) -> bool {
-    matches!(e, SqlExpr::KeyCell { .. }) || crate::typing::any_child(e, |c| reads_key(c))
+    matches!(e, SqlExpr::KeyCell { .. }) || crate::typing::any_child(e, reads_key)
 }
 
 /// The `$group` stage when the select groups or aggregates; the clauses rewritten over its outputs.

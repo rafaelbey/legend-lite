@@ -3087,7 +3087,7 @@ fn only_doubled(interior: &str, q: char) -> bool {
             run = 0;
         }
     }
-    run % 2 == 0
+    run.is_multiple_of(2)
 }
 
 /// Whether `name` is ALREADY a delimited identifier in `quote` (Java's `quotedIdentifier`, main's C4 audit): it starts

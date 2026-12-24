@@ -720,7 +720,7 @@ fn null_strict(e: &SqlExpr) -> bool {
     {
         return false;
     }
-    crate::typing::all_children(e, |c| null_strict(c))
+    crate::typing::all_children(e, null_strict)
 }
 
 fn column_names(e: &SqlExpr, out: &mut HashSet<String>) {
@@ -1004,7 +1004,7 @@ pub fn aggregates_select(e: &SqlExpr) -> bool {
     match e {
         SqlExpr::Reducer(_) | SqlExpr::OrderedListAgg { .. } | SqlExpr::JsonArrayAgg { .. } => true,
         SqlExpr::WindowCall { .. } | SqlExpr::Lambda(_) => false,
-        _ => crate::typing::any_child(e, |c| aggregates_select(c)),
+        _ => crate::typing::any_child(e, aggregates_select),
     }
 }
 
@@ -1675,9 +1675,7 @@ pub fn all_children(e: &SqlExpr, mut f: impl FnMut(&SqlExpr) -> bool) -> bool {
 pub fn raises_nothing(e: &SqlExpr) -> bool {
     match e {
         SqlExpr::Call { r#fn, .. } => {
-            !SqlFn::RAISING.contains(r#fn)
-                && *r#fn != SqlFn::Unnest
-                && crate::typing::all_children(e, |c| raises_nothing(c))
+            !SqlFn::RAISING.contains(r#fn) && *r#fn != SqlFn::Unnest && crate::typing::all_children(e, raises_nothing)
         }
         SqlExpr::Cast { value, target, .. } => {
             *target != SqlType::Scalar(Scalar::Json) && !may_fail_to_parse(value, target) && raises_nothing(value)
@@ -1713,9 +1711,7 @@ pub fn raises_nothing(e: &SqlExpr) -> bool {
         | SqlExpr::StarExcept { .. } => false,
         // an aggregate of any record keeps no row of its own: dropped unread, its select's rows would be its source's
         _ => {
-            !matches!(e, SqlExpr::Reducer(_))
-                && !aggregates_select(e)
-                && crate::typing::all_children(e, |c| raises_nothing(c))
+            !matches!(e, SqlExpr::Reducer(_)) && !aggregates_select(e) && crate::typing::all_children(e, raises_nothing)
         }
     }
 }

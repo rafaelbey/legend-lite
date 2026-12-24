@@ -417,7 +417,7 @@ fn expanded_size(e: &SqlExpr, cap: usize) -> usize {
 /// An aggregate, a window or a lambda anywhere (Java's `grouped`).
 fn grouped(e: &SqlExpr) -> bool {
     matches!(e, SqlExpr::Reducer(_) | SqlExpr::WindowCall { .. } | SqlExpr::Lambda(_))
-        || crate::typing::any_child(e, |k| grouped(k))
+        || crate::typing::any_child(e, grouped)
 }
 
 /// A large operand (a dozen nodes or more) with no lambda, aggregate or window: one a repeating spelling binds once
@@ -501,7 +501,7 @@ fn holds_a_decimal(e: &SqlExpr) -> bool {
         SqlExpr::DecimalLit { .. } | SqlExpr::Column(_) => true,
         SqlExpr::Cast { value, target, .. } => matches!(target, SqlType::Decimal { .. }) || holds_a_decimal(value),
         SqlExpr::FloatLit { .. } => false,
-        other => crate::typing::any_child(other, |k| holds_a_decimal(k)),
+        other => crate::typing::any_child(other, holds_a_decimal),
     }
 }
 

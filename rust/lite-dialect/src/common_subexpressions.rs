@@ -67,11 +67,11 @@ pub struct CommonSubexpressions {
     fresh: usize,
     /// the selects already rewritten, by content, bucketed by a cheap fingerprint: each with its rewrite, `None`
     /// where it is the select itself (kept once, not twice)
-    rewritten: HashMap<u64, Vec<(SqlSelect, Option<SqlQuery>)>>,
+    rewritten: HashMap<u64, Met>,
     /// the buckets grown to [`CROWDED`] selects, bucketed again by their whole content ([`content`]): the levels of a
     /// nest of selects have one fingerprint, and a lookup among them compares each pair of levels to the depth of the
     /// shallower -- cubic in the nest's depth
-    crowded: HashMap<u64, HashMap<u64, Vec<(SqlSelect, Option<SqlQuery>)>>>,
+    crowded: HashMap<u64, HashMap<u64, Met>>,
     /// whether the statement under way holds one select only (`rewrite_root` counts them): its hook is called once, so
     /// no equal select is met again and none is remembered
     lone: bool,
@@ -90,6 +90,9 @@ impl SqlRewriter for Selects {
         Ok(false)
     }
 }
+
+/// The selects met under one key, each with its rewrite (none where it was left as it was).
+type Met = Vec<(SqlSelect, Option<SqlQuery>)>;
 
 /// The selects of one fingerprint from which they are told apart by their content's hash before they are compared.
 const CROWDED: usize = 8;
@@ -356,7 +359,7 @@ fn column(e: &SqlExpr) -> Option<lite_sql::OutputCol> {
 
 /// Whether a lambda is anywhere in `e` (a subtree with none is its own `lambdasBound`).
 fn holds_lambda(e: &SqlExpr) -> bool {
-    matches!(e, SqlExpr::Lambda(_)) || crate::typing::any_child(e, |k| holds_lambda(k))
+    matches!(e, SqlExpr::Lambda(_)) || crate::typing::any_child(e, holds_lambda)
 }
 
 /// Java's `replace`: `e` with every subtree equal to `target` (Java's identity over the pooled tree) replaced by
@@ -370,7 +373,7 @@ fn replace(e: &SqlExpr, target: &SqlExpr, with: &SqlExpr) -> Result<Option<SqlEx
 
 /// An aggregate or a window anywhere: the select's own grouping reads it (Java's `grouped`).
 fn grouped(e: &SqlExpr) -> bool {
-    matches!(e, SqlExpr::Reducer(_) | SqlExpr::WindowCall { .. }) || crate::typing::any_child(e, |k| grouped(k))
+    matches!(e, SqlExpr::Reducer(_) | SqlExpr::WindowCall { .. }) || crate::typing::any_child(e, grouped)
 }
 
 /// The unqualified column names `e` reads (Java's `names`; a lambda parameter is one).
@@ -456,7 +459,7 @@ fn own_movable(e: &SqlExpr) -> bool {
 
 /// Java's `movable`, over a tree.
 fn movable(e: &SqlExpr) -> bool {
-    own_movable(e) && crate::typing::all_children(e, |k| movable(k))
+    own_movable(e) && crate::typing::all_children(e, movable)
 }
 
 /// A one-row bind (`(SELECT e FROM (SELECT x AS v) AS a)`) of movable expressions (Java's `isBind`).

@@ -477,7 +477,7 @@ fn reads_column(e: &SqlExpr) -> bool {
     matches!(
         e,
         SqlExpr::Column(_) | SqlExpr::ScalarSubquery { .. } | SqlExpr::Exists { .. }
-    ) || crate::typing::any_child(e, |c| reads_column(c))
+    ) || crate::typing::any_child(e, reads_column)
 }
 
 /// Whether every read of an exploded struct element under `e` reads one of its fields.
@@ -742,7 +742,7 @@ impl SqlRewriter for Scope<'_> {
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
         crate::rewriter::source_read(s, |s| {
             if !matches!(s, SqlSource::Join { .. } | SqlSource::Dual) {
-                self.0.insert(source_alias(&s)?.to_owned(), source_outputs(&s).to_vec());
+                self.0.insert(source_alias(s)?.to_owned(), source_outputs(s).to_vec());
             }
             Ok(())
         })

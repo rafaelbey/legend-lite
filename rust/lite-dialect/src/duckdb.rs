@@ -380,7 +380,7 @@ fn holds_a_subquery(e: &SqlExpr) -> bool {
             args,
             ..
         } if args.len() == 4 => args[..2].iter().any(holds_a_subquery),
-        other => crate::typing::any_child(other, |k| holds_a_subquery(k)),
+        other => crate::typing::any_child(other, holds_a_subquery),
     }
 }
 
@@ -1719,7 +1719,7 @@ fn holds_a_check(e: &SqlExpr) -> bool {
     {
         return true;
     }
-    crate::typing::any_child(e, |k| holds_a_check(k))
+    crate::typing::any_child(e, holds_a_check)
 }
 
 impl DuckDb {

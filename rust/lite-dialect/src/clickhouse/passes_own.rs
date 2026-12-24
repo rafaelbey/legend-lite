@@ -208,7 +208,7 @@ fn has_subquery(e: &SqlExpr) -> bool {
             | SqlExpr::Exists { .. }
             | SqlExpr::InSubquery { .. }
             | SqlExpr::Quantified { .. }
-    ) || crate::typing::any_child(e, |c| has_subquery(c))
+    ) || crate::typing::any_child(e, has_subquery)
 }
 
 /// Each column of a left alias `e` reads, into `out` (in order, once each); false when one is of no typed slot.

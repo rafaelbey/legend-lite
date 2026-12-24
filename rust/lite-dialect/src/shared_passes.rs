@@ -222,7 +222,7 @@ fn whole_partition(e: &SqlExpr) -> Option<(&Reducer, &[SqlExpr])> {
 }
 
 fn rewritable(e: &SqlExpr) -> bool {
-    whole_partition(e).is_some() || crate::typing::any_child(e, |k| rewritable(k))
+    whole_partition(e).is_some() || crate::typing::any_child(e, rewritable)
 }
 
 /// `e` with each whole-partition ordered set replaced (`None`: `e` itself); `alias` names the copy, unique in the
@@ -970,7 +970,7 @@ pub struct AsOfAsPick;
 
 /// Whether `e` holds a window call (Java's `windowed`).
 fn windowed(e: &SqlExpr) -> bool {
-    matches!(e, SqlExpr::WindowCall { .. }) || crate::typing::any_child(e, |k| windowed(k))
+    matches!(e, SqlExpr::WindowCall { .. }) || crate::typing::any_child(e, windowed)
 }
 
 impl SqlRewriter for AsOfAsPick {

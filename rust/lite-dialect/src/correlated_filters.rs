@@ -277,7 +277,7 @@ impl SqlRewriter for Reads {
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
         crate::rewriter::source_read(s, |s| {
             if !matches!(s, SqlSource::Join { .. } | SqlSource::Dual) {
-                let a = source_alias(&s)?.to_owned();
+                let a = source_alias(s)?.to_owned();
                 if !self.defined.contains(&a) {
                     self.defined.push(a);
                 }
