@@ -1077,9 +1077,11 @@ impl MariaDb {
                 return;
             }
         }
-        for c in typing::children(e) {
-            self.collect_modes(&c, group_by, out);
-        }
+        // (the children met one by one, in `children`'s order, no list of them made)
+        let _ = typing::each_child(e, |c| {
+            self.collect_modes(c, group_by, out);
+            std::ops::ControlFlow::<()>::Continue(())
+        });
     }
 
     /// Java's `modeArm`: a counted mode where it is written -- the value of its most counted row, the least value on a
@@ -1197,7 +1199,7 @@ impl MariaDb {
                     }
                 }
                 None => {
-                    let owners: Vec<&(String, Vec<(String, Rc<SqlExpr>)>)> = scope
+                    let owners: Vec<_> = scope
                         .iter()
                         .filter(|(_, cols)| cols.iter().any(|(name, _)| *name == c.name))
                         .collect();
