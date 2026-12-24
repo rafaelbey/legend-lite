@@ -1,0 +1,80 @@
+# THE SQL LAYER'S LISTED DIFFERENCES (the SQL generation gate's item 2, the owner's ruling 63: "same refusals both ways,
+# differences each listed, error-only and behaviour apart"; 2026-12-23, stage S step S2). Two classes, never mixed:
+#   error-only   main refuses or crashes on the input and Rust refuses too; only the error's words or class differ
+#   behaviour    an ANSWER differs (each row ruled by the owner; anything else is a STOP)
+# Tab-separated. Rows of class `error-only`, kind `crash-to-error` are read by //rust/lite-dialect:dialect_crash_test
+# (tests/dialect_differential.rs, `crash_verdict`), which holds its measured classes to them EXACTLY:
+#   error-only  crash-to-error  <dialect>  <op>  <main's JDK crash class>  <Rust's refusal's class>  <its message>  <count>
+# `its message`: same (Rust's message is Java's, byte for byte), less-loader-clause (Java's message less the JVM's
+# trailing "(... are in unnamed module of loader 'app')", which names the JVM that threw: SEAM.md section 6), differs.
+#
+# ---- error-only: JAVA'S JDK CRASHES (rust/oracles/mir/crashes.jsonl.zst, 7,097 lines; the stage B lead's rule of
+# 2026-11-30: main's answer is a raw java.lang exception -- an IndexOutOfBoundsException, a ClassCastException, a
+# NullPointerException out of the renderer -- so it is "compared with nothing"). THE RULE THEY ARE HELD BY, MEASURED
+# 2026-12-23 (port-scratch/stageS/s2/diff/runs/crash1): every one of the 7,097 is answered by Rust WITHOUT A PANIC, by a
+# REFUSAL OF THE SAME JAVA CLASS (the seam's kinds INDEX_OUT_OF_BOUNDS, CLASS_CAST and NULL_POINTER, which the JVM's
+# shim throws again as that class: SEAM.md section 5), 0 answered where main crashes; the message is Java's on 6,051,
+# Java's less the loader clause on 1,044 (every ClassCastException), and differs on 2 (crashes.jsonl lines 3946 --
+# SQLite: main "Index 0 out of bounds for length 0", Rust "Index 1 ..." -- and 5265 -- ClickHouse: main "Index 1 out of
+# bounds for length 0", Rust "Index 0 ..."; each a query.render of a call with NO argument, SQLite's LIST_AT and
+# ClickHouse's MOD (measured); that the two sides read arguments 0 and 1 in the other order is inferred from the
+# indices). So under the swap the caller sees the same exception class on all 7,097, and the same words on all but
+# those 2 and the loader clause.
+error-only	crash-to-error	DuckDb	query.render	java.lang.ClassCastException	java.lang.ClassCastException	less-loader-clause	72
+error-only	crash-to-error	DuckDb	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	522
+error-only	crash-to-error	H2	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	389
+error-only	crash-to-error	H2	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	4
+error-only	crash-to-error	Postgres	query.render	java.lang.ClassCastException	java.lang.ClassCastException	less-loader-clause	72
+error-only	crash-to-error	Postgres	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	787
+error-only	crash-to-error	Postgres	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	1
+error-only	crash-to-error	SQLite	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	differs	1
+error-only	crash-to-error	SQLite	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	1040
+error-only	crash-to-error	SQLite	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	2
+error-only	crash-to-error	Trino	query.render	java.lang.ClassCastException	java.lang.ClassCastException	less-loader-clause	72
+error-only	crash-to-error	Trino	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	285
+error-only	crash-to-error	Trino	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	3
+error-only	crash-to-error	Trino	query.renderStatement	java.lang.NullPointerException	java.lang.NullPointerException	same	1
+error-only	crash-to-error	Databricks	query.render	java.lang.ClassCastException	java.lang.ClassCastException	less-loader-clause	36
+error-only	crash-to-error	Databricks	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	243
+error-only	crash-to-error	Databricks	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	3
+error-only	crash-to-error	ClickHouse	query.render	java.lang.ClassCastException	java.lang.ClassCastException	less-loader-clause	396
+error-only	crash-to-error	ClickHouse	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	differs	1
+error-only	crash-to-error	ClickHouse	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	824
+error-only	crash-to-error	ClickHouse	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	3
+error-only	crash-to-error	ClickHouse	query.renderStatement	java.lang.NullPointerException	java.lang.NullPointerException	same	1
+error-only	crash-to-error	BigQuery	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	278
+error-only	crash-to-error	BigQuery	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	3
+error-only	crash-to-error	Snowflake	query.render	java.lang.ClassCastException	java.lang.ClassCastException	less-loader-clause	396
+error-only	crash-to-error	Snowflake	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	765
+error-only	crash-to-error	Snowflake	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	3
+error-only	crash-to-error	Snowflake	query.renderStatement	java.lang.NullPointerException	java.lang.NullPointerException	same	1
+error-only	crash-to-error	MariaDb	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	319
+error-only	crash-to-error	MariaDb	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	5
+error-only	crash-to-error	MariaDb	query.renderStatement	java.lang.NullPointerException	java.lang.NullPointerException	same	1
+error-only	crash-to-error	MySql	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	319
+error-only	crash-to-error	MySql	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	5
+error-only	crash-to-error	MySql	query.renderStatement	java.lang.NullPointerException	java.lang.NullPointerException	same	1
+error-only	crash-to-error	MongoDb	query.render	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	235
+error-only	crash-to-error	MongoDb	query.renderStatement	java.lang.IndexOutOfBoundsException	java.lang.IndexOutOfBoundsException	same	8
+#
+# ---- error-only: A REFUSAL WHOSE WORDS DIFFER. None but the rows above: over the 71 compared files every refusal of
+# main's (96,383 distinct statements) is answered by Rust with the same class and the same message (they count as
+# identical in rust/lite-dialect/tests/dialect-counts.tsv); over the ops with no render oracle (ops-arms and the
+# suite's side calls and host operations: tests/ops-counts.tsv) likewise; renderInline over every frozen query
+# likewise (tests/ops-counts.tsv's query.renderInline rows: its `Java's JDK crash` column counts the crash-to-error
+# class there).
+#
+# ---- behaviour: AN ANSWER DIFFERS. Rows: behaviour <kind> <dialect> <op> <ruling> <count> <where held>.
+behaviour	deliberate	SQLite	query.renderStatement	S1113 (ruled)	6	rust/oracles/mir/deliberate-differences.tsv: main's CommonSubexpressions tie is its IdentityHashMap's order, so main gives either of two answers; Rust gives one of the two, always the same; //rust/lite-dialect:dialect_differential_test holds each row (6 met of 6) and refuses a stale one
+behaviour	deliberate	ClickHouse	-	S1163 (ruled)	0	no statement of this store: S1163's numbered raises are the plan store's counters, not a dialect's answer on a MIR (mir/MANIFEST.tsv, the stage G re-answer: "deliberate-differences.tsv holds no S1163 row"); 0 of ClickHouse's 46,802 distinct statements differ
+#
+# ---- behaviour-through-the-hand-off: main ANSWERS where the swapped product REFUSES, only because the tree crosses
+# the seam as JSON (2026-12-23). The ANSWER-SIZE row is the class the owner ruled at the parser gate (ruling 66,
+# 2026-12-22: an answer too large for the Java hand-off is a proper error, listed under this heading; the same
+# lite-ffi limits); that the ruling's words ("over 2 GiB") reach this layer's wide limit (1 GiB of UTF-8 when a
+# character is above U+00FF) is the lead's to confirm. The DEPTH row has NO RULING for this layer (the parser's own
+# limit, 65,536, is ruling 66's; the MIR's 4,096 is not named there): the helper STOPPED on it ("stopped: behaviour",
+# the input in the row). Neither is reached by any frozen or suite input (the deepest frozen MIR and the largest
+# frozen answer are far inside both limits: every one of the 699,041 statements is answered identically or listed).
+behaviour-through-the-hand-off	depth	every dialect	every op that takes a MIR	NOT RULED	-	the seam reads a MIR nested at most 4,096 levels (lite_sql::MAX_DEPTH; SEAM.md section 2) and refuses a deeper one: IllegalArgumentException "Nesting depth exceeds limit of 4097 at line 1 col <n>" (MEASURED, tests/dialect_differential.rs a_query_nested_past_the_hand_offs_depth_limit_is_refused_by_the_seam: 4,090 nested groups, 4,096 levels, answer; 4,091 are refused). main's Java holds the tree and has no such limit: MEASURED (OpsArms.java depth, main's jars, a thread of the JVM's default 2 MB stack) a projection of 4,091 nested groups (4,097 levels) is ANSWERED by all twelve dialects in one run and by eleven in the next (runs/ops1.log, ops3.log), 5,000 groups by all twelve, 10,000 by ten (two StackOverflowError), 20,000 by MongoDb alone, 50,000 by none: main's own bound is its thread's stack (a StackOverflowError, which moves with the JIT: at 4,090 groups three dialects overflowed before warm-up). So between 4,097 levels and the stack's end main answers and the swap refuses. That the JVM's shim reports the seam's refusal as that class is INFERRED (no swapped JVM was run on it here)
+behaviour-through-the-hand-off	answer-size	every dialect	every op	ruling 66 (parser gate; this layer's wide limit to confirm)	-	the seam hands the JVM an answer of at most Integer.MAX_VALUE - 8 bytes, and of at most 1,073,741,823 bytes (Integer.MAX_VALUE >> 1, less 1) when it holds a character above U+00FF, counted over the answer's JSON in UTF-8; a larger one is refused "answer too large: the call's answer is more than the <n> bytes its caller takes" (rust/lite-ffi/src/lib.rs ANSWER_MAX, WIDE_ANSWER_MAX; held there with lowered limits). main's limit is a Java String's, counted in CHARS: MEASURED (OpsArms.java size, main's jars, -Xmx12g) main's DuckDb ANSWERS a query of one string literal of 357,913,941 CJK characters with a SQL text of 357,913,967 chars -- 1,073,741,849 bytes of UTF-8, past the seam's 1,073,741,823 -- and one of 400,000,000 (1,200,000,026 bytes). So for a statement between about 0.36 and 1.07 thousand million wide characters (and a Latin-1 one whose JSON escapes push it past 2,147,483,639 bytes) main answers and the swap refuses. The seam's side at full size is INFERRED from the committed limits (no 1 GiB answer was passed through the seam here)

@@ -1,0 +1,67 @@
+# THE COUNTS OF THE OPS WITH NO RENDER ORACLE (tests/dialect_differential.rs: every_op_with_no_render_oracle_answers_as_java_does
+# and render_inline_answers_as_java_does_over_every_frozen_query; the SQL generation gate's item 1, stage S step S2,
+# 2026-12-23), held EXACTLY by //rust/lite-dialect:dialect_differential_test (LITE_OPS_COUNTS). The oracle is main's Java
+# (rust/oracles/mir/OpsArms.java on main's jars at 5947f98e7b, the flag //core_rust:swap unset: mir/MANIFEST.tsv).
+#
+# ROWS `op <count> ...`: per op, the lines of ops-arms, ops-suite-side, ops-suite-hostops and ops-derived; how many the
+# Rust member CALLED DIRECTLY answers as Java does; how many the SEAM (lite_dialect::dispatch) answers as Java does;
+# lines of an op with no Rust member this tree exports (held by the seam alone); lines of an op this tree's seam does
+# not have (it answers `unknown dialect op`; the ops the overlay's shadows ask, on the branch of stage S's `shadows`:
+# the count falls to 0 and `seam identical` rises by it when that seam is merged -- re-pin this table then); and how
+# many of the lines are Java's refusals (held as refusals: class and message). Every line is one or the other or both:
+# direct identical + no Rust twin = lines; a line that differs fails the test.
+# op	lines	direct identical	seam identical	no Rust twin	no seam op	Java's refusals
+bareNameReaches	1916	1916	1916	0	0	1050
+catalogColumnsQuery	857	857	857	0	0	432
+catalogRefused	1	1	1	0	0	0
+catalogType	85043	85043	85043	0	0	79603
+catalogTypes	2	2	1	0	1	0
+copySelectList	82	82	82	0	0	61
+ddlSpelling.engineText	77	0	0	77	77	3
+ddlSpelling.scaled	28	0	0	28	28	0
+ddlSpelling.sized	30	0	0	30	30	0
+ddlSpelling.unspelled	19	0	0	19	19	0
+deliversOwn	15093	15093	15093	0	0	0
+duckdb.joinCondition	1754	1754	0	0	1754	0
+duckdb.tables	1	1	1	0	0	0
+finestTimestampDigits	4	4	4	0	0	0
+h2.freedByTheEngine	1	1	0	0	1	0
+h2.settings	7	0	0	7	7	0
+host.closeDatabase	217	217	217	0	0	185
+host.openDatabase	223	223	223	0	0	191
+host.statements	9714	9714	9714	0	0	6576
+host.transaction	13	13	13	0	0	0
+host.useDatabase	217	217	217	0	0	185
+inlineRows	671	671	0	0	671	0
+insertColumnName	28994	28994	28994	0	0	0
+lexicon	19	19	1	0	18	1
+operandsInAQuery	2	0	0	2	2	0
+physicalName	14679	14679	14679	0	0	0
+query.renderInline	4	4	4	0	0	0
+quotedIdentifier	420	420	0	0	420	0
+readsStored	1024	1024	1024	0	0	0
+script	503	503	503	0	0	0
+seamFacts	19	19	19	0	0	1
+storedName	29039	29039	29039	0	0	0
+tableName	5461	5461	5461	0	0	0
+typingWireName	1972	1972	1972	0	0	0
+wireTypeName	1912	1912	1912	0	0	0
+TOTAL	200018	199855	196990	163	3028	88288
+# ROWS `query.renderInline <Dialect> ...`: per dialect, the DISTINCT (configuration, input) of the 71 render oracle
+# files' queries; how many renderInline answers as main's Java does (inline-answers.tsv: the SQL text or the refusal,
+# by hash); Java's JDK crashes answered by the class's refusal; inputs in the seam's tagged form, which main's own
+# MirJson does not read (no Java answer exists; the tagged arms hold that form's render). identical + crash + tagged =
+# inputs.
+# op	dialect	inputs	identical	Java's JDK crash, the class's refusal	tagged form, no Java answer
+query.renderInline	BigQuery	11996	11694	0	302
+query.renderInline	ClickHouse	29230	28928	0	302
+query.renderInline	Databricks	11977	11675	0	302
+query.renderInline	DuckDb	32188	31886	0	302
+query.renderInline	H2	37323	36718	0	605
+query.renderInline	MariaDb	11934	11632	0	302
+query.renderInline	MongoDb	11893	11591	0	302
+query.renderInline	MySql	11933	11631	0	302
+query.renderInline	Postgres	27669	27367	0	302
+query.renderInline	SQLite	25023	24721	0	302
+query.renderInline	Snowflake	29295	28993	0	302
+query.renderInline	Trino	11909	11607	0	302

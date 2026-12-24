@@ -502,3 +502,63 @@ suite-5947f98e7b-settings.jsonl.zst	h2-dump.jsonl's line format, config {"settin
 # DialectArms, StageArms, TaggedArms, MergeArms, SqliteArms's outputs) were re-answered through ReAnswer like the dumps,
 # every one byte-identical; no file had to be left out; the makers themselves were not run again (their outputs' answers
 # are what the differential reads, and those are confirmed).
+#
+# THE OPS WITH NO RENDER ORACLE (2026-12-23, the SQL generation gate, stage S step S2, the `diff` helper; the owner's
+# seven-item bar, items 1 and 2: "every op"). The 71 files above answer render, renderStatement, deliver, csvLoad, facts
+# and a handful of side ops; every OTHER instance method of main's SqlDialect (41 at 5947f98e7b: OpsArms.java's table,
+# checked against the interface by reflection at start -- a method main adds or drops stops the dumper) and every other
+# seam op of rust/lite-dialect/SEAM.md §3 had no Java answer. These five files are that answer, by MAIN'S Java:
+# rust/oracles/mir/OpsArms.java (a source-launcher file, the form of MergeArms/StageArms) on main's jars at 5947f98e7b.
+# JARS (port-scratch/stageS/s2/diff/jars/head.txt, jars.sha256; MEASURED): //core:sql_dialect, //core:execution_plan and
+# //core:database built in the helper's worktree at 4551e5b3e8 (0 Java files differ from 5947f98e7b outside rust/,
+# core_rust/, docs/), their 11 runtime jars listed by cquery; THE FLAG //core_rust:swap UNSET: the code source of
+# SqlDialect, DuckDb, H2, Postgres, AnsiSqlRenderer, DdlSpelling and HostOperation is core_libsql_dialect.jar, of MirJson
+# core_libexecution_plan.jar; com.legend.ffi.Lite, com.legend.ffi.RustDialect, com.legend.sql.dialect.RustDialects and
+# com.legend.executionplan.SeamMirJson are ABSENT (ClassNotFoundException); no META-INF/services directory in any jar;
+# no -Dlegend.lite.library; the build's JDK 25.0.4. The dumper prints the code sources itself at every run.
+# RUN ops3 (port-scratch/stageS/s2/diff/runs/ops3.log, one heavy slot on AC): `make` twice byte-identical; `answer` over
+# make's output a fixed point (192,194 of 192,194 as they were); `derive` run twice (ops3, derive2) byte-identical; 0
+# lines of any output name a path of the machine. The line format is the dumps' (dialect, config, fresh, op, kind, mir,
+# answer), with `mir` the op's ARGUMENT (the seam's argument, or the member's) and `answer.ok` the seam's JSON value.
+# Configurations: the 12 dialects made without arguments and H2 with the engine's settings (13 per input); seamFacts and
+# lexicon also under six more H2 settings lists, the empty one (main's refusal) among them.
+# ops-arms: CONSTRUCTED inputs reaching every arm (inputs x 13 configurations unless one dialect's): bareNameReaches 105,
+#   catalogColumnsQuery 36, catalogType 6,497 (every type name of every dialect's catalog with sizes, scales and
+#   unknown names), copySelectList 6, deliversOwn 1,161, host.openDatabase / useDatabase / closeDatabase 15 each,
+#   host.statements 510 (all 25 record kinds of HostOperation), host.transaction 1, insertColumnName and storedName 2,230
+#   each, physicalName 1,115, readsStored 77, script 9, tableName 420, wireTypeName and typingWireName 147 each;
+#   seamFacts (the WHOLE facts object per dialect, H2 with settings) and lexicon 19 lines each; catalogTypes 2,
+#   catalogRefused 1, duckdb.tables 1 (the catalog tables); DdlSpelling (DuckDb): engineText 77, sized 30, scaled 28,
+#   unspelled 19 (every Kind); the members main keeps to its package, read by reflection, which the overlay's shadows ask
+#   the seam for: AnsiSqlRenderer.quotedIdentifier 420, Postgres's and SQLite's OPERANDS_IN_A_QUERY (a set), H2.settings
+#   7 (non-empty lists), H2.FREED_BY_THE_ENGINE.
+# ops-suite-side: main's suite's own side calls at 5947f98e7b (stage E's probe: suite-5947f98e7b.side.jsonl, answered by
+#   main's Java in that run), re-answered here: 2,315 of 2,315 as the suite's JVM answered them, 0 moved.
+# ops-suite-hostops: the suite's 3,218 distinct host operations, saved by the probe as the records' text and read back
+#   into main's records (a reading is kept only if the rebuilt record's toString IS the saved text); 134 name a path of
+#   the capture's machine and are left out, 0 unread, 3,084 answered (394 texts have a second reading; the first is taken).
+# ops-derived: from the 71 files' own inputs: inlineRows over every distinct frozen deliver payload (671; the answer is
+#   the source's MirJson), DuckDB's protected joinCondition over every distinct (kind, ON) of every join of every frozen
+#   query (1,754; 46 answer a changed ON).
+# inline-answers.tsv: renderInline over EVERY distinct (dialect, configuration, input) of the 71 files' query.render /
+#   renderStatement lines, 248,443 rows `dialect, config, fnv1a64(MirJson text), text|throws, fnv1a64(answer), class`
+#   (hashes: the answers are 1.2 GB as text); 3,927 inputs in the seam's tagged form have no row (main's own MirJson
+#   refuses them: `unknown expression tag 'tagged'` / `'taggedList'`).
+# READ BY //rust/lite-dialect:dialect_differential_test (every_op_with_no_render_oracle_answers_as_java_does,
+# render_inline_answers_as_java_does_over_every_frozen_query), each line by the DIRECT call and THROUGH THE SEAM, the
+# counts held exactly (rust/lite-dialect/tests/ops-counts.tsv): 200,018 lines, direct identical 199,855 (+ 163 with no
+# exported Rust member), seam identical 196,990, 0 different; renderInline 252,370 inputs = 248,443 identical + 3,927
+# tagged, 0 different. 3,028 lines are of ops this tree's seam does not have yet (the shadows' ops: inlineRows,
+# quotedIdentifier, duckdb.joinCondition, ddlSpelling.*, h2.*, operandsInAQuery; lexicon and catalogTypes outside
+# DuckDb): MEASURED against the `shadows` helper's Rust at b46e9dcdef (port-scratch/stageS/s2/diff/runs/shadow2.log:
+# this test file over that branch's crate), where the seam has them: seam identical 199,999, 0 different, 19 lines
+# left with no seam op (lexicon and catalogTypes outside DuckDb, which the seam serves for DuckDb alone; held by the
+# direct call). OPERANDS_IN_A_QUERY is a Set: held as a set (the seam's list is in another order than the EnumSet's).
+# In no file the render differential or the MIR's round trip reads.
+ops-arms.jsonl.zst	the dumps' line format, `mir` the op's argument; OpsArms.java make; the ops listed above	d4bb3dfe09b55d63317912027d82d5a5ca5d654b3582c21473fec362f1688e33
+ops-suite-side.jsonl.zst	the same; main's suite's side calls at 5947f98e7b, OpsArms.java answer	a3a70696413d45b1cda3942a17d0a439bf515271cfcac60fa79f70061abdd8fc
+ops-suite-hostops.jsonl.zst	the same; main's suite's host operations at 5947f98e7b, OpsArms.java hostops; op host.statements (all 25 record kinds)	90103f2dab9a9362d1b492da797048308db6f67fd600d51cbad72cd4695f55d6
+ops-derived.jsonl.zst	the same; OpsArms.java derive over the 71 files above; ops inlineRows, duckdb.joinCondition	02aa13f125cfe955743fc851738350f60c61245f534296b0c7fc2d5b9a493f43
+inline-answers.tsv.zst	dialect, config, fnv1a64 of the MirJson text, text|throws, fnv1a64 of the answer, class; OpsArms.java derive; op query.renderInline	83b0c7e49a4bb6154a98639724518baf37fc3fc3fbbfa929e36c05605fc0fa84
+suite-uncovered-targets.tsv	NOT an oracle (uncompressed, read by no test): the coverage statement of "every suite input" for this layer -- the targets of main's suite outside the suite-5947f98e7b probe, a reason each	-
+listed-differences.tsv	NOT an oracle (uncompressed; its crash rows are held by //rust/lite-dialect:dialect_crash_test): the gate's item 2 list, error-only and behaviour apart	-

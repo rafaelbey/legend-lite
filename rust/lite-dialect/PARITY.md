@@ -2208,3 +2208,27 @@ whole, and the database holds each value as it does; lite's own refusal, never c
 placeholders above write, stands), S367 on the user's word (2026-12-02, #148's L2, `5a37696340`: legend-engine's join
 to the distinct keys is written nowhere, every door writes the correlated EXISTS as lowered; ClickHouse's decomposition,
 `UncorrelatableExistsAsJoins` in `src/clickhouse.rs`, is kept).
+
+**2026-12-23 (the SQL generation gate, stage S step S2; the `diff` helper's runs, port-scratch/stageS/s2/diff/runs).**
+The differential is EXACT (`tests/dialect_differential.rs`, counts in `tests/dialect-counts.tsv` and
+`tests/ops-counts.tsv`, both held as equalities by `//rust/lite-dialect:dialect_differential_test` and printed without
+`--nocapture`): per dialect and op, identical + listed = total, 0 unlisted. Over the 71 compared files (709,078 lines)
+699,041 distinct statements = 699,035 identical + 6 listed (S1113, SQLite); per dialect DuckDb 166,901, H2 150,287,
+Postgres 64,506, SQLite 49,146 (49,140 + 6), Snowflake 46,857, ClickHouse 46,802, BigQuery 29,554, Databricks 29,538,
+MariaDb 29,480, MySql 29,473, Trino 29,465, MongoDb 27,032; 96,383 of them Java's refusals, answered with the same
+class and message. The crash oracle (7,097 lines): the same class on every line, 0 panics, 0 answered; the message the
+same on 6,051, less the JDK's loader clause on 1,044, different on 2 (`rust/oracles/mir/listed-differences.tsv`, 36
+classes held exactly). EVERY OTHER OP -- each of main's 41 `SqlDialect` methods and each seam op of `SEAM.md` §3 the
+render oracles do not answer -- is held to main's Java by a new oracle (`rust/oracles/mir/OpsArms.java` on main's jars,
+the flag unset; `mir/MANIFEST.tsv`): 200,018 lines, the direct call identical on 199,855 (163 are of members this crate
+does not export), the seam on 196,990 (3,028 are of ops the seam gets with the shadows' branch; measured identical
+there), 0 different; `renderInline` over every frozen query, 252,370 inputs = 248,443 identical + 3,927 in the seam's
+tagged form (no Java answer exists), 0 different. Negative checks: a planted moved answer, a listed row that no longer
+differs and a moved ops answer each turn the differential red (three tests of the same file, no oracle needed). Two
+differences THROUGH THE HAND-OFF are measured and listed (`listed-differences.tsv`; the answer-size one is the class
+of ruling 66, the depth one has no ruling for this layer and the helper stopped on it): main renders a query
+nested past the seam's 4,096 levels while its thread's stack lasts (4,097 levels: 11 of 12 dialects answer on a 2 MB
+stack), and main's DuckDb returns a statement of 1,073,741,849 UTF-8 bytes, past the seam's wide-answer limit; no
+frozen or suite input reaches either. What of main's suite ran this layer outside the probe is in
+`rust/oracles/mir/suite-uncovered-targets.tsv` (120 targets over a TeaVM module, which no probe and no swap reaches; 137
+not run, the cloud lanes among them).

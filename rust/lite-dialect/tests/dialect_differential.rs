@@ -27,13 +27,22 @@
 //! cast-and-case census reads through `PassedTrees`): its input a MIR query and its answer the query after the
 //! dialect's render passes, as compact MirJson.
 //!
-//! One test per dialect asserts that at least its floor (`tests/<dialect>-floor.txt`, or the file of that name among
-//! `LITE_DIALECT_FLOORS`) of its statements are identical. A statement the deliberate list names (2026-12-01, stage B's
+//! One test per dialect asserts THE EXACT ASSERTION (2026-12-23, the SQL generation gate's item 1; [`verdict`]): per
+//! op, identical + listed = total, 0 unlisted, and -- where `LITE_DIALECT_COUNTS` names the committed counts
+//! (`tests/dialect-counts.tsv`; the Bazel target, which reads every committed oracle) -- the counts and the floor
+//! (`tests/<dialect>-floor.txt`, or the file of that name among `LITE_DIALECT_FLOORS`: the identical count) are the
+//! committed ones exactly; a run over a part of the oracles names no counts and holds the floor as a lower bound. The
+//! counts are printed in the test's log, passing or not; `LITE_DIALECT_COUNTS_OUT` names a directory to write them to.
+//! What must be red is red, in three tests that need no oracle (a planted moved answer, counts that are not the
+//! committed ones, a stale row of the list, Java's crashes answered otherwise than listed).
+//! A statement the deliberate list names (2026-12-01, stage B's
 //! B3: `LITE_DIALECT_DELIBERATE`, else `rust/oracles/mir/deliberate-differences.tsv`; [`Deliberate`]) is held to the list
 //! instead -- Rust's answer the one named there, Java's frozen answer one of the two named -- and counted apart, never
 //! identical: a Java answer that is implementation-defined (register S1113). With `LITE_DIALECT_JAVA_CRASHES` set the
 //! oracles are Java's JDK crashes (the stage B lead's rule, 2026-11-30: `rust/oracles/mir/crashes.jsonl.zst`): no answer
-//! is compared and no floor read, and each dialect must answer every statement without a panic. Each prints the counts
+//! is compared and no floor read, and each dialect must answer every statement without a panic; what Rust answers each
+//! with is tallied by Java's crash class and, where `LITE_DIALECT_CRASH_CLASSES` names
+//! `rust/oracles/mir/listed-differences.tsv`, held to its `error-only crash-to-error` rows exactly. Each prints the counts
 //! by op and by MIR kind, the first mismatches, and each mismatch's likely cause: the pass whose signature its first
 //! difference carries, else the first pass, in the order the dialect runs its passes, whose trigger the statement holds
 //! (`rust/lite-dialect/PARITY.md`).
@@ -387,23 +396,39 @@ impl Deliberate {
         });
         let text =
             std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read the deliberate list {path}: {e}"));
+        Deliberate::parse(&path, &text).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// The list read from its text. A row must NAME A DIFFERENCE (2026-12-23, the SQL gate's item 1): main's two answers
+    /// are two, and Rust's is one of them -- a row whose answers are one answer lists a statement that no longer
+    /// differs, and is refused here (a stale row), as a malformed or a repeated one is.
+    fn parse(path: &str, text: &str) -> Result<Deliberate, String> {
         let mut listed = HashMap::new();
         for l in text.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
             let f: Vec<&str> = l.split('\t').collect();
-            assert_eq!(f.len(), 7, "{path}: dialect, op, config, mir, row, rust, java: {l}");
-            let hex = |s: &str| u64::from_str_radix(s, 16).unwrap_or_else(|e| panic!("{path}: {s}: {e}"));
+            if f.len() != 7 {
+                return Err(format!("{path}: dialect, op, config, mir, row, rust, java: {l}"));
+            }
+            let hex = |s: &str| u64::from_str_radix(s, 16).map_err(|e| format!("{path}: {s}: {e}"));
             let (a, b) = f[6]
                 .split_once(',')
-                .unwrap_or_else(|| panic!("{path}: two Java answers: {l}"));
-            let key = (f[0].to_owned(), f[1].to_owned(), f[2].to_owned(), hex(f[3]));
+                .ok_or_else(|| format!("{path}: two Java answers: {l}"))?;
+            let key = (f[0].to_owned(), f[1].to_owned(), f[2].to_owned(), hex(f[3])?);
             let row = Listed {
                 row: f[4].to_owned(),
-                rust: hex(f[5]),
-                java: [hex(a), hex(b)],
+                rust: hex(f[5])?,
+                java: [hex(a)?, hex(b)?],
             };
-            assert!(listed.insert(key, row).is_none(), "{path}: listed twice: {l}");
+            if row.java[0] == row.java[1] || !row.java.contains(&row.rust) {
+                return Err(format!(
+                    "{path}: a stale row: it names no difference (main's two answers are one, or Rust's is neither): {l}"
+                ));
+            }
+            if listed.insert(key, row).is_some() {
+                return Err(format!("{path}: listed twice: {l}"));
+            }
         }
-        Deliberate { listed }
+        Ok(Deliberate { listed })
     }
 
     fn listed(&self, dialect: &str) -> usize {
@@ -457,6 +482,9 @@ fn renders_as_java_does(dialect: &'static str) {
     let tally = on_a_big_stack(move || compare_all(dialect));
     let report = tally.report(dialect);
     eprintln!("{report}");
+    // the counts, in the test's log whether or not it passes (libtest holds a passing test's `eprintln!` back; a write
+    // to the process's own stderr it does not)
+    log(&tally.counts_text(dialect, crashes));
     if let Ok(dir) = std::env::var("LITE_DIALECT_MISMATCHES") {
         let out = format!("{dir}/{dialect}.txt");
         std::fs::write(
@@ -470,24 +498,139 @@ fn renders_as_java_does(dialect: &'static str) {
         )
         .unwrap_or_else(|e| panic!("cannot write {out}: {e}"));
     }
-    assert!(tally.statements > 0, "the oracles hold no {dialect} statement");
-    assert_eq!(
-        tally.deliberate, tally.listed_met,
-        "{dialect}: a statement the deliberate list names does not answer as it says"
-    );
-    // the Bazel target names the list, and reads every committed oracle: there each listed statement is met
-    if std::env::var_os("LITE_DIALECT_DELIBERATE").is_some() {
-        assert_eq!(
-            tally.listed_met, tally.listed,
-            "{dialect}: the deliberate list names statements the oracles do not hold"
-        );
+    if let Ok(dir) = std::env::var("LITE_DIALECT_COUNTS_OUT") {
+        let out = format!("{dir}/{dialect}.tsv");
+        std::fs::write(&out, tally.counts_rows(dialect, crashes)).unwrap_or_else(|e| panic!("cannot write {out}: {e}"));
     }
-    assert!(
-        tally.identical >= floor,
-        "{} of {} {dialect} statements render as Java's, below the floor of {floor}",
-        tally.identical,
-        tally.statements
-    );
+    let verdict = if crashes {
+        crash_verdict(dialect, &tally, pinned("LITE_DIALECT_CRASH_CLASSES").as_deref())
+    } else {
+        verdict(
+            dialect,
+            &tally,
+            floor,
+            // the Bazel target names the list, and reads every committed oracle: there each listed statement is met
+            std::env::var_os("LITE_DIALECT_DELIBERATE").is_some(),
+            pinned("LITE_DIALECT_COUNTS").as_deref(),
+        )
+    };
+    if let Err(red) = verdict {
+        panic!("{red}\n{report}");
+    }
+}
+
+/// A line of the test's log that a passing test shows too.
+fn log(text: &str) {
+    use std::io::Write as _;
+    let mut err = std::io::stderr().lock();
+    let _ = err.write_all(text.as_bytes());
+    let _ = err.flush();
+}
+
+/// The text of the committed table the environment variable names (the Bazel targets name them: they read every
+/// committed oracle, so the counts are held exactly; a run over a part of the oracles names none).
+fn pinned(var: &str) -> Option<String> {
+    let path = std::env::var(var).ok()?;
+    Some(std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {var}'s {path}: {e}")))
+}
+
+/// THE EXACT ASSERTION (2026-12-23, the SQL generation gate's item 1; the owner's ruling 63): per op, every distinct
+/// statement of the dialect is IDENTICAL to Java's answer (the SQL, the binds, the regions and the raise sites; a
+/// refusal its class and message) or LISTED (the deliberate list's, held to the list) -- identical + listed = total, 0
+/// unlisted -- and, where the committed counts are named (`counts`: tests/dialect-counts.tsv, per dialect and op the
+/// total, the identical, the listed and Java's refusals among them), the counts are the committed ones, so an oracle
+/// file that drops out, a statement that moves and a row that is listed without need are each red. (Until 2026-12-23
+/// the test asserted `identical >= floor` alone: 0 different was read off the floor files' own statement.)
+fn verdict(dialect: &str, tally: &Tally, floor: usize, every_row: bool, counts: Option<&str>) -> Result<(), String> {
+    if tally.statements == 0 {
+        return Err(format!("the oracles hold no {dialect} statement"));
+    }
+    if tally.deliberate != tally.listed_met {
+        return Err(format!(
+            "{dialect}: a statement the deliberate list names does not answer as it says"
+        ));
+    }
+    if every_row && tally.listed_met != tally.listed {
+        return Err(format!(
+            "{dialect}: the deliberate list names statements the oracles do not hold"
+        ));
+    }
+    let unlisted: Vec<String> = tally
+        .ops
+        .iter()
+        .filter(|(_, c)| c.identical + c.listed != c.total)
+        .map(|(op, c)| format!("{op}: {} of {}", c.total - c.identical - c.listed, c.total))
+        .collect();
+    if !unlisted.is_empty() || tally.identical + tally.deliberate != tally.statements {
+        return Err(format!(
+            "{dialect}: {} of {} statements differ from Java's and are not listed (identical {} + listed {} != total): {}",
+            tally.statements - tally.identical - tally.deliberate,
+            tally.statements,
+            tally.identical,
+            tally.deliberate,
+            unlisted.join("; ")
+        ));
+    }
+    if tally.identical < floor {
+        return Err(format!(
+            "{} of {} {dialect} statements render as Java's, below the floor of {floor}",
+            tally.identical, tally.statements
+        ));
+    }
+    if let Some(counts) = counts {
+        if tally.identical != floor {
+            return Err(format!(
+                "{dialect}: {} statements are identical, and the floor says {floor}: the floor is the count",
+                tally.identical
+            ));
+        }
+        let committed = rows_of(counts, dialect);
+        let measured = rows_of(&tally.counts_rows(dialect, false), dialect);
+        if committed != measured {
+            return Err(format!(
+                "{dialect}: the counts are not the committed ones (tests/dialect-counts.tsv)\n  committed: \
+                 {committed:?}\n  measured:  {measured:?}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Java's JDK crashes (the stage B lead's rule: compared with nothing, 0 panics): where the committed classes are named
+/// (`classes`: rust/oracles/mir/listed-differences.tsv's `error-only crash-to-error` rows -- per dialect, op and Java's
+/// crash class, what Rust answers and how many), the measured classes are the committed ones exactly.
+fn crash_verdict(dialect: &str, tally: &Tally, classes: Option<&str>) -> Result<(), String> {
+    if tally.statements == 0 {
+        return Err(format!("the oracles hold no {dialect} statement"));
+    }
+    if let Some(classes) = classes {
+        let committed = rows_of(classes, dialect);
+        let measured = rows_of(&tally.counts_rows(dialect, true), dialect);
+        if committed != measured {
+            return Err(format!(
+                "{dialect}: Java's crashes are not answered as the committed list says \
+                 (rust/oracles/mir/listed-differences.tsv)\n  committed: {committed:?}\n  measured:  {measured:?}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// A table's rows of one dialect, sorted: the lines whose first field, or whose third (the listed differences' rows:
+/// class, kind, dialect, ...), is the dialect; comments and other dialects' rows left out.
+fn rows_of(table: &str, dialect: &str) -> Vec<String> {
+    let mut rows: Vec<String> = table
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            f[0] == dialect
+                || (f[0] == "error-only" && f.get(1) == Some(&"crash-to-error") && f.get(2) == Some(&dialect))
+        })
+        .map(str::to_owned)
+        .collect();
+    rows.sort();
+    rows
 }
 
 /// The dialect's floor: its file among `LITE_DIALECT_FLOORS` (Bazel), else the crate's `tests/<dialect>-floor.txt`.
@@ -526,6 +669,10 @@ struct Tally {
     deliberate: usize,
     listed_met: usize,
     listed: usize,
+    /// op -> the exact assertion's counts
+    ops: BTreeMap<String, OpCount>,
+    /// Java's JDK crashes (`LITE_DIALECT_JAVA_CRASHES`): (op, Java's crash class, Rust's answer) -> count
+    crash_classes: BTreeMap<(String, String, String), usize>,
     /// (op or kind) -> [identical, different, refused wrongly, accepted wrongly]
     by_op: BTreeMap<String, [usize; 4]>,
     by_kind: BTreeMap<String, [usize; 4]>,
@@ -541,6 +688,16 @@ struct Tally {
 struct Mismatch {
     short: String,
     full: String,
+}
+
+/// An op's counts: its distinct statements, those identical to Java's answer, those the deliberate list holds, and
+/// Java's refusals among them (compared by class and message).
+#[derive(Default, Debug, PartialEq, Clone, Copy)]
+struct OpCount {
+    total: usize,
+    identical: usize,
+    listed: usize,
+    refusals: usize,
 }
 
 /// Java's answer, or Rust's.
@@ -567,6 +724,54 @@ const REFUSED_WRONGLY: usize = 2;
 const ACCEPTED_WRONGLY: usize = 3;
 
 impl Tally {
+    /// The counts' rows, as the committed tables hold them: `dialect, op, total, identical, listed, refusals`
+    /// (tests/dialect-counts.tsv), or over Java's crashes `error-only, crash-to-error, dialect, op, Java's class,
+    /// Rust's answer's class, its message (same, less-loader-clause, differs), count`
+    /// (rust/oracles/mir/listed-differences.tsv).
+    fn counts_rows(&self, dialect: &str, crashes: bool) -> String {
+        let mut out = String::new();
+        if crashes {
+            for ((op, java, rust), n) in &self.crash_classes {
+                let _ = writeln!(out, "error-only\tcrash-to-error\t{dialect}\t{op}\t{java}\t{rust}\t{n}");
+            }
+        } else {
+            for (op, c) in &self.ops {
+                let _ = writeln!(
+                    out,
+                    "{dialect}\t{op}\t{}\t{}\t{}\t{}",
+                    c.total, c.identical, c.listed, c.refusals
+                );
+            }
+        }
+        out
+    }
+
+    /// The counts for the log: each row, and the dialect's sum.
+    fn counts_text(&self, dialect: &str, crashes: bool) -> String {
+        let mut out = String::new();
+        for row in self.counts_rows(dialect, crashes).lines() {
+            let _ = writeln!(out, "[dialect-differential] {row}");
+        }
+        if crashes {
+            let _ = writeln!(
+                out,
+                "[dialect-differential] {dialect}: {} of Java's JDK crashes answered, 0 panics",
+                self.statements
+            );
+        } else {
+            let _ = writeln!(
+                out,
+                "[dialect-differential] {dialect}: total {} = identical {} + listed {}; unlisted {}; Java's refusals {}",
+                self.statements,
+                self.identical,
+                self.deliberate,
+                self.statements - self.identical - self.deliberate,
+                self.ops.values().map(|c| c.refusals).sum::<usize>()
+            );
+        }
+        out
+    }
+
     fn report(&self, dialect: &str) -> String {
         let mut out = String::new();
         let read: Vec<String> = self.read.iter().map(|(f, n)| format!("{n} of {f}")).collect();
@@ -631,19 +836,31 @@ impl Tally {
 
 fn compare_all(dialect: &'static str) -> Tally {
     let (entries, read) = distinct(dialect);
-    let deliberate = Deliberate::load();
+    let crashes = std::env::var_os("LITE_DIALECT_JAVA_CRASHES").is_some();
+    compare_entries(dialect, entries, &Deliberate::load(), read, crashes)
+}
+
+/// The tally of `entries`, each held to Java's answer or to the list; `crashes`: the entries are Java's JDK crashes,
+/// tallied by class too.
+fn compare_entries(
+    dialect: &str,
+    entries: Vec<Entry>,
+    deliberate: &Deliberate,
+    read: BTreeMap<String, usize>,
+    crashes: bool,
+) -> Tally {
     let mut tally = Tally {
         read,
         listed: deliberate.listed(dialect),
         ..Tally::default()
     };
     for e in entries {
-        compare(dialect, &e, &deliberate, &mut tally);
+        compare(dialect, &e, deliberate, crashes, &mut tally);
     }
     tally
 }
 
-fn compare(dialect: &str, e: &Entry, deliberate: &Deliberate, tally: &mut Tally) {
+fn compare(dialect: &str, e: &Entry, deliberate: &Deliberate, crashes: bool, tally: &mut Tally) {
     let doc = parse_with_depth(&e.line, MAX_DEPTH).unwrap();
     let doc = doc.as_obj().unwrap();
     let at = &e.at;
@@ -664,11 +881,42 @@ fn compare(dialect: &str, e: &Entry, deliberate: &Deliberate, tally: &mut Tally)
         Err(refusal) => (text(Err(refusal)), None),
     };
     tally.statements += 1;
+    let count = tally.ops.entry(op.clone()).or_default();
+    count.total += 1;
+    if matches!(java, Answer::Throws { .. }) {
+        count.refusals += 1;
+    }
+    // Java's JDK crashes: what Rust answers each with, by Java's class (2026-12-23, the SQL gate's item 2)
+    if crashes && let Answer::Throws { class, .. } = &java {
+        // Rust's answer: its refusal's class and how its message stands to Java's (`same`; `less-loader-clause`, the
+        // JVM's "(... are in unnamed module of loader 'app')" that names the JVM that threw, SEAM.md section 6; or
+        // `differs`), or ANSWERS where Rust renders what main's Java crashes on
+        let rust_answer = match (&java, &rust) {
+            (Answer::Throws { message: j, .. }, Answer::Throws { class, message: r }) => {
+                let words = if j == r {
+                    "same"
+                } else if j.strip_prefix(r.as_str()).is_some_and(|rest| {
+                    rest.starts_with(" (") && rest.ends_with("are in unnamed module of loader 'app')")
+                }) {
+                    "less-loader-clause"
+                } else {
+                    "differs"
+                };
+                format!("{class}\t{words}")
+            }
+            _ => "ANSWERS\t-".to_owned(),
+        };
+        *tally
+            .crash_classes
+            .entry((op.clone(), class.clone(), rust_answer))
+            .or_default() += 1;
+    }
     // a statement the deliberate list names: held to the list, never counted identical (2026-12-01)
     if let Some(listed) = deliberate.get(dialect, &e.line) {
         tally.listed_met += 1;
         if listed.holds(&java, &rust) {
             tally.deliberate += 1;
+            tally.ops.entry(op.clone()).or_default().listed += 1;
             return;
         }
         let cause = "deliberate (the list's answers)";
@@ -704,6 +952,7 @@ fn compare(dialect: &str, e: &Entry, deliberate: &Deliberate, tally: &mut Tally)
     tally.by_kind.entry(kind.clone()).or_default()[outcome] += 1;
     if outcome == IDENTICAL {
         tally.identical += 1;
+        tally.ops.entry(op.clone()).or_default().identical += 1;
         if let Answer::Statement { binds, regions, .. } = &java
             && (binds != "[]" || regions != "[]")
         {
@@ -1428,6 +1677,161 @@ impl SqlRewriter for Triggers {
 }
 
 // ==================================================================
+// The exact assertion's own checks (no oracle needed): what must be red is red
+// ==================================================================
+
+/// One statement of the oracles (mir-dump.jsonl's), as Java froze it.
+#[cfg(test)]
+const SAMPLE: &str = r#"{"dialect":"DuckDb","config":null,"fresh":true,"op":"query.render","kind":"SqlSelect","mir":{"_type":"select","projections":[],"distinct":false,"from":{"_type":"join","left":{"_type":"table","name":"T_PERSON","alias":"t0","outputs":[],"call":false,"storedTypes":{},"quoting":{"schema":false,"table":false}},"right":{"_type":"table","name":"T_FIRM","alias":"t1","outputs":[],"call":false,"storedTypes":{},"quoting":{"schema":false,"table":false}},"kind":"CROSS","on":null,"outputs":[]},"where":null,"groupBy":[],"orderBy":[],"limit":null,"outputs":[]},"answer":{"ok":"SELECT *\nFROM T_PERSON AS t0\nCROSS JOIN T_FIRM AS t1"}}"#;
+
+/// The sample's answer as Rust gives it, and one moved (a planted difference).
+#[cfg(test)]
+const SAMPLE_ANSWER: &str = "SELECT *\nFROM T_PERSON AS t0\nCROSS JOIN T_FIRM AS t1";
+#[cfg(test)]
+const MOVED_ANSWER: &str = "SELECT *\nFROM T_PERSON AS t0\nCROSS JOIN  T_FIRM AS t1";
+
+#[cfg(test)]
+fn sample(line: &str, list: &str, crashes: bool) -> Tally {
+    let deliberate = Deliberate::parse("the test's list", list).unwrap();
+    let entry = Entry {
+        at: "sample:1".to_owned(),
+        line: line.to_owned(),
+    };
+    let mut tally = compare_entries("DuckDb", vec![entry], &deliberate, BTreeMap::new(), crashes);
+    tally.listed = deliberate.listed("DuckDb");
+    tally
+}
+
+/// The sample with its frozen answer moved to `MOVED_ANSWER`: a planted difference.
+#[cfg(test)]
+fn moved() -> String {
+    let moved = SAMPLE.replace("CROSS JOIN T_FIRM AS t1\"}}", "CROSS JOIN  T_FIRM AS t1\"}}");
+    assert_ne!(moved, SAMPLE);
+    moved
+}
+
+/// A deliberate list's row for the sample: Rust's answer, and main's two.
+#[cfg(test)]
+fn row(rust: &str, java: [&str; 2]) -> String {
+    let h = |answer: &str| format!("{:016x}", fnv(&format!("text\0{answer}")));
+    format!(
+        "DuckDb\tquery.render\tnull\t{:016x}\tS0\t{}\t{},{}\n",
+        fnv(raw_mir(SAMPLE)),
+        h(rust),
+        h(java[0]),
+        h(java[1])
+    )
+}
+
+#[test]
+fn an_identical_statement_is_green_and_a_moved_answer_is_red() {
+    let counts = "# dialect\top\ttotal\tidentical\tlisted\trefusals\nDuckDb\tquery.render\t1\t1\t0\t0\nH2\tquery.render\t9\t9\t0\t0\n";
+    let green = sample(SAMPLE, "", false);
+    assert_eq!(verdict("DuckDb", &green, 1, true, Some(counts)), Ok(()));
+    assert!(
+        green
+            .counts_text("DuckDb", false)
+            .contains("total 1 = identical 1 + listed 0; unlisted 0")
+    );
+    // a planted moved answer: unlisted, red with or without the committed counts
+    let red = sample(&moved(), "", false);
+    for counts in [None, Some(counts)] {
+        let why = verdict("DuckDb", &red, 0, true, counts).unwrap_err();
+        assert!(
+            why.contains("1 of 1 statements differ from Java's and are not listed"),
+            "{why}"
+        );
+        assert!(why.contains("query.render: 1 of 1"), "{why}");
+    }
+    // the committed counts hold the totals: an oracle that drops out, or one that grows, is red
+    for other in [
+        "DuckDb\tquery.render\t2\t2\t0\t0\n",
+        "DuckDb\tquery.render\t1\t1\t0\t1\n",
+        "DuckDb\tddl.render\t1\t1\t0\t0\n",
+        "",
+    ] {
+        let why = verdict("DuckDb", &green, 1, true, Some(other)).unwrap_err();
+        assert!(why.contains("the counts are not the committed ones"), "{why}");
+    }
+    // and the floor is the count, no longer a lower bound
+    let why = verdict("DuckDb", &green, 0, true, Some(counts)).unwrap_err();
+    assert!(why.contains("the floor is the count"), "{why}");
+    assert!(
+        verdict("DuckDb", &green, 2, true, None)
+            .unwrap_err()
+            .contains("below the floor")
+    );
+}
+
+#[test]
+fn a_listed_statement_is_held_to_its_row_and_a_stale_row_is_red() {
+    // listed: Rust's answer is one of main's two and the frozen one is the other -- never identical, counted apart
+    let list = row(SAMPLE_ANSWER, [SAMPLE_ANSWER, MOVED_ANSWER]);
+    let counts = "DuckDb\tquery.render\t1\t0\t1\t0\n";
+    let listed = sample(&moved(), &list, false);
+    assert_eq!(verdict("DuckDb", &listed, 0, true, Some(counts)), Ok(()));
+    assert!(
+        listed
+            .counts_text("DuckDb", false)
+            .contains("total 1 = identical 0 + listed 1; unlisted 0")
+    );
+    // the frozen answer may be Rust's own (main's tie falls either way run to run, S1113): still the row's, not identical
+    assert_eq!(
+        verdict("DuckDb", &sample(SAMPLE, &list, false), 0, true, Some(counts)),
+        Ok(())
+    );
+    // a row whose statement answers otherwise than it says (the frozen answer neither of the two)
+    let neither = row(SAMPLE_ANSWER, [SAMPLE_ANSWER, "SELECT 1"]);
+    let why = verdict("DuckDb", &sample(&moved(), &neither, false), 0, true, None).unwrap_err();
+    assert!(why.contains("does not answer as it says"), "{why}");
+    // a row that no longer differs: main's two answers are one, or Rust's is neither of them
+    for stale in [
+        row(SAMPLE_ANSWER, [SAMPLE_ANSWER, SAMPLE_ANSWER]),
+        row("SELECT 1", [SAMPLE_ANSWER, MOVED_ANSWER]),
+    ] {
+        let why = Deliberate::parse("the test's list", &stale).err().unwrap();
+        assert!(why.contains("a stale row"), "{why}");
+    }
+    // a row for a statement the oracles do not hold
+    let absent = list.replace("query.render", "query.renderStatement");
+    let why = verdict("DuckDb", &sample(SAMPLE, &absent, false), 1, true, None).unwrap_err();
+    assert!(why.contains("names statements the oracles do not hold"), "{why}");
+    // a row listed twice
+    assert!(
+        Deliberate::parse("the test's list", &format!("{list}{list}"))
+            .err()
+            .unwrap()
+            .contains("listed twice")
+    );
+}
+
+#[test]
+fn javas_crashes_are_held_to_the_committed_classes() {
+    let crash = SAMPLE.replace(
+        "\"answer\":{\"ok\":\"SELECT *\\nFROM T_PERSON AS t0\\nCROSS JOIN T_FIRM AS t1\"}}",
+        "\"answer\":{\"throws\":\"java.lang.NullPointerException\",\"message\":\"x\"}}",
+    );
+    assert_ne!(crash, SAMPLE);
+    let tally = sample(&crash, "", true);
+    let row = "error-only\tcrash-to-error\tDuckDb\tquery.render\tjava.lang.NullPointerException\tANSWERS\t-\t1\n";
+    assert_eq!(tally.counts_rows("DuckDb", true), row);
+    let other = "error-only\tcrash-to-error\tH2\tquery.render\tjava.lang.NullPointerException\tANSWERS\t-\t7\n";
+    assert_eq!(
+        crash_verdict("DuckDb", &tally, Some(&format!("# a comment\n{row}{other}"))),
+        Ok(())
+    );
+    assert_eq!(crash_verdict("DuckDb", &tally, None), Ok(()));
+    for committed in [
+        other,
+        "",
+        &row.replace("ANSWERS\t-", "java.lang.NullPointerException\tsame"),
+    ] {
+        let why = crash_verdict("DuckDb", &tally, Some(committed)).unwrap_err();
+        assert!(why.contains("not answered as the committed list says"), "{why}");
+    }
+}
+
+// ==================================================================
 // The seam held to the renderer it dispatches to
 // ==================================================================
 
@@ -1885,4 +2289,767 @@ fn expr_facts(at: &str, e: &SqlExpr, f: &mut Facts) {
         other => lite_dialect::java::simple_name(other).to_owned(),
     };
     f.check(at, &kind, computed, e.r#type());
+}
+
+// ==================================================================
+// The ops with no render oracle (rust/oracles/mir/OpsArms.java), held to main's Java
+// ==================================================================
+
+/// Every `SqlDialect` method and seam op the render oracles do not hold (2026-12-23, the SQL generation gate's item 1):
+/// each line of the ops oracle (`LITE_OPS_ORACLES`: `rust/oracles/mir/ops-arms.jsonl.zst` and its siblings, which
+/// `OpsArms.java` wrote from MAIN'S classes) answered by a fresh Rust dialect CALLED DIRECTLY and THROUGH THE SEAM
+/// (`lite_dialect::dispatch`), each answer held to Java's: the seam's JSON value, or a refusal's Java class and
+/// message. An op with no Rust twin here (`DdlSpelling`'s statics: Java-only until the overlay's shadow asks the seam)
+/// or no seam op (a dialect's lexicon but DuckDb's, `inlineRows`) is counted apart, by name, never as identical. With
+/// `LITE_OPS_COUNTS` (the Bazel target) the counts per op are the committed ones exactly (`tests/ops-counts.tsv`).
+#[test]
+#[ignore = "reads the JVM's ops oracle: LITE_OPS_ORACLES"]
+fn every_op_with_no_render_oracle_answers_as_java_does() {
+    if std::env::var("LITE_DIALECT_JAVA_CRASHES").is_ok() {
+        return; // the crash oracle's target: the ops oracle is the differential target's
+    }
+    let paths = std::env::var("LITE_OPS_ORACLES").expect("LITE_OPS_ORACLES is unset: it names the ops oracle files");
+    let tally = on_a_big_stack(move || {
+        let mut tally = OpsTally::default();
+        for path in paths.split_whitespace() {
+            let file = std::fs::File::open(path).unwrap_or_else(|e| panic!("cannot open {path}: {e}"));
+            let name = path.rsplit('/').next().unwrap_or(path).to_owned();
+            for (i, line) in BufReader::new(file).lines().enumerate() {
+                let line = line.unwrap_or_else(|e| panic!("{path}:{}: {e}", i + 1));
+                ops_line(&format!("{name}:{}", i + 1), &line, &mut tally);
+            }
+        }
+        tally
+    });
+    let table = tally.rows();
+    log(&format!(
+        "[ops-differential] op\tlines\tdirect identical\tseam identical\tno Rust twin\tno seam op\tJava's refusals\n{}",
+        table
+            .lines()
+            .map(|l| format!("[ops-differential] {l}\n"))
+            .collect::<String>()
+    ));
+    for d in tally.different.iter().take(SHOWN) {
+        eprintln!("{d}");
+    }
+    if let Ok(dir) = std::env::var("LITE_DIALECT_COUNTS_OUT") {
+        std::fs::write(format!("{dir}/ops-counts.tsv"), &table).unwrap();
+        std::fs::write(format!("{dir}/ops-different.txt"), tally.different.join("\n")).unwrap();
+    }
+    assert!(!tally.ops.is_empty(), "the ops oracle holds no line");
+    assert!(
+        tally.different.is_empty(),
+        "{} answers of the ops with no render oracle differ from Java's",
+        tally.different.len()
+    );
+    if let Some(committed) = pinned("LITE_OPS_COUNTS") {
+        let committed: Vec<&str> = committed
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.is_empty() && !inline_row(l))
+            .collect();
+        assert_eq!(
+            committed,
+            table.lines().collect::<Vec<_>>(),
+            "the ops counts are not the committed ones (tests/ops-counts.tsv)"
+        );
+    }
+}
+
+#[derive(Default)]
+struct OpsTally {
+    /// per op: lines, direct identical, seam identical, no Rust twin, no seam op, Java's refusals
+    ops: BTreeMap<String, [usize; 6]>,
+    different: Vec<String>,
+}
+
+impl OpsTally {
+    fn rows(&self) -> String {
+        let mut out = String::new();
+        let mut sum = [0usize; 6];
+        for (op, n) in &self.ops {
+            let _ = writeln!(out, "{op}\t{}\t{}\t{}\t{}\t{}\t{}", n[0], n[1], n[2], n[3], n[4], n[5]);
+            for (s, v) in sum.iter_mut().zip(n) {
+                *s += v;
+            }
+        }
+        let _ = writeln!(
+            out,
+            "TOTAL\t{}\t{}\t{}\t{}\t{}\t{}",
+            sum[0], sum[1], sum[2], sum[3], sum[4], sum[5]
+        );
+        out
+    }
+}
+
+/// Java's answer of an ops line: the seam's JSON value, or the exception's class and message.
+fn ops_java(a: &Obj) -> Result<Node, (String, String)> {
+    match a.get("ok") {
+        Some(v) => Ok(v.clone()),
+        None => Err((
+            a.str("throws").unwrap().to_owned(),
+            a.str("message").unwrap().to_owned(),
+        )),
+    }
+}
+
+fn ops_same(java: &Result<Node, (String, String)>, rust: &Result<Node, Refusal>) -> bool {
+    match (java, rust) {
+        (Ok(j), Ok(r)) => j == r,
+        (Err((class, message)), Err(r)) => class == r.class && *message == r.message,
+        _ => false,
+    }
+}
+
+fn ops_line(at: &str, line: &str, tally: &mut OpsTally) {
+    let doc = parse_with_depth(line, MAX_DEPTH).unwrap_or_else(|e| panic!("{at}: {e}"));
+    let doc = doc.as_obj().unwrap();
+    let dialect = doc.str("dialect").unwrap();
+    let op = doc.str("op").unwrap();
+    let config = doc.obj_or_null("config").unwrap();
+    let mir = doc.get("mir").unwrap();
+    // a SET of main's (`Set<SqlFn>`: an EnumSet, read in the enum's order) is held as a set: both sides sorted
+    let as_set = |v: Node| match v {
+        Node::Arr(mut items) if op == "operandsInAQuery" => {
+            items.sort_by_key(to_compact);
+            Node::Arr(items)
+        }
+        other => other,
+    };
+    let java = ops_java(doc.obj("answer").unwrap()).map(as_set);
+    let spec = spec(dialect, config);
+    let n = tally.ops.entry(op.to_owned()).or_default();
+    n[0] += 1;
+    if java.is_err() {
+        n[5] += 1;
+    }
+    let shown = |r: &Result<Node, Refusal>| match r {
+        Ok(v) => to_compact(v),
+        Err(r) => format!("{r}"),
+    };
+    // called directly
+    let direct = match open(&spec) {
+        Err(refusal) => Some(Err(refusal)),
+        Ok(d) => ops_direct(d.as_ref(), dialect, config, op, mir),
+    };
+    match &direct {
+        None => n[3] += 1,
+        Some(r) if ops_same(&java, r) => n[1] += 1,
+        Some(r) => tally.different.push(format!(
+            "{at} {dialect} {op} DIRECT {}\n    java   {}\n    rust   {}",
+            to_compact(mir),
+            raw_answer(line),
+            shown(r)
+        )),
+    }
+    // through the seam
+    let seam = ops_seam(dialect, op, mir).and_then(|(seam_op, args, pick)| {
+        let answer = dispatch(&spec, seam_op, &args);
+        // an op this tree's seam does not have (the shadows' ops, before their merge): counted, never identical
+        if matches!(&answer, Err(r) if r.message == format!("unknown dialect op '{seam_op}'")) {
+            return None;
+        }
+        Some(answer.map(|json| {
+            let v = parse_with_depth(&json, MAX_DEPTH + 1).unwrap_or_else(|e| panic!("{at}: the seam's JSON: {e}"));
+            match pick {
+                None => as_set(v),
+                Some(key) => v
+                    .as_obj()
+                    .unwrap()
+                    .get(key)
+                    .unwrap_or_else(|| panic!("{at}: the seam's {seam_op} has no {key}"))
+                    .clone(),
+            }
+        }))
+    });
+    match &seam {
+        None => n[4] += 1,
+        Some(r) if ops_same(&java, r) => n[2] += 1,
+        Some(r) => tally.different.push(format!(
+            "{at} {dialect} {op} SEAM {}\n    java   {}\n    rust   {}",
+            to_compact(mir),
+            raw_answer(line),
+            shown(r)
+        )),
+    }
+}
+
+/// The seam's op, its args and the key of its answer that holds this op's (a fact of `facts`, a table of
+/// `duckdb.tables`); `None` where the seam has no op for it.
+fn ops_seam(dialect: &str, op: &str, mir: &Node) -> Option<(&'static str, String, Option<&'static str>)> {
+    let m = to_compact(mir);
+    let under = |key: &str| format!("{{\"{key}\":{m}}}");
+    Some(match op {
+        "seamFacts" => ("facts", "{}".to_owned(), None),
+        "finestTimestampDigits" => ("facts", "{}".to_owned(), Some("finestTimestampDigits")),
+        "physicalName" => ("physicalName", under("name"), None),
+        "storedName" => ("storedName", m, None),
+        "insertColumnName" => ("insertColumnName", m, None),
+        "tableName" => ("tableName", m, None),
+        "wireTypeName" => ("wireTypeName", under("driverTypeName"), None),
+        "typingWireName" => ("typingWireName", under("driverTypeName"), None),
+        "deliversOwn" => ("deliversOwn", m, None),
+        "script" => ("script", under("statements"), None),
+        "catalogType" => ("catalogType", under("column"), None),
+        "catalogColumnsQuery" => ("catalogColumnsQuery", m, None),
+        "bareNameReaches" => ("bareNameReaches", under("catalogName"), None),
+        "copySelectList" => ("copySelectList", under("conversions"), None),
+        "readsStored" => ("readsStored", under("type"), None),
+        "host.openDatabase" => ("host.openDatabase", under("name"), None),
+        "host.useDatabase" => ("host.useDatabase", under("name"), None),
+        "host.closeDatabase" => ("host.closeDatabase", under("name"), None),
+        "host.statements" => ("host.statements", under("operation"), None),
+        "host.transaction" => ("host.transaction", "{}".to_owned(), None),
+        "query.renderInline" => ("query.renderInline", under("query"), None),
+        "duckdb.tables" => ("duckdb.tables", "{}".to_owned(), None),
+        "lexicon" if dialect == "DuckDb" => ("duckdb.tables", "{}".to_owned(), Some("lexicon")),
+        "catalogTypes" if dialect == "DuckDb" => ("duckdb.tables", "{}".to_owned(), Some("catalogTypes")),
+        "catalogRefused" if dialect == "DuckDb" => ("duckdb.tables", "{}".to_owned(), Some("catalogRefused")),
+        "lexicon" | "catalogTypes" | "catalogRefused" => return None,
+        // the ops the overlay's shadows ask (stage S's `shadows`): held through the seam where this tree's seam has
+        // them, counted `no seam op` where it answers `unknown dialect op` ([`ops_line`])
+        "inlineRows" => ("inlineRows", under("payload"), None),
+        "quotedIdentifier" => ("quotedIdentifier", m, None),
+        "operandsInAQuery" => ("operandsInAQuery", "{}".to_owned(), None),
+        "ddlSpelling.engineText" | "ddlSpelling.sized" | "ddlSpelling.scaled" => {
+            ("ddlSpelling.engineText", under("type"), None)
+        }
+        "ddlSpelling.unspelled" => ("ddlSpelling.unspelled", m, None),
+        "h2.settings" => ("h2.settings", m, None),
+        "h2.freedByTheEngine" => ("h2.freedByTheEngine", "{}".to_owned(), None),
+        "duckdb.joinCondition" => ("duckdb.joinCondition", m, None),
+        other => panic!("the ops oracle's op {other} is not known to the differential"),
+    })
+}
+
+/// One op answered by a dialect called directly, as the seam's JSON value; `None` where Rust has no twin of it.
+fn ops_direct(
+    d: &dyn SqlDialect,
+    dialect: &str,
+    config: Option<&Obj>,
+    op: &str,
+    mir: &Node,
+) -> Option<Result<Node, Refusal>> {
+    use lite_dialect::seam::{catalog_type_json, read_catalog_column, read_conversion};
+    let bad = |e: lite_json::Error| Refusal::illegal_argument(e.0);
+    let texts = |v: Vec<String>| Node::Arr(v.into_iter().map(Node::Str).collect());
+    let o = || mir.as_obj().unwrap();
+    let s = || mir.as_str().unwrap();
+    let or_null = || match mir {
+        Node::Str(s) => Some(s.as_str()),
+        _ => None,
+    };
+    let types = |table: Vec<(&'static str, lite_dialect::catalog_model::CatalogType)>| {
+        let mut out = Obj::new();
+        for (name, t) in &table {
+            out.insert(*name, catalog_type_json(t));
+        }
+        Node::Obj(out)
+    };
+    let refused = || {
+        let mut out = Obj::new();
+        for (name, why) in lite_dialect::duckdb::CATALOG_REFUSED {
+            out.insert(*name, Node::Str((*why).to_owned()));
+        }
+        Node::Obj(out)
+    };
+    // no twin this tree exports: DdlSpelling's (the shadows' `ddl_spelling`), the operand lists and H2.settings (private
+    // to the crate: the seam's ops are their door)
+    if op.starts_with("ddlSpelling.") || op == "operandsInAQuery" || op == "h2.settings" {
+        return None;
+    }
+    Some((|| -> Result<Node, Refusal> {
+        Ok(match op {
+            "seamFacts" => ops_facts(d),
+            "finestTimestampDigits" => num(i64::from(d.finest_timestamp_digits())),
+            "physicalName" => Node::Str(d.physical_name(s())),
+            "storedName" => Node::Str(d.stored_name(o().str("name").unwrap(), o().bool("declaredQuoted").unwrap())),
+            "insertColumnName" => {
+                Node::Str(d.insert_column_name(o().str("name").unwrap(), o().bool("declaredQuoted").unwrap()))
+            }
+            "tableName" => {
+                let q = o().obj("quoting").unwrap();
+                let quoting = lite_sql::NameQuoting {
+                    schema: q.bool("schema").unwrap(),
+                    table: q.bool("table").unwrap(),
+                };
+                Node::Str(d.table_name_spelled(o().str("name").unwrap(), quoting))
+            }
+            "wireTypeName" => Node::Str(d.wire_type_name(or_null())),
+            "typingWireName" => d.typing_wire_name(or_null()).map_or(Node::Null, Node::Str),
+            "deliversOwn" => {
+                let label = lite_sql::read_type(o().obj("label").unwrap()).map_err(bad)?;
+                Node::Bool(d.delivers_own(&label, o().str("wire").unwrap()))
+            }
+            "script" => {
+                let statements: Vec<String> = mir
+                    .as_arr()
+                    .unwrap()
+                    .iter()
+                    .map(|n| n.as_str().unwrap().to_owned())
+                    .collect();
+                Node::Str(d.script(&statements))
+            }
+            "catalogType" => catalog_type_json(&d.catalog_type(&read_catalog_column(o())?)?),
+            "catalogColumnsQuery" => {
+                Node::Str(d.catalog_columns_query(o().str("schema").unwrap(), o().str("table").unwrap())?)
+            }
+            "bareNameReaches" => Node::Bool(d.bare_name_reaches(s())?),
+            "copySelectList" => {
+                let conversions = mir
+                    .as_arr()
+                    .unwrap()
+                    .iter()
+                    .map(|n| read_conversion(n.as_obj().unwrap()))
+                    .collect::<Result<Vec<_>, Refusal>>()?;
+                Node::Str(d.copy_select_list(&conversions)?)
+            }
+            "readsStored" => Node::Bool(d.reads_stored(&lite_sql::read_column_type(o()).map_err(bad)?)),
+            "host.openDatabase" => texts(d.host_operations().open_database(s())?),
+            "host.useDatabase" => texts(d.host_operations().use_database(s())?),
+            "host.closeDatabase" => texts(d.host_operations().close_database(s())?),
+            "host.statements" => texts(
+                d.host_operations()
+                    .statements(&lite_dialect::host_ops::read_operation(mir)?)?,
+            ),
+            "host.transaction" => d.host_operations().transaction()?.map_or(Node::Null, |t| {
+                let mut out = Obj::new();
+                out.insert("begin", texts(t.begin));
+                out.insert("commit", texts(t.commit));
+                out.insert("rollback", texts(t.rollback));
+                Node::Obj(out)
+            }),
+            "query.renderInline" => Node::Str(d.render_inline(read_query(o()).map_err(bad)?)?),
+            "lexicon" => ops_lexicon(dialect, config)?,
+            "catalogTypes" if dialect == "DuckDb" => types(lite_dialect::duckdb::catalog_types()),
+            "catalogTypes" if dialect == "Postgres" => types(lite_dialect::postgres::catalog_types()),
+            "catalogRefused" if dialect == "DuckDb" => refused(),
+            "duckdb.tables" => {
+                let mut out = Obj::new();
+                out.insert("lexicon", ops_lexicon(dialect, config)?);
+                out.insert("catalogTypes", types(lite_dialect::duckdb::catalog_types()));
+                out.insert("catalogRefused", refused());
+                Node::Obj(out)
+            }
+            "inlineRows" => {
+                let p = o();
+                let SqlSource::SourceUrl(source) = read_source(p.obj("source").unwrap()).map_err(bad)? else {
+                    panic!("an inlineRows input's source is a sourceUrl");
+                };
+                let elements = p
+                    .arr("elements")
+                    .unwrap()
+                    .iter()
+                    .map(|n| n.as_str().unwrap().to_owned())
+                    .collect();
+                let payload = DataPayload::new(
+                    source,
+                    elements,
+                    p.i64("boundBefore").unwrap(),
+                    p.bool("runValues").unwrap(),
+                )?;
+                write_source(&lite_dialect::dialect::inline_rows(&payload)?)
+            }
+            "quotedIdentifier" => {
+                let quote = o().str("quote").unwrap().chars().next().unwrap();
+                Node::Bool(lite_dialect::ansi::quoted_identifier(o().str("name").unwrap(), quote))
+            }
+            "h2.freedByTheEngine" => texts(lite_dialect::h2::FREED_BY_THE_ENGINE.clone()),
+            "duckdb.joinCondition" => {
+                use lite_dialect::AnsiSqlRenderer;
+                let kind = JoinKind::from_name(o().str("kind").unwrap()).expect("a join kind");
+                let on = lite_sql::read_expr(o().obj("on").unwrap()).map_err(bad)?;
+                let mut out = Obj::new();
+                match lite_dialect::DuckDb::new().join_condition(kind, &on) {
+                    std::borrow::Cow::Borrowed(_) => out.insert("kept", Node::Bool(true)),
+                    std::borrow::Cow::Owned(e) => {
+                        out.insert("kept", Node::Bool(false));
+                        out.insert("on", lite_sql::write_expr(&e));
+                    }
+                }
+                Node::Obj(out)
+            }
+            _ => unreachable!("{op}"),
+        })
+    })())
+}
+
+fn num(n: i64) -> Node {
+    Node::Num(lite_json::Num::from_i64(n))
+}
+
+/// The facts object built from the trait's methods (main's 20 `SqlDialect` fact methods, in the seam's key order).
+fn ops_facts(d: &dyn SqlDialect) -> Node {
+    use lite_dialect::seam::refused_json;
+    let texts = |v: Vec<String>| Node::Arr(v.into_iter().map(Node::Str).collect());
+    let pairs = |fields: Vec<(&str, Node)>| {
+        let mut o = Obj::new();
+        for (k, v) in fields {
+            o.insert(k, v);
+        }
+        Node::Obj(o)
+    };
+    pairs(vec![
+        ("relational", Node::Bool(d.relational())),
+        ("inProcess", Node::Bool(d.in_process())),
+        (
+            "dropsStagedTablesWithTheirTransaction",
+            Node::Bool(d.drops_staged_tables_with_their_transaction()),
+        ),
+        ("needsStaticPivot", Node::Bool(d.needs_static_pivot())),
+        ("inMemoryPath", d.in_memory_path().map_or(Node::Null, Node::Str)),
+        ("scriptAbort", d.script_abort().map_or(Node::Null, Node::Str)),
+        ("sessionSetup", texts(d.session_setup())),
+        (
+            "keysSnapshot",
+            match d.keys_snapshot() {
+                Ok(k) => Node::Str(k.as_str().to_owned()),
+                Err(r) => refused_json(&r),
+            },
+        ),
+        (
+            "resultColumnLimit",
+            match d.result_column_limit() {
+                Ok(limit) => limit.map_or(Node::Null, |n| num(i64::from(n))),
+                Err(r) => refused_json(&r),
+            },
+        ),
+        (
+            "verdictSavepoint",
+            d.verdict_savepoint().map_or(Node::Null, |s| {
+                pairs(vec![
+                    ("set", Node::Str(s.set)),
+                    ("rollbackTo", Node::Str(s.rollback_to)),
+                    ("release", Node::Str(s.release)),
+                ])
+            }),
+        ),
+        ("fusedStatementBudget", num(i64::from(d.fused_statement_budget()))),
+        ("timestampColumnDigits", num(i64::from(d.timestamp_column_digits()))),
+        ("finestTimestampDigits", num(i64::from(d.finest_timestamp_digits()))),
+        (
+            "raiseReadBack",
+            d.raise_read_back().map_or(Node::Null, |r| {
+                pairs(vec![("read", Node::Str(r.read)), ("reset", Node::Str(r.reset))])
+            }),
+        ),
+        (
+            "databaseSettings",
+            d.database_settings().map_or(Node::Null, |s| {
+                pairs(vec![
+                    (
+                        "required",
+                        Node::Arr(
+                            s.required
+                                .into_iter()
+                                .map(|(name, value)| {
+                                    pairs(vec![("name", Node::Str(name)), ("value", Node::Str(value))])
+                                })
+                                .collect(),
+                        ),
+                    ),
+                    ("readBack", Node::Str(s.read_back)),
+                ])
+            }),
+        ),
+        (
+            "writesEachReadOfAWithAgain",
+            Node::Bool(d.writes_each_read_of_a_with_again()),
+        ),
+        ("stagesSharedRelations", Node::Bool(d.stages_shared_relations())),
+        ("testSessionSetup", texts(d.test_session_setup())),
+        ("floatLiteralKind", Node::Str(d.float_literal_kind().to_owned())),
+        ("fusedMembers", num(i64::from(d.fused_members()))),
+    ])
+}
+
+/// The lexicon a dialect's renderer was made with (`AnsiSqlRenderer::lexicon`, of the concrete type): its quote
+/// character and its reserved words, sorted.
+fn ops_lexicon(dialect: &str, config: Option<&Obj>) -> Result<Node, Refusal> {
+    use lite_dialect::{
+        AnsiSqlRenderer, BigQuery, ClickHouse, Databricks, DuckDb, H2, Lexicon, MariaDb, MongoDb, Postgres, Snowflake,
+        Sqlite, Trino,
+    };
+    fn json(l: &Lexicon) -> Node {
+        let mut words: Vec<&str> = l.reserved_words().collect();
+        words.sort_unstable();
+        let mut o = Obj::new();
+        o.insert("quoteChar", Node::Str(l.quote_char().to_string()));
+        o.insert(
+            "reservedWords",
+            Node::Arr(words.into_iter().map(|w| Node::Str(w.to_owned())).collect()),
+        );
+        Node::Obj(o)
+    }
+    Ok(match dialect {
+        "DuckDb" => json(DuckDb::new().lexicon()),
+        "H2" => match config {
+            None => json(H2::new().lexicon()),
+            Some(c) => {
+                let settings = c
+                    .arr("settings")
+                    .unwrap()
+                    .iter()
+                    .map(|pair| {
+                        let pair = pair.as_arr().unwrap();
+                        (
+                            pair[0].as_str().unwrap().to_owned(),
+                            pair[1].as_str().unwrap().to_owned(),
+                        )
+                    })
+                    .collect();
+                json(H2::with_settings(settings)?.lexicon())
+            }
+        },
+        "Postgres" => json(Postgres::new().lexicon()),
+        "SQLite" => json(Sqlite::new().lexicon()),
+        "Trino" => json(Trino::new().lexicon()),
+        "Databricks" => json(Databricks::new().lexicon()),
+        "ClickHouse" => json(ClickHouse::new().lexicon()),
+        "BigQuery" => json(BigQuery::new().lexicon()),
+        "Snowflake" => json(Snowflake::new().lexicon()),
+        "MariaDb" => json(MariaDb::new().lexicon()),
+        "MySql" => json(MariaDb::mysql().lexicon()),
+        "MongoDb" => json(MongoDb::new().lexicon()),
+        other => panic!("no dialect {other}"),
+    })
+}
+
+/// A row of `tests/ops-counts.tsv` that is the inline differential's: `query.renderInline`, then a DIALECT (the ops
+/// differential's own row of that op -- the suite's four side calls -- has a count there).
+fn inline_row(l: &str) -> bool {
+    let mut f = l.split('\t');
+    f.next() == Some("query.renderInline") && f.next().is_some_and(|d| DIALECTS.contains(&d))
+}
+
+/// The product's dialects (the oracles' `dialect` field; any other is a constructed line's).
+const DIALECTS: [&str; 12] = [
+    "DuckDb",
+    "H2",
+    "Postgres",
+    "SQLite",
+    "Trino",
+    "Databricks",
+    "ClickHouse",
+    "BigQuery",
+    "Snowflake",
+    "MariaDb",
+    "MySql",
+    "MongoDb",
+];
+
+/// The classes of a JDK crash (the stage B lead's rule, 2026-11-30: a raw `java.lang` exception out of the renderer,
+/// never a refusal main wrote).
+const JDK_CRASHES: [&str; 6] = [
+    "java.lang.IndexOutOfBoundsException",
+    "java.lang.ArrayIndexOutOfBoundsException",
+    "java.lang.StringIndexOutOfBoundsException",
+    "java.lang.ClassCastException",
+    "java.lang.NullPointerException",
+    "java.util.NoSuchElementException",
+];
+
+/// `renderInline` (main's `SqlDialect.renderInline(SqlQuery)`) over EVERY frozen `query.render` input: the frozen
+/// files hold no answer of it, so `OpsArms.java derive` answered each distinct input with main's classes and froze the
+/// answers as hashes (`LITE_OPS_INLINE`: `rust/oracles/mir/inline-answers.tsv.zst`, a row `dialect, config,
+/// fnv(MirJson text), text|throws, fnv(answer), class`). Each dialect called directly answers every one identically
+/// (the SQL text; a refusal's class and message); the seam's `query.renderInline` is held to the direct call over the
+/// same inputs by the seam tests. A JDK crash of Java's (a `java.lang` class) is held as the crash oracle's are: a
+/// refusal of the same class, counted apart. An input in the seam's tagged form (a `tagged` value or list) has no
+/// Java answer -- main's own MirJson reads none -- and is counted apart; any other input with no row fails. With
+/// `LITE_OPS_COUNTS` the counts are the committed ones exactly.
+#[test]
+#[ignore = "reads the JVM's oracles and the inline answers: LITE_ORACLES, LITE_OPS_INLINE"]
+fn render_inline_answers_as_java_does_over_every_frozen_query() {
+    if std::env::var("LITE_DIALECT_JAVA_CRASHES").is_ok() {
+        return; // the crash oracle's target
+    }
+    let path = std::env::var("LITE_OPS_INLINE").expect("LITE_OPS_INLINE is unset: it names inline-answers.tsv");
+    let (rows, different) = on_a_big_stack(move || {
+        let mut java: HashMap<(String, String, u64), (bool, u64, String)> = HashMap::new();
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+        for row in text.lines().filter(|l| !l.starts_with('#')) {
+            let f: Vec<&str> = row.split('\t').collect();
+            assert_eq!(f.len(), 6, "{path}: a row of six fields: {row}");
+            let hex = |h: &str| u64::from_str_radix(h, 16).unwrap_or_else(|e| panic!("{path}: {h}: {e}"));
+            let before = java.insert(
+                (f[0].to_owned(), f[1].to_owned(), hex(f[2])),
+                (f[3] == "text", hex(f[4]), f[5].to_owned()),
+            );
+            assert!(before.is_none(), "{path}: an input twice: {row}");
+        }
+        // per dialect: inputs, identical, Java's JDK crashes answered by a refusal of the class, not in Java's file
+        let mut counts: BTreeMap<String, [usize; 4]> = BTreeMap::new();
+        let mut different = Vec::new();
+        let mut seen: HashSet<(String, String, u64)> = HashSet::new();
+        each_line(&|l: &str| l.contains(",\"op\":\"query.render\","), &mut |at, line| {
+            let dialect = line["{\"dialect\":\"".len()..].split('"').next().unwrap().to_owned();
+            // the first dump's lines name no configuration: null
+            let config = match line
+                .find(",\"config\":")
+                .filter(|at| *at < line.find(",\"mir\":").unwrap())
+            {
+                Some(at) => line[at + 10..at + 10 + line[at + 10..].find(",\"fresh\":").unwrap()].to_owned(),
+                None => "null".to_owned(),
+            };
+            if !DIALECTS.contains(&dialect.as_str()) {
+                return; // a constructed line: no dialect's answer
+            }
+            let raw = raw_mir(&line);
+            let key = (dialect.clone(), config.clone(), fnv(raw));
+            if !seen.insert(key.clone()) {
+                return;
+            }
+            let n = counts.entry(dialect.clone()).or_default();
+            n[0] += 1;
+            let Some((is_text, hash, class)) = java.get(&key) else {
+                // the seam's tagged form (a tagged value or list): main's own MirJson reads none, so main's Java
+                // answered no row; any other missing row is a hole
+                if raw.contains("\"_type\":\"tagged\"") || raw.contains("\"_type\":\"taggedList\"") {
+                    n[3] += 1;
+                } else {
+                    different.push(format!("{at} {dialect}: the inline answers hold no row of this input"));
+                }
+                return;
+            };
+            let config = parse_with_depth(&config, MAX_DEPTH).unwrap();
+            let mir = parse_with_depth(raw, MAX_DEPTH).unwrap();
+            let rust = fresh(&dialect, config.as_obj().ok())
+                .and_then(|d| d.render_inline(read_query(mir.as_obj().unwrap()).unwrap()));
+            let (rust_hash, rust_class) = match &rust {
+                Ok(sql) => (fnv(&format!("text\0{sql}")), "-"),
+                Err(r) => (fnv(&format!("throws\0{}\0{}", r.class, r.message)), r.class),
+            };
+            if rust.is_ok() == *is_text && rust_hash == *hash {
+                n[1] += 1;
+            } else if !is_text && JDK_CRASHES.contains(&class.as_str()) && rust_class == class {
+                n[2] += 1;
+            } else {
+                different.push(format!(
+                    "{at} {dialect}: java {} {hash:016x} {class}, rust {}",
+                    if *is_text { "text" } else { "throws" },
+                    match &rust {
+                        Ok(sql) => format!("text {}", &sql[..sql.len().min(300)]),
+                        Err(r) => format!("{r}"),
+                    }
+                ));
+            }
+        });
+        let mut rows = String::new();
+        for (dialect, n) in &counts {
+            let _ = writeln!(
+                rows,
+                "query.renderInline\t{dialect}\t{}\t{}\t{}\t{}",
+                n[0], n[1], n[2], n[3]
+            );
+        }
+        (rows, different)
+    });
+    log(&format!(
+        "[inline-differential] op\tdialect\tinputs\tidentical\tJava's JDK crash, the class's refusal\ttagged form, no Java answer\n{}",
+        rows.lines()
+            .map(|l| format!("[inline-differential] {l}\n"))
+            .collect::<String>()
+    ));
+    for d in different.iter().take(SHOWN) {
+        eprintln!("{d}");
+    }
+    if let Ok(dir) = std::env::var("LITE_DIALECT_COUNTS_OUT") {
+        std::fs::write(format!("{dir}/inline-counts.tsv"), &rows).unwrap();
+        std::fs::write(format!("{dir}/inline-different.txt"), different.join("\n")).unwrap();
+    }
+    assert!(!rows.is_empty(), "the oracles hold no query.render line");
+    assert!(
+        different.is_empty(),
+        "{} inline renders differ from Java's",
+        different.len()
+    );
+    if let Some(committed) = pinned("LITE_OPS_COUNTS") {
+        let committed: Vec<&str> = committed.lines().filter(|l| inline_row(l)).collect();
+        assert_eq!(
+            committed,
+            rows.lines().collect::<Vec<_>>(),
+            "the inline counts are not the committed ones (tests/ops-counts.tsv)"
+        );
+    }
+}
+
+/// THE HAND-OFF'S DEPTH LIMIT, a listed behaviour difference (`rust/oracles/mir/listed-differences.tsv`, class
+/// `behaviour-through-the-hand-off`): the seam reads a MIR nested at most 4,096 levels (`lite_sql::MAX_DEPTH`), and
+/// refuses a deeper one, where main's Java -- which holds the tree, never its JSON -- renders it while its thread's
+/// stack lasts (`OpsArms.java depth`, measured: a projection of 4,091 nested groups, 4,097 levels, answered by all
+/// twelve dialects on a 2 MB thread). The limit is where the list says it is: 4,090 groups answer, 4,091 are refused.
+#[test]
+fn a_query_nested_past_the_hand_offs_depth_limit_is_refused_by_the_seam() {
+    let typed = r#"{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false}"#;
+    let query = move |groups: usize| {
+        let mut e = format!(r#"{{"_type":"intLit","type":{typed},"value":1}}"#);
+        for _ in 0..groups {
+            e = format!(r#"{{"_type":"group","type":{typed},"inner":{e}}}"#);
+        }
+        format!(
+            r#"{{"query":{{"_type":"select","projections":[{{"expr":{e},"alias":"x","out":null}}],"distinct":false,"from":{{"_type":"table","name":"t","alias":"t","outputs":[{{"name":"x","type":{{"_type":"scalar","name":"DOUBLE"}},"nullable":true,"origin":"DERIVED"}}],"call":false,"storedTypes":{{}},"quoting":{{"schema":false,"table":false}}}},"where":null,"groupBy":[],"orderBy":[],"limit":null,"outputs":[]}}}}"#
+        )
+    };
+    on_a_big_stack(move || {
+        let spec = spec("DuckDb", None);
+        let at = dispatch(&spec, "query.render", &query(4090)).expect("4,096 levels are read");
+        let sql = parse_with_depth(&at, MAX_DEPTH).unwrap();
+        assert_eq!(
+            sql.as_str().unwrap().len(),
+            8205,
+            "main's DuckDb answers 8,205 chars: {}",
+            &at[..60]
+        );
+        let past = dispatch(&spec, "query.render", &query(4091)).expect_err("4,097 levels are refused");
+        assert_eq!(
+            (past.class, past.message.as_str()),
+            (
+                "java.lang.IllegalArgumentException",
+                "Nesting depth exceeds limit of 4097 at line 1 col 458296"
+            ),
+            "{past}"
+        );
+    });
+}
+
+/// THE OPS DIFFERENTIAL IS RED ON A MOVED ANSWER (no oracle needed): a line as the ops oracle holds it passes both the
+/// direct call and the seam; the same line with Java's answer moved by one character, with a refusal's message moved,
+/// and with an answer where Java refused, each fails both.
+#[test]
+fn the_ops_differential_is_red_on_a_moved_answer() {
+    let run = |line: &str| {
+        let mut tally = OpsTally::default();
+        ops_line("planted:1", line, &mut tally);
+        tally
+    };
+    let name = r#"{"dialect":"DuckDb","config":null,"fresh":true,"op":"physicalName","kind":"String","mir":"a","answer":{"ok":"a"}}"#;
+    let refused = r#"{"dialect":"DuckDb","config":null,"fresh":true,"op":"catalogType","kind":"Args","mir":{"name":"c","dataType":"VARCHAR","logicalType":null,"precision":null,"scale":null,"notNull":false},"answer":{"throws":"com.legend.sql.DialectCapability","message":"a column of DuckDB type 'VARCHAR' cannot be declared in a Pure Database (its catalog names no canonical type)"}}"#;
+    for line in [name, refused] {
+        let tally = run(line);
+        assert!(tally.different.is_empty(), "{:?}", tally.different);
+        let n = tally.ops.values().next().unwrap();
+        assert_eq!(
+            (n[0], n[1], n[2]),
+            (1, 1, 1),
+            "one line, identical directly and through the seam"
+        );
+    }
+    for moved in [
+        name.replace(r#"{"ok":"a"}"#, r#"{"ok":"b"}"#),
+        refused.replace("names no canonical type", "names no canonical types"),
+        refused.replace("com.legend.sql.DialectCapability", "java.lang.IllegalStateException"),
+        name.replace(
+            r#"{"ok":"a"}"#,
+            r#"{"throws":"java.lang.IllegalArgumentException","message":"a"}"#,
+        ),
+    ] {
+        let tally = run(&moved);
+        assert_eq!(
+            tally.different.len(),
+            2,
+            "a moved answer is red directly and through the seam: {moved}"
+        );
+        let n = tally.ops.values().next().unwrap();
+        assert_eq!((n[1], n[2]), (0, 0));
+    }
 }

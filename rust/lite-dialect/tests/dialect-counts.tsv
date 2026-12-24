@@ -1,0 +1,122 @@
+# THE DIALECT DIFFERENTIAL'S COUNTS (tests/dialect_differential.rs; the SQL generation gate's item 1, the owner's ruling
+# 63): per dialect and op, the DISTINCT statements of the committed mir oracles (rust/oracles/mir: 71 files, 709,078
+# lines, an input both files hold counted once; the 72nd, crashes.jsonl, is Java's JDK crashes and is held by
+# rust/oracles/mir/listed-differences.tsv), how many Rust answers IDENTICALLY to main's Java (the SQL text, the binds,
+# the regions and the raise sites; a refusal its Java class and message), how many are LISTED
+# (rust/oracles/mir/deliberate-differences.tsv, register S1113), and how many of the total are Java's refusals.
+# identical + listed = total on every row: 0 unlisted. //rust/lite-dialect:dialect_differential_test holds its measured
+# counts to these rows EXACTLY (an oracle file that drops out, a statement that moves, a row listed without need: red),
+# and prints them in its log. MEASURED 2026-12-23 at 967de67d8c + this commit (cargo, release; port-scratch/stageS/s2/
+# diff/runs/full1): 699,041 statements = 699,035 identical + 6 listed; Java's refusals 96,383. The floors
+# (tests/<dialect>-floor.txt) are each dialect's identical count, held as an equality since this table.
+# To re-measure after a re-freeze: LITE_DIALECT_COUNTS_OUT=<dir> writes <dir>/<Dialect>.tsv, this file's rows.
+# dialect	op	total	identical	listed	refusals
+DuckDb	csvLoad	16	16	0	0
+DuckDb	ddl.render	3698	3698	0	0
+DuckDb	deliver	111	111	0	0
+DuckDb	dml.render	5590	5590	0	14
+DuckDb	dml.renderStatement	11420	11420	0	15
+DuckDb	facts	1	1	0	0
+DuckDb	passed	5233	5233	0	0
+DuckDb	query.render	32188	32188	0	1269
+DuckDb	query.renderStatement	98117	98117	0	1267
+DuckDb	sharedRelationsInPlace	10527	10527	0	0
+H2	csvLoad	18	18	0	2
+H2	ddl.render	3372	3372	0	0
+H2	deliver	123	123	0	0
+H2	dml.render	2147	2147	0	23
+H2	dml.renderStatement	472	472	0	24
+H2	facts	10	10	0	0
+H2	passed	8411	8411	0	0
+H2	query.render	37323	37323	0	10583
+H2	query.renderStatement	98411	98411	0	34376
+Postgres	csvLoad	13	13	0	13
+Postgres	ddl.render	450	450	0	144
+Postgres	deliver	49	49	0	0
+Postgres	dml.render	274	274	0	25
+Postgres	dml.renderStatement	6733	6733	0	24
+Postgres	facts	1	1	0	0
+Postgres	passed	5233	5233	0	2
+Postgres	query.render	27669	27669	0	5336
+Postgres	query.renderStatement	24084	24084	0	878
+SQLite	csvLoad	14	14	0	14
+SQLite	ddl.render	524	524	0	15
+SQLite	deliver	61	61	0	0
+SQLite	dml.render	360	360	0	36
+SQLite	dml.renderStatement	143	143	0	32
+SQLite	facts	1	1	0	0
+SQLite	passed	5233	5233	0	2
+SQLite	query.render	25023	25023	0	5210
+SQLite	query.renderStatement	17787	17781	6	2374
+Trino	csvLoad	10	10	0	10
+Trino	ddl.render	393	393	0	5
+Trino	deliver	41	41	0	0
+Trino	dml.render	145	145	0	43
+Trino	dml.renderStatement	84	84	0	74
+Trino	facts	1	1	0	0
+Trino	passed	5233	5233	0	2
+Trino	query.render	11909	11909	0	1736
+Trino	query.renderStatement	11649	11649	0	1469
+Databricks	csvLoad	10	10	0	10
+Databricks	ddl.render	393	393	0	151
+Databricks	deliver	47	47	0	0
+Databricks	dml.render	141	141	0	43
+Databricks	dml.renderStatement	85	85	0	74
+Databricks	facts	1	1	0	0
+Databricks	passed	5233	5233	0	0
+Databricks	query.render	11977	11977	0	1717
+Databricks	query.renderStatement	11651	11651	0	1478
+ClickHouse	csvLoad	10	10	0	10
+ClickHouse	ddl.render	400	400	0	6
+ClickHouse	deliver	40	40	0	0
+ClickHouse	dml.render	146	146	0	37
+ClickHouse	dml.renderStatement	87	87	0	35
+ClickHouse	facts	1	1	0	0
+ClickHouse	passed	5233	5233	0	0
+ClickHouse	query.render	29230	29230	0	3262
+ClickHouse	query.renderStatement	11655	11655	0	1058
+BigQuery	csvLoad	10	10	0	10
+BigQuery	ddl.render	394	394	0	150
+BigQuery	deliver	40	40	0	0
+BigQuery	dml.render	146	146	0	43
+BigQuery	dml.renderStatement	86	86	0	74
+BigQuery	facts	1	1	0	0
+BigQuery	passed	5233	5233	0	0
+BigQuery	query.render	11996	11996	0	2372
+BigQuery	query.renderStatement	11648	11648	0	1998
+Snowflake	csvLoad	10	10	0	10
+Snowflake	ddl.render	396	396	0	11
+Snowflake	deliver	40	40	0	0
+Snowflake	dml.render	142	142	0	43
+Snowflake	dml.renderStatement	85	85	0	74
+Snowflake	facts	1	1	0	0
+Snowflake	passed	5233	5233	0	2
+Snowflake	query.render	29295	29295	0	3746
+Snowflake	query.renderStatement	11655	11655	0	1060
+MariaDb	csvLoad	10	10	0	10
+MariaDb	ddl.render	397	397	0	146
+MariaDb	deliver	40	40	0	0
+MariaDb	dml.render	144	144	0	43
+MariaDb	dml.renderStatement	85	85	0	74
+MariaDb	facts	1	1	0	0
+MariaDb	passed	5233	5233	0	2
+MariaDb	query.render	11934	11934	0	2410
+MariaDb	query.renderStatement	11636	11636	0	1950
+MySql	csvLoad	10	10	0	10
+MySql	ddl.render	396	396	0	146
+MySql	deliver	40	40	0	0
+MySql	dml.render	142	142	0	43
+MySql	dml.renderStatement	85	85	0	74
+MySql	facts	1	1	0	0
+MySql	passed	5233	5233	0	2
+MySql	query.render	11933	11933	0	2306
+MySql	query.renderStatement	11633	11633	0	1870
+MongoDb	csvLoad	10	10	0	10
+MongoDb	ddl.render	384	384	0	295
+MongoDb	deliver	39	39	0	0
+MongoDb	dml.render	129	129	0	72
+MongoDb	dml.renderStatement	43	43	0	41
+MongoDb	facts	1	1	0	0
+MongoDb	passed	5233	5233	0	0
+MongoDb	query.render	11893	11893	0	2378
+MongoDb	query.renderStatement	9300	9300	0	2010

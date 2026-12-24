@@ -50,16 +50,29 @@ rust_test(
 # ClickHouse 46,802, BigQuery 29,554, Databricks 29,538, MariaDb 29,480, MySql 29,473, Trino 29,465, MongoDb 27,032 (the
 # counts of 2026-12-20; the scan order's :suite_scan and :suite_8d6bc27c5_scan went with main's B9) -- rendered by a fresh Rust dialect (H2 with the line's settings list where it names one) and held to
 # Java's answer, at
-# least each dialect's floor (tests/<dialect>-floor.txt) identical; every type fact of every statement of the oracles
-# recomputed and held to Java's;
+# least each dialect's floor (tests/<dialect>-floor.txt) identical -- since 2026-12-23 (the SQL generation gate's item 1)
+# EXACTLY: per dialect and op identical + listed = total with 0 unlisted, the counts those of tests/dialect-counts.tsv
+# (699,041 statements = 699,035 identical + 6 listed) and the floor the identical count, printed in the test's log;
+# every type fact of every statement of the oracles recomputed and held to Java's;
 # and every op of each dialect's statements answered through the seam (SEAM.md) exactly as a direct call answers it
 # (the ops `deliver` and `csvLoad` too, which the stage A arms and the suite's dump of 2026-11-23 hold)
 # (tests/dialect_differential.rs, PARITY.md; cargo runs it with --ignored and LITE_ORACLES)
 rust_test(
     name = "dialect_differential_test",
     srcs = ["tests/dialect_differential.rs"],
-    args = ["--ignored"],
+    # --include-ignored (2026-12-23): the exact assertion's own checks (what must be red is red) need no oracle and are
+    # not ignored; they run here too
+    args = ["--include-ignored"],
     data = [
+        # the counts the test holds exactly (the SQL generation gate's item 1, 2026-12-23): identical + listed = total
+        "tests/dialect-counts.tsv",
+        # the ops with no render oracle, answered by main's Java (mir/OpsArms.java), and their counts
+        "tests/ops-counts.tsv",
+        "//rust/oracles:inline_answers",
+        "//rust/oracles:ops_arms",
+        "//rust/oracles:ops_derived",
+        "//rust/oracles:ops_suite_hostops",
+        "//rust/oracles:ops_suite_side",
         "tests/bigquery-floor.txt",
         "tests/clickhouse-floor.txt",
         "tests/databricks-floor.txt",
@@ -103,6 +116,15 @@ rust_test(
     ],
     edition = "2024",
     env = {
+        "LITE_DIALECT_COUNTS": "$(rootpath tests/dialect-counts.tsv)",
+        "LITE_OPS_COUNTS": "$(rootpath tests/ops-counts.tsv)",
+        "LITE_OPS_INLINE": "$(rootpath //rust/oracles:inline_answers)",
+        "LITE_OPS_ORACLES": " ".join([
+            "$(rootpath //rust/oracles:ops_arms)",
+            "$(rootpath //rust/oracles:ops_suite_side)",
+            "$(rootpath //rust/oracles:ops_suite_hostops)",
+            "$(rootpath //rust/oracles:ops_derived)",
+        ]),
         "LITE_DIALECT_DELIBERATE": "$(rootpath //rust/oracles:mir/deliberate-differences.tsv)",
         "LITE_DIALECT_FLOORS": " ".join([
             "$(rootpath tests/duckdb-floor.txt)",
@@ -155,14 +177,20 @@ rust_test(
 # B3; main's at f9d7c7c530 since 2026-12-07, stage C's arms' among them): by the stage B lead's rule their answers are
 # compared with nothing; every Rust dialect answers each one without a panic -- the differential's tests with
 # LITE_DIALECT_JAVA_CRASHES set (no floor, no deliberate list), the seam's and the typing's as over the other oracles
-# (tests/dialect_differential.rs)
+# (tests/dialect_differential.rs); since 2026-12-23 what Rust answers each with is held too, by Java's crash class
+# (//rust/oracles:mir/listed-differences.tsv's error-only rows: a refusal of the same class on all 7,097)
 rust_test(
     name = "dialect_crash_test",
     srcs = ["tests/dialect_differential.rs"],
-    args = ["--ignored"],
-    data = ["//rust/oracles:crashes"],
+    args = ["--include-ignored"],
+    data = [
+        "//rust/oracles:crashes",
+        "//rust/oracles:mir/listed-differences.tsv",
+    ],
     edition = "2024",
     env = {
+        # what Rust answers each of Java's crashes with, by class, held exactly (2026-12-23, the SQL gate's item 2)
+        "LITE_DIALECT_CRASH_CLASSES": "$(rootpath //rust/oracles:mir/listed-differences.tsv)",
         "LITE_DIALECT_JAVA_CRASHES": "1",
         "LITE_ORACLES": "$(rootpath //rust/oracles:crashes)",
     },
