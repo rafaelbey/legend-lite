@@ -229,7 +229,7 @@ impl SqlRewriter for CommonSubexpressions {
 
     /// Java's `select`: an equal select met again is handed the first one's rewrite.
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let key = fingerprint(&s);
             let whole = self.crowded.contains_key(&key).then(|| content(&s));
             let bucket = match whole {
@@ -237,7 +237,7 @@ impl SqlRewriter for CommonSubexpressions {
                 None => self.rewritten.get(&key),
             };
             if let Some(bucket) = bucket
-                && let Some((_, known)) = bucket.iter().find(|(k, _)| *k == s)
+                && let Some((_, known)) = bucket.iter().find(|(k, _)| *k == *s)
             {
                 return Ok(Rw::New(known.clone()));
             }
@@ -246,7 +246,7 @@ impl SqlRewriter for CommonSubexpressions {
                 None => Rw::Same(build::query(s.clone())),
             };
             // (`select_once` rewrites no select: the buckets are as they were looked up)
-            let entry = (s, out.get().clone());
+            let entry = (*s, out.get().clone());
             match whole {
                 Some(whole) => self
                     .crowded

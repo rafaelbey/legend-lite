@@ -352,7 +352,7 @@ impl SqlRewriter for WindowAggregatesAsCorrelated {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let mut calls = Vec::new();
             for p in &s.projections {
                 self.collect(&p.expr, &mut calls);
@@ -488,7 +488,7 @@ impl SqlRewriter for WindowsComputedBelow {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let mut calls = Vec::new();
             for p in &s.projections {
                 if !matches!(p.expr, SqlExpr::WindowCall { .. }) {

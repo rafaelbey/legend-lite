@@ -760,7 +760,7 @@ pub fn subselect(inner: SqlQuery, alias: &str, frame_name: Option<String>) -> Sq
     }
 }
 
-/// A select as a query.
-pub fn query(s: SqlSelect) -> SqlQuery {
-    SqlQuery::Select(Box::new(s))
+/// A select as a query (a select already in its box keeps the box).
+pub fn query(s: impl Into<Box<SqlSelect>>) -> SqlQuery {
+    SqlQuery::Select(s.into())
 }

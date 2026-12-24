@@ -36,7 +36,7 @@ use lite_sql::{
 };
 use std::collections::{HashMap, HashSet};
 
-fn same(s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
+fn same(s: impl Into<Box<SqlSelect>>) -> Result<Rw<SqlQuery>, Refusal> {
     Ok(Rw::Same(query(s)))
 }
 
@@ -90,7 +90,7 @@ impl SqlRewriter for StarExceptToColumns {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             if !s
                 .projections
                 .iter()
@@ -108,7 +108,7 @@ impl SqlRewriter for StarExceptToColumns {
                     _ => ps.push(p.clone()),
                 }
             }
-            Ok(Rw::New(query(build::with_projections(s, ps)?)))
+            Ok(Rw::New(query(build::with_projections(*s, ps)?)))
         })
     }
 }
@@ -168,6 +168,10 @@ impl SqlRewriter for CteReads {
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        // any other source is handed back
+        if !matches!(s, SqlSource::Table { call: false, .. }) {
+            return Ok(false);
+        }
         crate::rewriter::source_owned(s, |s| match s {
             SqlSource::Table {
                 name,
@@ -309,7 +313,7 @@ impl SqlRewriter for WholePartitionOrderedSets {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             if !s.group_by.is_empty()
                 || matches!(s.from, SqlSource::Join { .. })
                 || !s.projections.iter().any(|p| rewritable(&p.expr))
@@ -331,7 +335,7 @@ impl SqlRewriter for WholePartitionOrderedSets {
             if !changed {
                 return same(s);
             }
-            Ok(Rw::New(query(build::with_projections(s, ps)?)))
+            Ok(Rw::New(query(build::with_projections(*s, ps)?)))
         })
     }
 }
@@ -363,6 +367,10 @@ impl SqlRewriter for StringCountsAsInt {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // a node that is no counting call is handed back
+        if !matches!(e, SqlExpr::Call { r#fn, .. } if counts(*r#fn).is_some()) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| {
             let SqlExpr::Call { r#fn, mut args, r#type } = e else {
                 return Ok(Rw::Same(e));
@@ -421,6 +429,10 @@ impl SqlRewriter for AggregatesDeliverDouble {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any node but a reducer is handed back
+        if !matches!(e, SqlExpr::Reducer(_)) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| {
             if let SqlExpr::Reducer(r) = &e
                 && self.fns.contains(&r.r#fn)
@@ -637,15 +649,15 @@ impl SqlRewriter for QualifyToSubselect {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let Some(qualify) = s.qualify.clone() else {
                 return same(s);
             };
             if self.by_outputs {
-                return Ok(Rw::New(by_outputs(s)?));
+                return Ok(Rw::New(by_outputs(*s)?));
             }
             let outputs = s.outputs.clone();
-            let inner = build::select(SqlSelect { qualify: None, ..s })?;
+            let inner = build::select(SqlSelect { qualify: None, ..*s })?;
             let from = build::subselect(query(inner), QUALIFY_ALIAS, None);
             Ok(Rw::New(query(wrapping(
                 vec![star_projection()?],
@@ -872,6 +884,10 @@ impl SqlRewriter for PivotAsGroupBy {
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        // `pivot_as_group_by` hands any source but a pivot back
+        if !matches!(s, SqlSource::Pivot { .. }) {
+            return Ok(false);
+        }
         crate::rewriter::source_owned(s, |s| pivot_as_group_by(s, &PIVOT_WORDS))
     }
 }
@@ -956,7 +972,7 @@ impl SqlRewriter for AsOfAsPick {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             if !matches!(
                 s.from,
                 SqlSource::Join {
@@ -966,7 +982,7 @@ impl SqlRewriter for AsOfAsPick {
             ) {
                 return same(s);
             }
-            Ok(Rw::New(query(as_of_pick(s, &AS_OF_AS_PICK)?)))
+            Ok(Rw::New(query(as_of_pick(*s, &AS_OF_AS_PICK)?)))
         })
     }
 }

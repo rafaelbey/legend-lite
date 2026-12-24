@@ -995,14 +995,19 @@ impl SqlRewriter for CarrierStrategies {
     }
 
     fn select(&mut self, written: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(written, |written| {
+        crate::rewriter::select_boxed(written, |written| {
             if self.caps.native_lists {
-                return Ok(Rw::Same(SqlQuery::Select(Box::new(written))));
+                return Ok(Rw::Same(SqlQuery::Select(written)));
             }
-            // a star over an as-of join's matched left side spelled without its match (main's spelledOverAsOf)
-            let spelled = spelled_over_as_of(written)?;
-            let respelled = spelled.is_new();
-            let s = spelled.into_inner();
+            // a star over an as-of join's matched left side spelled without its match (main's spelledOverAsOf); a
+            // select with no matched side is its own spelling, left in its box
+            let (s, respelled) = if any_matched_as_of(&written.from) {
+                let spelled = spelled_over_as_of(*written)?;
+                let respelled = spelled.is_new();
+                (Box::new(spelled.into_inner()), respelled)
+            } else {
+                (written, false)
+            };
             // FULL OUTER emulation: LEFT branch UNION ALL RIGHT branch anti-joined on a copy of the LEFT source
             if !self.caps.native_full_outer
                 && let SqlSource::Join {
@@ -1036,47 +1041,41 @@ impl SqlRewriter for CarrierStrategies {
             {
                 return Ok(Rw::New(ex));
             }
-            let q = SqlQuery::Select(Box::new(s));
+            let q = SqlQuery::Select(s);
             Ok(if respelled { Rw::New(q) } else { Rw::Same(q) })
         })
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
-        crate::rewriter::source_owned(s, |s| {
-            if self.caps.native_lists {
-                return Ok(Rw::Same(s));
-            }
+        // the body's first test
+        if self.caps.native_lists {
+            return Ok(false);
+        }
+        crate::rewriter::source_replaced(s, |s| {
             if let SqlSource::Join {
                 kind: JoinKind::AsofLeft,
                 on: Some(_),
                 ..
-            } = &s
+            } = s
             {
                 // one window pass where the shape reads so (main's asOfByWindow), else the correlated MAX
-                if let Some(by_window) = as_of_by_window(&s)? {
-                    return Ok(Rw::New(by_window));
+                if let Some(by_window) = as_of_by_window(s)? {
+                    return Ok(Some(by_window));
                 }
-                if let Some(em) = as_of_emulation(&s)? {
-                    return Ok(Rw::New(em));
+                if let Some(em) = as_of_emulation(s)? {
+                    return Ok(Some(em));
                 }
             }
-            match pivot_as_group_by(&s)? {
-                Some(sub) => Ok(Rw::New(sub)),
-                None => Ok(Rw::Same(s)),
-            }
+            pivot_as_group_by(s)
         })
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
-        crate::rewriter::expr_owned(e, |e| {
-            if self.caps.native_lists {
-                return Ok(Rw::Same(e));
-            }
-            match self.rewritten(&e)? {
-                Some(n) => Ok(Rw::New(n)),
-                None => Ok(Rw::Same(e)),
-            }
-        })
+        // the body's first test
+        if self.caps.native_lists {
+            return Ok(false);
+        }
+        crate::rewriter::expr_replaced(e, |e| self.rewritten(e))
     }
 }
 
@@ -1560,6 +1559,14 @@ fn spelled_over_as_of(s: SqlSelect) -> Result<Rw<SqlSelect>, Refusal> {
 
 fn matched_as_of(s: &SqlSource) -> bool {
     matches!(s, SqlSource::Subselect { frame_name: Some(f), .. } if f == AS_OF_MATCHED)
+}
+
+/// Whether one of `s`'s sources ([`as_of_leaves`]) is an as-of join's matched side.
+fn any_matched_as_of(s: &SqlSource) -> bool {
+    match s {
+        SqlSource::Join { left, right, .. } => any_matched_as_of(left) || any_matched_as_of(right),
+        leaf => matched_as_of(leaf),
+    }
 }
 
 /// `s`'s sources in order, each with whether a join pads it (Java's `CarrierStrategies.leaves`).

@@ -99,7 +99,7 @@ impl SqlRewriter for ArrayJoinColumnsNamed {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let mut found = Vec::new();
             marker_aliases(&s.from, &mut found);
             if found.is_empty() {
@@ -144,7 +144,7 @@ impl SqlRewriter for ArrayJoinColumnsNamed {
             }
             Ok(Rw::New(build::query(build::select(SqlSelect {
                 projections: ps,
-                ..s
+                ..*s
             })?)))
         })
     }
@@ -381,7 +381,11 @@ impl SqlRewriter for OuterJoinResidualsAsMatches {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        // the body's first test, the select left in its box
+        if matches!(s, SqlQuery::Select(s) if !matches!(s.from, SqlSource::Join { .. })) {
+            return Ok(false);
+        }
+        crate::rewriter::select_boxed(s, |s| {
             if !matches!(s.from, SqlSource::Join { .. })
                 || s.projections
                     .iter()
@@ -389,49 +393,14 @@ impl SqlRewriter for OuterJoinResidualsAsMatches {
             {
                 return Ok(Rw::Same(build::query(s)));
             }
-            let SqlSelect {
-                projections,
-                distinct,
-                from,
-                r#where,
-                group_by,
-                having,
-                qualify,
-                order_by,
-                limit,
-                offset,
-                outputs,
-            } = s;
+            let mut s = s;
+            let from = std::mem::replace(&mut s.from, SqlSource::Dual);
             match self.joins(from)? {
-                Rw::Same(from) => Ok(Rw::Same(build::query(SqlSelect {
-                    projections,
-                    distinct,
-                    from,
-                    r#where,
-                    group_by,
-                    having,
-                    qualify,
-                    order_by,
-                    limit,
-                    offset,
-                    outputs,
-                }))),
-                Rw::New(from) => {
-                    let s = SqlSelect {
-                        projections,
-                        distinct,
-                        from,
-                        r#where,
-                        group_by,
-                        having,
-                        qualify,
-                        order_by,
-                        limit,
-                        offset,
-                        outputs,
-                    };
-                    Ok(Rw::New(build::query(build::select(s)?)))
+                Rw::Same(from) => {
+                    s.from = from;
+                    Ok(Rw::Same(build::query(s)))
                 }
+                Rw::New(from) => Ok(Rw::New(build::query(build::select(SqlSelect { from, ..*s })?))),
             }
         })
     }

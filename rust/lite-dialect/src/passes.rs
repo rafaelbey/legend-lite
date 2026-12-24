@@ -171,6 +171,10 @@ impl SqlRewriter for QuantileOrder {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back
+        if !matches!(e, SqlExpr::Reducer(_) | SqlExpr::WindowCall { .. }) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| {
             if let SqlExpr::Reducer(r) = &e
                 && ordered(r)
@@ -305,6 +309,10 @@ impl SqlRewriter for UnqualifyPivotArgs {
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        // any other source is handed back
+        if !matches!(s, SqlSource::Pivot { .. }) {
+            return Ok(false);
+        }
         crate::rewriter::source_owned(s, |s| {
             let SqlSource::Pivot {
                 source,
@@ -353,6 +361,10 @@ impl SqlRewriter for FoldToListReduce {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back
+        if !matches!(e, SqlExpr::FoldCall { .. }) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| {
             let SqlExpr::FoldCall {
                 source,
@@ -584,6 +596,10 @@ impl SqlRewriter for CheckedDefectsToLists {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back
+        if !matches!(e, SqlExpr::CheckedChildValue { .. } | SqlExpr::CheckedDefects { .. }) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| match e {
             SqlExpr::CheckedChildValue { envelope, to_many, .. } => {
                 if !to_many {
@@ -627,6 +643,16 @@ impl SqlRewriter for SubstringClamp {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back
+        if !matches!(
+            e,
+            SqlExpr::Call {
+                r#fn: SqlFn::Substring,
+                ..
+            }
+        ) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| {
             let SqlExpr::Call {
                 r#fn: SqlFn::Substring,
@@ -727,41 +753,39 @@ impl SqlRewriter for ConstantKeysAsExpressions {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let mut changed = false;
             let mut s = s;
-            let group = std::mem::take(&mut s.group_by);
-            let mut g = Vec::with_capacity(group.len());
-            for e in group {
-                let k = if self.order_too || matches!(e, SqlExpr::IntLit { .. }) {
-                    self.typed_key(e, "GROUP BY")?
-                } else {
-                    Rw::Same(e)
-                };
-                g.push(k.take(&mut changed));
+            // (a GROUP BY none of whose keys is typed is left where it is: every key its own)
+            if self.order_too || s.group_by.iter().any(|e| matches!(e, SqlExpr::IntLit { .. })) {
+                let group = std::mem::take(&mut s.group_by);
+                let mut g = Vec::with_capacity(group.len());
+                for e in group {
+                    let k = if self.order_too || matches!(e, SqlExpr::IntLit { .. }) {
+                        self.typed_key(e, "GROUP BY")?
+                    } else {
+                        Rw::Same(e)
+                    };
+                    g.push(k.take(&mut changed));
+                }
+                s.group_by = g;
             }
-            let order = std::mem::take(&mut s.order_by);
-            let mut ob = Vec::with_capacity(order.len());
-            for k in order {
-                let e = if self.order_too {
-                    self.typed_key(k.expr, "ORDER BY")?
-                } else {
-                    Rw::Same(k.expr)
-                };
-                ob.push(SortKey {
-                    expr: e.take(&mut changed),
-                    ..k
-                });
+            if self.order_too {
+                let order = std::mem::take(&mut s.order_by);
+                let mut ob = Vec::with_capacity(order.len());
+                for k in order {
+                    let e = self.typed_key(k.expr, "ORDER BY")?;
+                    ob.push(SortKey {
+                        expr: e.take(&mut changed),
+                        ..k
+                    });
+                }
+                s.order_by = ob;
             }
-            let s = SqlSelect {
-                group_by: g,
-                order_by: ob,
-                ..s
-            };
             if !changed {
                 return Ok(Rw::Same(build::query(s)));
             }
-            Ok(Rw::New(build::query(build::select(s)?)))
+            Ok(Rw::New(build::query(build::select(*s)?)))
         })
     }
 }
@@ -881,11 +905,11 @@ impl<F: FnMut(&SqlExpr) -> bool> SqlRewriter for Find<F> {
     }
 
     fn expr(&mut self, x: &mut SqlExpr) -> Result<bool, Refusal> {
-        crate::rewriter::expr_owned(x, |x| {
+        crate::rewriter::expr_read(x, |x| {
             if (self.0)(&x) {
                 self.1 = true;
             }
-            Ok(Rw::Same(x))
+            Ok(())
         })
     }
 }
@@ -912,12 +936,19 @@ impl SqlRewriter for OuterJoinSubqueryFilters {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let mut s = s;
+            // (`moved` hands a source that is no join back as it is)
+            if !matches!(s.from, SqlSource::Join { .. }) {
+                return Ok(Rw::Same(build::query(s)));
+            }
             let from = std::mem::replace(&mut s.from, SqlSource::Dual);
             match moved(from)? {
-                Rw::Same(from) => Ok(Rw::Same(build::query(SqlSelect { from, ..s }))),
-                Rw::New(from) => Ok(Rw::New(build::query(build::select(SqlSelect { from, ..s })?))),
+                Rw::Same(from) => {
+                    s.from = from;
+                    Ok(Rw::Same(build::query(s)))
+                }
+                Rw::New(from) => Ok(Rw::New(build::query(build::select(SqlSelect { from, ..*s })?))),
             }
         })
     }
@@ -1127,7 +1158,7 @@ impl SqlRewriter for ReadTables<'_> {
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
-        crate::rewriter::source_owned(s, |s| {
+        crate::rewriter::source_read(s, |s| {
             if let SqlSource::Table {
                 alias, stored_types, ..
             } = &s
@@ -1144,7 +1175,7 @@ impl SqlRewriter for ReadTables<'_> {
                     self.read.insert(alias.clone(), ordered);
                 }
             }
-            Ok(Rw::Same(s))
+            Ok(())
         })
     }
 }
@@ -1213,6 +1244,10 @@ impl SqlRewriter for StoredReads {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any node but a qualified column is handed back
+        if !matches!(e, SqlExpr::Column(c) if c.table.is_some()) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| {
             if let SqlExpr::Column(c) = &e
                 && let Some(table) = &c.table
@@ -1225,6 +1260,10 @@ impl SqlRewriter for StoredReads {
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        // any source but a pivot is handed back
+        if !matches!(s, SqlSource::Pivot { .. }) {
+            return Ok(false);
+        }
         crate::rewriter::source_owned(s, |s| {
             if let SqlSource::Pivot { source, .. } = &s {
                 for t in Stars::sources(source) {
@@ -1244,7 +1283,7 @@ impl SqlRewriter for StoredReads {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let leaves = Stars::sources(&s.from);
             let mut unqualified: HashMap<String, String> = HashMap::new();
             let mut any = false;
@@ -1266,7 +1305,7 @@ impl SqlRewriter for StoredReads {
                 let ps = Stars::columns(&leaves, None, &[], &mut |e| self.read_ref(e))?;
                 return Ok(Rw::New(build::query(build::select(SqlSelect {
                     projections: ps,
-                    ..s
+                    ..*s
                 })?)));
             }
             let mut ps = Vec::new();
@@ -1290,7 +1329,7 @@ impl SqlRewriter for StoredReads {
             }
             Ok(Rw::New(build::query(build::select(SqlSelect {
                 projections: ps,
-                ..s
+                ..*s
             })?)))
         })
     }

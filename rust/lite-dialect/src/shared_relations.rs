@@ -210,6 +210,10 @@ impl SqlRewriter for Reads<'_> {
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        // any source but a CTE reference is handed back
+        if !matches!(s, SqlSource::Cte { .. }) {
+            return Ok(false);
+        }
         crate::rewriter::source_owned(s, |s| {
             if let SqlSource::Cte { name, alias, .. } = &s
                 && let Some(query) = self.in_place.get(name)

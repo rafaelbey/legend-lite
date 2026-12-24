@@ -159,6 +159,11 @@ impl SqlRewriter for StarOverExplosionUnwrapped {
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        // the body's own test, by reference: any other source is handed back
+        if !matches!(s, SqlSource::Subselect { inner, .. } if matches!(inner.as_ref(), SqlQuery::Select(star) if plain_star(star) && matches!(&star.from, SqlSource::Subselect { inner, .. } if is_marker(inner))))
+        {
+            return Ok(false);
+        }
         crate::rewriter::source_owned(s, |s| {
             let SqlSource::Subselect {
                 inner: outer_inner,
@@ -282,6 +287,16 @@ impl SqlRewriter for LateralUnnestAsMarker {
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        // any source but a lateral join is handed back
+        if !matches!(
+            s,
+            SqlSource::Join {
+                kind: JoinKind::CrossLateral | JoinKind::LeftLateral,
+                ..
+            }
+        ) {
+            return Ok(false);
+        }
         crate::rewriter::source_owned(s, |s| {
             let marker = match &s {
                 SqlSource::Join {
@@ -343,7 +358,7 @@ impl SqlRewriter for SelectListUnnestAsLateral {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             if is_marker_select(&s)
                 || !s.projections.iter().any(|p| is_unnest(&p.expr))
                 || !s.group_by.is_empty()
@@ -388,7 +403,7 @@ impl SqlRewriter for SelectListUnnestAsLateral {
                 offset,
                 outputs,
                 ..
-            } = s;
+            } = *s;
             let from = match from {
                 SqlSource::Dual => marker,
                 other => build::join(other, marker, JoinKind::CrossLateral, None)?,

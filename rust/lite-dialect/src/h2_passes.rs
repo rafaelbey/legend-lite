@@ -52,7 +52,7 @@ pub fn h2_passes(supports_qualify: bool) -> Vec<Box<dyn SqlRewriter>> {
     ps
 }
 
-fn same(s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
+fn same(s: impl Into<Box<SqlSelect>>) -> Result<Rw<SqlQuery>, Refusal> {
     Ok(Rw::Same(query(s)))
 }
 
@@ -151,7 +151,7 @@ impl SqlRewriter for ConstantLateralsAsRows {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             if !matches!(s.from, SqlSource::Join { .. }) {
                 return same(s);
             }
@@ -204,7 +204,7 @@ impl SqlRewriter for ConstantLateralsAsRows {
                 group_by: g,
                 having,
                 order_by: ob,
-                ..s
+                ..*s
             };
             Ok(Rw::New(query(build::select(out)?)))
         })
@@ -529,7 +529,7 @@ impl SqlRewriter for LateralExplodeToUnion {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let SqlSource::Join { left, right, kind, .. } = &s.from else {
                 return same(s);
             };
@@ -625,7 +625,7 @@ impl SqlRewriter for LateralExplodeToUnion {
                 joined,
                 Some(on),
             )?;
-            Ok(Rw::New(query(build::with_from(s, decorrelated)?)))
+            Ok(Rw::New(query(build::with_from(*s, decorrelated)?)))
         })
     }
 }
@@ -736,11 +736,11 @@ impl SqlRewriter for Scope<'_> {
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
-        crate::rewriter::source_owned(s, |s| {
+        crate::rewriter::source_read(s, |s| {
             if !matches!(s, SqlSource::Join { .. } | SqlSource::Dual) {
                 self.0.insert(source_alias(&s)?.to_owned(), source_outputs(&s).to_vec());
             }
-            Ok(Rw::Same(s))
+            Ok(())
         })
     }
 }
@@ -760,6 +760,10 @@ impl SqlRewriter for SourceSpelling {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any node but a qualified column is handed back
+        if !matches!(e, SqlExpr::Column(c) if c.table.is_some()) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| {
             let SqlExpr::Column(c) = &e else {
                 return Ok(Rw::Same(e));

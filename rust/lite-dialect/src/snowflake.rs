@@ -1087,6 +1087,10 @@ impl SqlRewriter for PivotAsGroupBy {
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        // `pivot_as_group_by` hands any source but a pivot back
+        if !matches!(s, SqlSource::Pivot { .. }) {
+            return Ok(false);
+        }
         crate::rewriter::source_owned(s, |s| shared_passes::pivot_as_group_by(s, &PIVOT_WORDS))
     }
 }

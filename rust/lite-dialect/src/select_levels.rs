@@ -62,7 +62,7 @@ fn output_name(p: &Projection) -> Option<String> {
     }
 }
 
-fn same(s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
+fn same(s: impl Into<Box<SqlSelect>>) -> Result<Rw<SqlQuery>, Refusal> {
     Ok(Rw::Same(build::query(s)))
 }
 
@@ -181,7 +181,7 @@ impl SqlRewriter for ProjectionWrapsFold {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let (SqlSource::Subselect { inner, alias, .. }, true) = (&s.from, wrap_only(&s)) else {
                 return same(s);
             };
@@ -360,11 +360,11 @@ impl SqlRewriter for SelectMerge {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let mut out = s;
             let mut changed = false;
             while let Some(next) = merged(&out, self.bare, self.queried)? {
-                out = next;
+                *out = next;
                 changed = true;
             }
             let q = build::query(out);
@@ -524,7 +524,7 @@ impl SqlRewriter for Reads {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
-        crate::rewriter::expr_owned(e, |e| {
+        crate::rewriter::expr_read(e, |e| {
             match &e {
                 SqlExpr::Column(c) => match c.table.as_deref() {
                     None => self.refused = true,
@@ -540,7 +540,7 @@ impl SqlRewriter for Reads {
                 | SqlExpr::Lambda(_) => self.refused = true,
                 _ => {}
             }
-            Ok(Rw::Same(e))
+            Ok(())
         })
     }
 }
@@ -742,7 +742,7 @@ impl SqlRewriter for SelectLayers {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let mut out = laid_out(&s, self.bare, false)?;
             if out.is_none() && s.qualify.is_some() && s.r#where.is_none() {
                 out = checked_where_its_reads_are(&s, self.bare)?;

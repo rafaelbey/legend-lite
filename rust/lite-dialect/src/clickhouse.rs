@@ -144,7 +144,7 @@ impl SqlRewriter for UncorrelatableExistsAsJoins {
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
-        crate::rewriter::select_owned(s, |s| {
+        crate::rewriter::select_boxed(s, |s| {
             let keys = &mut self.keys;
             let mut alias = || {
                 *keys += 1;

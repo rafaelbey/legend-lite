@@ -200,6 +200,17 @@ impl SqlRewriter for FoldsAsRecursiveCtes {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back (and reads none of the pass's state)
+        if !matches!(
+            e,
+            SqlExpr::FoldCall { .. }
+                | SqlExpr::Call {
+                    r#fn: SqlFn::ListReduce,
+                    ..
+                }
+        ) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| {
             if let SqlExpr::FoldCall {
                 source, lambda, init, ..

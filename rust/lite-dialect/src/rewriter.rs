@@ -152,6 +152,69 @@ pub fn expr_owned(e: &mut SqlExpr, f: impl FnOnce(SqlExpr) -> Result<Rw<SqlExpr>
     Ok(put(e, node))
 }
 
+/// An `expr` hook that only reads the node (a collector): the node stays where it is, Java's `return e`.
+#[inline]
+pub fn expr_read(e: &mut SqlExpr, f: impl FnOnce(&SqlExpr) -> Result<(), Refusal>) -> Result<bool, Refusal> {
+    f(e)?;
+    Ok(false)
+}
+
+/// An `expr` hook that reads the node and answers what replaces it: `None` is Java's `return e`, the node left where
+/// it is.
+#[inline]
+pub fn expr_replaced(
+    e: &mut SqlExpr,
+    f: impl FnOnce(&SqlExpr) -> Result<Option<SqlExpr>, Refusal>,
+) -> Result<bool, Refusal> {
+    Ok(match f(e)? {
+        Some(n) => {
+            *e = n;
+            true
+        }
+        None => false,
+    })
+}
+
+/// A `source` hook that reads the node and answers what replaces it.
+#[inline]
+pub fn source_replaced(
+    s: &mut SqlSource,
+    f: impl FnOnce(&SqlSource) -> Result<Option<SqlSource>, Refusal>,
+) -> Result<bool, Refusal> {
+    Ok(match f(s)? {
+        Some(n) => {
+            *s = n;
+            true
+        }
+        None => false,
+    })
+}
+
+/// A `select` hook that reads the select and answers the query that replaces it: `None` leaves the select in its box.
+#[inline]
+pub fn select_replaced(
+    q: &mut SqlQuery,
+    f: impl FnOnce(&SqlSelect) -> Result<Option<SqlQuery>, Refusal>,
+) -> Result<bool, Refusal> {
+    let SqlQuery::Select(s) = &*q else {
+        return Err(Refusal::illegal_state("a select's hook handed another query"));
+    };
+    Ok(match f(s)? {
+        Some(n) => {
+            *q = n;
+            true
+        }
+        None => false,
+    })
+}
+
+/// A `source` hook that only reads the node.
+#[inline]
+pub fn source_read(s: &mut SqlSource, f: impl FnOnce(&SqlSource) -> Result<(), Refusal>) -> Result<bool, Refusal> {
+    f(s)?;
+    Ok(false)
+}
+
 /// A `source` hook written over an owned node.
 #[inline(never)]
 pub fn source_owned(
@@ -172,6 +235,19 @@ pub fn select_owned(
         return Err(Refusal::illegal_state("a select's hook handed another query"));
     };
     let node = f(*s)?;
+    Ok(put(q, node))
+}
+
+/// A `select` hook written over the select in its box: handing the box back (`SqlQuery::Select(s)`) allocates nothing.
+#[inline(never)]
+pub fn select_boxed(
+    q: &mut SqlQuery,
+    f: impl FnOnce(Box<SqlSelect>) -> Result<Rw<SqlQuery>, Refusal>,
+) -> Result<bool, Refusal> {
+    let SqlQuery::Select(s) = take_query(q) else {
+        return Err(Refusal::illegal_state("a select's hook handed another query"));
+    };
+    let node = f(s)?;
     Ok(put(q, node))
 }
 

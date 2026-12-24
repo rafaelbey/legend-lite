@@ -25,12 +25,7 @@ impl SqlRewriter for CorrelatedFiltersAsJoins {
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
-        crate::rewriter::source_owned(s, |s| {
-            Ok(match joined(&s)? {
-                Some(j) => Rw::New(j),
-                None => Rw::Same(s),
-            })
-        })
+        crate::rewriter::source_replaced(s, joined)
     }
 }
 
@@ -280,7 +275,7 @@ impl SqlRewriter for Reads {
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
-        crate::rewriter::source_owned(s, |s| {
+        crate::rewriter::source_read(s, |s| {
             if !matches!(s, SqlSource::Join { .. } | SqlSource::Dual) {
                 let a = source_alias(&s)?.to_owned();
                 if !self.defined.contains(&a) {
@@ -290,12 +285,12 @@ impl SqlRewriter for Reads {
             if matches!(s, SqlSource::RawSql { .. }) {
                 self.unreadable = true;
             }
-            Ok(Rw::Same(s))
+            Ok(())
         })
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
-        crate::rewriter::expr_owned(e, |e| {
+        crate::rewriter::expr_read(e, |e| {
             match &e {
                 SqlExpr::Column(c) => match &c.table {
                     None => self.unqualified = true,
@@ -315,7 +310,7 @@ impl SqlRewriter for Reads {
                 SqlExpr::Call { r#fn, .. } if r#fn.draws_afresh() => self.unreadable = true,
                 _ => {}
             }
-            Ok(Rw::Same(e))
+            Ok(())
         })
     }
 }
@@ -335,6 +330,10 @@ impl SqlRewriter for Respell<'_> {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any node but a qualified column is handed back
+        if !matches!(e, SqlExpr::Column(c) if c.table.is_some()) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| {
             if let SqlExpr::Column(c) = &e
                 && let Some(t) = &c.table

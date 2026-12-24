@@ -63,6 +63,16 @@ impl SqlRewriter for DateTimeTextExpansion {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back
+        if !matches!(
+            e,
+            SqlExpr::Call {
+                r#fn: SqlFn::DatetimeToText,
+                ..
+            }
+        ) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| {
             let SqlExpr::Call {
                 r#fn: SqlFn::DatetimeToText,
@@ -93,6 +103,16 @@ impl SqlRewriter for DateTimeCanonTextExpansion {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back
+        if !matches!(
+            e,
+            SqlExpr::Call {
+                r#fn: SqlFn::DatetimeCanonText,
+                ..
+            }
+        ) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| {
             let SqlExpr::Call {
                 r#fn: SqlFn::DatetimeCanonText,
@@ -187,6 +207,19 @@ impl SqlRewriter for CellTextsExpansion {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back (and reads none of the pass's state)
+        if !matches!(
+            e,
+            SqlExpr::Call {
+                r#fn: SqlFn::Coalesce,
+                ..
+            } | SqlExpr::ReduceCollection {
+                reducer: AggFn::StringAgg,
+                ..
+            }
+        ) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| {
             // the join's COALESCE(.., '') (the lowering's) around a row's join already written below: the join is never
             // NULL, so the wrapper goes
@@ -279,6 +312,16 @@ impl SqlRewriter for CellTextsRest {
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back
+        if !matches!(
+            e,
+            SqlExpr::Call {
+                r#fn: SqlFn::CellText,
+                ..
+            }
+        ) {
+            return Ok(false);
+        }
         crate::rewriter::expr_owned(e, |e| match &e {
             SqlExpr::Call {
                 r#fn: SqlFn::CellText,
