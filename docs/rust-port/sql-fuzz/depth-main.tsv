@@ -1,0 +1,1392 @@
+# MAIN'S JAVA'S OWN DEPTH ON NESTED MIR, per shape and dialect (stage S step S3, the coordinator's call 2: measure; 2026-12-24).
+# Main's jars by cquery, the flag unset, the code source printed (port-scratch/stageS/s3/limits/depth/*.head.txt); JDK 25.0.4, aarch64, macOS;
+# rust/oracles/mir/DepthMain.java (a probe server in one JVM) driven by rust/oracles/mir/depth_main.py. THE NUMBERS ARE THIS MACHINE'S AND THIS JDK'S.
+# what is asked: render = main's dialect, fresh, on the shape (query.renderStatement unless the op says otherwise); shim = the overlay's own
+#   recursions of the hand-off on the same tree (write = SeamMirJson.query, the tree to a Json value; compact = Json.toCompact; parse = Json.parse
+#   at no depth limit; read = SeamMirJson's reader), with the overlay's SeamMirJson compiled apart on the class path. The two DML shapes are read
+#   by SeamMirJson in `render` too (main's MirJson reads no DML): one overlay class on a main-side class path.
+# thread: platform = a new java.lang.Thread of no stack size (ThreadStackSize 2048 K, the JVM's default: a junit_test passes no -Xss, MEASURED with
+#   -XX:+PrintFlagsFinal in a test JVM); main = the JVM's main thread (where JUnitMain runs a test); virtual = a virtual thread (WarehouseServer's).
+# JVM state: jit = the cell's JVM warmed by 100 renders of the shape at 200 levels, then the search repeated in rounds (the deepest and the shallowest
+#   over all rounds and JVMs are given: the JIT moves the overflow depth between rounds); xint = -Xint, the interpreter alone (a cold JVM's frames).
+# The search doubles from 1,024 levels and bisects to 256 levels (render) of the shape, capped at 131,072 levels and at 120 s a probe:
+#   "none seen" = no StackOverflowError up to the cap. A level of the shape is 1 to 4 levels of JSON (both given).
+# FIVE SHAPES ARE MEASURED REPAIRED: the fuzz's three case chains and its casts spell the reason `USER` (MirJson's word is `user`) and its joins
+#   nested to the right are LEFT joins with `on: null`; main's reader refuses all five, so the fuzz's own texts reach no renderer of main's. Here the
+#   reason is `user` and the ON is `t0.ID = 1`.
+# The run of 02:40 was stopped by its owner in the slow tail of render/jit/platform (array and struct literals at SQLite, BigQuery, Trino,
+#   ClickHouse: probes ended by the 120 s cap, not by the stack); its probes are all here. SIX CELLS OF IT ARE UNFINISHED (array literals at
+#   BigQuery and SQLite; struct literals at BigQuery, ClickHouse, SQLite, Trino): their rows are floors. The remainder ran reduced (eight
+#   shapes for the interpreter, the other threads and query.render). The first run's `shim` rows were taken before the driver repaired the
+#   five shapes (for them the shim was run again, repaired); every `render` row was taken with the repair.
+# "ends properly" is an ANSWER or main's own refusal (a DialectCapability at any depth: 25 of the 348 render/jit/platform cells); the answers
+#   alone are tabled in docs/rust-port/SQL_FUZZ.md ("Main's own depth").
+what is asked	thread	op	shape	dialect or step	JVM state	deepest that ends properly: the shape's levels	the same in levels of JSON	shallowest StackOverflowError: the shape's levels	the same in levels of JSON	shallowest with no answer inside the time cap	probes
+render	main	query.renderStatement	groups	Trino	jit	24640	24647	24704	24711	-	22
+render	main	query.renderStatement	groups	Databricks	jit	24640	24647	24704	24711	-	22
+render	main	query.renderStatement	groups	MariaDb	jit	24640	24647	24704	24711	-	22
+render	main	query.renderStatement	groups	H2	jit	24640	24647	24704	24711	-	22
+render	main	query.renderStatement	groups	ClickHouse	jit	12320	12327	12352	12359	-	21
+render	main	query.renderStatement	groups	Snowflake	jit	12320	12327	12352	12359	-	21
+render	main	query.renderStatement	groups	BigQuery	jit	22420	22427	8192	8199	-	29
+render	main	query.renderStatement	groups	DuckDb	jit	24640	24647	24704	24711	-	22
+render	main	query.renderStatement	groups	Postgres	jit	24640	24647	24704	24711	-	22
+render	main	query.renderStatement	groups	SQLite	jit	12320	12327	12352	12359	-	21
+render	main	query.renderStatement	groups	MongoDb	jit	22400	22407	22464	22471	-	22
+render	main	query.renderStatement	groups	MySql	jit	24640	24647	24704	24711	-	22
+render	main	query.renderStatement	calls of one argument	DuckDb	jit	11200	22407	11232	22471	-	21
+render	main	query.renderStatement	calls of one argument	H2	jit	11200	22407	11232	22471	-	21
+render	main	query.renderStatement	calls of one argument	Postgres	jit	11200	22407	11232	22471	-	21
+render	main	query.renderStatement	calls of one argument	SQLite	jit	7696	15399	7712	15431	-	20
+render	main	query.renderStatement	calls of one argument	Trino	jit	11200	22407	11232	22471	-	21
+render	main	query.renderStatement	calls of one argument	Databricks	jit	11200	22407	11232	22471	-	21
+render	main	query.renderStatement	calls of one argument	ClickHouse	jit	8192	16391	8224	16455	-	21
+render	main	query.renderStatement	calls of one argument	BigQuery	jit	10240	20487	10272	20551	-	21
+render	main	query.renderStatement	calls of one argument	Snowflake	jit	7696	15399	7712	15431	-	20
+render	main	query.renderStatement	calls of one argument	MariaDb	jit	10240	20487	10272	20551	-	21
+render	main	query.renderStatement	calls of one argument	MySql	jit	7696	15399	7712	15431	-	20
+render	main	query.renderStatement	calls of one argument	MongoDb	jit	12320	24647	12352	24711	-	21
+render	main	query.renderStatement	case chain in otherwise	DuckDb	jit	6848	6859	6864	6875	-	20
+render	main	query.renderStatement	case chain in otherwise	H2	jit	6838	6849	5120	5131	-	22
+render	main	query.renderStatement	case chain in otherwise	Postgres	jit	8800	8811	8832	8843	-	21
+render	main	query.renderStatement	case chain in otherwise	SQLite	jit	5360	5371	5376	5387	-	20
+render	main	query.renderStatement	case chain in otherwise	Trino	jit	12320	12331	12352	12363	-	21
+render	main	query.renderStatement	case chain in otherwise	Databricks	jit	12320	12331	12352	12363	-	21
+render	main	query.renderStatement	case chain in otherwise	ClickHouse	jit	5602	5613	5120	5131	-	20
+render	main	query.renderStatement	case chain in otherwise	BigQuery	jit	8192	8203	8224	8235	-	21
+render	main	query.renderStatement	case chain in otherwise	Snowflake	jit	6848	6859	6864	6875	-	20
+render	main	query.renderStatement	case chain in otherwise	MariaDb	jit	7696	7707	7712	7723	-	20
+render	main	query.renderStatement	case chain in otherwise	MySql	jit	7696	7707	7712	7723	-	20
+render	main	query.renderStatement	case chain in otherwise	MongoDb	jit	10272	10283	10304	10315	-	21
+render	main	query.renderStatement	selects in FROM	DuckDb	jit	8800	17607	8832	17671	-	21
+render	main	query.renderStatement	selects in FROM	H2	jit	8800	17607	8832	17671	-	21
+render	main	query.renderStatement	selects in FROM	Postgres	jit	9472	18951	9504	19015	-	21
+render	main	query.renderStatement	selects in FROM	SQLite	jit	9472	18951	9504	19015	-	21
+render	main	query.renderStatement	selects in FROM	Trino	jit	6848	13703	6864	13735	-	20
+render	main	query.renderStatement	selects in FROM	Databricks	jit	6160	12327	6176	12359	-	20
+render	main	query.renderStatement	selects in FROM	ClickHouse	jit	9472	18951	9504	19015	-	21
+render	main	query.renderStatement	selects in FROM	Snowflake	jit	8800	17607	8832	17671	-	21
+render	main	query.renderStatement	selects in FROM	MySql	jit	4096	8199	4112	8231	-	20
+render	main	query.renderStatement	selects in FROM	MariaDb	jit	4096	8199	3424	6855	-	23
+render	main	query.renderStatement	selects in FROM	BigQuery	jit	4735	9477	4608	9223	-	20
+render	main	query.renderStatement	selects in FROM	MongoDb	jit	9485	18977	8704	17415	-	21
+render	main	query.renderStatement	IN subqueries	DuckDb	jit	7695	15397	5120	10247	-	23
+render	main	query.renderStatement	IN subqueries	H2	jit	9490	18987	5120	10247	-	25
+render	main	query.renderStatement	IN subqueries	Postgres	jit	8812	17631	5120	10247	-	25
+render	main	query.renderStatement	IN subqueries	Trino	jit	7247	14501	5120	10247	-	24
+render	main	query.renderStatement	IN subqueries	SQLite	jit	4096	8199	3632	7271	-	21
+render	main	query.renderStatement	IN subqueries	Databricks	jit	7695	15397	5120	10247	-	23
+render	main	query.renderStatement	IN subqueries	ClickHouse	jit	3329	6665	2560	5127	-	21
+render	main	query.renderStatement	IN subqueries	Snowflake	jit	5358	10723	4224	8455	-	22
+render	main	query.renderStatement	IN subqueries	MariaDb	jit	4096	8199	3984	7975	-	21
+render	main	query.renderStatement	IN subqueries	BigQuery	jit	2930	5867	2176	4359	-	21
+render	main	query.renderStatement	IN subqueries	MySql	jit	4096	8199	3984	7975	-	21
+render	main	query.renderStatement	IN subqueries	MongoDb	jit	4979	9965	2728	5463	-	25
+render	main	query.renderStatement	CTEs in the body	DuckDb	jit	20544	20553	20608	20617	-	22
+render	main	query.renderStatement	CTEs in the body	H2	jit	13696	13705	13728	13737	-	21
+render	main	query.renderStatement	CTEs in the body	Postgres	jit	15424	15433	15456	15465	-	21
+render	main	query.renderStatement	CTEs in the body	SQLite	jit	15424	15433	15456	15465	-	21
+render	main	query.renderStatement	CTEs in the body	Trino	jit	15424	15433	15456	15465	-	21
+render	main	query.renderStatement	CTEs in the body	Databricks	jit	15424	15433	15456	15465	-	21
+render	main	query.renderStatement	CTEs in the body	ClickHouse	jit	15424	15433	15456	15465	-	21
+render	main	query.renderStatement	CTEs in the body	BigQuery	jit	12320	12329	12352	12361	-	21
+render	main	query.renderStatement	CTEs in the body	Snowflake	jit	15424	15433	15456	15465	-	21
+render	main	query.renderStatement	CTEs in the body	MariaDb	jit	15424	15433	15456	15465	-	21
+render	main	query.renderStatement	CTEs in the body	MySql	jit	15424	15433	15456	15465	-	21
+render	main	query.renderStatement	CTEs in the body	MongoDb	jit	15424	15433	15456	15465	-	21
+render	main	query.renderStatement	unions to the left	DuckDb	jit	11200	22407	11232	22471	-	21
+render	main	query.renderStatement	unions to the left	H2	jit	11200	22407	11232	22471	-	21
+render	main	query.renderStatement	unions to the left	Postgres	jit	10272	20551	10304	20615	-	21
+render	main	query.renderStatement	unions to the left	SQLite	jit	9472	18951	9504	19015	-	21
+render	main	query.renderStatement	unions to the left	Trino	jit	12320	24647	12352	24711	-	21
+render	main	query.renderStatement	unions to the left	Databricks	jit	9472	18951	9504	19015	-	21
+render	main	query.renderStatement	unions to the left	ClickHouse	jit	14080	28167	14112	28231	-	21
+render	main	query.renderStatement	unions to the left	BigQuery	jit	12320	24647	12352	24711	-	21
+render	main	query.renderStatement	unions to the left	Snowflake	jit	12320	24647	12352	24711	-	21
+render	main	query.renderStatement	unions to the left	MariaDb	jit	12992	25991	13024	26055	-	21
+render	main	query.renderStatement	unions to the left	MySql	jit	14496	28999	14528	29063	-	21
+render	main	query.renderStatement	unions to the left	MongoDb	jit	15424	30855	15456	30919	-	21
+render	main	query.renderStatement	lambdas	DuckDb	jit	4112	12343	4128	12391	-	20
+render	main	query.renderStatement	lambdas	H2	jit	10272	30823	10304	30919	-	21
+render	main	query.renderStatement	lambdas	Postgres	jit	10272	30823	10304	30919	-	21
+render	main	query.renderStatement	lambdas	Trino	jit	4112	12343	4128	12391	-	20
+render	main	query.renderStatement	lambdas	Databricks	jit	4112	12343	4128	12391	-	20
+render	main	query.renderStatement	lambdas	SQLite	jit	3240	9727	3248	9751	-	19
+render	main	query.renderStatement	lambdas	ClickHouse	jit	3515	10552	2304	6919	-	22
+render	main	query.renderStatement	lambdas	MariaDb	jit	3328	9991	3336	10015	-	19
+render	main	query.renderStatement	lambdas	BigQuery	jit	5136	15415	5152	15463	-	20
+render	main	query.renderStatement	lambdas	MySql	jit	2416	7255	2424	7279	-	19
+render	main	query.renderStatement	lambdas	Snowflake	jit	3419	10264	2560	7687	-	21
+render	main	query.renderStatement	lambdas	MongoDb	jit	10262	30793	8320	24967	-	23
+render	platform	query.renderStatement	a delete's filter	ClickHouse	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	a delete's filter	Trino	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	a delete's filter	Databricks	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	a delete's filter	SQLite	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	a delete's filter	BigQuery	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	a delete's filter	Postgres	jit	24640	24647	24704	24711	-	60
+render	platform	query.renderStatement	a delete's filter	MariaDb	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	a delete's filter	Snowflake	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	a delete's filter	DuckDb	jit	24640	24647	24704	24711	-	60
+render	platform	query.renderStatement	a delete's filter	H2	jit	24640	24647	24704	24711	-	60
+render	platform	query.renderStatement	a delete's filter	MongoDb	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	a delete's filter	MySql	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	an insert's query	DuckDb	jit	8800	17608	8832	17672	-	58
+render	platform	query.renderStatement	an insert's query	H2	jit	8800	17608	8832	17672	-	58
+render	platform	query.renderStatement	an insert's query	SQLite	jit	131072	262152	none seen	-	-	16
+render	platform	query.renderStatement	an insert's query	Trino	jit	131072	262152	none seen	-	-	16
+render	platform	query.renderStatement	an insert's query	Postgres	jit	9472	18952	8832	17672	-	58
+render	platform	query.renderStatement	an insert's query	Databricks	jit	131072	262152	none seen	-	-	16
+render	platform	query.renderStatement	an insert's query	ClickHouse	jit	131072	262152	none seen	-	-	16
+render	platform	query.renderStatement	an insert's query	Snowflake	jit	131072	262152	none seen	-	-	16
+render	platform	query.renderStatement	an insert's query	BigQuery	jit	131072	262152	none seen	-	-	16
+render	platform	query.renderStatement	an insert's query	MongoDb	jit	131072	262152	none seen	-	-	16
+render	platform	query.renderStatement	an insert's query	MariaDb	jit	131072	262152	none seen	-	-	16
+render	platform	query.renderStatement	an insert's query	MySql	jit	131072	262152	none seen	-	-	16
+render	platform	query.renderStatement	groups	Databricks	jit	24640	24647	24704	24711	-	60
+render	platform	query.renderStatement	groups	MariaDb	jit	24640	24647	24704	24711	-	60
+render	platform	query.renderStatement	groups	Trino	jit	24640	24647	24704	24711	-	60
+render	platform	query.renderStatement	groups	DuckDb	jit	24640	24647	24704	24711	-	60
+render	platform	query.renderStatement	groups	H2	jit	24640	24647	24704	24711	-	60
+render	platform	query.renderStatement	groups	Snowflake	jit	12320	12327	12352	12359	-	58
+render	platform	query.renderStatement	groups	Postgres	jit	24640	24647	24704	24711	-	60
+render	platform	query.renderStatement	groups	BigQuery	jit	22400	22407	22464	22471	-	60
+render	platform	query.renderStatement	groups	ClickHouse	jit	12320	12327	12352	12359	-	58
+render	platform	query.renderStatement	groups	SQLite	jit	12320	12327	12352	12359	-	58
+render	platform	query.renderStatement	groups	MongoDb	jit	22400	22407	22464	22471	-	60
+render	platform	query.renderStatement	groups	MySql	jit	24640	24647	24704	24711	-	60
+render	platform	query.renderStatement	calls of one argument	DuckDb	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	calls of one argument	H2	jit	12320	24647	11232	22471	-	58
+render	platform	query.renderStatement	calls of one argument	Postgres	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	calls of one argument	SQLite	jit	7696	15399	7712	15431	-	56
+render	platform	query.renderStatement	calls of one argument	Trino	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	calls of one argument	Databricks	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	calls of one argument	ClickHouse	jit	8192	16391	8224	16455	-	58
+render	platform	query.renderStatement	calls of one argument	BigQuery	jit	10240	20487	10272	20551	-	58
+render	platform	query.renderStatement	calls of one argument	Snowflake	jit	7696	15399	7712	15431	-	56
+render	platform	query.renderStatement	calls of one argument	MariaDb	jit	10240	20487	10272	20551	-	58
+render	platform	query.renderStatement	calls of one argument	MySql	jit	7696	15399	7712	15431	-	56
+render	platform	query.renderStatement	calls of one argument	MongoDb	jit	12320	24647	12352	24711	-	58
+render	platform	query.renderStatement	NOT calls in a filter	DuckDb	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	NOT calls in a filter	H2	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	NOT calls in a filter	Postgres	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	NOT calls in a filter	SQLite	jit	7696	15399	7712	15431	-	56
+render	platform	query.renderStatement	NOT calls in a filter	Trino	jit	11200	22407	10304	20615	-	58
+render	platform	query.renderStatement	NOT calls in a filter	Databricks	jit	10240	20487	10272	20551	-	58
+render	platform	query.renderStatement	NOT calls in a filter	ClickHouse	jit	7696	15399	7712	15431	-	56
+render	platform	query.renderStatement	NOT calls in a filter	BigQuery	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	NOT calls in a filter	Snowflake	jit	7696	15399	7712	15431	-	56
+render	platform	query.renderStatement	NOT calls in a filter	MariaDb	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	NOT calls in a filter	MySql	jit	8192	16391	8224	16455	-	58
+render	platform	query.renderStatement	NOT calls in a filter	MongoDb	jit	8800	17607	8832	17671	-	58
+render	platform	query.renderStatement	PLUS chain to the left	DuckDb	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	PLUS chain to the left	H2	jit	9472	18951	6848	13703	-	57
+render	platform	query.renderStatement	PLUS chain to the left	Postgres	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	PLUS chain to the left	SQLite	jit	6480	12967	6496	12999	-	56
+render	platform	query.renderStatement	PLUS chain to the left	Trino	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	PLUS chain to the left	Databricks	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	PLUS chain to the left	ClickHouse	jit	6832	13671	6848	13703	-	56
+render	platform	query.renderStatement	PLUS chain to the left	BigQuery	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	PLUS chain to the left	Snowflake	jit	6832	13671	6848	13703	-	56
+render	platform	query.renderStatement	PLUS chain to the left	MariaDb	jit	8800	17607	8832	17671	-	58
+render	platform	query.renderStatement	PLUS chain to the left	MySql	jit	6832	13671	6848	13703	-	56
+render	platform	query.renderStatement	PLUS chain to the left	MongoDb	jit	12320	24647	12352	24711	-	58
+render	platform	query.renderStatement	PLUS chain to the right	DuckDb	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	PLUS chain to the right	H2	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	PLUS chain to the right	Postgres	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	PLUS chain to the right	Trino	jit	8800	17607	8832	17671	-	58
+render	platform	query.renderStatement	PLUS chain to the right	SQLite	jit	6480	12967	6496	12999	-	56
+render	platform	query.renderStatement	PLUS chain to the right	Databricks	jit	9472	18951	8832	17671	-	58
+render	platform	query.renderStatement	PLUS chain to the right	ClickHouse	jit	6832	13671	5360	10727	-	56
+render	platform	query.renderStatement	PLUS chain to the right	MariaDb	jit	8800	17607	8832	17671	-	58
+render	platform	query.renderStatement	PLUS chain to the right	BigQuery	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	PLUS chain to the right	Snowflake	jit	6832	13671	6848	13703	-	56
+render	platform	query.renderStatement	PLUS chain to the right	MySql	jit	6832	13671	6848	13703	-	56
+render	platform	query.renderStatement	PLUS chain to the right	MongoDb	jit	12320	24647	12352	24711	-	58
+render	platform	query.renderStatement	AND chain in a filter	DuckDb	jit	7248	14503	7264	14535	-	56
+render	platform	query.renderStatement	AND chain in a filter	H2	jit	6160	12327	5376	10759	-	56
+render	platform	query.renderStatement	AND chain in a filter	Postgres	jit	6480	12967	6496	12999	-	56
+render	platform	query.renderStatement	AND chain in a filter	SQLite	jit	4928	9863	4256	8519	-	56
+render	platform	query.renderStatement	AND chain in a filter	Trino	jit	8224	16455	8256	16519	-	58
+render	platform	query.renderStatement	AND chain in a filter	Databricks	jit	8224	16455	8256	16519	-	58
+render	platform	query.renderStatement	AND chain in a filter	ClickHouse	jit	5872	11751	5888	11783	-	56
+render	platform	query.renderStatement	AND chain in a filter	BigQuery	jit	7248	14503	7264	14535	-	56
+render	platform	query.renderStatement	AND chain in a filter	Snowflake	jit	6848	13703	6864	13735	-	56
+render	platform	query.renderStatement	AND chain in a filter	MariaDb	jit	7696	15399	7712	15431	-	56
+render	platform	query.renderStatement	AND chain in a filter	MySql	jit	6160	12327	6176	12359	-	56
+render	platform	query.renderStatement	AND chain in a filter	MongoDb	jit	7710	15427	7168	14343	-	56
+render	platform	query.renderStatement	CONCAT chain	DuckDb	jit	18944	37895	19008	38023	-	60
+render	platform	query.renderStatement	CONCAT chain	H2	jit	18944	37895	19008	38023	-	60
+render	platform	query.renderStatement	CONCAT chain	Postgres	jit	18944	37895	19008	38023	-	60
+render	platform	query.renderStatement	CONCAT chain	SQLite	jit	13696	27399	13728	27463	-	58
+render	platform	query.renderStatement	CONCAT chain	Trino	jit	18944	37895	19008	38023	-	60
+render	platform	query.renderStatement	CONCAT chain	Databricks	jit	18944	37895	19008	38023	-	60
+render	platform	query.renderStatement	CONCAT chain	ClickHouse	jit	18944	37895	19008	38023	-	60
+render	platform	query.renderStatement	CONCAT chain	BigQuery	jit	13696	27399	13728	27463	-	58
+render	platform	query.renderStatement	CONCAT chain	Snowflake	jit	18944	37895	19008	38023	-	60
+render	platform	query.renderStatement	CONCAT chain	MariaDb	jit	18944	37895	19008	38023	-	60
+render	platform	query.renderStatement	CONCAT chain	MySql	jit	18944	37895	19008	38023	-	60
+render	platform	query.renderStatement	CONCAT chain	MongoDb	jit	18944	37895	19008	38023	-	60
+render	platform	query.renderStatement	case chain in otherwise	DuckDb	jit	7696	7707	7264	7275	-	56
+render	platform	query.renderStatement	case chain in otherwise	H2	jit	10272	10283	10304	10315	-	58
+render	platform	query.renderStatement	case chain in otherwise	Postgres	jit	8192	8203	7712	7723	-	57
+render	platform	query.renderStatement	case chain in otherwise	SQLite	jit	5856	5867	5616	5627	-	56
+render	platform	query.renderStatement	case chain in otherwise	Trino	jit	13696	13707	12352	12363	-	58
+render	platform	query.renderStatement	case chain in otherwise	Databricks	jit	13696	13707	12352	12363	-	58
+render	platform	query.renderStatement	case chain in otherwise	ClickHouse	jit	5602	5613	4608	4619	-	58
+render	platform	query.renderStatement	case chain in otherwise	BigQuery	jit	8192	8203	8224	8235	-	58
+render	platform	query.renderStatement	case chain in otherwise	Snowflake	jit	6848	6859	6864	6875	-	56
+render	platform	query.renderStatement	case chain in otherwise	MariaDb	jit	7696	7707	7712	7723	-	56
+render	platform	query.renderStatement	case chain in otherwise	MySql	jit	7696	7707	7712	7723	-	56
+render	platform	query.renderStatement	case chain in otherwise	MongoDb	jit	10272	10283	10304	10315	-	58
+render	platform	query.renderStatement	case chain in then	DuckDb	jit	7248	21753	7264	21801	-	56
+render	platform	query.renderStatement	case chain in then	H2	jit	8812	26445	5120	15369	-	62
+render	platform	query.renderStatement	case chain in then	Postgres	jit	8192	24585	6496	19497	-	57
+render	platform	query.renderStatement	case chain in then	SQLite	jit	5360	16089	5376	16137	-	56
+render	platform	query.renderStatement	case chain in then	Trino	jit	8800	26409	8832	26505	-	58
+render	platform	query.renderStatement	case chain in then	Databricks	jit	8800	26409	8832	26505	-	58
+render	platform	query.renderStatement	case chain in then	ClickHouse	jit	5602	16815	5120	15369	-	56
+render	platform	query.renderStatement	case chain in then	BigQuery	jit	8192	24585	8224	24681	-	58
+render	platform	query.renderStatement	case chain in then	Snowflake	jit	6480	19449	6496	19497	-	56
+render	platform	query.renderStatement	case chain in then	MariaDb	jit	7696	23097	7712	23145	-	56
+render	platform	query.renderStatement	case chain in then	MySql	jit	7696	23097	7712	23145	-	56
+render	platform	query.renderStatement	case chain in then	MongoDb	jit	8800	26409	8832	26505	-	58
+render	platform	query.renderStatement	case chain in condition	DuckDb	jit	7248	21753	7264	21801	-	56
+render	platform	query.renderStatement	case chain in condition	H2	jit	12320	36969	6496	19497	-	57
+render	platform	query.renderStatement	case chain in condition	Postgres	jit	8224	24681	8256	24777	-	58
+render	platform	query.renderStatement	case chain in condition	SQLite	jit	5360	16089	5376	16137	-	56
+render	platform	query.renderStatement	case chain in condition	Trino	jit	9472	28425	8256	24777	-	58
+render	platform	query.renderStatement	case chain in condition	Databricks	jit	8224	24681	8256	24777	-	58
+render	platform	query.renderStatement	case chain in condition	ClickHouse	jit	5600	16809	5616	16857	-	56
+render	platform	query.renderStatement	case chain in condition	BigQuery	jit	7696	23097	6176	18537	-	56
+render	platform	query.renderStatement	case chain in condition	Snowflake	jit	8800	26409	8256	24777	-	58
+render	platform	query.renderStatement	case chain in condition	MariaDb	jit	6160	18489	5888	17673	-	56
+render	platform	query.renderStatement	case chain in condition	MySql	jit	6160	18489	5888	17673	-	56
+render	platform	query.renderStatement	case chain in condition	MongoDb	jit	9472	28425	8256	24777	-	58
+render	platform	query.renderStatement	casts	DuckDb	jit	12320	12327	8832	8839	-	58
+render	platform	query.renderStatement	casts	H2	jit	12320	12327	12352	12359	-	58
+render	platform	query.renderStatement	casts	Postgres	jit	12320	12327	8832	8839	-	58
+render	platform	query.renderStatement	casts	SQLite	jit	7696	7703	7712	7719	-	56
+render	platform	query.renderStatement	casts	Trino	jit	12320	12327	12352	12359	-	58
+render	platform	query.renderStatement	casts	Databricks	jit	12320	12327	12352	12359	-	58
+render	platform	query.renderStatement	casts	ClickHouse	jit	8192	8199	6496	6503	-	57
+render	platform	query.renderStatement	casts	BigQuery	jit	11200	11207	11232	11239	-	58
+render	platform	query.renderStatement	casts	Snowflake	jit	8192	8199	8224	8231	-	58
+render	platform	query.renderStatement	casts	MariaDb	jit	12320	12327	12352	12359	-	58
+render	platform	query.renderStatement	casts	MySql	jit	12320	12327	8224	8231	-	58
+render	platform	query.renderStatement	casts	MongoDb	jit	11200	11207	11232	11239	-	58
+render	platform	query.renderStatement	selects in FROM	DuckDb	jit	8800	17607	8832	17671	-	58
+render	platform	query.renderStatement	selects in FROM	Postgres	jit	9472	18951	8832	17671	-	58
+render	platform	query.renderStatement	selects in FROM	H2	jit	8800	17607	8832	17671	-	58
+render	platform	query.renderStatement	selects in FROM	SQLite	jit	9472	18951	8832	17671	-	58
+render	platform	query.renderStatement	selects in FROM	Trino	jit	6848	13703	6864	13735	-	56
+render	platform	query.renderStatement	selects in FROM	Databricks	jit	6160	12327	6176	12359	-	56
+render	platform	query.renderStatement	selects in FROM	ClickHouse	jit	8800	17607	8832	17671	-	58
+render	platform	query.renderStatement	selects in FROM	Snowflake	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	selects in FROM	BigQuery	jit	4736	9479	4752	9511	-	56
+render	platform	query.renderStatement	selects in FROM	MariaDb	jit	4096	8199	3424	6855	-	59
+render	platform	query.renderStatement	selects in FROM	MySql	jit	4096	8199	3424	6855	-	59
+render	platform	query.renderStatement	selects in FROM	MongoDb	jit	9485	18977	8704	17415	-	58
+render	platform	query.renderStatement	scalar subqueries	DuckDb	jit	8810	35247	4608	18439	-	62
+render	platform	query.renderStatement	scalar subqueries	H2	jit	8224	32903	8256	33031	-	58
+render	platform	query.renderStatement	scalar subqueries	Postgres	jit	6493	25979	4608	18439	-	64
+render	platform	query.renderStatement	scalar subqueries	Trino	jit	7246	28991	4608	18439	-	62
+render	platform	query.renderStatement	scalar subqueries	SQLite	jit	4096	16391	2112	8455	-	61
+render	platform	query.renderStatement	scalar subqueries	Databricks	jit	5865	23467	4608	18439	-	60
+render	platform	query.renderStatement	scalar subqueries	ClickHouse	jit	4556	18231	4352	17415	-	56
+render	platform	query.renderStatement	scalar subqueries	Snowflake	jit	4096	16391	3856	15431	-	58
+render	platform	query.renderStatement	scalar subqueries	MariaDb	jit	4096	16391	3984	15943	-	58
+render	platform	query.renderStatement	scalar subqueries	BigQuery	jit	4240	16967	4128	16519	-	56
+render	platform	query.renderStatement	scalar subqueries	MySql	jit	4096	16391	3984	15943	-	58
+render	platform	query.renderStatement	scalar subqueries	MongoDb	jit	6490	25967	4128	16519	-	62
+render	platform	query.renderStatement	EXISTS in a filter	DuckDb	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	EXISTS in a filter	H2	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	EXISTS in a filter	Postgres	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	EXISTS in a filter	Trino	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	EXISTS in a filter	SQLite	jit	4096	8199	4112	8231	-	56
+render	platform	query.renderStatement	EXISTS in a filter	Databricks	jit	9472	18951	8448	16903	-	58
+render	platform	query.renderStatement	EXISTS in a filter	ClickHouse	jit	5131	10269	4160	8327	-	60
+render	platform	query.renderStatement	EXISTS in a filter	BigQuery	jit	5132	10271	4352	8711	-	60
+render	platform	query.renderStatement	EXISTS in a filter	Snowflake	jit	5358	10723	4224	8455	-	60
+render	platform	query.renderStatement	EXISTS in a filter	MariaDb	jit	4928	9863	4352	8711	-	60
+render	platform	query.renderStatement	EXISTS in a filter	MySql	jit	4928	9863	4352	8711	-	60
+render	platform	query.renderStatement	EXISTS in a filter	MongoDb	jit	5600	11207	4160	8327	-	60
+render	platform	query.renderStatement	IN subqueries	DuckDb	jit	8812	17631	5120	10247	-	64
+render	platform	query.renderStatement	IN subqueries	H2	jit	7695	15397	5120	10247	-	62
+render	platform	query.renderStatement	IN subqueries	Postgres	jit	8812	17631	5120	10247	-	66
+render	platform	query.renderStatement	IN subqueries	SQLite	jit	4096	8199	3528	7063	-	62
+render	platform	query.renderStatement	IN subqueries	Trino	jit	7247	14501	5120	10247	-	64
+render	platform	query.renderStatement	IN subqueries	Databricks	jit	7695	15397	5120	10247	-	62
+render	platform	query.renderStatement	IN subqueries	ClickHouse	jit	3419	6845	2560	5127	-	58
+render	platform	query.renderStatement	IN subqueries	BigQuery	jit	4251	8509	2176	4359	-	61
+render	platform	query.renderStatement	IN subqueries	Snowflake	jit	5358	10723	4224	8455	-	60
+render	platform	query.renderStatement	IN subqueries	MariaDb	jit	4339	8685	2048	4103	-	67
+render	platform	query.renderStatement	IN subqueries	MySql	jit	4246	8499	2432	4871	-	64
+render	platform	query.renderStatement	IN subqueries	MongoDb	jit	5594	11195	2080	4167	-	86
+render	platform	query.renderStatement	CTEs in the body	DuckDb	jit	15424	15433	15456	15465	-	58
+render	platform	query.renderStatement	CTEs in the body	Postgres	jit	15424	15433	15456	15465	-	58
+render	platform	query.renderStatement	CTEs in the body	H2	jit	11200	11209	11232	11241	-	58
+render	platform	query.renderStatement	CTEs in the body	SQLite	jit	13696	13705	12352	12361	-	58
+render	platform	query.renderStatement	CTEs in the body	Trino	jit	20544	20553	15456	15465	-	59
+render	platform	query.renderStatement	CTEs in the body	Databricks	jit	15424	15433	15456	15465	-	58
+render	platform	query.renderStatement	CTEs in the body	ClickHouse	jit	15424	15433	15456	15465	-	58
+render	platform	query.renderStatement	CTEs in the body	BigQuery	jit	17600	17609	12352	12361	-	59
+render	platform	query.renderStatement	CTEs in the body	Snowflake	jit	20544	20553	15456	15465	-	59
+render	platform	query.renderStatement	CTEs in the body	MariaDb	jit	15424	15433	15456	15465	-	58
+render	platform	query.renderStatement	CTEs in the body	MySql	jit	15424	15433	15456	15465	-	58
+render	platform	query.renderStatement	CTEs in the body	MongoDb	jit	15424	15433	15456	15465	-	58
+render	platform	query.renderStatement	CTEs in a definition	DuckDb	jit	9472	28423	9504	28519	-	58
+render	platform	query.renderStatement	CTEs in a definition	H2	jit	11200	33607	10304	30919	-	58
+render	platform	query.renderStatement	CTEs in a definition	Postgres	jit	11200	33607	10304	30919	-	58
+render	platform	query.renderStatement	CTEs in a definition	SQLite	jit	12320	36967	8256	24775	-	58
+render	platform	query.renderStatement	CTEs in a definition	Trino	jit	13696	41095	13728	41191	-	58
+render	platform	query.renderStatement	CTEs in a definition	Databricks	jit	12320	36967	10304	30919	-	58
+render	platform	query.renderStatement	CTEs in a definition	ClickHouse	jit	11193	33586	9216	27655	-	60
+render	platform	query.renderStatement	CTEs in a definition	BigQuery	jit	8800	26407	8256	24775	-	58
+render	platform	query.renderStatement	CTEs in a definition	Snowflake	jit	12320	36967	8832	26503	-	58
+render	platform	query.renderStatement	CTEs in a definition	MariaDb	jit	13696	41095	10304	30919	-	58
+render	platform	query.renderStatement	CTEs in a definition	MySql	jit	12320	36967	10304	30919	-	58
+render	platform	query.renderStatement	CTEs in a definition	MongoDb	jit	15424	46279	8256	24775	-	58
+render	platform	query.renderStatement	unions to the left	DuckDb	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	unions to the left	H2	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	unions to the left	Postgres	jit	10272	20551	10304	20615	-	58
+render	platform	query.renderStatement	unions to the left	SQLite	jit	10272	20551	10304	20615	-	58
+render	platform	query.renderStatement	unions to the left	Trino	jit	12320	24647	12352	24711	-	58
+render	platform	query.renderStatement	unions to the left	Databricks	jit	10283	20573	8192	16391	-	59
+render	platform	query.renderStatement	unions to the left	ClickHouse	jit	14080	28167	12864	25735	-	58
+render	platform	query.renderStatement	unions to the left	BigQuery	jit	12320	24647	12352	24711	-	58
+render	platform	query.renderStatement	unions to the left	Snowflake	jit	13696	27399	13248	26503	-	58
+render	platform	query.renderStatement	unions to the left	MariaDb	jit	14496	28999	11232	22471	-	58
+render	platform	query.renderStatement	unions to the left	MySql	jit	15424	30855	11232	22471	-	58
+render	platform	query.renderStatement	unions to the left	MongoDb	jit	15424	30855	15456	30919	-	58
+render	platform	query.renderStatement	unions to the right	DuckDb	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	unions to the right	Postgres	jit	10272	20551	10304	20615	-	58
+render	platform	query.renderStatement	unions to the right	H2	jit	12320	24647	11232	22471	-	58
+render	platform	query.renderStatement	unions to the right	SQLite	jit	10272	20551	8256	16519	-	58
+render	platform	query.renderStatement	unions to the right	Trino	jit	12320	24647	11232	22471	-	58
+render	platform	query.renderStatement	unions to the right	Databricks	jit	9472	18951	9504	19015	-	58
+render	platform	query.renderStatement	unions to the right	ClickHouse	jit	12992	25991	13024	26055	-	58
+render	platform	query.renderStatement	unions to the right	BigQuery	jit	12320	24647	12352	24711	-	58
+render	platform	query.renderStatement	unions to the right	Snowflake	jit	14944	29895	14752	29511	-	58
+render	platform	query.renderStatement	unions to the right	MariaDb	jit	14496	28999	14368	28743	-	58
+render	platform	query.renderStatement	unions to the right	MongoDb	jit	15424	30855	15456	30919	-	58
+render	platform	query.renderStatement	unions to the right	MySql	jit	14496	28999	11232	22471	-	58
+render	platform	query.renderStatement	joins to the left	DuckDb	jit	12320	12327	12352	12359	-	58
+render	platform	query.renderStatement	joins to the left	H2	jit	10272	10279	4096	4103	-	63
+render	platform	query.renderStatement	joins to the left	Postgres	jit	11200	11207	11232	11239	-	58
+render	platform	query.renderStatement	joins to the left	Trino	jit	11200	11207	11232	11239	-	58
+render	platform	query.renderStatement	joins to the left	SQLite	jit	11200	11207	11232	11239	-	58
+render	platform	query.renderStatement	joins to the left	Databricks	jit	17600	17607	17664	17671	-	60
+render	platform	query.renderStatement	joins to the left	ClickHouse	jit	9472	9479	8832	8839	-	58
+render	platform	query.renderStatement	joins to the left	BigQuery	jit	15392	15399	15424	15431	-	58
+render	platform	query.renderStatement	joins to the left	Snowflake	jit	12320	12327	12352	12359	-	58
+render	platform	query.renderStatement	joins to the left	MariaDb	jit	10272	10279	10304	10311	-	58
+render	platform	query.renderStatement	joins to the left	MySql	jit	10272	10279	10304	10311	-	58
+render	platform	query.renderStatement	joins to the right	DuckDb	jit	12320	12327	12352	12359	-	58
+render	platform	query.renderStatement	joins to the left	MongoDb	jit	8800	8807	8832	8839	8220	51
+render	platform	query.renderStatement	joins to the right	H2	jit	17618	17625	12288	12295	-	66
+render	platform	query.renderStatement	joins to the right	Postgres	jit	11200	11207	11232	11239	-	58
+render	platform	query.renderStatement	joins to the right	SQLite	jit	11200	11207	11232	11239	-	58
+render	platform	query.renderStatement	joins to the right	Trino	jit	11200	11207	11232	11239	-	58
+render	platform	query.renderStatement	joins to the right	Databricks	jit	17600	17607	17664	17671	-	60
+render	platform	query.renderStatement	joins to the right	ClickHouse	jit	24640	24647	24704	24711	-	60
+render	platform	query.renderStatement	joins to the right	BigQuery	jit	15392	15399	15424	15431	-	58
+render	platform	query.renderStatement	joins to the right	Snowflake	jit	12320	12327	12352	12359	-	58
+render	platform	query.renderStatement	joins to the right	MariaDb	jit	10272	10279	10304	10311	-	58
+render	platform	query.renderStatement	joins to the right	MySql	jit	10272	10279	10304	10311	-	58
+render	platform	query.renderStatement	joins to the right	MongoDb	jit	24640	24647	24704	24711	-	60
+render	platform	query.renderStatement	array types	DuckDb	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	array types	Postgres	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	array types	SQLite	jit	61568	61575	61696	61703	-	62
+render	platform	query.renderStatement	array types	H2	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	array types	Trino	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	array types	Databricks	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	array types	ClickHouse	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	array types	BigQuery	jit	61568	61575	61696	61703	-	62
+render	platform	query.renderStatement	array types	Snowflake	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	array types	MariaDb	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	array types	MySql	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	struct types	DuckDb	jit	131072	393223	none seen	-	-	16
+render	platform	query.renderStatement	array types	MongoDb	jit	131072	131079	none seen	-	-	16
+render	platform	query.renderStatement	struct types	H2	jit	131072	393223	none seen	-	-	16
+render	platform	query.renderStatement	struct types	Postgres	jit	131072	393223	none seen	-	-	16
+render	platform	query.renderStatement	struct types	SQLite	jit	131072	393223	none seen	-	-	16
+render	platform	query.renderStatement	struct types	Trino	jit	131072	393223	none seen	-	-	16
+render	platform	query.renderStatement	struct types	Databricks	jit	131072	393223	none seen	-	-	16
+render	platform	query.renderStatement	struct types	BigQuery	jit	131072	393223	none seen	-	-	16
+render	platform	query.renderStatement	struct types	ClickHouse	jit	131072	393223	none seen	-	-	16
+render	platform	query.renderStatement	struct types	Snowflake	jit	131072	393223	none seen	-	-	16
+render	platform	query.renderStatement	struct types	MariaDb	jit	131072	393223	none seen	-	-	16
+render	platform	query.renderStatement	struct types	MongoDb	jit	131072	393223	none seen	-	-	16
+render	platform	query.renderStatement	struct types	MySql	jit	131072	393223	none seen	-	-	16
+render	platform	query.renderStatement	array literals	DuckDb	jit	20544	41095	20608	41223	-	60
+render	platform	query.renderStatement	array literals	H2	jit	20544	41095	20608	41223	-	60
+render	platform	query.renderStatement	array literals	Postgres	jit	13696	27399	10592	21191	-	58
+render	platform	query.renderStatement	array literals	Trino	jit	20544	41095	20608	41223	-	60
+render	platform	query.renderStatement	array literals	Databricks	jit	20544	41095	20608	41223	-	60
+render	platform	query.renderStatement	array literals	ClickHouse	jit	12320	24647	11232	22471	-	58
+render	platform	query.renderStatement	array literals	Snowflake	jit	11200	22407	11232	22471	-	58
+render	platform	query.renderStatement	array literals	MariaDb	jit	13184	26375	10880	21767	-	58
+render	platform	query.renderStatement	array literals	MySql	jit	13696	27399	12352	24711	-	58
+render	platform	query.renderStatement	array literals	SQLite	jit	4088	8183	none seen	-	3143	42
+render	platform	query.renderStatement	array literals	MongoDb	jit	20544	41095	20608	41223	-	60
+render	platform	query.renderStatement	array literals	BigQuery	jit	4088	8183	none seen	-	3143	41
+render	platform	query.renderStatement	struct literals	DuckDb	jit	13696	41095	13728	41191	-	58
+render	platform	query.renderStatement	struct literals	H2	jit	13696	41095	12352	37063	-	58
+render	platform	query.renderStatement	struct literals	Postgres	jit	12320	36967	12352	37063	-	58
+render	platform	query.renderStatement	struct literals	Trino	jit	8576	25735	8576	25735	7755	28
+render	platform	query.renderStatement	struct literals	Databricks	jit	8192	24583	8224	24679	-	29
+render	platform	query.renderStatement	struct literals	SQLite	jit	2997	8998	none seen	-	2669	32
+render	platform	query.renderStatement	struct literals	ClickHouse	jit	6163	18496	8192	24583	5813	27
+render	platform	query.renderStatement	struct literals	Snowflake	jit	8192	24583	8224	24679	-	29
+render	platform	query.renderStatement	struct literals	BigQuery	jit	2552	7663	none seen	-	2297	26
+render	platform	query.renderStatement	struct literals	MariaDb	jit	13696	41095	13728	41191	-	29
+render	platform	query.renderStatement	struct literals	MySql	jit	13696	41095	13728	41191	-	29
+render	platform	query.renderStatement	struct literals	MongoDb	jit	17600	52807	17664	52999	-	30
+render	platform	query.renderStatement	struct reads	DuckDb	jit	24640	24647	24704	24711	-	30
+render	platform	query.renderStatement	struct reads	H2	jit	24640	24647	24704	24711	-	30
+render	platform	query.renderStatement	struct reads	Postgres	jit	11200	11207	11232	11239	-	29
+render	platform	query.renderStatement	struct reads	SQLite	jit	11200	11207	11232	11239	-	29
+render	platform	query.renderStatement	struct reads	Trino	jit	15379	15386	8704	8711	-	34
+render	platform	query.renderStatement	struct reads	Databricks	jit	24640	24647	24704	24711	-	30
+render	platform	query.renderStatement	struct reads	ClickHouse	jit	9471	9478	9216	9223	-	29
+render	platform	query.renderStatement	struct reads	BigQuery	jit	20544	20551	20608	20615	-	30
+render	platform	query.renderStatement	struct reads	Snowflake	jit	11200	11207	11232	11239	-	29
+render	platform	query.renderStatement	struct reads	MariaDb	jit	8800	8807	8832	8839	-	29
+render	platform	query.renderStatement	struct reads	MySql	jit	8192	8199	8224	8231	-	29
+render	platform	query.renderStatement	struct reads	MongoDb	jit	20544	20551	20608	20615	-	30
+render	platform	query.renderStatement	lambdas	DuckDb	jit	4112	12343	4128	12391	-	28
+render	platform	query.renderStatement	lambdas	H2	jit	10272	30823	10304	30919	-	29
+render	platform	query.renderStatement	lambdas	Postgres	jit	10272	30823	10304	30919	-	29
+render	platform	query.renderStatement	lambdas	SQLite	jit	3160	9487	3168	9511	-	27
+render	platform	query.renderStatement	lambdas	Trino	jit	4240	12727	4256	12775	-	28
+render	platform	query.renderStatement	lambdas	Databricks	jit	4240	12727	4256	12775	-	28
+render	platform	query.renderStatement	lambdas	ClickHouse	jit	3515	10552	2304	6919	-	30
+render	platform	query.renderStatement	lambdas	BigQuery	jit	5136	15415	5152	15463	-	28
+render	platform	query.renderStatement	lambdas	Snowflake	jit	3419	10264	2560	7687	-	29
+render	platform	query.renderStatement	lambdas	MariaDb	jit	3160	9487	3168	9511	-	27
+render	platform	query.renderStatement	lambdas	MySql	jit	2864	8599	2872	8623	-	27
+render	platform	query.renderStatement	lambdas	MongoDb	jit	10272	30823	10304	30919	-	29
+render	platform	query.render	groups	DuckDb	jit	24640	24647	24704	24711	-	22
+render	platform	query.render	groups	H2	jit	24640	24647	24704	24711	-	22
+render	platform	query.render	groups	MariaDb	jit	24640	24647	24704	24711	-	22
+render	platform	query.render	groups	SQLite	jit	12320	12327	12352	12359	-	21
+render	platform	query.render	groups	Trino	jit	24640	24647	24704	24711	-	22
+render	platform	query.render	groups	Postgres	jit	24640	24647	24704	24711	-	22
+render	platform	query.render	groups	BigQuery	jit	22400	22407	22464	22471	-	22
+render	platform	query.render	groups	Databricks	jit	24640	24647	24704	24711	-	22
+render	platform	query.render	groups	ClickHouse	jit	12320	12327	12352	12359	-	21
+render	platform	query.render	groups	Snowflake	jit	12320	12327	12352	12359	-	21
+render	platform	query.render	groups	MongoDb	jit	22400	22407	22464	22471	-	22
+render	platform	query.render	groups	MySql	jit	24640	24647	24704	24711	-	22
+render	platform	query.render	calls of one argument	DuckDb	jit	11200	22407	11232	22471	-	21
+render	platform	query.render	calls of one argument	H2	jit	11200	22407	11232	22471	-	21
+render	platform	query.render	calls of one argument	Postgres	jit	11200	22407	11232	22471	-	21
+render	platform	query.render	calls of one argument	SQLite	jit	7696	15399	7712	15431	-	20
+render	platform	query.render	calls of one argument	Trino	jit	11200	22407	11232	22471	-	21
+render	platform	query.render	calls of one argument	Databricks	jit	11200	22407	11232	22471	-	21
+render	platform	query.render	calls of one argument	ClickHouse	jit	8192	16391	8224	16455	-	21
+render	platform	query.render	calls of one argument	BigQuery	jit	10240	20487	10272	20551	-	21
+render	platform	query.render	calls of one argument	Snowflake	jit	7696	15399	7712	15431	-	20
+render	platform	query.render	calls of one argument	MariaDb	jit	10240	20487	10272	20551	-	21
+render	platform	query.render	calls of one argument	MySql	jit	7696	15399	7712	15431	-	20
+render	platform	query.render	calls of one argument	MongoDb	jit	12320	24647	12352	24711	-	21
+render	platform	query.render	case chain in otherwise	DuckDb	jit	7248	7259	7264	7275	-	20
+render	platform	query.render	case chain in otherwise	H2	jit	9470	9481	5120	5131	-	25
+render	platform	query.render	case chain in otherwise	Postgres	jit	8192	8203	8224	8235	-	21
+render	platform	query.render	case chain in otherwise	SQLite	jit	5600	5611	5616	5627	-	20
+render	platform	query.render	case chain in otherwise	Trino	jit	13696	13707	13728	13739	-	21
+render	platform	query.render	case chain in otherwise	Databricks	jit	13696	13707	13728	13739	-	21
+render	platform	query.render	case chain in otherwise	ClickHouse	jit	5602	5613	5120	5131	-	20
+render	platform	query.render	case chain in otherwise	BigQuery	jit	8192	8203	8224	8235	-	21
+render	platform	query.render	case chain in otherwise	Snowflake	jit	6480	6491	6496	6507	-	20
+render	platform	query.render	case chain in otherwise	MariaDb	jit	7696	7707	7712	7723	-	20
+render	platform	query.render	case chain in otherwise	MySql	jit	7696	7707	7712	7723	-	20
+render	platform	query.render	case chain in otherwise	MongoDb	jit	10272	10283	10304	10315	-	21
+render	platform	query.render	selects in FROM	DuckDb	jit	8800	17607	8832	17671	-	21
+render	platform	query.render	selects in FROM	H2	jit	8800	17607	8832	17671	-	21
+render	platform	query.render	selects in FROM	Postgres	jit	9472	18951	9504	19015	-	21
+render	platform	query.render	selects in FROM	SQLite	jit	8800	17607	8832	17671	-	21
+render	platform	query.render	selects in FROM	Trino	jit	6848	13703	6864	13735	-	20
+render	platform	query.render	selects in FROM	Databricks	jit	6160	12327	6176	12359	-	20
+render	platform	query.render	selects in FROM	ClickHouse	jit	8800	17607	8832	17671	-	21
+render	platform	query.render	selects in FROM	BigQuery	jit	4736	9479	4752	9511	-	20
+render	platform	query.render	selects in FROM	Snowflake	jit	8800	17607	8832	17671	-	21
+render	platform	query.render	selects in FROM	MariaDb	jit	4096	8199	4112	8231	-	20
+render	platform	query.render	selects in FROM	MongoDb	jit	9485	18977	8704	17415	-	21
+render	platform	query.render	selects in FROM	MySql	jit	4096	8199	3424	6855	-	23
+render	platform	query.render	IN subqueries	DuckDb	jit	7695	15397	5120	10247	-	23
+render	platform	query.render	IN subqueries	Postgres	jit	8812	17631	5120	10247	-	25
+render	platform	query.render	IN subqueries	H2	jit	7695	15397	5120	10247	-	23
+render	platform	query.render	IN subqueries	SQLite	jit	4096	8199	3632	7271	-	21
+render	platform	query.render	IN subqueries	Trino	jit	7247	14501	5120	10247	-	24
+render	platform	query.render	IN subqueries	Databricks	jit	9485	18977	8704	17415	-	21
+render	platform	query.render	IN subqueries	ClickHouse	jit	3419	6845	2560	5127	-	21
+render	platform	query.render	IN subqueries	BigQuery	jit	2930	5867	2176	4359	-	21
+render	platform	query.render	IN subqueries	Snowflake	jit	5358	10723	4224	8455	-	22
+render	platform	query.render	IN subqueries	MariaDb	jit	4096	8199	3856	7719	-	21
+render	platform	query.render	IN subqueries	MySql	jit	4096	8199	3984	7975	-	21
+render	platform	query.render	IN subqueries	MongoDb	jit	4864	9735	2056	4119	-	28
+render	platform	query.render	CTEs in the body	DuckDb	jit	15424	15433	15456	15465	-	21
+render	platform	query.render	CTEs in the body	H2	jit	11200	11209	11232	11241	-	21
+render	platform	query.render	CTEs in the body	Postgres	jit	15424	15433	15456	15465	-	21
+render	platform	query.render	CTEs in the body	SQLite	jit	13696	13705	13728	13737	-	21
+render	platform	query.render	CTEs in the body	Trino	jit	15424	15433	15456	15465	-	21
+render	platform	query.render	CTEs in the body	Databricks	jit	15424	15433	15456	15465	-	21
+render	platform	query.render	CTEs in the body	ClickHouse	jit	15424	15433	15456	15465	-	21
+render	platform	query.render	CTEs in the body	BigQuery	jit	17600	17609	17664	17673	-	22
+render	platform	query.render	CTEs in the body	MariaDb	jit	15424	15433	15456	15465	-	21
+render	platform	query.render	CTEs in the body	Snowflake	jit	15424	15433	15456	15465	-	21
+render	platform	query.render	CTEs in the body	MySql	jit	15424	15433	15456	15465	-	21
+render	platform	query.render	CTEs in the body	MongoDb	jit	15424	15433	15456	15465	-	21
+render	platform	query.render	unions to the left	DuckDb	jit	11200	22407	11232	22471	-	21
+render	platform	query.render	unions to the left	H2	jit	11200	22407	11232	22471	-	21
+render	platform	query.render	unions to the left	Postgres	jit	10272	20551	10304	20615	-	21
+render	platform	query.render	unions to the left	SQLite	jit	8224	16455	8256	16519	-	21
+render	platform	query.render	unions to the left	Trino	jit	12320	24647	12352	24711	-	21
+render	platform	query.render	unions to the left	Databricks	jit	9472	18951	9504	19015	-	21
+render	platform	query.render	unions to the left	ClickHouse	jit	14080	28167	14112	28231	-	21
+render	platform	query.render	unions to the left	BigQuery	jit	12320	24647	12352	24711	-	21
+render	platform	query.render	unions to the left	Snowflake	jit	14496	28999	14528	29063	-	21
+render	platform	query.render	unions to the left	MariaDb	jit	11744	23495	11776	23559	-	21
+render	platform	query.render	unions to the left	MySql	jit	14304	28615	14336	28679	-	21
+render	platform	query.render	unions to the left	MongoDb	jit	15424	30855	15456	30919	-	21
+render	platform	query.render	lambdas	H2	jit	10272	30823	10304	30919	-	21
+render	platform	query.render	lambdas	DuckDb	jit	4112	12343	4128	12391	-	20
+render	platform	query.render	lambdas	Postgres	jit	10272	30823	10304	30919	-	21
+render	platform	query.render	lambdas	Trino	jit	4240	12727	4256	12775	-	20
+render	platform	query.render	lambdas	Databricks	jit	4240	12727	4256	12775	-	20
+render	platform	query.render	lambdas	ClickHouse	jit	3515	10552	2304	6919	-	22
+render	platform	query.render	lambdas	SQLite	jit	3328	9991	3336	10015	-	19
+render	platform	query.render	lambdas	MariaDb	jit	2624	7879	2632	7903	-	19
+render	platform	query.render	lambdas	BigQuery	jit	5136	15415	5152	15463	-	20
+render	platform	query.render	lambdas	MySql	jit	3008	9031	3016	9055	-	19
+render	platform	query.render	lambdas	Snowflake	jit	3420	10267	2304	6919	-	23
+render	platform	query.render	lambdas	MongoDb	jit	10272	30823	10304	30919	-	21
+render	virtual	query.renderStatement	groups	Databricks	jit	24640	24647	24704	24711	-	22
+render	virtual	query.renderStatement	groups	Trino	jit	24640	24647	24704	24711	-	22
+render	virtual	query.renderStatement	groups	MariaDb	jit	24576	24583	24640	24647	-	22
+render	virtual	query.renderStatement	groups	DuckDb	jit	24640	24647	24704	24711	-	22
+render	virtual	query.renderStatement	groups	H2	jit	24640	24647	24704	24711	-	22
+render	virtual	query.renderStatement	groups	ClickHouse	jit	12288	12295	12320	12327	-	21
+render	virtual	query.renderStatement	groups	BigQuery	jit	22400	22407	22464	22471	-	22
+render	virtual	query.renderStatement	groups	Postgres	jit	24640	24647	24704	24711	-	22
+render	virtual	query.renderStatement	groups	Snowflake	jit	12320	12327	12352	12359	-	21
+render	virtual	query.renderStatement	groups	SQLite	jit	12288	12295	12320	12327	-	21
+render	virtual	query.renderStatement	groups	MySql	jit	24576	24583	24640	24647	-	22
+render	virtual	query.renderStatement	groups	MongoDb	jit	22400	22407	22464	22471	-	22
+render	virtual	query.renderStatement	calls of one argument	DuckDb	jit	11168	22343	11200	22407	-	21
+render	virtual	query.renderStatement	calls of one argument	H2	jit	11168	22343	11200	22407	-	21
+render	virtual	query.renderStatement	calls of one argument	Postgres	jit	11168	22343	11200	22407	-	21
+render	virtual	query.renderStatement	calls of one argument	SQLite	jit	7232	14471	7248	14503	-	20
+render	virtual	query.renderStatement	calls of one argument	Trino	jit	11168	22343	11200	22407	-	21
+render	virtual	query.renderStatement	calls of one argument	Databricks	jit	11168	22343	11200	22407	-	21
+render	virtual	query.renderStatement	calls of one argument	ClickHouse	jit	8192	16391	8224	16455	-	21
+render	virtual	query.renderStatement	calls of one argument	BigQuery	jit	10240	20487	10272	20551	-	21
+render	virtual	query.renderStatement	calls of one argument	Snowflake	jit	7680	15367	7696	15399	-	20
+render	virtual	query.renderStatement	calls of one argument	MariaDb	jit	10240	20487	10272	20551	-	21
+render	virtual	query.renderStatement	calls of one argument	MySql	jit	7680	15367	7696	15399	-	20
+render	virtual	query.renderStatement	calls of one argument	MongoDb	jit	12288	24583	12320	24647	-	21
+render	virtual	query.renderStatement	case chain in otherwise	DuckDb	jit	7696	7707	7712	7723	-	20
+render	virtual	query.renderStatement	case chain in otherwise	H2	jit	6838	6849	5120	5131	-	22
+render	virtual	query.renderStatement	case chain in otherwise	Postgres	jit	8192	8203	8224	8235	-	21
+render	virtual	query.renderStatement	case chain in otherwise	SQLite	jit	5584	5595	5600	5611	-	20
+render	virtual	query.renderStatement	case chain in otherwise	Trino	jit	12320	12331	12352	12363	-	21
+render	virtual	query.renderStatement	case chain in otherwise	Databricks	jit	12320	12331	12352	12363	-	21
+render	virtual	query.renderStatement	case chain in otherwise	ClickHouse	jit	5582	5593	5120	5131	-	20
+render	virtual	query.renderStatement	case chain in otherwise	BigQuery	jit	8192	8203	8224	8235	-	21
+render	virtual	query.renderStatement	case chain in otherwise	Snowflake	jit	6480	6491	6496	6507	-	20
+render	virtual	query.renderStatement	case chain in otherwise	MariaDb	jit	7696	7707	7712	7723	-	20
+render	virtual	query.renderStatement	case chain in otherwise	MySql	jit	7696	7707	7712	7723	-	20
+render	virtual	query.renderStatement	case chain in otherwise	MongoDb	jit	10240	10251	10272	10283	-	21
+render	virtual	query.renderStatement	selects in FROM	DuckDb	jit	8800	17607	8832	17671	-	21
+render	virtual	query.renderStatement	selects in FROM	H2	jit	8800	17607	8832	17671	-	21
+render	virtual	query.renderStatement	selects in FROM	Postgres	jit	8800	17607	8832	17671	-	21
+render	virtual	query.renderStatement	selects in FROM	SQLite	jit	9472	18951	9504	19015	-	21
+render	virtual	query.renderStatement	selects in FROM	Trino	jit	6832	13671	6848	13703	-	20
+render	virtual	query.renderStatement	selects in FROM	Databricks	jit	6144	12295	6160	12327	-	20
+render	virtual	query.renderStatement	selects in FROM	ClickHouse	jit	8800	17607	8832	17671	-	21
+render	virtual	query.renderStatement	selects in FROM	BigQuery	jit	4735	9477	4608	9223	-	20
+render	virtual	query.renderStatement	selects in FROM	Snowflake	jit	9472	18951	9504	19015	-	21
+render	virtual	query.renderStatement	selects in FROM	MariaDb	jit	4096	8199	3424	6855	-	23
+render	virtual	query.renderStatement	selects in FROM	MongoDb	jit	9451	18909	8704	17415	-	21
+render	virtual	query.renderStatement	selects in FROM	MySql	jit	4096	8199	4112	8231	-	20
+render	virtual	query.renderStatement	IN subqueries	DuckDb	jit	10272	20551	5120	10247	-	26
+render	virtual	query.renderStatement	IN subqueries	H2	jit	7695	15397	5120	10247	-	23
+render	virtual	query.renderStatement	IN subqueries	Postgres	jit	8792	17591	5120	10247	-	25
+render	virtual	query.renderStatement	IN subqueries	Trino	jit	7247	14501	5120	10247	-	24
+render	virtual	query.renderStatement	IN subqueries	SQLite	jit	4096	8199	3624	7255	-	21
+render	virtual	query.renderStatement	IN subqueries	Databricks	jit	7695	15397	5120	10247	-	23
+render	virtual	query.renderStatement	IN subqueries	ClickHouse	jit	3329	6665	2560	5127	-	21
+render	virtual	query.renderStatement	IN subqueries	Snowflake	jit	5358	10723	4224	8455	-	22
+render	virtual	query.renderStatement	IN subqueries	BigQuery	jit	3973	7953	2304	4615	-	24
+render	virtual	query.renderStatement	IN subqueries	MariaDb	jit	4096	8199	3976	7959	-	21
+render	virtual	query.renderStatement	IN subqueries	MySql	jit	4096	8199	3976	7959	-	21
+render	virtual	query.renderStatement	IN subqueries	MongoDb	jit	4785	9577	2282	4571	-	26
+render	virtual	query.renderStatement	CTEs in the body	DuckDb	jit	20544	20553	20608	20617	-	22
+render	virtual	query.renderStatement	CTEs in the body	H2	jit	11200	11209	11232	11241	-	21
+render	virtual	query.renderStatement	CTEs in the body	Postgres	jit	15392	15401	15424	15433	-	21
+render	virtual	query.renderStatement	CTEs in the body	SQLite	jit	12320	12329	12352	12361	-	21
+render	virtual	query.renderStatement	CTEs in the body	Trino	jit	15392	15401	15424	15433	-	21
+render	virtual	query.renderStatement	CTEs in the body	Databricks	jit	20544	20553	20608	20617	-	22
+render	virtual	query.renderStatement	CTEs in the body	ClickHouse	jit	20544	20553	20608	20617	-	22
+render	virtual	query.renderStatement	CTEs in the body	BigQuery	jit	12320	12329	12352	12361	-	21
+render	virtual	query.renderStatement	CTEs in the body	Snowflake	jit	20544	20553	20608	20617	-	22
+render	virtual	query.renderStatement	CTEs in the body	MariaDb	jit	15392	15401	15424	15433	-	21
+render	virtual	query.renderStatement	CTEs in the body	MySql	jit	15392	15401	15424	15433	-	21
+render	virtual	query.renderStatement	CTEs in the body	MongoDb	jit	15392	15401	15424	15433	-	21
+render	virtual	query.renderStatement	unions to the left	DuckDb	jit	12960	25927	12992	25991	-	21
+render	virtual	query.renderStatement	unions to the left	H2	jit	11200	22407	11232	22471	-	21
+render	virtual	query.renderStatement	unions to the left	Postgres	jit	10272	20551	10304	20615	-	21
+render	virtual	query.renderStatement	unions to the left	Trino	jit	12320	24647	12352	24711	-	21
+render	virtual	query.renderStatement	unions to the left	SQLite	jit	10272	20551	10304	20615	-	21
+render	virtual	query.renderStatement	unions to the left	Databricks	jit	9472	18951	9504	19015	-	21
+render	virtual	query.renderStatement	unions to the left	ClickHouse	jit	14496	28999	14528	29063	-	21
+render	virtual	query.renderStatement	unions to the left	BigQuery	jit	9472	18951	9504	19015	-	21
+render	virtual	query.renderStatement	unions to the left	Snowflake	jit	12960	25927	12992	25991	-	21
+render	virtual	query.renderStatement	unions to the left	MariaDb	jit	14272	28551	14304	28615	-	21
+render	virtual	query.renderStatement	unions to the left	MongoDb	jit	15392	30791	15424	30855	-	21
+render	virtual	query.renderStatement	unions to the left	MySql	jit	11200	22407	11232	22471	-	21
+render	virtual	query.renderStatement	lambdas	DuckDb	jit	4096	12295	4112	12343	-	20
+render	virtual	query.renderStatement	lambdas	H2	jit	10240	30727	10272	30823	-	21
+render	virtual	query.renderStatement	lambdas	Postgres	jit	10240	30727	10272	30823	-	21
+render	virtual	query.renderStatement	lambdas	Trino	jit	4240	12727	4256	12775	-	20
+render	virtual	query.renderStatement	lambdas	Databricks	jit	4240	12727	4256	12775	-	20
+render	virtual	query.renderStatement	lambdas	SQLite	jit	3072	9223	3080	9247	-	19
+render	virtual	query.renderStatement	lambdas	ClickHouse	jit	3515	10552	2304	6919	-	22
+render	virtual	query.renderStatement	lambdas	MariaDb	jit	2800	8407	2808	8431	-	19
+render	virtual	query.renderStatement	lambdas	BigQuery	jit	5120	15367	5136	15415	-	20
+render	virtual	query.renderStatement	lambdas	MySql	jit	2864	8599	2872	8623	-	19
+render	virtual	query.renderStatement	lambdas	Snowflake	jit	3420	10267	2304	6919	-	23
+render	virtual	query.renderStatement	lambdas	MongoDb	jit	10257	30778	8448	25351	-	23
+render	platform	query.renderStatement	groups	Databricks	xint	1956	1963	1960	1967	-	10
+render	platform	query.renderStatement	groups	Trino	xint	1956	1963	1960	1967	-	10
+render	platform	query.renderStatement	groups	MariaDb	xint	1924	1931	1928	1935	-	10
+render	platform	query.renderStatement	groups	ClickHouse	xint	1812	1819	1816	1823	-	10
+render	platform	query.renderStatement	groups	H2	xint	2368	2375	2376	2383	-	11
+render	platform	query.renderStatement	groups	DuckDb	xint	2368	2375	2376	2383	-	11
+render	platform	query.renderStatement	groups	Postgres	xint	1336	1343	1340	1347	-	10
+render	platform	query.renderStatement	groups	Snowflake	xint	1864	1871	1868	1875	-	10
+render	platform	query.renderStatement	groups	BigQuery	xint	1892	1899	1896	1903	-	10
+render	platform	query.renderStatement	groups	SQLite	xint	1336	1343	1340	1347	-	10
+render	platform	query.renderStatement	groups	MySql	xint	1924	1931	1928	1935	-	10
+render	platform	query.renderStatement	groups	MongoDb	xint	2512	2519	2520	2527	-	11
+render	platform	query.renderStatement	calls of one argument	DuckDb	xint	1448	2903	1452	2911	-	10
+render	platform	query.renderStatement	calls of one argument	H2	xint	1448	2903	1452	2911	-	10
+render	platform	query.renderStatement	calls of one argument	Postgres	xint	1296	2599	1300	2607	-	10
+render	platform	query.renderStatement	calls of one argument	SQLite	xint	1148	2303	1152	2311	-	10
+render	platform	query.renderStatement	calls of one argument	Trino	xint	1268	2543	1272	2551	-	10
+render	platform	query.renderStatement	calls of one argument	Databricks	xint	1268	2543	1272	2551	-	10
+render	platform	query.renderStatement	calls of one argument	ClickHouse	xint	1596	3199	1600	3207	-	10
+render	platform	query.renderStatement	calls of one argument	Snowflake	xint	1244	2495	1248	2503	-	10
+render	platform	query.renderStatement	calls of one argument	MariaDb	xint	1256	2519	1260	2527	-	10
+render	platform	query.renderStatement	calls of one argument	BigQuery	xint	1256	2519	1260	2527	-	10
+render	platform	query.renderStatement	calls of one argument	MySql	xint	1160	2327	1164	2335	-	10
+render	platform	query.renderStatement	calls of one argument	MongoDb	xint	1864	3735	1868	3743	-	10
+render	platform	query.renderStatement	case chain in otherwise	DuckDb	xint	2016	2027	2020	2031	-	10
+render	platform	query.renderStatement	case chain in otherwise	H2	xint	3624	3635	3632	3643	-	11
+render	platform	query.renderStatement	case chain in otherwise	Postgres	xint	1308	1319	1312	1323	-	10
+render	platform	query.renderStatement	case chain in otherwise	Trino	xint	1324	1335	1328	1339	-	10
+render	platform	query.renderStatement	case chain in otherwise	Databricks	xint	1324	1335	1328	1339	-	10
+render	platform	query.renderStatement	case chain in otherwise	ClickHouse	xint	1040	1051	1044	1055	-	10
+render	platform	query.renderStatement	case chain in otherwise	MariaDb	xint	1308	1319	1312	1323	-	10
+render	platform	query.renderStatement	case chain in otherwise	SQLite	xint	1308	1319	1312	1323	-	10
+render	platform	query.renderStatement	case chain in otherwise	Snowflake	xint	1280	1291	1284	1295	-	10
+render	platform	query.renderStatement	case chain in otherwise	BigQuery	xint	1444	1455	1448	1459	-	10
+render	platform	query.renderStatement	case chain in otherwise	MySql	xint	1308	1319	1312	1323	-	10
+render	platform	query.renderStatement	case chain in otherwise	MongoDb	xint	2160	2171	2168	2179	-	11
+render	platform	query.renderStatement	selects in FROM	DuckDb	xint	4096	8199	4112	8231	-	12
+render	platform	query.renderStatement	selects in FROM	H2	xint	4096	8199	4112	8231	-	12
+render	platform	query.renderStatement	selects in FROM	Postgres	xint	4096	8199	4112	8231	-	12
+render	platform	query.renderStatement	selects in FROM	SQLite	xint	4096	8199	4112	8231	-	12
+render	platform	query.renderStatement	selects in FROM	Trino	xint	1984	3975	1988	3983	-	10
+render	platform	query.renderStatement	selects in FROM	Databricks	xint	2320	4647	2328	4663	-	11
+render	platform	query.renderStatement	selects in FROM	ClickHouse	xint	4096	8199	4112	8231	-	12
+render	platform	query.renderStatement	selects in FROM	Snowflake	xint	4096	8199	4112	8231	-	12
+render	platform	query.renderStatement	selects in FROM	MariaDb	xint	1412	2831	1416	2839	-	10
+render	platform	query.renderStatement	selects in FROM	BigQuery	xint	627	1261	629	1265	-	10
+render	platform	query.renderStatement	selects in FROM	MySql	xint	1412	2831	1416	2839	-	10
+render	platform	query.renderStatement	selects in FROM	MongoDb	xint	3160	6327	3168	6343	-	11
+render	platform	query.renderStatement	IN subqueries	DuckDb	xint	1268	2543	1272	2551	-	10
+render	platform	query.renderStatement	IN subqueries	H2	xint	2616	5239	2624	5255	-	11
+render	platform	query.renderStatement	IN subqueries	Postgres	xint	1068	2143	1072	2151	-	10
+render	platform	query.renderStatement	IN subqueries	Trino	xint	1060	2127	1064	2135	-	10
+render	platform	query.renderStatement	IN subqueries	Databricks	xint	1052	2111	1056	2119	-	10
+render	platform	query.renderStatement	IN subqueries	ClickHouse	xint	918	1843	920	1847	-	10
+render	platform	query.renderStatement	IN subqueries	Snowflake	xint	1244	2495	1248	2503	-	10
+render	platform	query.renderStatement	IN subqueries	SQLite	xint	699	1405	701	1409	-	10
+render	platform	query.renderStatement	IN subqueries	MariaDb	xint	932	1871	934	1875	-	10
+render	platform	query.renderStatement	IN subqueries	MySql	xint	932	1871	934	1875	-	10
+render	platform	query.renderStatement	IN subqueries	MongoDb	xint	2616	5239	2624	5255	-	11
+render	platform	query.renderStatement	IN subqueries	BigQuery	xint	699	1405	701	1409	-	10
+render	platform	query.renderStatement	CTEs in the body	DuckDb	xint	9472	9481	9504	9513	-	13
+render	platform	query.renderStatement	CTEs in the body	H2	xint	9472	9481	9504	9513	-	13
+render	platform	query.renderStatement	CTEs in the body	Postgres	xint	9472	9481	9504	9513	-	13
+render	platform	query.renderStatement	CTEs in the body	SQLite	xint	5344	5353	5360	5369	-	12
+render	platform	query.renderStatement	CTEs in the body	Trino	xint	9472	9481	9504	9513	-	13
+render	platform	query.renderStatement	CTEs in the body	Databricks	xint	9472	9481	9504	9513	-	13
+render	platform	query.renderStatement	CTEs in the body	ClickHouse	xint	9472	9481	9504	9513	-	13
+render	platform	query.renderStatement	CTEs in the body	BigQuery	xint	5344	5353	5360	5369	-	12
+render	platform	query.renderStatement	CTEs in the body	Snowflake	xint	9472	9481	9504	9513	-	13
+render	platform	query.renderStatement	CTEs in the body	MariaDb	xint	5344	5353	5360	5369	-	12
+render	platform	query.renderStatement	CTEs in the body	MySql	xint	5344	5353	5360	5369	-	12
+render	platform	query.renderStatement	CTEs in the body	MongoDb	xint	9472	9481	9504	9513	-	13
+render	platform	query.renderStatement	unions to the left	DuckDb	xint	1368	2743	1372	2751	-	10
+render	platform	query.renderStatement	unions to the left	H2	xint	1368	2743	1372	2751	-	10
+render	platform	query.renderStatement	unions to the left	Postgres	xint	1368	2743	1372	2751	-	10
+render	platform	query.renderStatement	unions to the left	SQLite	xint	1368	2743	1372	2751	-	10
+render	platform	query.renderStatement	unions to the left	Trino	xint	1368	2743	1372	2751	-	10
+render	platform	query.renderStatement	unions to the left	Databricks	xint	1368	2743	1372	2751	-	10
+render	platform	query.renderStatement	unions to the left	ClickHouse	xint	1368	2743	1372	2751	-	10
+render	platform	query.renderStatement	unions to the left	BigQuery	xint	1368	2743	1372	2751	-	10
+render	platform	query.renderStatement	unions to the left	Snowflake	xint	1368	2743	1372	2751	-	10
+render	platform	query.renderStatement	unions to the left	MariaDb	xint	1368	2743	1372	2751	-	10
+render	platform	query.renderStatement	unions to the left	MySql	xint	1368	2743	1372	2751	-	10
+render	platform	query.renderStatement	unions to the left	MongoDb	xint	4240	8487	4256	8519	-	12
+render	platform	query.renderStatement	lambdas	H2	xint	1468	4411	1472	4423	-	10
+render	platform	query.renderStatement	lambdas	Postgres	xint	661	1990	663	1996	-	10
+render	platform	query.renderStatement	lambdas	SQLite	xint	661	1990	663	1996	-	10
+render	platform	query.renderStatement	lambdas	DuckDb	xint	804	2419	806	2425	-	10
+render	platform	query.renderStatement	lambdas	Trino	xint	800	2407	802	2413	-	10
+render	platform	query.renderStatement	lambdas	Databricks	xint	804	2419	806	2425	-	10
+render	platform	query.renderStatement	lambdas	ClickHouse	xint	751	2260	753	2266	-	10
+render	platform	query.renderStatement	lambdas	MariaDb	xint	703	2116	705	2122	-	10
+render	platform	query.renderStatement	lambdas	BigQuery	xint	810	2437	812	2443	-	10
+render	platform	query.renderStatement	lambdas	MySql	xint	675	2032	677	2038	-	10
+render	platform	query.renderStatement	lambdas	MongoDb	xint	1256	3775	1260	3787	-	10
+render	platform	query.renderStatement	lambdas	Snowflake	xint	926	2785	928	2791	-	10
+shim	main	-	calls of one argument	write	jit	15424	30855	15456	30919	-	21
+shim	main	-	calls of one argument	read	jit	15424	30855	15456	30919	-	21
+shim	main	-	groups	read	jit	20544	20551	20608	20615	-	22
+shim	main	-	groups	write	jit	15424	15431	15456	15463	-	21
+shim	main	-	NOT calls in a filter	write	jit	15424	30855	15456	30919	-	21
+shim	main	-	groups	compact	jit	15424	15431	15456	15463	-	21
+shim	main	-	calls of one argument	compact	jit	7712	15431	7728	15463	-	20
+shim	main	-	groups	parse	jit	131072	131079	none seen	-	-	8
+shim	main	-	NOT calls in a filter	compact	jit	7712	15431	7728	15463	-	20
+shim	main	-	calls of one argument	parse	jit	131072	262151	none seen	-	-	8
+shim	main	-	PLUS chain to the left	write	jit	15424	30855	15456	30919	-	21
+shim	main	-	PLUS chain to the right	write	jit	15424	30855	15456	30919	-	21
+shim	main	-	NOT calls in a filter	parse	jit	131072	262151	none seen	-	-	8
+shim	main	-	NOT calls in a filter	read	jit	15424	30855	15456	30919	-	21
+shim	main	-	PLUS chain to the left	read	jit	15424	30855	15456	30919	-	21
+shim	main	-	PLUS chain to the left	compact	jit	7712	15431	7728	15463	-	20
+shim	main	-	PLUS chain to the left	parse	jit	131072	262151	none seen	-	-	8
+shim	main	-	PLUS chain to the right	compact	jit	7712	15431	7728	15463	-	20
+shim	main	-	PLUS chain to the right	parse	jit	131072	262151	none seen	-	-	8
+shim	main	-	PLUS chain to the right	read	jit	15424	30855	15456	30919	-	21
+shim	main	-	AND chain in a filter	write	jit	17600	35207	17664	35335	-	22
+shim	main	-	AND chain in a filter	compact	jit	8800	17607	8832	17671	-	21
+shim	main	-	CONCAT chain	write	jit	17600	35207	17664	35335	-	22
+shim	main	-	AND chain in a filter	read	jit	15424	30855	15456	30919	-	21
+shim	main	-	CONCAT chain	compact	jit	7712	15431	7728	15463	-	20
+shim	main	-	CONCAT chain	parse	jit	131072	262151	none seen	-	-	8
+shim	main	-	AND chain in a filter	parse	jit	131072	262151	none seen	-	-	8
+shim	main	-	CONCAT chain	read	jit	15424	30855	15456	30919	-	21
+shim	main	-	selects in FROM	write	jit	8800	17607	8832	17671	-	21
+shim	main	-	selects in FROM	read	jit	7696	15399	7712	15431	-	20
+shim	main	-	selects in FROM	parse	jit	131072	262151	none seen	-	-	8
+shim	main	-	selects in FROM	compact	jit	6848	13703	6864	13735	-	20
+shim	main	-	scalar subqueries	write	jit	6848	27399	6864	27463	-	20
+shim	main	-	EXISTS in a filter	write	jit	8224	16455	8256	16519	-	21
+shim	main	-	scalar subqueries	read	jit	8224	32903	8256	33031	-	21
+shim	main	-	scalar subqueries	parse	jit	131072	524295	none seen	-	-	8
+shim	main	-	scalar subqueries	compact	jit	5136	20551	5152	20615	-	20
+shim	main	-	EXISTS in a filter	compact	jit	7712	15431	7728	15463	-	20
+shim	main	-	EXISTS in a filter	parse	jit	131072	262151	none seen	-	-	8
+shim	main	-	EXISTS in a filter	read	jit	7248	14503	7264	14535	-	20
+shim	main	-	IN subqueries	write	jit	6848	13703	6864	13735	-	20
+shim	main	-	CTEs in the body	write	jit	12320	12329	12352	12361	-	21
+shim	main	-	IN subqueries	compact	jit	10272	20551	10304	20615	-	21
+shim	main	-	IN subqueries	read	jit	6480	12967	6496	12999	-	20
+shim	main	-	IN subqueries	parse	jit	131072	262151	none seen	-	-	8
+shim	main	-	CTEs in the body	compact	jit	20544	20553	20608	20617	-	22
+shim	main	-	CTEs in the body	read	jit	13696	13705	13728	13737	-	21
+shim	main	-	CTEs in the body	parse	jit	131072	131081	none seen	-	-	8
+shim	main	-	CTEs in a definition	write	jit	12320	36967	12352	37063	-	21
+shim	main	-	CTEs in a definition	read	jit	13696	41095	13728	41191	-	21
+shim	main	-	CTEs in a definition	compact	jit	5136	15415	5152	15463	-	20
+shim	main	-	CTEs in a definition	parse	jit	131072	393223	none seen	-	-	8
+shim	main	-	unions to the left	write	jit	12320	24647	12352	24711	-	21
+shim	main	-	unions to the left	read	jit	11200	22407	11232	22471	-	21
+shim	main	-	unions to the left	compact	jit	8800	17607	8832	17671	-	21
+shim	main	-	unions to the left	parse	jit	131072	262151	none seen	-	-	8
+shim	main	-	unions to the right	write	jit	12320	24647	12352	24711	-	21
+shim	main	-	unions to the right	compact	jit	7712	15431	7728	15463	-	20
+shim	main	-	unions to the right	read	jit	11200	22407	11232	22471	-	21
+shim	main	-	joins to the left	write	jit	17600	17607	17664	17671	-	22
+shim	main	-	unions to the right	parse	jit	131072	262151	none seen	-	-	8
+shim	main	-	joins to the left	compact	jit	17600	17607	17664	17671	-	22
+shim	main	-	joins to the left	read	jit	13696	13703	13728	13735	-	21
+shim	main	-	joins to the left	parse	jit	131072	131079	none seen	-	-	8
+shim	main	-	array types	write	jit	30784	30791	30848	30855	-	22
+shim	main	-	array types	compact	jit	15424	15431	15456	15463	-	21
+shim	main	-	array types	read	jit	24640	24647	24704	24711	-	22
+shim	main	-	array types	parse	jit	131072	131079	none seen	-	-	8
+shim	main	-	struct types	write	jit	131072	393223	none seen	-	-	8
+shim	main	-	struct types	parse	jit	131072	393223	none seen	-	-	8
+shim	main	-	struct types	compact	jit	131072	393223	none seen	-	-	8
+shim	main	-	struct types	read	jit	20544	61639	20608	61831	-	22
+shim	main	-	array literals	read	jit	15424	30855	15456	30919	-	21
+shim	main	-	array literals	write	jit	20352	40711	20416	40839	-	22
+shim	main	-	struct literals	write	jit	24640	73927	24704	74119	-	22
+shim	main	-	array literals	compact	jit	131072	262151	none seen	-	-	8
+shim	main	-	struct literals	read	jit	20544	61639	20608	61831	-	22
+shim	main	-	struct reads	write	jit	15424	15431	15456	15463	-	21
+shim	main	-	array literals	parse	jit	131072	262151	none seen	-	-	8
+shim	main	-	struct reads	compact	jit	15424	15431	15456	15463	-	21
+shim	main	-	struct reads	parse	jit	131072	131079	none seen	-	-	8
+shim	main	-	struct literals	compact	jit	131072	393223	none seen	-	-	8
+shim	main	-	struct reads	read	jit	20544	20551	20608	20615	-	22
+shim	main	-	lambdas	write	jit	5600	16807	5616	16855	-	20
+shim	main	-	struct literals	parse	jit	131072	393223	none seen	-	-	8
+shim	main	-	lambdas	compact	jit	5136	15415	5152	15463	-	20
+shim	main	-	lambdas	parse	jit	131072	393223	none seen	-	-	8
+shim	main	-	a delete's filter	write	jit	15424	15431	15456	15463	-	21
+shim	main	-	lambdas	read	jit	5872	17623	5888	17671	-	20
+shim	main	-	a delete's filter	compact	jit	15424	15431	15456	15463	-	21
+shim	main	-	a delete's filter	parse	jit	131072	131079	none seen	-	-	8
+shim	main	-	a delete's filter	read	jit	20544	20551	20608	20615	-	22
+shim	main	-	an insert's query	write	jit	8800	17608	8832	17672	-	21
+shim	main	-	an insert's query	read	jit	7708	15424	4096	8200	-	25
+shim	main	-	an insert's query	compact	jit	6848	13704	6864	13736	-	20
+shim	main	-	an insert's query	parse	jit	131072	262152	none seen	-	-	8
+shim	platform	-	groups	read	jit	20544	20551	20608	20615	-	22
+shim	platform	-	groups	compact	jit	15424	15431	15456	15463	-	21
+shim	platform	-	NOT calls in a filter	write	jit	15424	30855	15456	30919	-	21
+shim	platform	-	groups	write	jit	15424	15431	15456	15463	-	21
+shim	platform	-	calls of one argument	read	jit	15424	30855	15456	30919	-	21
+shim	platform	-	calls of one argument	write	jit	15424	30855	15456	30919	-	21
+shim	platform	-	NOT calls in a filter	compact	jit	7712	15431	7728	15463	-	20
+shim	platform	-	calls of one argument	parse	jit	131072	262151	none seen	-	-	8
+shim	platform	-	calls of one argument	compact	jit	7712	15431	7728	15463	-	20
+shim	platform	-	groups	parse	jit	131072	131079	none seen	-	-	8
+shim	platform	-	NOT calls in a filter	parse	jit	131072	262151	none seen	-	-	8
+shim	platform	-	NOT calls in a filter	read	jit	15424	30855	15456	30919	-	21
+shim	platform	-	PLUS chain to the left	write	jit	15424	30855	15456	30919	-	21
+shim	platform	-	PLUS chain to the left	read	jit	15424	30855	15456	30919	-	21
+shim	platform	-	PLUS chain to the right	write	jit	15424	30855	15456	30919	-	21
+shim	platform	-	PLUS chain to the left	parse	jit	131072	262151	none seen	-	-	8
+shim	platform	-	PLUS chain to the left	compact	jit	8800	17607	8832	17671	-	21
+shim	platform	-	PLUS chain to the right	read	jit	15424	30855	15456	30919	-	21
+shim	platform	-	PLUS chain to the right	compact	jit	7712	15431	7728	15463	-	20
+shim	platform	-	PLUS chain to the right	parse	jit	131072	262151	none seen	-	-	8
+shim	platform	-	AND chain in a filter	write	jit	15424	30855	15456	30919	-	21
+shim	platform	-	AND chain in a filter	compact	jit	8800	17607	8832	17671	-	21
+shim	platform	-	AND chain in a filter	read	jit	15424	30855	15456	30919	-	21
+shim	platform	-	CONCAT chain	write	jit	15424	30855	15456	30919	-	21
+shim	platform	-	CONCAT chain	compact	jit	7712	15431	7728	15463	-	20
+shim	platform	-	AND chain in a filter	parse	jit	131072	262151	none seen	-	-	8
+shim	platform	-	CONCAT chain	read	jit	15424	30855	15456	30919	-	21
+shim	platform	-	CONCAT chain	parse	jit	131072	262151	none seen	-	-	8
+shim	platform	-	selects in FROM	write	jit	8800	17607	8832	17671	-	21
+shim	platform	-	selects in FROM	parse	jit	131072	262151	none seen	-	-	8
+shim	platform	-	selects in FROM	read	jit	7696	15399	7712	15431	-	20
+shim	platform	-	scalar subqueries	write	jit	6848	27399	6864	27463	-	20
+shim	platform	-	selects in FROM	compact	jit	6848	13703	6864	13735	-	20
+shim	platform	-	scalar subqueries	compact	jit	3856	15431	3864	15463	-	19
+shim	platform	-	scalar subqueries	read	jit	8224	32903	8256	33031	-	21
+shim	platform	-	EXISTS in a filter	write	jit	8224	16455	8256	16519	-	21
+shim	platform	-	scalar subqueries	parse	jit	131072	524295	none seen	-	-	8
+shim	platform	-	EXISTS in a filter	parse	jit	131072	262151	none seen	-	-	8
+shim	platform	-	EXISTS in a filter	compact	jit	7712	15431	7728	15463	-	20
+shim	platform	-	EXISTS in a filter	read	jit	7248	14503	7264	14535	-	20
+shim	platform	-	IN subqueries	write	jit	6848	13703	6864	13735	-	20
+shim	platform	-	IN subqueries	read	jit	6475	12957	4096	8199	-	22
+shim	platform	-	IN subqueries	compact	jit	7712	15431	7728	15463	-	20
+shim	platform	-	CTEs in the body	write	jit	12320	12329	12352	12361	-	21
+shim	platform	-	IN subqueries	parse	jit	131072	262151	none seen	-	-	8
+shim	platform	-	CTEs in the body	compact	jit	15424	15433	15456	15465	-	21
+shim	platform	-	CTEs in the body	parse	jit	131072	131081	none seen	-	-	8
+shim	platform	-	CTEs in a definition	write	jit	12320	36967	12352	37063	-	21
+shim	platform	-	CTEs in the body	read	jit	13696	13705	13728	13737	-	21
+shim	platform	-	CTEs in a definition	compact	jit	6848	20551	6864	20599	-	20
+shim	platform	-	CTEs in a definition	read	jit	13696	41095	13728	41191	-	21
+shim	platform	-	CTEs in a definition	parse	jit	131072	393223	none seen	-	-	8
+shim	platform	-	unions to the left	write	jit	15424	30855	15456	30919	-	21
+shim	platform	-	unions to the left	compact	jit	10272	20551	10304	20615	-	21
+shim	platform	-	unions to the left	read	jit	11200	22407	11232	22471	-	21
+shim	platform	-	unions to the left	parse	jit	131072	262151	none seen	-	-	8
+shim	platform	-	unions to the right	write	jit	12320	24647	12352	24711	-	21
+shim	platform	-	unions to the right	compact	jit	7712	15431	7728	15463	-	20
+shim	platform	-	unions to the right	parse	jit	131072	262151	none seen	-	-	8
+shim	platform	-	unions to the right	read	jit	11200	22407	11232	22471	-	21
+shim	platform	-	joins to the left	write	jit	17600	17607	17664	17671	-	22
+shim	platform	-	joins to the left	compact	jit	17600	17607	17664	17671	-	22
+shim	platform	-	joins to the left	read	jit	13696	13703	13728	13735	-	21
+shim	platform	-	joins to the left	parse	jit	131072	131079	none seen	-	-	8
+shim	platform	-	array types	write	jit	20544	20551	20608	20615	-	22
+shim	platform	-	array types	compact	jit	15424	15431	15456	15463	-	21
+shim	platform	-	array types	read	jit	24640	24647	24704	24711	-	22
+shim	platform	-	array types	parse	jit	131072	131079	none seen	-	-	8
+shim	platform	-	struct types	write	jit	131072	393223	none seen	-	-	8
+shim	platform	-	struct types	compact	jit	131072	393223	none seen	-	-	8
+shim	platform	-	struct types	parse	jit	131072	393223	none seen	-	-	8
+shim	platform	-	struct types	read	jit	20544	61639	20608	61831	-	22
+shim	platform	-	array literals	write	jit	20480	40967	20544	41095	-	22
+shim	platform	-	array literals	read	jit	15392	30791	15424	30855	-	21
+shim	platform	-	struct literals	write	jit	20544	61639	20608	61831	-	22
+shim	platform	-	array literals	compact	jit	131072	262151	none seen	-	-	8
+shim	platform	-	array literals	parse	jit	131072	262151	none seen	-	-	8
+shim	platform	-	struct literals	read	jit	20511	61540	2048	6151	-	56
+shim	platform	-	struct reads	write	jit	15424	15431	15456	15463	-	21
+shim	platform	-	struct reads	compact	jit	15424	15431	15456	15463	-	21
+shim	platform	-	struct reads	parse	jit	131072	131079	none seen	-	-	8
+shim	platform	-	struct literals	compact	jit	131072	393223	none seen	-	-	8
+shim	platform	-	struct literals	parse	jit	131072	393223	none seen	-	-	8
+shim	platform	-	struct reads	read	jit	20544	20551	20608	20615	-	22
+shim	platform	-	lambdas	write	jit	5600	16807	5616	16855	-	20
+shim	platform	-	lambdas	compact	jit	5136	15415	5152	15463	-	20
+shim	platform	-	lambdas	parse	jit	131072	393223	none seen	-	-	8
+shim	platform	-	lambdas	read	jit	5872	17623	5888	17671	-	20
+shim	platform	-	a delete's filter	write	jit	15392	15399	15424	15431	-	21
+shim	platform	-	a delete's filter	compact	jit	15424	15431	15456	15463	-	21
+shim	platform	-	a delete's filter	parse	jit	131072	131079	none seen	-	-	8
+shim	platform	-	a delete's filter	read	jit	20544	20551	20608	20615	-	22
+shim	platform	-	an insert's query	write	jit	8800	17608	8832	17672	-	21
+shim	platform	-	an insert's query	compact	jit	6848	13704	6864	13736	-	20
+shim	platform	-	an insert's query	read	jit	7696	15400	7712	15432	-	20
+shim	platform	-	an insert's query	parse	jit	131072	262152	none seen	-	-	8
+shim	platform	-	case chain in condition	compact	jit	5136	15417	5152	15465	-	20
+shim	platform	-	case chain in condition	write	jit	8224	24681	8256	24777	-	21
+shim	platform	-	case chain in otherwise	read	jit	13696	13707	13728	13739	-	21
+shim	platform	-	case chain in then	read	jit	13696	41097	13728	41193	-	21
+shim	platform	-	case chain in otherwise	write	jit	11200	11211	11232	11243	-	21
+shim	platform	-	case chain in then	write	jit	6480	19449	6496	19497	-	20
+shim	platform	-	case chain in otherwise	compact	jit	17600	17611	17664	17675	-	22
+shim	platform	-	case chain in then	compact	jit	5136	15417	5152	15465	-	20
+shim	platform	-	case chain in then	parse	jit	131072	393225	none seen	-	-	8
+shim	platform	-	case chain in otherwise	parse	jit	131072	131083	none seen	-	-	8
+shim	platform	-	case chain in condition	read	jit	15424	46281	15456	46377	-	21
+shim	platform	-	casts	write	jit	15424	15431	15456	15463	-	21
+shim	platform	-	case chain in condition	parse	jit	131072	393225	none seen	-	-	8
+shim	platform	-	casts	compact	jit	15424	15431	15456	15463	-	21
+shim	platform	-	casts	parse	jit	131072	131079	none seen	-	-	8
+shim	platform	-	casts	read	jit	10272	10279	10304	10311	-	21
+shim	platform	-	joins to the right	write	jit	20544	20551	20608	20615	-	22
+shim	platform	-	joins to the right	compact	jit	17600	17607	17664	17671	-	22
+shim	platform	-	joins to the right	read	jit	13696	13703	13728	13735	-	21
+shim	platform	-	joins to the right	parse	jit	131072	131079	none seen	-	-	8
+shim	virtual	-	groups	write	jit	15392	15399	15424	15431	-	21
+shim	virtual	-	NOT calls in a filter	write	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	calls of one argument	write	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	groups	read	jit	20544	20551	20608	20615	-	22
+shim	virtual	-	calls of one argument	read	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	groups	parse	jit	131072	131079	none seen	-	-	8
+shim	virtual	-	calls of one argument	compact	jit	7696	15399	7712	15431	-	20
+shim	virtual	-	NOT calls in a filter	compact	jit	7696	15399	7712	15431	-	20
+shim	virtual	-	groups	compact	jit	15392	15399	15424	15431	-	21
+shim	virtual	-	calls of one argument	parse	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	NOT calls in a filter	read	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	PLUS chain to the left	write	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	NOT calls in a filter	parse	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	PLUS chain to the right	write	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	PLUS chain to the left	read	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	PLUS chain to the left	parse	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	PLUS chain to the right	compact	jit	7696	15399	7712	15431	-	20
+shim	virtual	-	PLUS chain to the left	compact	jit	7696	15399	7712	15431	-	20
+shim	virtual	-	PLUS chain to the right	read	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	PLUS chain to the right	parse	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	AND chain in a filter	write	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	AND chain in a filter	compact	jit	7696	15399	7712	15431	-	20
+shim	virtual	-	CONCAT chain	write	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	AND chain in a filter	read	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	AND chain in a filter	parse	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	CONCAT chain	compact	jit	7696	15399	7712	15431	-	20
+shim	virtual	-	CONCAT chain	read	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	CONCAT chain	parse	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	selects in FROM	write	jit	8800	17607	8832	17671	-	21
+shim	virtual	-	selects in FROM	compact	jit	6848	13703	6864	13735	-	20
+shim	virtual	-	selects in FROM	read	jit	7696	15399	7712	15431	-	20
+shim	virtual	-	selects in FROM	parse	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	scalar subqueries	write	jit	5360	21447	5376	21511	-	20
+shim	virtual	-	scalar subqueries	compact	jit	3848	15399	3856	15431	-	19
+shim	virtual	-	EXISTS in a filter	write	jit	13696	27399	13728	27463	-	21
+shim	virtual	-	scalar subqueries	read	jit	6160	24647	6176	24711	-	20
+shim	virtual	-	scalar subqueries	parse	jit	131072	524295	none seen	-	-	8
+shim	virtual	-	EXISTS in a filter	compact	jit	7696	15399	7712	15431	-	20
+shim	virtual	-	EXISTS in a filter	parse	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	EXISTS in a filter	read	jit	7696	15399	7712	15431	-	20
+shim	virtual	-	IN subqueries	write	jit	6848	13703	6864	13735	-	20
+shim	virtual	-	IN subqueries	compact	jit	10272	20551	10304	20615	-	21
+shim	virtual	-	IN subqueries	read	jit	6480	12967	6496	12999	-	20
+shim	virtual	-	IN subqueries	parse	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	CTEs in the body	write	jit	12320	12329	12352	12361	-	21
+shim	virtual	-	CTEs in the body	compact	jit	15392	15401	15424	15433	-	21
+shim	virtual	-	CTEs in the body	parse	jit	131072	131081	none seen	-	-	8
+shim	virtual	-	CTEs in the body	read	jit	13696	13705	13728	13737	-	21
+shim	virtual	-	CTEs in a definition	write	jit	12320	36967	12352	37063	-	21
+shim	virtual	-	CTEs in a definition	compact	jit	6848	20551	6864	20599	-	20
+shim	virtual	-	CTEs in a definition	read	jit	13696	41095	13728	41191	-	21
+shim	virtual	-	CTEs in a definition	parse	jit	131072	393223	none seen	-	-	8
+shim	virtual	-	unions to the left	write	jit	12320	24647	12352	24711	-	21
+shim	virtual	-	unions to the left	compact	jit	10272	20551	10304	20615	-	21
+shim	virtual	-	unions to the left	parse	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	unions to the left	read	jit	11200	22407	11232	22471	-	21
+shim	virtual	-	unions to the right	write	jit	12320	24647	12352	24711	-	21
+shim	virtual	-	unions to the right	compact	jit	10272	20551	10304	20615	-	21
+shim	virtual	-	unions to the right	read	jit	11200	22407	11232	22471	-	21
+shim	virtual	-	joins to the left	write	jit	17600	17607	17664	17671	-	22
+shim	virtual	-	unions to the right	parse	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	joins to the left	compact	jit	17600	17607	17664	17671	-	22
+shim	virtual	-	joins to the left	read	jit	15392	15399	15424	15431	-	21
+shim	virtual	-	joins to the left	parse	jit	131072	131079	none seen	-	-	8
+shim	virtual	-	array types	write	jit	30784	30791	30848	30855	-	22
+shim	virtual	-	array types	read	jit	24640	24647	24704	24711	-	22
+shim	virtual	-	array types	compact	jit	15392	15399	15424	15431	-	21
+shim	virtual	-	array types	parse	jit	131072	131079	none seen	-	-	8
+shim	virtual	-	struct types	write	jit	131072	393223	none seen	-	-	8
+shim	virtual	-	struct types	read	jit	24640	73927	24704	74119	-	22
+shim	virtual	-	struct types	compact	jit	131072	393223	none seen	-	-	8
+shim	virtual	-	struct types	parse	jit	131072	393223	none seen	-	-	8
+shim	virtual	-	array literals	read	jit	15392	30791	15424	30855	-	21
+shim	virtual	-	array literals	write	jit	20352	40711	20416	40839	-	22
+shim	virtual	-	array literals	compact	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	struct literals	read	jit	20544	61639	20608	61831	-	22
+shim	virtual	-	array literals	parse	jit	131072	262151	none seen	-	-	8
+shim	virtual	-	struct literals	write	jit	20544	61639	20608	61831	-	22
+shim	virtual	-	struct reads	write	jit	15392	15399	15424	15431	-	21
+shim	virtual	-	struct reads	compact	jit	15392	15399	15424	15431	-	21
+shim	virtual	-	struct reads	parse	jit	131072	131079	none seen	-	-	8
+shim	virtual	-	struct reads	read	jit	20544	20551	20608	20615	-	22
+shim	virtual	-	struct literals	compact	jit	131072	393223	none seen	-	-	8
+shim	virtual	-	lambdas	write	jit	5600	16807	5616	16855	-	20
+shim	virtual	-	struct literals	parse	jit	131072	393223	none seen	-	-	8
+shim	virtual	-	lambdas	compact	jit	5136	15415	5152	15463	-	20
+shim	virtual	-	lambdas	parse	jit	131072	393223	none seen	-	-	8
+shim	virtual	-	lambdas	read	jit	5856	17575	5872	17623	-	20
+shim	virtual	-	a delete's filter	write	jit	15392	15399	15424	15431	-	21
+shim	virtual	-	a delete's filter	compact	jit	15392	15399	15424	15431	-	21
+shim	virtual	-	a delete's filter	read	jit	20480	20487	20544	20551	-	22
+shim	virtual	-	a delete's filter	parse	jit	131072	131079	none seen	-	-	8
+shim	virtual	-	an insert's query	write	jit	8800	17608	8832	17672	-	21
+shim	virtual	-	an insert's query	read	jit	7696	15400	7712	15432	-	20
+shim	virtual	-	an insert's query	compact	jit	6848	13704	6864	13736	-	20
+shim	virtual	-	an insert's query	parse	jit	131072	262152	none seen	-	-	8
+shim	main	-	groups	write	xint	3736	3743	3744	3751	-	19
+shim	main	-	groups	read	xint	10272	10279	10304	10311	-	21
+shim	main	-	calls of one argument	write	xint	2936	5879	2944	5895	-	19
+shim	main	-	NOT calls in a filter	write	xint	2928	5863	2936	5879	-	19
+shim	main	-	calls of one argument	read	xint	5872	11751	5888	11783	-	20
+shim	main	-	groups	compact	xint	12320	12327	12352	12359	-	21
+shim	main	-	groups	parse	xint	131072	131079	none seen	-	-	8
+shim	main	-	NOT calls in a filter	compact	xint	6160	12327	6176	12359	-	20
+shim	main	-	calls of one argument	compact	xint	6160	12327	6176	12359	-	20
+shim	main	-	calls of one argument	parse	xint	131072	262151	none seen	-	-	8
+shim	main	-	NOT calls in a filter	read	xint	5872	11751	5888	11783	-	20
+shim	main	-	NOT calls in a filter	parse	xint	131072	262151	none seen	-	-	8
+shim	main	-	PLUS chain to the left	write	xint	2936	5879	2944	5895	-	19
+shim	main	-	PLUS chain to the left	compact	xint	6160	12327	6176	12359	-	20
+shim	main	-	PLUS chain to the left	parse	xint	131072	262151	none seen	-	-	8
+shim	main	-	PLUS chain to the left	read	xint	5872	11751	5888	11783	-	20
+shim	main	-	PLUS chain to the right	write	xint	2936	5879	2944	5895	-	19
+shim	main	-	PLUS chain to the right	compact	xint	6160	12327	6176	12359	-	20
+shim	main	-	PLUS chain to the right	parse	xint	131072	262151	none seen	-	-	8
+shim	main	-	PLUS chain to the right	read	xint	5872	11751	5888	11783	-	20
+shim	main	-	AND chain in a filter	write	xint	2928	5863	2936	5879	-	19
+shim	main	-	AND chain in a filter	compact	xint	6160	12327	6176	12359	-	20
+shim	main	-	AND chain in a filter	read	xint	5872	11751	5888	11783	-	20
+shim	main	-	AND chain in a filter	parse	xint	131072	262151	none seen	-	-	8
+shim	main	-	CONCAT chain	write	xint	2936	5879	2944	5895	-	19
+shim	main	-	CONCAT chain	compact	xint	6160	12327	6176	12359	-	20
+shim	main	-	CONCAT chain	parse	xint	131072	262151	none seen	-	-	8
+shim	main	-	CONCAT chain	read	xint	5872	11751	5888	11783	-	20
+shim	main	-	selects in FROM	write	xint	4400	8807	4416	8839	-	20
+shim	main	-	selects in FROM	compact	xint	6160	12327	6176	12359	-	20
+shim	main	-	selects in FROM	parse	xint	131072	262151	none seen	-	-	8
+shim	main	-	selects in FROM	read	xint	5600	11207	5616	11239	-	20
+shim	main	-	scalar subqueries	write	xint	2280	9127	2288	9159	-	19
+shim	main	-	scalar subqueries	compact	xint	3080	12327	3088	12359	-	19
+shim	main	-	scalar subqueries	parse	xint	131072	524295	none seen	-	-	8
+shim	main	-	EXISTS in a filter	write	xint	2680	5367	2688	5383	-	19
+shim	main	-	scalar subqueries	read	xint	3976	15911	3984	15943	-	19
+shim	main	-	EXISTS in a filter	compact	xint	6160	12327	6176	12359	-	20
+shim	main	-	EXISTS in a filter	parse	xint	131072	262151	none seen	-	-	8
+shim	main	-	EXISTS in a filter	read	xint	5136	10279	5152	10311	-	20
+shim	main	-	IN subqueries	write	xint	2680	5367	2688	5383	-	19
+shim	main	-	IN subqueries	compact	xint	6160	12327	6176	12359	-	20
+shim	main	-	IN subqueries	read	xint	5136	10279	5152	10311	-	20
+shim	main	-	IN subqueries	parse	xint	131072	262151	none seen	-	-	8
+shim	main	-	CTEs in the body	write	xint	9472	9481	9504	9513	-	21
+shim	main	-	CTEs in the body	compact	xint	12320	12329	12352	12361	-	21
+shim	main	-	CTEs in the body	parse	xint	131072	131081	none seen	-	-	8
+shim	main	-	CTEs in the body	read	xint	11200	11209	11232	11241	-	21
+shim	main	-	CTEs in a definition	write	xint	9472	28423	9504	28519	-	21
+shim	main	-	CTEs in a definition	compact	xint	4112	12343	4128	12391	-	20
+shim	main	-	CTEs in a definition	parse	xint	131072	393223	none seen	-	-	8
+shim	main	-	CTEs in a definition	read	xint	10272	30823	10304	30919	-	21
+shim	main	-	unions to the left	write	xint	10272	20551	10304	20615	-	21
+shim	main	-	unions to the left	compact	xint	6160	12327	6176	12359	-	20
+shim	main	-	unions to the left	parse	xint	131072	262151	none seen	-	-	8
+shim	main	-	unions to the left	read	xint	12320	24647	12352	24711	-	21
+shim	main	-	unions to the right	write	xint	10272	20551	10304	20615	-	21
+shim	main	-	unions to the right	compact	xint	6160	12327	6176	12359	-	20
+shim	main	-	unions to the right	parse	xint	131072	262151	none seen	-	-	8
+shim	main	-	unions to the right	read	xint	12320	24647	12352	24711	-	21
+shim	main	-	joins to the left	write	xint	8192	8199	8224	8231	-	21
+shim	main	-	joins to the left	compact	xint	12320	12327	12352	12359	-	21
+shim	main	-	joins to the left	parse	xint	131072	131079	none seen	-	-	8
+shim	main	-	joins to the left	read	xint	12320	12327	12352	12359	-	21
+shim	main	-	array types	write	xint	8800	8807	8832	8839	-	21
+shim	main	-	array types	compact	xint	12320	12327	12352	12359	-	21
+shim	main	-	array types	parse	xint	131072	131079	none seen	-	-	8
+shim	main	-	array types	read	xint	12320	12327	12352	12359	-	21
+shim	main	-	struct types	write	xint	131072	393223	none seen	-	-	8
+shim	main	-	struct types	compact	xint	131072	393223	none seen	-	-	8
+shim	main	-	struct types	parse	xint	131072	393223	none seen	-	-	8
+shim	main	-	struct types	read	xint	11200	33607	11232	33703	-	21
+shim	main	-	array literals	write	xint	2936	5879	2944	5895	-	19
+shim	main	-	array literals	read	xint	6160	12327	6176	12359	-	20
+shim	main	-	array literals	compact	xint	131072	262151	none seen	-	-	8
+shim	main	-	struct literals	write	xint	7712	23143	7728	23191	-	20
+shim	main	-	array literals	parse	xint	131072	262151	none seen	-	-	8
+shim	main	-	struct literals	compact	xint	131072	393223	none seen	-	-	8
+shim	main	-	struct literals	parse	xint	131072	393223	none seen	-	-	8
+shim	main	-	struct literals	read	xint	9472	28423	9504	28519	-	21
+shim	main	-	struct reads	write	xint	3736	3743	3744	3751	-	19
+shim	main	-	struct reads	compact	xint	12320	12327	12352	12359	-	21
+shim	main	-	struct reads	parse	xint	131072	131079	none seen	-	-	8
+shim	main	-	struct reads	read	xint	10272	10279	10304	10311	-	21
+shim	main	-	lambdas	write	xint	1644	4939	1648	4951	-	18
+shim	main	-	lambdas	compact	xint	4112	12343	4128	12391	-	20
+shim	main	-	lambdas	parse	xint	131072	393223	none seen	-	-	8
+shim	main	-	lambdas	read	xint	3736	11215	3744	11239	-	19
+shim	main	-	a delete's filter	write	xint	3728	3735	3736	3743	-	19
+shim	main	-	a delete's filter	compact	xint	12320	12327	12352	12359	-	21
+shim	main	-	a delete's filter	parse	xint	131072	131079	none seen	-	-	8
+shim	main	-	a delete's filter	read	xint	10272	10279	10304	10311	-	21
+shim	main	-	an insert's query	write	xint	4400	8808	4416	8840	-	20
+shim	main	-	an insert's query	compact	xint	6160	12328	6176	12360	-	20
+shim	main	-	an insert's query	parse	xint	131072	262152	none seen	-	-	8
+shim	main	-	an insert's query	read	xint	5600	11208	5616	11240	-	20
+shim	platform	-	groups	write	xint	3736	3743	3744	3751	-	19
+shim	platform	-	groups	read	xint	10272	10279	10304	10311	-	21
+shim	platform	-	calls of one argument	write	xint	2928	5863	2936	5879	-	19
+shim	platform	-	calls of one argument	read	xint	5872	11751	5888	11783	-	20
+shim	platform	-	NOT calls in a filter	write	xint	2928	5863	2936	5879	-	19
+shim	platform	-	groups	compact	xint	12320	12327	12352	12359	-	21
+shim	platform	-	groups	parse	xint	131072	131079	none seen	-	-	8
+shim	platform	-	NOT calls in a filter	compact	xint	6160	12327	6176	12359	-	20
+shim	platform	-	calls of one argument	compact	xint	6160	12327	6176	12359	-	20
+shim	platform	-	calls of one argument	parse	xint	131072	262151	none seen	-	-	8
+shim	platform	-	NOT calls in a filter	read	xint	5872	11751	5888	11783	-	20
+shim	platform	-	NOT calls in a filter	parse	xint	131072	262151	none seen	-	-	8
+shim	platform	-	PLUS chain to the left	write	xint	2928	5863	2936	5879	-	19
+shim	platform	-	PLUS chain to the left	compact	xint	6160	12327	6176	12359	-	20
+shim	platform	-	PLUS chain to the left	parse	xint	131072	262151	none seen	-	-	8
+shim	platform	-	PLUS chain to the left	read	xint	5872	11751	5888	11783	-	20
+shim	platform	-	PLUS chain to the right	write	xint	2928	5863	2936	5879	-	19
+shim	platform	-	PLUS chain to the right	compact	xint	6160	12327	6176	12359	-	20
+shim	platform	-	PLUS chain to the right	parse	xint	131072	262151	none seen	-	-	8
+shim	platform	-	PLUS chain to the right	read	xint	5872	11751	5888	11783	-	20
+shim	platform	-	AND chain in a filter	write	xint	2928	5863	2936	5879	-	19
+shim	platform	-	AND chain in a filter	compact	xint	6160	12327	6176	12359	-	20
+shim	platform	-	AND chain in a filter	read	xint	5872	11751	5888	11783	-	20
+shim	platform	-	AND chain in a filter	parse	xint	131072	262151	none seen	-	-	8
+shim	platform	-	CONCAT chain	write	xint	2928	5863	2936	5879	-	19
+shim	platform	-	CONCAT chain	compact	xint	6160	12327	6176	12359	-	20
+shim	platform	-	CONCAT chain	parse	xint	131072	262151	none seen	-	-	8
+shim	platform	-	CONCAT chain	read	xint	5872	11751	5888	11783	-	20
+shim	platform	-	selects in FROM	write	xint	4400	8807	4416	8839	-	20
+shim	platform	-	selects in FROM	compact	xint	6160	12327	6176	12359	-	20
+shim	platform	-	selects in FROM	parse	xint	131072	262151	none seen	-	-	8
+shim	platform	-	selects in FROM	read	xint	5600	11207	5616	11239	-	20
+shim	platform	-	scalar subqueries	write	xint	2280	9127	2288	9159	-	19
+shim	platform	-	scalar subqueries	compact	xint	3080	12327	3088	12359	-	19
+shim	platform	-	scalar subqueries	parse	xint	131072	524295	none seen	-	-	8
+shim	platform	-	scalar subqueries	read	xint	3976	15911	3984	15943	-	19
+shim	platform	-	EXISTS in a filter	write	xint	2672	5351	2680	5367	-	19
+shim	platform	-	EXISTS in a filter	compact	xint	6160	12327	6176	12359	-	20
+shim	platform	-	EXISTS in a filter	parse	xint	131072	262151	none seen	-	-	8
+shim	platform	-	EXISTS in a filter	read	xint	5136	10279	5152	10311	-	20
+shim	platform	-	IN subqueries	write	xint	2672	5351	2680	5367	-	19
+shim	platform	-	IN subqueries	compact	xint	6160	12327	6176	12359	-	20
+shim	platform	-	IN subqueries	read	xint	5136	10279	5152	10311	-	20
+shim	platform	-	IN subqueries	parse	xint	131072	262151	none seen	-	-	8
+shim	platform	-	CTEs in the body	write	xint	9472	9481	9504	9513	-	21
+shim	platform	-	CTEs in the body	compact	xint	12320	12329	12352	12361	-	21
+shim	platform	-	CTEs in the body	parse	xint	131072	131081	none seen	-	-	8
+shim	platform	-	CTEs in the body	read	xint	11200	11209	11232	11241	-	21
+shim	platform	-	CTEs in a definition	write	xint	9472	28423	9504	28519	-	21
+shim	platform	-	CTEs in a definition	compact	xint	4096	12295	4112	12343	-	20
+shim	platform	-	CTEs in a definition	parse	xint	131072	393223	none seen	-	-	8
+shim	platform	-	CTEs in a definition	read	xint	10272	30823	10304	30919	-	21
+shim	platform	-	unions to the left	write	xint	10272	20551	10304	20615	-	21
+shim	platform	-	unions to the left	compact	xint	6160	12327	6176	12359	-	20
+shim	platform	-	unions to the left	parse	xint	131072	262151	none seen	-	-	8
+shim	platform	-	unions to the left	read	xint	12320	24647	12352	24711	-	21
+shim	platform	-	unions to the right	write	xint	10272	20551	10304	20615	-	21
+shim	platform	-	unions to the right	compact	xint	6160	12327	6176	12359	-	20
+shim	platform	-	unions to the right	parse	xint	131072	262151	none seen	-	-	8
+shim	platform	-	unions to the right	read	xint	12320	24647	12352	24711	-	21
+shim	platform	-	joins to the left	write	xint	8192	8199	8224	8231	-	21
+shim	platform	-	joins to the left	compact	xint	12320	12327	12352	12359	-	21
+shim	platform	-	joins to the left	read	xint	12320	12327	12352	12359	-	21
+shim	platform	-	joins to the left	parse	xint	131072	131079	none seen	-	-	8
+shim	platform	-	array types	write	xint	8800	8807	8832	8839	-	21
+shim	platform	-	array types	compact	xint	12320	12327	12352	12359	-	21
+shim	platform	-	array types	parse	xint	131072	131079	none seen	-	-	8
+shim	platform	-	array types	read	xint	12320	12327	12352	12359	-	21
+shim	platform	-	struct types	write	xint	131072	393223	none seen	-	-	8
+shim	platform	-	struct types	compact	xint	131072	393223	none seen	-	-	8
+shim	platform	-	struct types	parse	xint	131072	393223	none seen	-	-	8
+shim	platform	-	struct types	read	xint	11200	33607	11232	33703	-	21
+shim	platform	-	array literals	write	xint	2928	5863	2936	5879	-	19
+shim	platform	-	array literals	read	xint	6160	12327	6176	12359	-	20
+shim	platform	-	struct literals	write	xint	7712	23143	7728	23191	-	20
+shim	platform	-	array literals	compact	xint	131072	262151	none seen	-	-	8
+shim	platform	-	array literals	parse	xint	131072	262151	none seen	-	-	8
+shim	platform	-	struct literals	compact	xint	131072	393223	none seen	-	-	8
+shim	platform	-	struct literals	parse	xint	131072	393223	none seen	-	-	8
+shim	platform	-	struct literals	read	xint	9472	28423	9504	28519	-	21
+shim	platform	-	struct reads	write	xint	3736	3743	3744	3751	-	19
+shim	platform	-	struct reads	compact	xint	12320	12327	12352	12359	-	21
+shim	platform	-	struct reads	parse	xint	131072	131079	none seen	-	-	8
+shim	platform	-	struct reads	read	xint	10272	10279	10304	10311	-	21
+shim	platform	-	lambdas	write	xint	1644	4939	1648	4951	-	18
+shim	platform	-	lambdas	compact	xint	4096	12295	4112	12343	-	20
+shim	platform	-	lambdas	parse	xint	131072	393223	none seen	-	-	8
+shim	platform	-	lambdas	read	xint	3736	11215	3744	11239	-	19
+shim	platform	-	a delete's filter	write	xint	3728	3735	3736	3743	-	19
+shim	platform	-	a delete's filter	compact	xint	12320	12327	12352	12359	-	21
+shim	platform	-	a delete's filter	parse	xint	131072	131079	none seen	-	-	8
+shim	platform	-	a delete's filter	read	xint	10272	10279	10304	10311	-	21
+shim	platform	-	an insert's query	write	xint	4400	8808	4416	8840	-	20
+shim	platform	-	an insert's query	compact	xint	6160	12328	6176	12360	-	20
+shim	platform	-	an insert's query	parse	xint	131072	262152	none seen	-	-	8
+shim	platform	-	an insert's query	read	xint	5600	11208	5616	11240	-	20
+shim	platform	-	case chain in otherwise	read	xint	10272	10283	10304	10315	-	21
+shim	platform	-	case chain in condition	write	xint	2928	8793	2936	8817	-	19
+shim	platform	-	case chain in otherwise	write	xint	2928	2939	2936	2947	-	19
+shim	platform	-	case chain in then	write	xint	2928	8793	2936	8817	-	19
+shim	platform	-	case chain in then	read	xint	9472	28425	9504	28521	-	21
+shim	platform	-	case chain in otherwise	compact	xint	12320	12331	12352	12363	-	21
+shim	platform	-	case chain in condition	compact	xint	4096	12297	4112	12345	-	20
+shim	platform	-	case chain in then	compact	xint	4096	12297	4112	12345	-	20
+shim	platform	-	case chain in otherwise	parse	xint	131072	131083	none seen	-	-	8
+shim	platform	-	case chain in then	parse	xint	131072	393225	none seen	-	-	8
+shim	platform	-	case chain in condition	parse	xint	131072	393225	none seen	-	-	8
+shim	platform	-	casts	write	xint	3736	3743	3744	3751	-	19
+shim	platform	-	case chain in condition	read	xint	10272	30825	10304	30921	-	21
+shim	platform	-	casts	compact	xint	12320	12327	12352	12359	-	21
+shim	platform	-	casts	parse	xint	131072	131079	none seen	-	-	8
+shim	platform	-	casts	read	xint	10272	10279	10304	10311	-	21
+shim	platform	-	joins to the right	write	xint	8192	8199	8224	8231	-	21
+shim	platform	-	joins to the right	compact	xint	12320	12327	12352	12359	-	21
+shim	platform	-	joins to the right	parse	xint	131072	131079	none seen	-	-	8
+shim	platform	-	joins to the right	read	xint	11200	11207	11232	11239	-	21
+shim	virtual	-	groups	write	xint	3728	3735	3736	3743	-	19
+shim	virtual	-	groups	read	xint	10240	10247	10272	10279	-	21
+shim	virtual	-	calls of one argument	write	xint	2928	5863	2936	5879	-	19
+shim	virtual	-	calls of one argument	read	xint	5856	11719	5872	11751	-	20
+shim	virtual	-	NOT calls in a filter	write	xint	2928	5863	2936	5879	-	19
+shim	virtual	-	groups	parse	xint	131072	131079	none seen	-	-	8
+shim	virtual	-	calls of one argument	compact	xint	6160	12327	6176	12359	-	20
+shim	virtual	-	NOT calls in a filter	compact	xint	6160	12327	6176	12359	-	20
+shim	virtual	-	groups	compact	xint	12320	12327	12352	12359	-	21
+shim	virtual	-	calls of one argument	parse	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	NOT calls in a filter	read	xint	5856	11719	5872	11751	-	20
+shim	virtual	-	NOT calls in a filter	parse	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	PLUS chain to the left	write	xint	2928	5863	2936	5879	-	19
+shim	virtual	-	PLUS chain to the left	compact	xint	6160	12327	6176	12359	-	20
+shim	virtual	-	PLUS chain to the left	parse	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	PLUS chain to the left	read	xint	5856	11719	5872	11751	-	20
+shim	virtual	-	PLUS chain to the right	write	xint	2928	5863	2936	5879	-	19
+shim	virtual	-	PLUS chain to the right	compact	xint	6160	12327	6176	12359	-	20
+shim	virtual	-	PLUS chain to the right	parse	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	PLUS chain to the right	read	xint	5856	11719	5872	11751	-	20
+shim	virtual	-	AND chain in a filter	write	xint	2928	5863	2936	5879	-	19
+shim	virtual	-	AND chain in a filter	compact	xint	6160	12327	6176	12359	-	20
+shim	virtual	-	AND chain in a filter	parse	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	AND chain in a filter	read	xint	5856	11719	5872	11751	-	20
+shim	virtual	-	CONCAT chain	write	xint	2928	5863	2936	5879	-	19
+shim	virtual	-	CONCAT chain	compact	xint	6160	12327	6176	12359	-	20
+shim	virtual	-	CONCAT chain	parse	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	CONCAT chain	read	xint	5856	11719	5872	11751	-	20
+shim	virtual	-	case chain in otherwise	write	xint	2928	2939	2936	2947	-	19
+shim	virtual	-	case chain in otherwise	compact	xint	12288	12299	12320	12331	-	21
+shim	virtual	-	case chain in otherwise	parse	xint	131072	131083	none seen	-	-	8
+shim	virtual	-	case chain in otherwise	read	xint	10240	10251	10272	10283	-	21
+shim	virtual	-	case chain in then	write	xint	2928	8793	2936	8817	-	19
+shim	virtual	-	case chain in then	compact	xint	4096	12297	4112	12345	-	20
+shim	virtual	-	case chain in then	parse	xint	131072	393225	none seen	-	-	8
+shim	virtual	-	case chain in then	read	xint	9472	28425	9504	28521	-	21
+shim	virtual	-	case chain in condition	write	xint	2928	8793	2936	8817	-	19
+shim	virtual	-	case chain in condition	compact	xint	4096	12297	4112	12345	-	20
+shim	virtual	-	case chain in condition	read	xint	10240	30729	10272	30825	-	21
+shim	virtual	-	case chain in condition	parse	xint	131072	393225	none seen	-	-	8
+shim	virtual	-	casts	write	xint	3728	3735	3736	3743	-	19
+shim	virtual	-	casts	compact	xint	12320	12327	12352	12359	-	21
+shim	virtual	-	casts	parse	xint	131072	131079	none seen	-	-	8
+shim	virtual	-	casts	read	xint	10240	10247	10272	10279	-	21
+shim	virtual	-	selects in FROM	write	xint	4384	8775	4400	8807	-	20
+shim	virtual	-	selects in FROM	compact	xint	6160	12327	6176	12359	-	20
+shim	virtual	-	selects in FROM	parse	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	selects in FROM	read	xint	5600	11207	5616	11239	-	20
+shim	virtual	-	scalar subqueries	write	xint	2280	9127	2288	9159	-	19
+shim	virtual	-	scalar subqueries	compact	xint	3080	12327	3088	12359	-	19
+shim	virtual	-	scalar subqueries	parse	xint	131072	524295	none seen	-	-	8
+shim	virtual	-	scalar subqueries	read	xint	3968	15879	3976	15911	-	19
+shim	virtual	-	EXISTS in a filter	write	xint	2672	5351	2680	5367	-	19
+shim	virtual	-	EXISTS in a filter	compact	xint	6160	12327	6176	12359	-	20
+shim	virtual	-	EXISTS in a filter	parse	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	EXISTS in a filter	read	xint	5120	10247	5136	10279	-	20
+shim	virtual	-	IN subqueries	write	xint	2672	5351	2680	5367	-	19
+shim	virtual	-	IN subqueries	compact	xint	6160	12327	6176	12359	-	20
+shim	virtual	-	IN subqueries	parse	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	IN subqueries	read	xint	5120	10247	5136	10279	-	20
+shim	virtual	-	CTEs in the body	write	xint	9472	9481	9504	9513	-	21
+shim	virtual	-	CTEs in the body	compact	xint	12320	12329	12352	12361	-	21
+shim	virtual	-	CTEs in the body	parse	xint	131072	131081	none seen	-	-	8
+shim	virtual	-	CTEs in the body	read	xint	11200	11209	11232	11241	-	21
+shim	virtual	-	CTEs in a definition	write	xint	9472	28423	9504	28519	-	21
+shim	virtual	-	CTEs in a definition	compact	xint	4096	12295	4112	12343	-	20
+shim	virtual	-	CTEs in a definition	parse	xint	131072	393223	none seen	-	-	8
+shim	virtual	-	CTEs in a definition	read	xint	10240	30727	10272	30823	-	21
+shim	virtual	-	unions to the left	write	xint	10240	20487	10272	20551	-	21
+shim	virtual	-	unions to the left	compact	xint	6160	12327	6176	12359	-	20
+shim	virtual	-	unions to the left	parse	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	unions to the left	read	xint	12320	24647	12352	24711	-	21
+shim	virtual	-	unions to the right	write	xint	10240	20487	10272	20551	-	21
+shim	virtual	-	unions to the right	compact	xint	6160	12327	6176	12359	-	20
+shim	virtual	-	unions to the right	parse	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	unions to the right	read	xint	12320	24647	12352	24711	-	21
+shim	virtual	-	joins to the left	write	xint	8192	8199	8224	8231	-	21
+shim	virtual	-	joins to the left	compact	xint	12320	12327	12352	12359	-	21
+shim	virtual	-	joins to the left	parse	xint	131072	131079	none seen	-	-	8
+shim	virtual	-	joins to the left	read	xint	12288	12295	12320	12327	-	21
+shim	virtual	-	joins to the right	write	xint	8192	8199	8224	8231	-	21
+shim	virtual	-	joins to the right	compact	xint	12320	12327	12352	12359	-	21
+shim	virtual	-	joins to the right	parse	xint	131072	131079	none seen	-	-	8
+shim	virtual	-	joins to the right	read	xint	11168	11175	11200	11207	-	21
+shim	virtual	-	array types	write	xint	8768	8775	8800	8807	-	21
+shim	virtual	-	array types	compact	xint	12320	12327	12352	12359	-	21
+shim	virtual	-	array types	parse	xint	131072	131079	none seen	-	-	8
+shim	virtual	-	array types	read	xint	12320	12327	12352	12359	-	21
+shim	virtual	-	struct types	write	xint	131072	393223	none seen	-	-	8
+shim	virtual	-	struct types	compact	xint	131072	393223	none seen	-	-	8
+shim	virtual	-	struct types	parse	xint	131072	393223	none seen	-	-	8
+shim	virtual	-	struct types	read	xint	11200	33607	11232	33703	-	21
+shim	virtual	-	array literals	write	xint	2928	5863	2936	5879	-	19
+shim	virtual	-	array literals	compact	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	array literals	read	xint	6160	12327	6176	12359	-	20
+shim	virtual	-	array literals	parse	xint	131072	262151	none seen	-	-	8
+shim	virtual	-	struct literals	write	xint	7712	23143	7728	23191	-	20
+shim	virtual	-	struct literals	compact	xint	131072	393223	none seen	-	-	8
+shim	virtual	-	struct literals	read	xint	9472	28423	9504	28519	-	21
+shim	virtual	-	struct reads	write	xint	3728	3735	3736	3743	-	19
+shim	virtual	-	struct literals	parse	xint	131072	393223	none seen	-	-	8
+shim	virtual	-	struct reads	compact	xint	12320	12327	12352	12359	-	21
+shim	virtual	-	struct reads	parse	xint	131072	131079	none seen	-	-	8
+shim	virtual	-	struct reads	read	xint	10240	10247	10272	10279	-	21
+shim	virtual	-	lambdas	write	xint	1640	4927	1644	4939	-	18
+shim	virtual	-	lambdas	compact	xint	4096	12295	4112	12343	-	20
+shim	virtual	-	lambdas	read	xint	3728	11191	3736	11215	-	19
+shim	virtual	-	lambdas	parse	xint	131072	393223	none seen	-	-	8
+shim	virtual	-	a delete's filter	write	xint	3728	3735	3736	3743	-	19
+shim	virtual	-	a delete's filter	compact	xint	12320	12327	12352	12359	-	21
+shim	virtual	-	a delete's filter	parse	xint	131072	131079	none seen	-	-	8
+shim	virtual	-	a delete's filter	read	xint	10240	10247	10272	10279	-	21
+shim	virtual	-	an insert's query	write	xint	4384	8776	4400	8808	-	20
+shim	virtual	-	an insert's query	compact	xint	6160	12328	6176	12360	-	20
+shim	virtual	-	an insert's query	parse	xint	131072	262152	none seen	-	-	8
+shim	virtual	-	an insert's query	read	xint	5584	11176	5600	11208	-	20
