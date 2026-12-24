@@ -6,10 +6,14 @@ renderer (`rust/lite-dialect`), called natively, must beat main's Java dialects 
 committed record. The method is the parser's (docs/rust-port/PARSER_BENCH.md), by the same driver; this file says
 what differs.
 
-**State (2026-12-23): the harnesses are ready, NO RECORD is taken.** Records are the stage lead's, alone on a quiet
-machine; they are written to `docs/rust-port/sql-bench/` as `record-<yyyymmdd-hhmm>.tsv` and `.md`, never
-overwritten. A trial has proved the harnesses ("The trial" below): it is no record, and it shows native Rust LOSING
-gated rows.
+**State (2026-12-24): ONE RECORD is taken, `sql-bench/record-20261224-0132.{tsv,md}` (2026-12-24 00:33 at
+f49bf900d1, alone, AC): native Rust LOSES 427 of the 612 gated rows.** On all 72 doors it loses warm `p50_ns`
+(1.57 to 5.78 times Java's, median 3.10), `calls_per_s_1t` (0.17 to 0.60 of Java's), `calls_per_s_Nt` (0.22 to 0.60)
+and `alloc_bytes_per_call` (1.13 to 8.46 times, median 3.81); `p95_ns` on 70 and `p99_ns` on 69. It wins every cold
+row (144) and every peak-RSS row (36). The gate's item 7 is NOT met; by the bar's rule nothing was tuned, and no
+allowance was measured (`sql regress` is red until `regress-allowance` holds measured rows: "The 10% test" below).
+Records are the stage lead's, alone on a quiet machine, written as `record-<yyyymmdd-hhmm>.tsv` and `.md`, never
+overwritten. The trial below ("The trial") preceded the record and is no record.
 
 ## One command
 
