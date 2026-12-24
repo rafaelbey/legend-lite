@@ -33,6 +33,8 @@
 //! (default [`BOUND_SECS`]); `LITE_FUZZ_DUMP`, a directory a failing case's calls are written to; `LITE_FUZZ_ONLY`,
 //! one case's index, asked in this process with each call printed; `LITE_FUZZ_UPTO`, a number of cases to stop at (a
 //! look at the first ones, not a run of the size); `LITE_FUZZ_LIST`, to print the fixed cases' names and ask nothing;
+//! `LITE_FUZZ_CASES`, a directory each case's share of the digest is written to (a file a job: the case's index, its
+//! hash, what it is), by which two runs name the cases their digests differ by;
 //! `LITE_FUZZ_MEMORY_MIB`, the resident memory a child may hold (default [`MEMORY_MIB`]); `LITE_FUZZ_SHAPE` = `<a deep or wide shape's name>@<levels>,<levels>,...` (with `LITE_FUZZ_DIALECT`, `LITE_FUZZ_OP`),
 //! to ask one shape at those levels with each call's time printed (a growth table) and nothing else; with
 //! `LITE_FUZZ_SHAPE_TEXT=<dir>` beside it the shape's args are written there as `<shape>@<levels>.json` and nothing
@@ -3260,6 +3262,17 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
                             totals.depth += num(5);
                             totals.boundary += num(6);
                             totals.hash = totals.hash.wrapping_add(u64::from_str_radix(n[8], 16).unwrap());
+                            if let Ok(dir) = std::env::var("LITE_FUZZ_CASES") {
+                                // a case's own share of the digest, by its index: two runs' files, sorted and
+                                // compared, name the cases a digest moved by
+                                use std::io::Write;
+                                let mut file = std::fs::OpenOptions::new()
+                                    .create(true)
+                                    .append(true)
+                                    .open(format!("{dir}/job-{job}.tsv"))
+                                    .expect("LITE_FUZZ_CASES names a directory");
+                                writeln!(file, "{}\t{}\t{}", n[1], n[8], head(what, 200)).expect("a case's line");
+                            }
                             totals.bytes += num(9);
                             totals.read += num(11);
                             totals.read_answered += num(12);
