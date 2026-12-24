@@ -97,6 +97,19 @@ impl SqlWriter {
         self
     }
 
+    /// ONE append, its text written by `write` straight onto the statement's: what `append` of the string `write`
+    /// would have made gives, the cap asked once after it as `append` asks (so the text the cap reads at a time is
+    /// the same), and no string made. `write` only adds to the text.
+    pub(crate) fn append_with(&mut self, write: impl FnOnce(&mut String)) -> &mut SqlWriter {
+        let before = self.sql.len();
+        write(&mut self.sql);
+        debug_assert!(self.sql.len() >= before);
+        if self.sql.len() > self.watch {
+            self.held();
+        }
+        self
+    }
+
     pub fn push(&mut self, c: char) -> &mut SqlWriter {
         self.sql.push(c);
         if self.sql.len() > self.watch {

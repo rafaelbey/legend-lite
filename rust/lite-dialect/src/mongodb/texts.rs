@@ -8,6 +8,7 @@
 
 use super::json::{self, guarded};
 use super::{G0, G1, MongoDb, Pc, RAISE_SENTINEL, UNFOLDED, VALUE, pc, temporal, text, typed_as};
+use crate::mongodb::json::JsonText as _;
 use crate::refusal::{Refusal, arg};
 use crate::renderer::AnsiSqlRenderer;
 use crate::writer::SqlWriter;
@@ -149,11 +150,11 @@ pub fn variant_aware_cast(d: &MongoDb, w: &mut SqlWriter, value: &SqlExpr, targe
         w.append("{\"$dateToString\": {\"date\": ")
             .expr(d, value, 0)?
             .append(", \"format\": ");
-        w.append(&json::string(if t == Scalar::Date {
+        w.json_string(if t == Scalar::Date {
             "%Y-%m-%d"
         } else {
             date_time_format()
-        }))
+        })
         .append("}}");
         return Ok(());
     }
@@ -186,7 +187,7 @@ pub fn variant_aware_cast(d: &MongoDb, w: &mut SqlWriter, value: &SqlExpr, targe
         .expr(d, value, 0)?
         .append(", \"to\": ");
     let name = d.scalar_type_name(*s)?;
-    w.append(&json::string(&name)).append("}}");
+    w.json_string(&name).append("}}");
     Ok(())
 }
 
@@ -318,7 +319,7 @@ fn object_text(d: &MongoDb, w: &mut SqlWriter, kv: &[SqlExpr]) -> Result<(), Ref
             ));
         };
         let field = format!("{}{}:", if i > 0 { "," } else { "" }, json::string(key));
-        w.append(", ").append(&json::string(&field)).append(", ");
+        w.append(", ").json_string(&field).append(", ");
         cell_text(d, w, &kv[i + 1])?;
         i += 2;
     }
@@ -369,7 +370,7 @@ fn json_level(d: &MongoDb, w: &mut SqlWriter, date_format: &str, depth: usize) -
         ]
         .concat(),
     );
-    w.append(&json::string(date_format));
+    w.json_string(date_format);
     w.append(concat!(
         "}}, \"\\\"\"]}},",
         " {\"case\": {\"$in\": [{\"$type\": \"$$v\"}, [\"object\", \"array\"]]}, \"then\": "
@@ -688,7 +689,7 @@ pub fn format(d: &MongoDb, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refus
             pieces.len() - 1
         )));
     }
-    w.append("{\"$concat\": [").append(&json::string(&pieces[0]));
+    w.append("{\"$concat\": [").json_string(&pieces[0]);
     for i in 1..a.len() {
         w.append(", ");
         match directives[i - 1] {
@@ -701,7 +702,7 @@ pub fn format(d: &MongoDb, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refus
             }
             Directive::Fixed(digits) => fixed_fraction(d, w, &a[i], digits)?,
         }
-        w.append(", ").append(&json::string(&pieces[i]));
+        w.append(", ").json_string(&pieces[i]);
     }
     w.append("]}");
     Ok(())
@@ -742,7 +743,7 @@ fn fixed_fraction_text(d: &MongoDb, w: &mut SqlWriter, value: &SqlExpr, digits: 
             "{\"$concat\": [{\"$substrCP\": [\"$$t\", 0, \"$$dot\"]}, \".\", {\"$substrCP\": [{\"$concat\":",
             " [{\"$substrCP\": [\"$$t\", {\"$add\": [\"$$dot\", 1]}, {\"$strLenCP\": \"$$t\"}]}, "
         ));
-        w.append(&json::string(&"0".repeat(usize::try_from(digits).unwrap_or(0))))
+        w.json_string(&"0".repeat(usize::try_from(digits).unwrap_or(0)))
             .append("]}, 0, ");
         w.append_long(i64::from(digits)).append("]}]}");
     }
@@ -867,7 +868,7 @@ fn coded_run(w: &mut SqlWriter, run: &mut Vec<DateFmt>, first: bool) -> Result<b
     let codes = format_text(run)?;
     w.append(if first { "" } else { ", " })
         .append("{\"$dateToString\": {\"date\": \"$$d\", \"format\": ");
-    w.append(&json::string(&codes)).append("}}");
+    w.json_string(&codes).append("}}");
     run.clear();
     Ok(false)
 }

@@ -13,6 +13,7 @@ use super::json;
 use super::{AGGREGATE_MARKER, MongoDb, Pc, SUBQUERY_MARKER, WINDOW_MARKER, java_text, pc, text};
 use crate::build;
 use crate::carrier;
+use crate::mongodb::json::JsonText as _;
 use crate::refusal::{Refusal, arg};
 use crate::typing::{aggregates_select, query_outputs, source_alias, source_outputs};
 use crate::writer::SqlWriter;
@@ -151,7 +152,7 @@ fn union(d: &MongoDb, w: &mut SqlWriter, u: &SqlUnion, st: &mut Stages) -> Resul
         let base = base_collection(branch)?;
         st.begin(w).append("{\"$unionWith\": {");
         if let Some(b) = base {
-            w.append("\"coll\": ").append(&json::string(&b)).append(", ");
+            w.append("\"coll\": ").json_string(&b).append(", ");
         }
         w.append("\"pipeline\": [");
         query(d, w, branch, &mut Stages::default())?;
@@ -210,11 +211,11 @@ fn select(d: &MongoDb, w: &mut SqlWriter, s: &SqlSelect, st: &mut Stages) -> Res
             if i > 0 {
                 w.append(", ");
             }
-            w.append(&json::string(&c.null_field))
+            w.json_string(&c.null_field)
                 .append(": ")
                 .append(if c.nulls_first { "-1" } else { "1" });
             w.append(", ")
-                .append(&json::string(&c.field))
+                .json_string(&c.field)
                 .append(": ")
                 .append(if c.ascending { "1" } else { "-1" });
         }
@@ -224,9 +225,7 @@ fn select(d: &MongoDb, w: &mut SqlWriter, s: &SqlSelect, st: &mut Stages) -> Res
             if i > 0 {
                 w.append(", ");
             }
-            w.append(&json::string(&c.field))
-                .append(", ")
-                .append(&json::string(&c.null_field));
+            w.json_string(&c.field).append(", ").json_string(&c.null_field);
         }
         w.append("]}");
     }
@@ -379,20 +378,20 @@ fn subqueries<'s>(d: &MongoDb, w: &mut SqlWriter, s: &'s SqlSelect, st: &mut Sta
             let base = base_collection(inner)?;
             st.begin(w).append("{\"$lookup\": {");
             if let Some(b) = base {
-                w.append("\"from\": ").append(&json::string(&b)).append(", ");
+                w.append("\"from\": ").json_string(&b).append(", ");
             }
             w.append("\"let\": {");
             for (a, alias) in outer.iter().enumerate() {
                 w.append(if a > 0 { ", " } else { "" })
-                    .append(&json::string(&json::variable(alias)));
-                w.append(": ").append(&json::path(&[alias]));
+                    .json_string(&json::variable(alias));
+                w.append(": ").json_path(&[alias]);
             }
             w.append("}, \"pipeline\": [");
             d.push_lookup_scope(&outer, None);
             let projected = query(d, w, inner, &mut Stages::default());
             d.pop_scope();
             let projected = projected?;
-            w.append("], \"as\": ").append(&json::key(&field)?).append("}}");
+            w.append("], \"as\": ").json_key(&field)?.append("}}");
             let read = subquery_read(found, &field, inner, projected.as_deref())?;
             reads.push((field, read));
         }
@@ -512,7 +511,7 @@ fn source(d: &MongoDb, w: &mut SqlWriter, src: &SqlSource, st: &mut Stages, shap
             if shape == Shape::Wrapped {
                 st.begin(w)
                     .append("{\"$replaceWith\": {")
-                    .append(&json::key(alias)?)
+                    .json_key(alias)?
                     .append(": \"$$ROOT\"}}");
             }
             Ok(())
@@ -619,7 +618,7 @@ fn pivot(d: &MongoDb, w: &mut SqlWriter, src: &SqlSource, st: &mut Stages, shape
     let mut by_field: Vec<(String, Pc<'static>)> = Vec::new();
     for (i, u) in usings.iter().enumerate() {
         let field = format!("{AGGREGATE_MARKER}{i}");
-        w.append(", ").append(&json::string(&field)).append(": ");
+        w.append(", ").json_string(&field).append(": ");
         let gf = GroupField::new(&field, false)?;
         let read = aggregates::accumulator(d, w, &SqlExpr::Reducer(u.agg.clone()), &gf)?;
         reads.push(read.clone());
@@ -645,11 +644,11 @@ fn pivot(d: &MongoDb, w: &mut SqlWriter, src: &SqlSource, st: &mut Stages, shape
     // the projection: the keys, and each pivot column as its value's pushed aggregate
     st.begin(w).append("{\"$project\": {\"_id\": 0, ");
     if shape == Shape::Wrapped {
-        w.append(&json::key(alias)?).append(": {");
+        w.json_key(alias)?.append(": {");
     }
     for (i, k) in keys.iter().enumerate() {
         w.append(if i > 0 { ", " } else { "" })
-            .append(&json::key(&k.name)?)
+            .json_key(&k.name)?
             .append(": \"$_id.k");
         w.append_long(i as i64).append("\"");
     }
@@ -689,7 +688,7 @@ fn pivot(d: &MongoDb, w: &mut SqlWriter, src: &SqlSource, st: &mut Stages, shape
         };
         let first = pivoted.iter().position(|x| x == c) == Some(0);
         w.append(if keys.is_empty() && first { "" } else { ", " })
-            .append(&json::key(name)?);
+            .json_key(name)?;
         w.append(concat!(
             ": {\"$let\": {\"vars\": {\"m\": {\"$arrayElemAt\": [{\"$filter\": {\"input\": \"$__p\",",
             " \"cond\": {\"$eq\": [\"$$this.on\", "
@@ -725,15 +724,15 @@ fn scan(
             .append(if outputs.is_empty() { "" } else { ", " });
     }
     if shape == Shape::Wrapped {
-        w.append(&json::key(alias)?).append(": {");
+        w.json_key(alias)?.append(": {");
     }
     for (i, c) in outputs.iter().enumerate() {
         if i > 0 {
             w.append(", ");
         }
-        w.append(&json::key(&c.name)?)
+        w.json_key(&c.name)?
             .append(": {\"$ifNull\": [")
-            .append(&json::path(&[&c.name]))
+            .json_path(&[&c.name])
             .append(", null]}");
     }
     if shape == Shape::Wrapped {
@@ -759,7 +758,7 @@ fn values(
             w.append(", ");
         }
         if shape == Shape::Wrapped {
-            w.append("{").append(&json::key(alias)?).append(": ");
+            w.append("{").json_key(alias)?.append(": ");
         }
         w.append("{");
         for (c, cell) in row.iter().enumerate() {
@@ -770,7 +769,7 @@ fn values(
                 class: Refusal::INDEX_OUT_OF_BOUNDS,
                 message: format!("Index {c} out of bounds for length {}", columns.len()),
             })?;
-            w.append(&json::key(column)?).append(": ").expr(d, cell, 0)?;
+            w.json_key(column)?.append(": ").expr(d, cell, 0)?;
         }
         w.append("}");
         if shape == Shape::Wrapped {
@@ -827,7 +826,7 @@ fn join(d: &MongoDb, w: &mut SqlWriter, j: &SqlSource, st: &mut Stages) -> Resul
             lookup_join(d, w, st, left, right, on, true, None)?;
             st.begin(w).append("{\"$unionWith\": {");
             if let Some(b) = base_of(right)? {
-                w.append("\"coll\": ").append(&json::string(&b)).append(", ");
+                w.append("\"coll\": ").json_string(&b).append(", ");
             }
             w.append("\"pipeline\": [");
             let mut inner = Stages::default();
@@ -904,16 +903,14 @@ fn lookup(
     let base = base_of(inner)?;
     st.begin(w).append("{\"$lookup\": {");
     if let Some(b) = base {
-        w.append("\"from\": ").append(&json::string(&b)).append(", ");
+        w.append("\"from\": ").json_string(&b).append(", ");
     }
     w.append("\"let\": {");
     for (i, o) in outer.iter().enumerate() {
         if i > 0 {
             w.append(", ");
         }
-        w.append(&json::string(&json::variable(o)))
-            .append(": ")
-            .append(&json::path(&[o]));
+        w.json_string(&json::variable(o)).append(": ").json_path(&[o]);
     }
     w.append("}, \"pipeline\": [");
     d.push_lookup_scope(outer, Some(&r#as));
@@ -936,7 +933,7 @@ fn lookup(
     })();
     d.pop_scope();
     written?;
-    w.append("], \"as\": ").append(&json::key(&r#as)?).append("}}");
+    w.append("], \"as\": ").json_key(&r#as)?.append("}}");
     Ok(())
 }
 
@@ -945,9 +942,9 @@ fn pad(w: &mut SqlWriter, st: &mut Stages, side: &SqlSource) -> Result<(), Refus
     let alias = source_alias(side)?;
     st.begin(w)
         .append("{\"$addFields\": {")
-        .append(&json::key(alias)?)
+        .json_key(alias)?
         .append(": {\"$ifNull\": [");
-    w.append(&json::path(&[alias])).append(", ");
+    w.json_path(&[alias]).append(", ");
     nulls(w, side)?;
     w.append("]}}}");
     Ok(())
@@ -960,7 +957,7 @@ fn nulls(w: &mut SqlWriter, side: &SqlSource) -> Result<(), Refusal> {
         if i > 0 {
             w.append(", ");
         }
-        w.append(&json::key(&c.name)?).append(": null");
+        w.json_key(&c.name)?.append(": null");
     }
     w.append("}");
     Ok(())
@@ -1141,7 +1138,7 @@ fn group<'s>(
             continue;
         }
         let field = format!("{AGGREGATE_MARKER}{i}");
-        w.append(", ").append(&json::string(&field)).append(": ");
+        w.append(", ").json_string(&field).append(": ");
         let gf = GroupField::new(&field, false)?;
         let read = aggregates::accumulator(d, w, agg, &gf)?;
         put(&mut reads, field, read);
@@ -1167,7 +1164,7 @@ fn group<'s>(
         for (i, agg) in rewrite.aggregates.iter().enumerate() {
             if !per_key.contains(&i) {
                 w.append(", ")
-                    .append(&json::string(&format!("{AGGREGATE_MARKER}{i}")))
+                    .json_string(&format!("{AGGREGATE_MARKER}{i}"))
                     .append(": ");
                 w.append(aggregates::empty_input(agg)?);
             }
@@ -1399,9 +1396,9 @@ fn windows<'s>(
             st.begin(w).append("{\"$addFields\": {");
             if !ordered {
                 // a sort every row ties: the stage's operators ask for one
-                w.append(&json::string(&sort_field)).append(": 0");
+                w.json_string(&sort_field).append(": 0");
             } else if one {
-                w.append(&json::string(&sort_field)).append(": {");
+                w.json_string(&sort_field).append(": {");
                 for (i, k) in spec.order_by.iter().enumerate() {
                     if (if k.ascending { 1 } else { -1 }) != direction {
                         return Err(Refusal::capability(
@@ -1426,12 +1423,8 @@ fn windows<'s>(
             } else {
                 for (i, k) in spec.order_by.iter().enumerate() {
                     let field = format!("__wk{serial}_{i}");
-                    w.append(if i > 0 { ", " } else { "" })
-                        .append(&json::string(&field))
-                        .append(": ");
-                    w.expr(d, &k.expr, 0)?
-                        .append(", ")
-                        .append(&json::string(&format!("{field}n")));
+                    w.append(if i > 0 { ", " } else { "" }).json_string(&field).append(": ");
+                    w.expr(d, &k.expr, 0)?.append(", ").json_string(&format!("{field}n"));
                     w.append(": {\"$eq\": [").expr(d, &k.expr, 0)?.append(", null]}");
                     key_fields.push(field);
                     key_directions.push(if k.ascending { 1 } else { -1 });
@@ -1454,16 +1447,16 @@ fn windows<'s>(
             if sorted {
                 w.append("\"sortBy\": {");
                 if !ordered || one {
-                    w.append(&json::string(&sort_field)).append(": ").append_long(direction);
+                    w.json_string(&sort_field).append(": ").append_long(direction);
                 } else {
                     for (i, kf) in key_fields.iter().enumerate() {
                         let k = &spec.order_by[i];
                         w.append(if i > 0 { ", " } else { "" })
-                            .append(&json::string(&format!("{kf}n")))
+                            .json_string(&format!("{kf}n"))
                             .append(": ");
                         w.append(if nulls_first(k) { "-1" } else { "1" })
                             .append(", ")
-                            .append(&json::string(kf));
+                            .json_string(kf);
                         w.append(": ").append_long(key_directions[i]);
                     }
                 }
@@ -1472,7 +1465,7 @@ fn windows<'s>(
             w.append("\"output\": {");
             let mut comma = false;
             if ranks_for_range {
-                w.append(&json::string(&rank_field)).append(": {\"$denseRank\": {}}");
+                w.json_string(&rank_field).append(": {\"$denseRank\": {}}");
                 comma = true;
             }
             for &i in &first {
@@ -1491,7 +1484,7 @@ fn windows<'s>(
             st.begin(w).append("{\"$setWindowFields\": {");
             partition_by(d, w, &spec)?;
             w.append("\"sortBy\": {")
-                .append(&json::string(&rank_field))
+                .json_string(&rank_field)
                 .append(": 1}, \"output\": {");
             let mut comma = false;
             for &i in by_need.get(&Need::ToCurrent).map_or(&[][..], Vec::as_slice) {
@@ -1541,13 +1534,13 @@ fn windows<'s>(
             };
             st.begin(w)
                 .append("{\"$addFields\": {")
-                .append(&json::string(&key_field))
+                .json_string(&key_field)
                 .append(": {\"$ifNull\": [");
             w.expr(d, &k.expr, 0)?.append(", ").append(&infinity).append("]}}}");
             st.begin(w).append("{\"$setWindowFields\": {");
             partition_by(d, w, &spec)?;
             w.append("\"sortBy\": {")
-                .append(&json::string(&key_field))
+                .json_string(&key_field)
                 .append(": 1}, \"output\": {");
             let mut comma = false;
             for &i in range_key {
@@ -1769,11 +1762,8 @@ fn sort_carries(d: &MongoDb, w: &mut SqlWriter, st: &mut Stages, g: &Grouping) -
         if i > 0 {
             w.append(", ");
         }
-        w.append(&json::string(&field))
-            .append(": ")
-            .expr(d, &k.expr, 0)?
-            .append(", ");
-        w.append(&json::string(&null_field))
+        w.json_string(&field).append(": ").expr(d, &k.expr, 0)?.append(", ");
+        w.json_string(&null_field)
             .append(": {\"$eq\": [")
             .expr(d, &k.expr, 0)?
             .append(", null]}");
@@ -1831,7 +1821,7 @@ fn projection(
                     merged.push(pc(move |_, x| {
                         let mut input = json::path(&[&alias]);
                         for name in except {
-                            json::key(name)?;
+                            json::field(name)?;
                             input = [
                                 "{\"$unsetField\": {\"field\": {\"$literal\": ",
                                 &json::string(name),
@@ -1849,7 +1839,7 @@ fn projection(
             _ if p.out.as_ref().is_some_and(|o| o.origin == Origin::PerKey) => {
                 // a dynamic pivot's per-key column: written in the per-key run below
                 let out = p.out.as_ref().expect("checked above");
-                json::key(&out.name)?;
+                json::field(&out.name)?;
                 key_stems.push(out.name.clone());
                 key_exprs.push(&p.expr);
             }
@@ -1883,19 +1873,14 @@ fn projection(
                 if i > 0 {
                     x.append(", ");
                 }
-                x.append(&json::key(name)?).append(": ").expr(d, exprs[i], 0)?;
+                x.json_key(name)?.append(": ").expr(d, exprs[i], 0)?;
             }
             for (i, c) in sorts.iter().enumerate() {
                 if !names.is_empty() || i > 0 {
                     x.append(", ");
                 }
-                x.append(&json::string(&c.field))
-                    .append(": ")
-                    .append(&json::path(&[&c.field]))
-                    .append(", ");
-                x.append(&json::string(&c.null_field))
-                    .append(": ")
-                    .append(&json::path(&[&c.null_field]));
+                x.json_string(&c.field).append(": ").json_path(&[&c.field]).append(", ");
+                x.json_string(&c.null_field).append(": ").json_path(&[&c.null_field]);
             }
             if !key_stems.is_empty() {
                 // the per-key run: written once per key by the runner, each field named by the key's position
@@ -1937,7 +1922,7 @@ fn unwind(w: &mut SqlWriter, st: &mut Stages, unnested: &[String]) -> Result<(),
     if unnested.len() == 1 {
         st.begin(w)
             .append("{\"$unwind\": ")
-            .append(&json::path(&[&unnested[0]]))
+            .json_path(&[&unnested[0]])
             .append("}");
         return Ok(());
     }
@@ -1946,7 +1931,7 @@ fn unwind(w: &mut SqlWriter, st: &mut Stages, unnested: &[String]) -> Result<(),
     for (i, u) in unnested.iter().enumerate() {
         w.append(if i > 0 { ", " } else { "" })
             .append("{\"$ifNull\": [")
-            .append(&json::path(&[u]))
+            .json_path(&[u])
             .append(", []]}");
     }
     w.append("], \"useLongestLength\": true}}}}");
@@ -1954,7 +1939,7 @@ fn unwind(w: &mut SqlWriter, st: &mut Stages, unnested: &[String]) -> Result<(),
     st.begin(w).append("{\"$addFields\": {");
     for (i, u) in unnested.iter().enumerate() {
         w.append(if i > 0 { ", " } else { "" })
-            .append(&json::key(u)?)
+            .json_key(u)?
             .append(": {\"$arrayElemAt\": [\"$__zip\", ");
         w.append_long(i as i64).append("]}");
     }

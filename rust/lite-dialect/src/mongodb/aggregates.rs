@@ -8,6 +8,7 @@
 use super::json;
 use super::{MongoDb, Pc, THIS, VALUE, java_text, of, pc, text};
 use crate::ansi;
+use crate::mongodb::json::JsonText as _;
 use crate::refusal::{Refusal, arg};
 use crate::writer::SqlWriter;
 use lite_sql::{AggFn, NullOrder, Reducer, SortKey, SqlAgg, SqlExpr};
@@ -57,7 +58,7 @@ pub struct GroupField {
 impl GroupField {
     /// Java's constructor: the stem is a field name.
     pub fn new(stem: &str, per_key: bool) -> Result<GroupField, Refusal> {
-        json::key(stem)?;
+        json::field(stem)?;
         Ok(GroupField {
             stem: stem.to_owned(),
             per_key,
@@ -680,7 +681,7 @@ pub fn window_output(
                 if r.r#fn == AggFn::Sum {
                     let count = format!("{field}_n");
                     w.append(", ")
-                        .append(&json::string(&count))
+                        .json_string(&count)
                         .append(": {\"$sum\": {\"$cond\": [{\"$eq\": [");
                     w.expr(d, arg(&r.args, 0)?, 0)?.append(", null]}, 0, 1]}");
                     window(d, w)?;
@@ -722,7 +723,7 @@ pub fn window_output(
                 let n = json::string(&format!("${field}_n"));
                 w.append(&key)
                     .append(": {\"$rank\": {}}, ")
-                    .append(&json::string(&format!("{field}_n")));
+                    .json_string(&format!("{field}_n"));
                 w.append(": {\"$count\": {}}");
                 Ok(text(
                     [
@@ -743,7 +744,7 @@ pub fn window_output(
                 w.append(&key).append(": {\"$count\": {}");
                 window(d, w)?;
                 w.append("}, ")
-                    .append(&json::string(&format!("{field}_n")))
+                    .json_string(&format!("{field}_n"))
                     .append(": {\"$count\": {}}");
                 Ok(text(["{\"$divide\": [", &path, ", ", &n, "]}"].concat()))
             }
@@ -752,7 +753,7 @@ pub fn window_output(
                 let n = json::string(&format!("${field}_n"));
                 w.append(&key)
                     .append(": {\"$documentNumber\": {}}, ")
-                    .append(&json::string(&format!("{field}_n")));
+                    .json_string(&format!("{field}_n"));
                 w.append(": {\"$count\": {}}");
                 let k = arg(args, 0)?.clone();
                 let head = [

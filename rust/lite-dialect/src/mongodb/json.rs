@@ -12,12 +12,25 @@ use super::{MongoDb, Pc, pc};
 use crate::refusal::Refusal;
 use crate::writer::SqlWriter;
 use lite_sql::{SqlExpr, TypeFact};
+use std::fmt::Write as _;
 
 /// `s` as a JSON string (Java's `string`): a quote, a backslash, a newline, a return and a tab escaped by their
 /// letters, any other control character as `\u00xx`.
 pub fn string(s: &str) -> String {
     let mut sb = String::with_capacity(s.len() + 2);
     sb.push('"');
+    escaped(&mut sb, s);
+    sb.push('"');
+    sb
+}
+
+/// [`string`]'s text between its quotes, added to `sb`: a text none of whose bytes is escaped (no control
+/// character, quote or backslash: each is one byte, and no byte of a longer character is below 0x80) is added whole.
+fn escaped(sb: &mut String, s: &str) {
+    if !s.bytes().any(|b| b < 0x20 || b == b'"' || b == b'\\') {
+        sb.push_str(s);
+        return;
+    }
     for c in s.chars() {
         match c {
             '"' => sb.push_str("\\\""),
@@ -25,29 +38,85 @@ pub fn string(s: &str) -> String {
             '\n' => sb.push_str("\\n"),
             '\r' => sb.push_str("\\r"),
             '\t' => sb.push_str("\\t"),
-            c if (c as u32) < 0x20 => sb.push_str(&format!("\\u{:04x}", c as u32)),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(sb, "\\u{:04x}", c as u32);
+            }
             c => sb.push(c),
         }
     }
-    sb.push('"');
-    sb
 }
 
-/// A document's field name, as a JSON key: a name MongoDB refuses as a field (`$`-led, holding a dot or a NUL) is
-/// refused here by name, never respelled.
-pub fn key(name: &str) -> Result<String, Refusal> {
+/// Whether `name` is a document's field name: a name MongoDB refuses as a field (`$`-led, holding a dot or a NUL) is
+/// refused here by name, never respelled ([`key`]'s refusal, no string made).
+pub fn field(name: &str) -> Result<(), Refusal> {
     if name.is_empty() || name.starts_with('$') || name.contains('.') || name.contains('\0') {
         return Err(Refusal::capability(format!(
             "'{name}' is no MongoDB field name (a name that is empty, begins with $, or holds a dot or a NUL): a \
              column or alias so named is refused, never respelled"
         )));
     }
+    Ok(())
+}
+
+/// A document's field name, as a JSON key: [`field`]'s refusal, then [`string`].
+pub fn key(name: &str) -> Result<String, Refusal> {
+    field(name)?;
     Ok(string(name))
+}
+
+/// The same texts written straight onto the statement, each ONE append (`w.json_string(s)` and so on, no
+/// string made between).
+pub trait JsonText {
+    /// `append(&json::string(s))`.
+    fn json_string(&mut self, s: &str) -> &mut SqlWriter;
+    /// `append(&json::key(name)?)`: the refusal before anything is written.
+    fn json_key(&mut self, name: &str) -> Result<&mut SqlWriter, Refusal>;
+    /// `append(&json::path(parts))`.
+    fn json_path(&mut self, parts: &[&str]) -> &mut SqlWriter;
+}
+
+impl JsonText for SqlWriter {
+    fn json_string(&mut self, s: &str) -> &mut SqlWriter {
+        self.append_with(|sb| {
+            sb.reserve(s.len() + 2);
+            sb.push('"');
+            escaped(sb, s);
+            sb.push('"');
+        })
+    }
+
+    fn json_key(&mut self, name: &str) -> Result<&mut SqlWriter, Refusal> {
+        field(name)?;
+        Ok(self.json_string(name))
+    }
+
+    fn json_path(&mut self, parts: &[&str]) -> &mut SqlWriter {
+        self.append_with(|sb| {
+            // `string("$" + parts joined by ".")`: neither `$` nor `.` is escaped, each part is, character by character
+            sb.push_str("\"$");
+            for (i, part) in parts.iter().enumerate() {
+                if i > 0 {
+                    sb.push('.');
+                }
+                escaped(sb, part);
+            }
+            sb.push('"');
+        })
+    }
 }
 
 /// A field path, `"$a.b"`, from the parts a reference names.
 pub fn path(parts: &[&str]) -> String {
-    string(&format!("${}", parts.join(".")))
+    let mut sb = String::with_capacity(parts.iter().map(|p| p.len() + 1).sum::<usize>() + 2);
+    sb.push_str("\"$");
+    for (i, part) in parts.iter().enumerate() {
+        if i > 0 {
+            sb.push('.');
+        }
+        escaped(&mut sb, part);
+    }
+    sb.push('"');
+    sb
 }
 
 /// A `$let` variable's name from an alias or a lambda parameter: `v_`, then each UTF-16 unit an ASCII letter or digit
@@ -81,7 +150,7 @@ pub fn parameter_variable(place: usize) -> Result<String, Refusal> {
 
 /// `{"$literal": "<text>"}`: a string value, never a path.
 pub fn literal(w: &mut SqlWriter, text: &str) {
-    w.append("{\"$literal\": ").append(&string(text)).append("}");
+    w.append("{\"$literal\": ").json_string(text).append("}");
 }
 
 /// `{"$op": [<args>]}`.
@@ -170,7 +239,7 @@ fn any_null(w: &mut SqlWriter, guards: &[usize]) {
             w.append(", ");
         }
         w.append("{\"$eq\": [")
-            .append(&string(&format!("$$g{g}")))
+            .json_string(&format!("$$g{g}"))
             .append(", null]}");
     }
     if guards.len() > 1 {
@@ -187,7 +256,7 @@ pub fn op_over_vars(op: &str, n: usize) -> Pc<'static> {
             if i > 0 {
                 w.append(", ");
             }
-            w.append(&string(&format!("$$g{i}")));
+            w.json_string(&format!("$$g{i}"));
         }
         w.append("]}");
         Ok(())
@@ -201,7 +270,7 @@ pub fn op1_over_var(op: &str) -> Pc<'static> {
         w.append("{\"")
             .append(&op)
             .append("\": ")
-            .append(&string("$$g0"))
+            .json_string("$$g0")
             .append("}");
         Ok(())
     })
@@ -283,4 +352,56 @@ pub fn date_literal(iso: &str) -> Result<String, Refusal> {
     }
     let text = String::from_utf16(&t).map_err(|_| Refusal::illegal_state("a date literal's text is no UTF-16"))?;
     Ok(format!("{{\"$date\": {}}}", string(&text)))
+}
+
+#[cfg(test)]
+mod written_tests {
+    //! The texts written straight onto the statement are the strings' own: `json_string` is `string`, `json_key`
+    //! is `key` (text and refusal), `json_path` and `path` are `string("$" + parts joined by ".")`.
+    use super::*;
+
+    const TEXTS: &[&str] = &[
+        "",
+        "a",
+        "plain_name",
+        "$led",
+        "a.b",
+        "q\"uote",
+        "back\\slash",
+        "line\nfeed\rreturn\ttab",
+        "\u{0}nul\u{1}\u{1f}",
+        "\u{7f}\u{80}\u{ff}é\u{100}漢\u{1F600}",
+        "mixed \"\\\n\u{3} é",
+    ];
+
+    #[test]
+    fn the_written_texts_are_the_strings() {
+        for a in TEXTS {
+            let mut w = SqlWriter::new();
+            w.append("x").json_string(a).append("y");
+            assert_eq!(w.sql(), format!("x{}y", string(a)));
+            let mut w = SqlWriter::new();
+            match (key(a), w.json_key(a).map(|_| ())) {
+                (Ok(text), Ok(())) => assert_eq!(w.sql(), text),
+                (Err(e), Err(f)) => {
+                    assert_eq!((e.class, e.message), (f.class, f.message));
+                    assert_eq!(w.sql(), "");
+                }
+                _ => panic!("key and json_key disagree on {a:?}"),
+            }
+            assert_eq!(field(a).is_ok(), key(a).is_ok());
+            for b in TEXTS {
+                let joined = string(&format!("${}", [*a, *b].join(".")));
+                assert_eq!(path(&[a, b]), joined);
+                let mut w = SqlWriter::new();
+                w.json_path(&[a, b]);
+                assert_eq!(w.sql(), joined);
+            }
+            let one = string(&format!("${a}"));
+            assert_eq!(path(&[a]), one);
+            let mut w = SqlWriter::new();
+            w.json_path(&[a]);
+            assert_eq!(w.sql(), one);
+        }
+    }
 }
