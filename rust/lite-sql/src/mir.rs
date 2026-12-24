@@ -20,7 +20,7 @@ use crate::stmt::ColumnType;
 use lite_json::Error;
 
 /// Java's `SqlQuery`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub enum SqlQuery {
     Select(Box<SqlSelect>),
     Union(SqlUnion),
@@ -28,7 +28,7 @@ pub enum SqlQuery {
 }
 
 /// Java's `SqlSelect`: one query node, every clause in its slot.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct SqlSelect {
     pub projections: Vec<Projection>,
     pub distinct: bool,
@@ -44,7 +44,7 @@ pub struct SqlSelect {
 }
 
 /// Java's `SqlSelect.Projection`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct Projection {
     pub expr: SqlExpr,
     pub alias: Option<String>,
@@ -52,7 +52,7 @@ pub struct Projection {
 }
 
 /// Java's `SqlSelect.SortKey`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct SortKey {
     pub expr: SqlExpr,
     pub ascending: bool,
@@ -61,7 +61,7 @@ pub struct SortKey {
 }
 
 /// Java's `SqlUnion`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct SqlUnion {
     pub branches: Vec<SqlQuery>,
     pub all: bool,
@@ -69,7 +69,7 @@ pub struct SqlUnion {
 }
 
 /// Java's `SqlWith`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct SqlWith {
     pub ctes: Vec<Cte>,
     pub body: Box<SqlQuery>,
@@ -83,7 +83,7 @@ impl SqlWith {
 }
 
 /// Java's `SqlWith.Cte`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct Cte {
     pub name: String,
     pub query: SqlQuery,
@@ -91,7 +91,7 @@ pub struct Cte {
 }
 
 /// Java's `OutputCol`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct OutputCol {
     pub name: String,
     pub r#type: SqlType,
@@ -100,7 +100,7 @@ pub struct OutputCol {
 }
 
 /// Java's `NameQuoting`: which parts of a stored table's name its store declared quoted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub struct NameQuoting {
     pub schema: bool,
     pub table: bool,
@@ -129,7 +129,7 @@ pub const NULL_CELL_WIRE: &str = "\u{2400}";
 // lite-types' PlatformTypes.TDS_NULL_CELL went with the lower replay, stage B, 2026-11-30)
 
 /// Java's `SqlSource`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub enum SqlSource {
     Table {
         name: String,
@@ -208,7 +208,7 @@ pub enum SqlSource {
 /// Java's `SqlSource.SourceUrl`: an external semi-structured source, a `data:` payload or a `file:` the dialect
 /// reads. `form` (main's `2f164ec44`, merged 2026-11-23): what one row is -- an array's element, or a JSON connection's
 /// record and its place.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct SourceUrl {
     pub url: String,
     pub alias: String,
@@ -239,7 +239,7 @@ impl SourceUrl {
 /// Java's `SqlSource.ListElements(list, alias, element, ordinal)`: `list`'s elements in order, the element as
 /// `element`, its 1-based place as `ordinal` -- the order the list defines, carried as a column. `outputs` holds the
 /// record's `element` and `ordinal`, in that order: Java's `outputs()` is `List.of(element, ordinal)`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct ListElements {
     pub list: Box<SqlExpr>,
     pub alias: String,
@@ -268,7 +268,7 @@ impl ListElements {
 }
 
 /// Java's `SqlSource.Pivot.Using`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct PivotUsing {
     pub agg: Reducer,
     pub alias: String,
@@ -276,7 +276,7 @@ pub struct PivotUsing {
 }
 
 /// Java's `SqlExpr`: every node carries its type fact, `r#type`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub enum SqlExpr {
     RowOrder {
         table: Option<String>,
@@ -632,7 +632,7 @@ impl SqlExpr {
 }
 
 /// Java's `SqlExpr.Column`: `table` absent for an unqualified reference.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct Column {
     pub table: Option<String>,
     pub name: String,
@@ -641,7 +641,7 @@ pub struct Column {
 }
 
 /// Java's `SqlExpr.Lambda`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct Lambda {
     pub params: Vec<String>,
     pub body: Box<SqlExpr>,
@@ -649,7 +649,7 @@ pub struct Lambda {
 }
 
 /// Java's `SqlExpr.StructLit.Field`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct StructLitField {
     pub name: String,
     pub value: SqlExpr,
@@ -657,14 +657,14 @@ pub struct StructLitField {
 }
 
 /// Java's `SqlExpr.Case.When`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct When {
     pub condition: SqlExpr,
     pub then: SqlExpr,
 }
 
 /// Java's `SqlExpr.CheckedDefects.Hoist`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct Hoist {
     pub path: Vec<String>,
     pub envelope: SqlExpr,
@@ -672,7 +672,7 @@ pub struct Hoist {
 }
 
 /// Java's `SqlExpr.JsonArrayAgg.Key`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct JsonArrayAggKey {
     pub expr: SqlExpr,
     pub desc: bool,
@@ -681,7 +681,7 @@ pub struct JsonArrayAggKey {
 /// Java's `SqlExpr.WindowCall.Frame`: `ROWS|RANGE BETWEEN <from> AND <to>`. `checked` (main's `fa9ecbe27`, merged
 /// 2026-11-23): the window is written inside the check of its computed bounds, set by the renderer that writes the
 /// check around it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct Frame {
     pub kind: FrameKind,
     pub from: Bound,
@@ -737,7 +737,7 @@ impl Frame {
 }
 
 /// Java's `SqlExpr.WindowCall.Frame.Bound`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub enum Bound {
     UnboundedPreceding,
     Preceding {
@@ -785,7 +785,7 @@ impl Bound {
 /// Java's `SqlExpr.WindowCall.Frame.Bound.Offset`: a ROWS or RANGE frame side's offset, the number the program wrote
 /// -- an integer, a float or a decimal (main's `99f4058c8`, already in `c4a39e06d`, replayed 2026-11-23: MirJson reads
 /// an `Integer` number class as an integer offset, and writes every integer offset as a `Long`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub enum Offset {
     /// `Offset.Int(long n)`.
     Int(i64),
@@ -796,7 +796,7 @@ pub enum Offset {
 }
 
 /// Java's `SqlAgg`: a reducer (grouped or windowed), or a window-only ranking or value function.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub enum SqlAgg {
     Reducer(Reducer),
     RankingFn { r#fn: AggFn, args: Vec<SqlExpr> },
@@ -804,7 +804,7 @@ pub enum SqlAgg {
 }
 
 /// Java's `SqlAgg.Reducer`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct Reducer {
     pub r#fn: AggFn,
     pub args: Vec<SqlExpr>,
@@ -814,7 +814,7 @@ pub struct Reducer {
 }
 
 /// Java's `SqlType`: the SQL layer's own type vocabulary.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub enum SqlType {
     Scalar(Scalar),
     Decimal { precision: i32, scale: i32 },
@@ -825,14 +825,14 @@ pub enum SqlType {
 }
 
 /// Java's `SqlType.Struct.Field`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct StructField {
     pub name: String,
     pub r#type: SqlType,
 }
 
 /// Java's `SqlType.Tagged.Slot`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct TaggedSlot {
     pub kind: String,
     pub r#type: SqlType,
@@ -840,7 +840,7 @@ pub struct TaggedSlot {
 
 /// Java's `SqlExpr.Tagged.Candidate`: one candidate of a mixed selection -- its Pure kind, the SQL slot holding it
 /// exactly, its value (typed as the slot).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct TaggedCandidate {
     pub kind: String,
     pub slot: SqlType,
@@ -849,7 +849,7 @@ pub struct TaggedCandidate {
 
 /// Java's `SqlExpr.TaggedList.Channel`: one channel of a mixed list -- the Pure kind it holds, the SQL slot holding it
 /// exactly, its values (`ARRAY<slot>`, one per position, NULL where the element is of another kind).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct TaggedChannel {
     pub kind: String,
     pub slot: SqlType,
@@ -857,7 +857,7 @@ pub struct TaggedChannel {
 }
 
 /// Java's `TypeFact`: what an expression is known to produce.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub enum TypeFact {
     Typed { r#type: SqlType, nullable: bool },
     Bottom,
@@ -866,17 +866,35 @@ pub enum TypeFact {
 }
 
 /// Java's `DateFmt`: one element of a typed date format.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub enum DateFmt {
     Part(DateFmtPart),
     Text { s: String },
 }
 
 /// A Java `double` as MirJson carries it: the text `Double.toString` wrote, kept to be written back, and its value.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Double {
     text: String,
     value: f64,
+}
+
+/// Java's `equals` of a `double` record component (`Double.compare(a, b) == 0`): NaN equals NaN, and 0.0 is not
+/// -0.0. `Double.toString` writes one text for each value so told apart ("NaN" for every NaN), so two doubles are
+/// equal exactly when their texts are. (Until stage S step S3 the equality was derived and compared the `f64` too: a
+/// NaN was unequal to itself, and so was every tree holding one -- a pass that looks for a node equal to one it has
+/// just taken from the same tree, as `CommonSubexpressions`' `replace`, never found it.)
+impl PartialEq for Double {
+    fn eq(&self, other: &Double) -> bool {
+        self.text == other.text
+    }
+}
+
+/// The tree's hash (every node derives it: equal trees hash alike); a double's is its text's, as its equality.
+impl std::hash::Hash for Double {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.text.hash(state);
+    }
 }
 
 impl Double {
@@ -902,7 +920,7 @@ impl Double {
 }
 
 /// A Java `BigDecimal` as MirJson carries it: the text `BigDecimal.toString` wrote, exact (never through a double).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct BigDecimal {
     text: String,
 }

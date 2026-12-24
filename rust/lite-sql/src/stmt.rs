@@ -8,7 +8,7 @@ use crate::mir::{NameQuoting, SqlExpr, SqlQuery};
 use crate::names::ColumnKind;
 
 /// Java's `SqlDdl.ColumnType`: a column's declared store type.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ColumnType {
     Plain { kind: ColumnKind },
     Sized { kind: String, size: i32 },
@@ -16,7 +16,7 @@ pub enum ColumnType {
 }
 
 /// Java's `SqlDdl.Column`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DdlColumn {
     pub name: String,
     pub declared_quoted: bool,
@@ -26,7 +26,7 @@ pub struct DdlColumn {
 }
 
 /// Java's `SqlDdl`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum SqlDdl {
     CreateTable {
         schema: Option<String>,
@@ -58,7 +58,7 @@ pub enum SqlDdl {
 }
 
 /// Java's `SqlDml`. A `quoted_columns` is Java's `Set`, in its order.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub enum SqlDml {
     InsertValues {
         schema: Option<String>,
@@ -149,7 +149,7 @@ pub enum SqlDml {
 }
 
 /// Java's `SqlDml.Update.Assignment`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct Assignment {
     pub column: String,
     pub quoted: bool,
