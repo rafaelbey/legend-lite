@@ -93,6 +93,7 @@ const KINDS: &[(&str, &str)] = &[
     ),
     ("ARITHMETIC", "java.lang.ArithmeticException"),
     ("NO_SUCH_ELEMENT", "java.util.NoSuchElementException"),
+    ("OUT_OF_MEMORY", "java.lang.OutOfMemoryError"),
 ];
 
 /// `lite_json`'s refusal of a text nested past the depth it is read with.

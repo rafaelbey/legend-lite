@@ -33,6 +33,9 @@ impl Refusal {
     pub const STRING_INDEX_OUT_OF_BOUNDS: &'static str = "java.lang.StringIndexOutOfBoundsException";
     pub const ARITHMETIC: &'static str = "java.lang.ArithmeticException";
     pub const NO_SUCH_ELEMENT: &'static str = "java.util.NoSuchElementException";
+    /// Main's Java out of what it can hold (an `Error`): a SQL text past a `StringBuilder`'s limit
+    /// (`writer::JAVA_TEXT_MAX_LATIN1`), a carrier rewrite whose text could not fit one (`carrier`'s `literal_pick`).
+    pub const OUT_OF_MEMORY: &'static str = "java.lang.OutOfMemoryError";
 
     /// The seam's kinds (`SEAM.md`, "Refusals"): each Java class the JVM rethrows by kind, by its exact class -- a
     /// subclass not listed is `INTERNAL` like any other, never its parent's kind. Every class the dialects' code
@@ -51,6 +54,7 @@ impl Refusal {
         (Refusal::STRING_INDEX_OUT_OF_BOUNDS, "STRING_INDEX_OUT_OF_BOUNDS"),
         (Refusal::ARITHMETIC, "ARITHMETIC"),
         (Refusal::NO_SUCH_ELEMENT, "NO_SUCH_ELEMENT"),
+        (Refusal::OUT_OF_MEMORY, "OUT_OF_MEMORY"),
     ];
 
     /// The kind every other class is answered as, its class named in the message ([`Refusal::seam_message`]).
@@ -78,6 +82,15 @@ impl Refusal {
     pub fn capability(message: impl Into<String>) -> Refusal {
         Refusal {
             class: Refusal::DIALECT_CAPABILITY,
+            message: message.into(),
+        }
+    }
+
+    /// Main's `java.lang.OutOfMemoryError`, with this side's own words (main's are the JDK's, of the allocation
+    /// that failed).
+    pub fn out_of_memory(message: impl Into<String>) -> Refusal {
+        Refusal {
+            class: Refusal::OUT_OF_MEMORY,
             message: message.into(),
         }
     }

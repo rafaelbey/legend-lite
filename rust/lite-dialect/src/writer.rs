@@ -15,8 +15,17 @@ use lite_sql::SqlExpr;
 /// does, its parameters with it.
 pub type Piece<'a> = &'a dyn Fn(&mut SqlWriter) -> Result<(), Refusal>;
 
+/// THE MOST A JAVA `StringBuilder` HOLDS, which is the most SQL text main's Java can write: main's writer is one
+/// `StringBuilder` (`SqlWriter.sql`), and past its limit main ends with a `java.lang.OutOfMemoryError` (MEASURED on
+/// main's jars, JDK 25.0.4, one char at a time: `rust/oracles/mir/SizeMain.java`, docs/rust-port/SQL_FUZZ.md "The
+/// writer's cap"). Two tiers, as the JDK's builder has: a text of Latin-1 alone is held a byte a char, a text with
+/// any character above U+00FF two bytes a char. The numbers are the LARGEST text main was seen to answer, in chars
+/// (UTF-16 units): this writer refuses a text of one char more, and no shorter one.
+pub const JAVA_TEXT_MAX_LATIN1: usize = 2_147_483_645;
+pub const JAVA_TEXT_MAX_UTF16: usize = 1_073_741_822;
+
 /// A statement being written.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct SqlWriter {
     sql: String,
     binds: Vec<Bind>,
@@ -28,6 +37,39 @@ pub struct SqlWriter {
     /// `sql`'s length in UTF-16 units up to `counted` bytes (Java's positions are UTF-16 indexes)
     counted: usize,
     counted16: usize,
+    /// THE CAP (the constants above). `watch`: the length of `sql` in bytes up to which the text cannot be past
+    /// either limit (UTF-8 bytes are never fewer than UTF-16 units), so that a write costs one comparison; past it
+    /// `held` counts what Java's builder would hold -- `capped16` units over the first `capped` bytes, `wide` once
+    /// a character above U+00FF was written -- and `over` is set, the text kept no longer, when main's would end.
+    watch: usize,
+    capped: usize,
+    capped16: usize,
+    wide: bool,
+    over: bool,
+    /// the two limits (the constants; smaller in this file's own tests, which cannot write 2 GiB a case)
+    most_latin1: usize,
+    most_utf16: usize,
+}
+
+impl Default for SqlWriter {
+    fn default() -> SqlWriter {
+        SqlWriter {
+            sql: String::new(),
+            binds: Vec::new(),
+            regions: Vec::new(),
+            open: Vec::new(),
+            planned: 0,
+            counted: 0,
+            counted16: 0,
+            watch: JAVA_TEXT_MAX_UTF16,
+            capped: 0,
+            capped16: 0,
+            wide: false,
+            over: false,
+            most_latin1: JAVA_TEXT_MAX_LATIN1,
+            most_utf16: JAVA_TEXT_MAX_UTF16,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -49,18 +91,77 @@ impl SqlWriter {
 
     pub fn append(&mut self, text: &str) -> &mut SqlWriter {
         self.sql.push_str(text);
+        if self.sql.len() > self.watch {
+            self.held();
+        }
         self
     }
 
     pub fn push(&mut self, c: char) -> &mut SqlWriter {
         self.sql.push(c);
+        if self.sql.len() > self.watch {
+            self.held();
+        }
         self
     }
 
     /// Java's `append(long)`.
     pub fn append_long(&mut self, n: i64) -> &mut SqlWriter {
-        self.sql.push_str(&n.to_string());
-        self
+        self.append(&n.to_string())
+    }
+
+    /// The text grew past `watch`: what Java's `StringBuilder` would hold of it, and whether it still could.
+    #[cold]
+    #[inline(never)]
+    fn held(&mut self) {
+        if self.over {
+            // main's writer ended at the limit: nothing more is kept
+            self.sql.truncate(self.capped);
+            self.counted = self.counted.min(self.capped);
+            return;
+        }
+        for c in self.sql[self.capped..].chars() {
+            self.capped16 += c.len_utf16();
+            self.wide |= c > '\u{ff}';
+        }
+        self.capped = self.sql.len();
+        let most = if self.wide {
+            self.most_utf16
+        } else {
+            self.most_latin1
+        };
+        if self.capped16 > most {
+            self.over = true;
+            self.watch = 0;
+        } else if self.capped16 > self.most_utf16 {
+            // a Latin-1 text longer than a UTF-16 builder holds: the next character above U+00FF ends it
+            self.watch = self.capped;
+        } else {
+            // a byte more is a unit more at most
+            self.watch = self.capped + (self.most_utf16 - self.capped16);
+        }
+    }
+
+    /// Main's `java.lang.OutOfMemoryError` where its `StringBuilder` could hold no more: refused here, the text
+    /// growing no further (a crash of main's as a proper error: rust/oracles/mir/listed-differences.tsv). Asked
+    /// wherever the writer hands back a `Result` and at the renderer's `expr`, so that the walk ends with the text.
+    pub fn within(&self) -> Result<(), Refusal> {
+        if self.over {
+            return Err(Refusal::out_of_memory(format!(
+                "the SQL text is longer than the {} chars a Java StringBuilder holds{}",
+                if self.wide {
+                    self.most_utf16
+                } else {
+                    self.most_latin1
+                },
+                if self.wide {
+                    " (a text with a character above U+00FF: two bytes a char)"
+                } else {
+                    " (a text of Latin-1 alone: a byte a char)"
+                }
+            )));
+        }
+        Ok(())
     }
 
     /// Writes `e` here, in `d`'s spelling, at `parent_prec` (Java's `writer.expr(e, parentPrec)`).
@@ -70,6 +171,7 @@ impl SqlWriter {
         e: &SqlExpr,
         parent_prec: i32,
     ) -> Result<&mut SqlWriter, Refusal> {
+        self.within()?;
         d.expr(self, e, parent_prec)?;
         Ok(self)
     }
@@ -84,8 +186,9 @@ impl SqlWriter {
     ) -> Result<&mut SqlWriter, Refusal> {
         for (i, e) in es.iter().enumerate() {
             if i > 0 {
-                self.sql.push_str(separator);
+                self.append(separator);
             }
+            self.within()?;
             d.expr(self, e, parent_prec)?;
         }
         Ok(self)
@@ -116,8 +219,9 @@ impl SqlWriter {
     ) -> Result<&mut SqlWriter, Refusal> {
         for (i, item) in items.iter().enumerate() {
             if i > 0 {
-                self.sql.push_str(separator);
+                self.append(separator);
             }
+            self.within()?;
             each(self, item)?;
         }
         Ok(self)
@@ -125,12 +229,14 @@ impl SqlWriter {
 
     /// Writes `piece` here.
     pub fn piece(&mut self, piece: Piece<'_>) -> Result<&mut SqlWriter, Refusal> {
+        self.within()?;
         piece(self)?;
         Ok(self)
     }
 
     /// Writes `piece` as an argument the database evaluates when it plans.
     pub fn planned(&mut self, piece: Piece<'_>) -> Result<&mut SqlWriter, Refusal> {
+        self.within()?;
         self.planned += 1;
         let written = piece(self);
         self.planned -= 1;
@@ -150,7 +256,7 @@ impl SqlWriter {
 
     /// Writes `placeholder` as this parameter's place and records the bind (a target whose statement is not SQL).
     pub fn bind_as(&mut self, placeholder: &str, bind: Bind) -> &mut SqlWriter {
-        self.sql.push_str(placeholder);
+        self.append(placeholder);
         self.binds.push(bind);
         self
     }
@@ -241,7 +347,7 @@ impl SqlWriter {
                 "a key's cell outside a per-key region: no key to bind",
             ));
         }
-        self.sql.push_str(placeholder);
+        self.append(placeholder);
         self.binds.push(Bind {
             parameter: String::new(),
             binding: Binding::key(cell)?,
@@ -251,11 +357,13 @@ impl SqlWriter {
 
     /// The statement written, with its parameters in placeholder order.
     pub fn into_statement(self) -> Result<RenderedStatement, Refusal> {
+        self.within()?;
         RenderedStatement::new(self.sql, self.binds, self.regions)
     }
 
     /// The text written, for a caller that takes SQL as text: refused when a parameter was bound or a region written.
     pub fn into_text(self) -> Result<String, Refusal> {
+        self.within()?;
         if !self.regions.is_empty() {
             return Err(Refusal::illegal_state(
                 "a statement with per-key regions was asked for as text: render it as a statement, which the runner \
@@ -269,5 +377,121 @@ impl SqlWriter {
             )));
         }
         Ok(self.sql)
+    }
+}
+
+#[cfg(test)]
+mod cap_tests {
+    //! THE WRITER'S CAP at limits small enough to write (the real ones are 1 GiB and 2 GiB of text a case; they are
+    //! run whole by `tests/dialect_text_cap.rs`). The tiers are the JDK's: Latin-1 is every char up to U+00FF, held
+    //! a byte each whatever its UTF-8 length here; one char above it makes the text two bytes a char; the count is
+    //! in UTF-16 units, so a char outside the BMP is two.
+    use super::*;
+
+    fn writer(latin1: usize, utf16: usize) -> SqlWriter {
+        SqlWriter {
+            watch: utf16,
+            most_latin1: latin1,
+            most_utf16: utf16,
+            ..SqlWriter::default()
+        }
+    }
+
+    fn refused(w: &SqlWriter) -> Option<String> {
+        w.within().err().map(|r| {
+            assert_eq!(r.class, Refusal::OUT_OF_MEMORY);
+            r.message
+        })
+    }
+
+    #[test]
+    fn a_latin1_text_is_held_to_the_latin1_limit_and_not_a_char_more() {
+        for c in ["a", "\u{e9}", "\u{ff}"] {
+            let mut w = writer(20, 10);
+            for _ in 0..20 {
+                w.append(c);
+            }
+            assert_eq!(refused(&w), None, "{c:?}: 20 chars of Latin-1 are held (main answers them)");
+            assert_eq!(w.sql().chars().count(), 20);
+            w.append(c);
+            let m = refused(&w).expect("21 chars are one more than main's builder holds");
+            assert!(m.contains("the 20 chars") && m.contains("Latin-1 alone"), "{m}");
+        }
+    }
+
+    #[test]
+    fn a_text_with_a_char_above_u00ff_is_held_to_the_utf16_limit() {
+        // U+0100 is the first char the JDK's builder inflates for
+        let mut w = writer(20, 10);
+        w.append("\u{100}");
+        for _ in 0..9 {
+            w.append("a");
+        }
+        assert_eq!(refused(&w), None, "10 units are held");
+        w.push('a');
+        let m = refused(&w).expect("11 units");
+        assert!(m.contains("the 10 chars") && m.contains("above U+00FF"), "{m}");
+    }
+
+    #[test]
+    fn a_char_outside_the_bmp_counts_two_units() {
+        let mut w = writer(20, 10);
+        for _ in 0..5 {
+            w.append("\u{1f600}");
+        }
+        assert_eq!(refused(&w), None, "5 surrogate pairs are 10 units: held");
+        let mut w = writer(20, 10);
+        for _ in 0..4 {
+            w.append("\u{1f600}");
+        }
+        w.append("ab");
+        assert_eq!(refused(&w), None);
+        w.append("\u{1f600}");
+        assert!(refused(&w).is_some(), "12 units");
+    }
+
+    #[test]
+    fn a_wide_char_after_more_latin1_than_a_utf16_builder_holds_ends_the_text() {
+        // main's builder inflates to two bytes a char at the first char above U+00FF: past the UTF-16 limit that
+        // array cannot be made
+        let mut w = writer(20, 10);
+        for _ in 0..11 {
+            w.append("\u{e9}");
+        }
+        assert_eq!(refused(&w), None, "11 chars of Latin-1");
+        w.append("\u{100}");
+        let m = refused(&w).expect("inflation of 12 chars");
+        assert!(m.contains("the 10 chars"), "{m}");
+        // and one that arrives in time is held with the rest
+        let mut w = writer(20, 10);
+        for _ in 0..9 {
+            w.append("\u{ff}");
+        }
+        w.append("\u{100}");
+        assert_eq!(refused(&w), None, "10 units, one of them wide");
+    }
+
+    #[test]
+    fn a_refused_text_grows_no_further_and_its_positions_stay_inside_it() {
+        let mut w = writer(20, 10);
+        for _ in 0..40 {
+            w.append("abc");
+        }
+        assert!(refused(&w).is_some());
+        assert!(w.sql().len() <= 23, "the text is kept no longer: {} bytes", w.sql().len());
+        let _ = w.position();
+    }
+
+    #[test]
+    fn one_long_write_is_counted_like_many_short_ones() {
+        let mut w = writer(20, 10);
+        w.append(&"a".repeat(20));
+        assert_eq!(refused(&w), None);
+        let mut w = writer(20, 10);
+        w.append(&"a".repeat(21));
+        assert!(refused(&w).is_some());
+        let mut w = writer(20, 10);
+        w.append(&format!("{}\u{100}", "a".repeat(10)));
+        assert!(refused(&w).is_some(), "11 units with a wide char");
     }
 }
