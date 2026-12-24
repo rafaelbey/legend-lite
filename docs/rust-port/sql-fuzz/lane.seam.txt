@@ -1,28 +1,28 @@
-[dialect-fuzz]   slowest call: 12895 ms, 2064794 bytes of answer, case 3484 (fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested: BigQuery x12)
-[dialect-fuzz]   slowest call: 12658 ms, 2064794 bytes of answer, case 3485 (fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested: BigQuery x12)
-[dialect-fuzz]   slowest call: 12438 ms, 2064794 bytes of answer, case 3487 (fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested: BigQuery x12)
-[dialect-fuzz]   slowest call: 5349 ms, 128900 bytes of answer, case 2363 (fixed: deep: IN subqueries x2045: BigQuery query.render)
-[dialect-fuzz]   slowest call: 5096 ms, 128837 bytes of answer, case 2362 (fixed: deep: IN subqueries x2044: BigQuery query.render)
-[dialect-fuzz]   slowest call: 3767 ms, 680100 bytes of answer, case 4733 (line 1214 (DuckDb query.renderStatement), round 0: widen x20000 at arrayLit elements: Postgres query.renderStatement)
-[dialect-fuzz]   slowest call: 3553 ms, 243285 bytes of answer, case 11032 (line 7513 (DuckDb query.renderStatement), round 0: pump x960 through caseExpr whens/condition: DuckDb query.renderStatement)
-[dialect-fuzz]   slowest call: 3259 ms, 261689 bytes of answer, case 2372 (fixed: deep: CTEs in the body x4088: Snowflake query.renderInline)
-[dialect-fuzz]   slowest call: 3058 ms, 83908 bytes of answer, case 2354 (fixed: deep: EXISTS in a filter x2045: BigQuery query.renderInline)
-[dialect-fuzz]   slowest call: 3023 ms, 83912 bytes of answer, case 2353 (fixed: deep: EXISTS in a filter x2044: BigQuery query.renderStatement)
-[dialect-fuzz]   slowest call: 2821 ms, 273888 bytes of answer, case 2371 (fixed: deep: CTEs in the body x4087: Snowflake query.render)
-[dialect-fuzz]   slowest call: 2817 ms, 12605424 bytes of answer, case 2336 (fixed: deep: selects in FROM x2045: BigQuery query.render)
+[dialect-fuzz]   slowest call: 17150 ms, 2064794 bytes of answer, case 3485 (fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested: BigQuery x12)
+[dialect-fuzz]   slowest call: 16961 ms, 2064794 bytes of answer, case 3484 (fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested: BigQuery x12)
+[dialect-fuzz]   slowest call: 12663 ms, 2064794 bytes of answer, case 3487 (fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested: BigQuery x12)
+[dialect-fuzz]   slowest call: 9184 ms, 100254 bytes of answer, case 2363 (fixed: deep: IN subqueries x2045: SQLite query.renderInline)
+[dialect-fuzz]   slowest call: 7186 ms, 100205 bytes of answer, case 2362 (fixed: deep: IN subqueries x2044: SQLite query.renderInline)
+[dialect-fuzz]   slowest call: 5445 ms, 680100 bytes of answer, case 4733 (line 1214 (DuckDb query.renderStatement), round 0: widen x20000 at arrayLit elements: Postgres query.renderStatement)
+[dialect-fuzz]   slowest call: 5178 ms, 261689 bytes of answer, case 2372 (fixed: deep: CTEs in the body x4088: Snowflake query.renderInline)
+[dialect-fuzz]   slowest call: 4846 ms, 75679 bytes of answer, case 2353 (fixed: deep: EXISTS in a filter x2044: SQLite query.render)
+[dialect-fuzz]   slowest call: 3877 ms, 743153 bytes of answer, case 2354 (fixed: deep: EXISTS in a filter x2045: SQLite passed)
+[dialect-fuzz]   slowest call: 3823 ms, 243285 bytes of answer, case 11032 (line 7513 (DuckDb query.renderStatement), round 0: pump x960 through caseExpr whens/condition: DuckDb query.renderStatement)
+[dialect-fuzz]   slowest call: 3702 ms, 12605467 bytes of answer, case 2336 (fixed: deep: selects in FROM x2045: BigQuery query.renderStatement)
+[dialect-fuzz]   slowest call: 3633 ms, 143204 bytes of answer, case 2407 (fixed: deep: joins to the left x4089: H2 query.renderStatement)
 [dialect-fuzz] 723 ladders closed by an answer of more than 1048576 bytes; the 6 largest answers and the 6 longest calls among them:
-[dialect-fuzz]   15138944 bytes in 67 ms: fixed: ladder: TIMEZONE of 2, argument 1 nested: ClickHouse x32
-[dialect-fuzz]   9472504 bytes in 55 ms: fixed: ladder: PARSE_DATE of 1, argument 0 nested: MariaDb x4
-[dialect-fuzz]   9472504 bytes in 54 ms: fixed: ladder: PARSE_DATE of 3, argument 0 nested: MariaDb x4
-[dialect-fuzz]   9472504 bytes in 53 ms: fixed: ladder: PARSE_DATE of 2, argument 0 nested: MariaDb x4
-[dialect-fuzz]   9077304 bytes in 55 ms: fixed: ladder: PARSE_DATE of 3, argument 0 nested: MySql x4
-[dialect-fuzz]   9077304 bytes in 54 ms: fixed: ladder: PARSE_DATE of 2, argument 0 nested: MySql x4
-[dialect-fuzz]   12895 ms for 2064794 bytes: fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested: BigQuery x12
-[dialect-fuzz]   12658 ms for 2064794 bytes: fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested: BigQuery x12
-[dialect-fuzz]   12438 ms for 2064794 bytes: fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested: BigQuery x12
-[dialect-fuzz]   683 ms for 1257552 bytes: fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested: SQLite x9
-[dialect-fuzz]   671 ms for 1257552 bytes: fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested: SQLite x9
-[dialect-fuzz]   665 ms for 1257552 bytes: fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested: SQLite x9
+[dialect-fuzz]   15138944 bytes in 87 ms: fixed: ladder: TIMEZONE of 2, argument 1 nested: ClickHouse x32
+[dialect-fuzz]   9472504 bytes in 63 ms: fixed: ladder: PARSE_DATE of 2, argument 0 nested: MariaDb x4
+[dialect-fuzz]   9472504 bytes in 55 ms: fixed: ladder: PARSE_DATE of 3, argument 0 nested: MariaDb x4
+[dialect-fuzz]   9472504 bytes in 53 ms: fixed: ladder: PARSE_DATE of 1, argument 0 nested: MariaDb x4
+[dialect-fuzz]   9077304 bytes in 65 ms: fixed: ladder: PARSE_DATE of 2, argument 0 nested: MySql x4
+[dialect-fuzz]   9077304 bytes in 63 ms: fixed: ladder: PARSE_DATE of 3, argument 0 nested: MySql x4
+[dialect-fuzz]   17150 ms for 2064794 bytes: fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested: BigQuery x12
+[dialect-fuzz]   16961 ms for 2064794 bytes: fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested: BigQuery x12
+[dialect-fuzz]   12663 ms for 2064794 bytes: fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested: BigQuery x12
+[dialect-fuzz]   904 ms for 1257552 bytes: fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested: SQLite x9
+[dialect-fuzz]   899 ms for 1257552 bytes: fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested: SQLite x9
+[dialect-fuzz]   761 ms for 1257552 bytes: fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested: SQLite x9
 [dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
 [dialect-fuzz]   6: pump x through call args, ClickHouse (10018 bytes at 2 copies, 39458 at 3, 157218 at 4, 628258 at 5: 2.634e12 bytes at 16 copies)
 [dialect-fuzz]   5: pump x through call args, Postgres (26619 bytes at 2 copies, 160107 at 3, 961035 at 4, 5766603 at 5: 1.194e202 bytes at 256 copies)
@@ -32,47 +32,47 @@
 [dialect-fuzz]   2: pump x through call args, DuckDb (4975 bytes at 2 copies, 10375 at 3, 26575 at 4, 75175 at 5: inf bytes at 4090 copies)
 [dialect-fuzz]   1: pump x through join left, H2 (11831 bytes at 2 copies, 15882 at 3, 20210 at 4, 24815 at 5: 2.168e8 bytes at 1239 copies)
 [dialect-fuzz]   1: pump x through call args, BigQuery (2030 bytes at 2 copies, 6161 at 3, 18554 at 4, 55733 at 5: inf bytes at 4096 copies)
-[dialect-fuzz]   slowest: 55999 ms, case 2363 (fixed: deep: IN subqueries x2045)
-[dialect-fuzz]   slowest: 53194 ms, case 2362 (fixed: deep: IN subqueries x2044)
-[dialect-fuzz]   slowest: 36322 ms, case 2353 (fixed: deep: EXISTS in a filter x2044)
-[dialect-fuzz]   slowest: 35773 ms, case 2354 (fixed: deep: EXISTS in a filter x2045)
-[dialect-fuzz]   slowest: 23435 ms, case 3484 (fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested)
-[dialect-fuzz]   slowest: 23128 ms, case 3485 (fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested)
-[dialect-fuzz]   slowest: 22734 ms, case 3487 (fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested)
-[dialect-fuzz]   slowest: 17606 ms, case 2407 (fixed: deep: joins to the left x4089)
+[dialect-fuzz]   slowest: 83782 ms, case 2363 (fixed: deep: IN subqueries x2045)
+[dialect-fuzz]   slowest: 66838 ms, case 2362 (fixed: deep: IN subqueries x2044)
+[dialect-fuzz]   slowest: 54568 ms, case 2353 (fixed: deep: EXISTS in a filter x2044)
+[dialect-fuzz]   slowest: 47928 ms, case 2354 (fixed: deep: EXISTS in a filter x2045)
+[dialect-fuzz]   slowest: 31143 ms, case 3484 (fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested)
+[dialect-fuzz]   slowest: 31097 ms, case 3485 (fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested)
+[dialect-fuzz]   slowest: 26859 ms, case 2407 (fixed: deep: joins to the left x4089)
+[dialect-fuzz]   slowest: 25490 ms, case 2408 (fixed: deep: joins to the left x4090)
 [dialect-fuzz] the wide shapes' time by width, the 12 steepest of 392:
-[dialect-fuzz]   fixed: wide: CTEs, Snowflake query.renderStatement: 250: 2436 us, 17492 bytes; 1000: 17625 us, 69992 bytes; 4000: 204424 us, 282992 bytes => exponent 1.60  <- MORE THAN LINEAR
-[dialect-fuzz]   fixed: wide: CTEs, Snowflake query.render: 250: 2439 us, 17449 bytes; 1000: 17592 us, 69949 bytes; 4000: 192348 us, 282949 bytes => exponent 1.58  <- MORE THAN LINEAR
-[dialect-fuzz]   fixed: wide: CTEs, Snowflake passed: 250: 2930 us, 119873 bytes; 1000: 19825 us, 478373 bytes; 4000: 192805 us, 1915373 bytes => exponent 1.51  <- MORE THAN LINEAR
-[dialect-fuzz]   fixed: wide: joins side by side, MongoDb query.renderStatement: 250: 9300 us, 702556 bytes; 1000: 134155 us, 9934681 bytes; 4000: 537628 us, 38869181 bytes => exponent 1.46
-[dialect-fuzz]   fixed: wide: joins side by side, MongoDb query.render: 250: 9567 us, 702513 bytes; 1000: 133644 us, 9934638 bytes; 4000: 539634 us, 38869138 bytes => exponent 1.45
-[dialect-fuzz]   fixed: wide: joins side by side, H2 query.render: 250: 8462 us, 8796 bytes; 1000: 109948 us, 35046 bytes; 4000: 425657 us, 70046 bytes => exponent 1.41
-[dialect-fuzz]   fixed: wide: joins side by side, H2 query.renderStatement: 250: 8448 us, 8839 bytes; 1000: 107647 us, 35089 bytes; 4000: 422714 us, 70089 bytes => exponent 1.41
-[dialect-fuzz]   fixed: wide: joins side by side, H2 passed: 250: 9087 us, 145932 bytes; 1000: 110484 us, 582432 bytes; 4000: 432116 us, 1164432 bytes => exponent 1.39
-[dialect-fuzz]   fixed: wide: equal subexpressions, SQLite query.render: 250: 2287 us, 8161 bytes; 1000: 9463 us, 32911 bytes; 4000: 46869 us, 134911 bytes => exponent 1.09
-[dialect-fuzz]   fixed: wide: equal subexpressions, Postgres query.renderStatement: 250: 2013 us, 11208 bytes; 1000: 8324 us, 44958 bytes; 4000: 41089 us, 182958 bytes => exponent 1.09
-[dialect-fuzz]   fixed: wide: equal subexpressions, Databricks query.renderStatement: 250: 1758 us, 10708 bytes; 1000: 7511 us, 42958 bytes; 4000: 35823 us, 174958 bytes => exponent 1.09
-[dialect-fuzz]   fixed: wide: projections, MariaDb query.render: 250: 562 us, 7059 bytes; 1000: 2216 us, 28809 bytes; 4000: 11421 us, 121809 bytes => exponent 1.09
+[dialect-fuzz]   fixed: wide: CTEs, Snowflake query.render: 250: 2880 us, 17449 bytes; 1000: 28677 us, 69949 bytes; 4000: 236557 us, 282949 bytes => exponent 1.59  <- MORE THAN LINEAR
+[dialect-fuzz]   fixed: wide: CTEs, Snowflake query.renderStatement: 250: 2926 us, 17492 bytes; 1000: 22582 us, 69992 bytes; 4000: 238327 us, 282992 bytes => exponent 1.59  <- MORE THAN LINEAR
+[dialect-fuzz]   fixed: wide: CTEs, Snowflake passed: 250: 3419 us, 119873 bytes; 1000: 26752 us, 478373 bytes; 4000: 238096 us, 1915373 bytes => exponent 1.53  <- MORE THAN LINEAR
+[dialect-fuzz]   fixed: wide: joins side by side, H2 passed: 250: 9745 us, 145932 bytes; 1000: 137050 us, 582432 bytes; 4000: 583567 us, 1164432 bytes => exponent 1.48
+[dialect-fuzz]   fixed: wide: joins side by side, H2 query.render: 250: 11457 us, 8796 bytes; 1000: 126324 us, 35046 bytes; 4000: 529171 us, 70046 bytes => exponent 1.38
+[dialect-fuzz]   fixed: wide: joins side by side, H2 query.renderStatement: 250: 13818 us, 8839 bytes; 1000: 126513 us, 35089 bytes; 4000: 612307 us, 70089 bytes => exponent 1.37
+[dialect-fuzz]   fixed: wide: an array literal's elements, MongoDb query.render: 250: 239 us, 7018 bytes; 1000: 1231 us, 28018 bytes; 4000: 10142 us, 115018 bytes => exponent 1.35
+[dialect-fuzz]   fixed: wide: joins side by side, MongoDb query.render: 250: 18109 us, 702513 bytes; 1000: 173968 us, 9934638 bytes; 4000: 734134 us, 38869138 bytes => exponent 1.34
+[dialect-fuzz]   fixed: wide: equal subexpressions, SQLite query.renderStatement: 250: 2374 us, 8204 bytes; 1000: 10427 us, 32954 bytes; 4000: 94234 us, 134954 bytes => exponent 1.33
+[dialect-fuzz]   fixed: wide: equal subexpressions, Trino query.render: 250: 2235 us, 13169 bytes; 1000: 10849 us, 52919 bytes; 4000: 78781 us, 214919 bytes => exponent 1.28
+[dialect-fuzz]   fixed: wide: equal subexpressions, Postgres query.render: 250: 2067 us, 11165 bytes; 1000: 9041 us, 44915 bytes; 4000: 68143 us, 182915 bytes => exponent 1.26
+[dialect-fuzz]   fixed: wide: equal subexpressions, Snowflake query.renderStatement: 250: 2268 us, 13212 bytes; 1000: 10411 us, 52962 bytes; 4000: 70475 us, 214962 bytes => exponent 1.24
 [dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (18487032899 bytes of args)
 [dialect-fuzz] 276725 calls: 232948 answers, 43777 refusals (6455 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 241992 calls with an input MirJson's reader read (the renderer entered): 232583 answers, 9409 refusals; 53751 ladder calls left out past a 1048576-byte answer
 [dialect-fuzz]   refusals of class com.legend.sql.DialectCapability: 6401 (6239 of an input the reader read)
 [dialect-fuzz]   refusals of class java.lang.ClassCastException: 118 (118 of an input the reader read)
 [dialect-fuzz]   refusals of class java.lang.IllegalArgumentException: 28235 (739 of an input the reader read)
-[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@BigQuery: 13 (0 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
-[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@ClickHouse: 9 (0 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
-[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Databricks: 11 (0 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
-[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@DuckDb: 25 (0 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
-[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@H2: 68 (0 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
-[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@MariaDb: 5 (0 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
-[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@MongoDb: 4 (0 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
-[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@MySql: 30 (0 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
-[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Postgres: 23 (0 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
-[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@SQLite: 10 (0 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
-[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Snowflake: 17 (0 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
-[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Trino: 14 (0 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@BigQuery: 13 (0 of an input the reader read)  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@ClickHouse: 9 (0 of an input the reader read)  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Databricks: 11 (0 of an input the reader read)  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@DuckDb: 25 (0 of an input the reader read)  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@H2: 68 (0 of an input the reader read)  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@MariaDb: 5 (0 of an input the reader read)  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@MongoDb: 4 (0 of an input the reader read)  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@MySql: 30 (0 of an input the reader read)  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Postgres: 23 (0 of an input the reader read)  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@SQLite: 10 (0 of an input the reader read)  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Snowflake: 17 (0 of an input the reader read)  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Trino: 14 (0 of an input the reader read)  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)
 [dialect-fuzz]   refusals of class java.lang.IllegalStateException: 1300 (1300 of an input the reader read)
 [dialect-fuzz]   refusals of class java.lang.IndexOutOfBoundsException: 1004 (1004 of an input the reader read)
 [dialect-fuzz]   refusals of class java.lang.NullPointerException: 3 (3 of an input the reader read)
 [dialect-fuzz]   refusals of class java.lang.NumberFormatException: 5 (5 of an input the reader read)  <- answered INTERNAL at the seam, the class in the message (SEAM.md section 5)
 [dialect-fuzz]   refusals of class java.lang.UnsupportedOperationException: 27 (1 of an input the reader read)
-[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 409472c7e0dad82a; 18856 inputs answered whole; 138.5 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 10480 MiB (at case 2362, call SQLite query.render)
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 409472c7e0dad82a; 18856 inputs answered whole; 167.5 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 10395 MiB (at case 2362, call SQLite query.render)

@@ -142,8 +142,9 @@ size takes every line once. The digest is the sum of a hash of every call asked 
 | time, 8 jobs | 140.2 s, 138.5 s | 120.3 s, 121.0 s |
 | the most resident memory of a child | 10,504 MiB | 6,372 MiB |
 
-Each digest is the same on four runs under Bazel (every second one with `--cache_test_results=no`) and one under
-cargo over the same oracle files; the engine's last two changes did not change what the lane asks. Bazel's `large`
+Each digest is the same on five runs under Bazel (every second one with `--cache_test_results=no`) and one under
+cargo over the same oracle files; the engine's last two changes did not change what the lane asks. The data files
+are the fifth run's, at the branch's tip, the two targets side by side (167.5 s and 156.0 s). Bazel's `large`
 timeout is 900 s.
 
 Refusals by class at the seam (in brackets: of an input the reader read):
