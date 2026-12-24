@@ -580,8 +580,9 @@ impl Sqlite {
     /// Float as a REAL, a big integer raised past 64 bits; a sort key naming a rewritten column its original
     /// expression.
     fn delivered<'s>(&self, s: &'s SqlSelect) -> Result<Cow<'s, SqlSelect>, Refusal> {
-        let labels = self.roots.borrow().last().cloned();
-        let Some(labels) = labels else {
+        // (the labels read where they are held: nothing below writes or enters a statement)
+        let roots = self.roots.borrow();
+        let Some(labels) = roots.last() else {
             return Ok(Cow::Borrowed(s));
         };
         if !self.is_root_select(s) || labels.len() != s.projections.len() {
@@ -1387,6 +1388,19 @@ fn delivered_value(e: &SqlExpr, label: &SqlType) -> Option<SqlExpr> {
     None
 }
 
+/// Whether any of a statement's labels delivers a value otherwise than as it is written: `delivered_value` answers a
+/// value only under a Decimal, a DOUBLE or a HUGEINT label -- its three tests of the label, and no other. Under
+/// labels with none, `delivered` reads none for every projection of every select: nothing is moved, no projection is
+/// built (so none refused), no state is kept, and the select is handed back as it came, root select or not.
+fn delivers(labels: &[OutputCol]) -> bool {
+    labels.iter().any(|label| {
+        matches!(
+            label.r#type,
+            SqlType::Decimal { .. } | SqlType::Scalar(Scalar::Double | Scalar::Hugeint)
+        )
+    })
+}
+
 /// A big integer's value, raised past 64 bits.
 fn hugeint_raised(e: &SqlExpr) -> SqlExpr {
     build::case_reason(
@@ -1982,7 +1996,10 @@ impl AnsiSqlRenderer for Sqlite {
             if let Some(slot) = top.last_mut()
                 && slot.is_none()
             {
-                *slot = Some(selects_of(q));
+                // the root selects are kept for `delivered` alone, which hands back, untouched, every select of a
+                // statement none of whose labels delivers (`delivers`): for such a statement none is copied
+                let delivering = self.roots.borrow().last().is_some_and(|labels| delivers(labels));
+                *slot = Some(if delivering { selects_of(q) } else { Vec::new() });
             }
         }
         let SqlQuery::Union(u) = q else {
