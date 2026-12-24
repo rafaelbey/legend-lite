@@ -15,6 +15,13 @@ run), neither is bounded by anything the seam has, and neither can be answered w
 they are the open item of this gate ("Open", 1 and 2) and the owner's decision. Everything below is measured unless
 it says inferred or read.
 
+**Round 2 (2026-12-23, evening; its section below, before "Open"): the `ERR INTERNAL` answers of the C boundary are
+0 at both sizes** -- every class has a kind, a NUL in a refusal's message crosses escaped, and the C twin fails on
+any `INTERNAL` -- and what main's Java does on the two inputs is measured: an `OutOfMemoryError` at
+`StringBuilder`'s limit after 3.5 s on the first (error-only), no answer in 1,800 s with flat memory on the second
+(error-only, but a hang where Rust exhausts memory). The full size still fails on those two inputs alone. The table
+and the text below are the first round's.
+
 | | lane (the gate's) | full (the record) |
 |---|---|---|
 | inputs | 18,856 | 732,474 |
@@ -277,6 +284,161 @@ throw there (read, not run); SEAM.md section 6 has the same class for SQLite's r
 at the C boundary it is `INTERNAL`. All 40 `StackOverflowError` refusals of the full size are this guard's
 (ClickHouse); none at the lane size.
 
+## Round 2 (2026-12-23, evening; helper `seam`, branch `stageS-seam`): `INTERNAL` is a panic alone, and what main's Java does on the two inputs
+
+Everything here is measured on AC power through `heavy.sh` unless it says inferred or read. The numbers above this
+section are the first round's and stand as they were written.
+
+### The C boundary's `INTERNAL` answers are closed ("Open", 3 and 5)
+
+- **Kinds.** Every Java class the dialects' code names as a refusal's has a kind of its own (SEAM.md section 5:
+  fourteen; the new five are `NUMBER_FORMAT`, `STACK_OVERFLOW`, `STRING_INDEX_OUT_OF_BOUNDS`, `ARITHMETIC`,
+  `NO_SUCH_ELEMENT`), and the JVM's shim rethrows main's class for each (`RustDialect.rethrown`; a
+  `StackOverflowError` with no message, as the JVM's own). The first round saw two of the five (`NumberFormatException`,
+  `StackOverflowError`); the other three were `INTERNAL` the same way and were never reached by a run.
+- **A NUL in a refusal's message** crosses escaped under the phase `NUL_ESCAPED` (`\` as `\\`, NUL as `\0`), undone by
+  `Lite.dialect`: the kind and the message arrive whole. A message of no NUL, every `OK` answer and every parser
+  export are byte for byte what they were.
+- **The test.** `rust/lite-ffi/tests/ffi_dialect_fuzz.rs` now FAILS on any `ERR INTERNAL` answer, whatever its
+  message, and on a `NUL_ESCAPED` refusal that is not the escape's own text, holds no NUL once undone or carries no
+  named kind. `core_rust/src/test/java/com/legend/sql/dialect/SeamRefusalClassesTest.java` (in
+  `//core_rust:seam_tests`) runs MAIN'S ClickHouse, defined from main's jar by a loader of its own, beside the shadow
+  on the same query: a `NumberFormatException`, a `StackOverflowError`, and a `DialectCapability`, a
+  `NumberFormatException` and an `IllegalStateException` whose messages hold a NUL (with backslashes and the two
+  characters `\0` beside it) are thrown by both with the same class and the same message.
+
+**Lane size, before and after** (Bazel; the base is the lead branch at `991b219f45`, the tip `54b1bc0050`; the same
+machine and oracles; `sql-fuzz/round2.lane-base.c-boundary.txt`, `sql-fuzz/round2.lane.c-boundary.txt`, `sql-fuzz/round2.lane.seam.txt`):
+
+| | base `991b219f45` | tip |
+|---|---|---|
+| `ERR INTERNAL` at the C boundary: a NUL in the message / `NumberFormatException` | 109 / 5 | **0 / 0** |
+| the same 109 refusals, now by their class (`IllegalArgumentException`, a NUL in the message) | - | 109 |
+| `NumberFormatException` as its own kind | - | 5 |
+| inputs, calls at the C boundary | 18,856, 285,042 | 18,856, 285,042 |
+| panics, aborts, hangs, memory, other | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| digest, seam | `409472c7e0dad82a` | `409472c7e0dad82a` (equal: no answer or refusal of the seam moved) |
+| digest, C boundary | `269bfb8750a89914` | **`308115430c5b4a92`** (the 114 answers) |
+
+The tip's two digests are the same on six runs under Bazel: five in a row, each with `--cache_test_results=no`
+(120.9 s to 145.5 s at the C boundary, 142.7 s to 197.8 s at the seam, on 8 jobs), and the run of the targets
+below. Not run under cargo this round. With them, at the tip, 17 targets pass: `//rust/lite-dialect:all` (the
+differential: no answer on valid input moved), `//rust/lite-ffi:all` (the parser's `ffi_fuzz_test` with it),
+`//rust/lite-sql:all`, and `//core_rust`'s `seam_tests`, `ffi_test`, `ffi_record_test`, `ffi_missing_test`,
+`front_reader_test`, `parser_error_tests`, `shadow_wins_test`, `overlay_wins_test`. Not run: main's suite under the
+swap, `core_rust/swap/gate.sh` (the lead's).
+
+### Full size, third run (Bazel, 2026-12-23 22:59 and 23:25, at the tip; `sql-fuzz/full-3.seam.txt`, `sql-fuzz/full-3.c-boundary.txt`)
+
+| | seam | C boundary |
+|---|---|---|
+| inputs | 732,474 | 732,474 |
+| calls | 3,201,500 | 3,522,467 |
+| answers | 1,691,659 | 1,695,898 |
+| refusals | 1,509,841 | 1,576,895 |
+| of them: nested past MirJson's limit | 70,383 | 71,221 |
+| of them: at the boundary | - | 249,674 |
+| calls whose input MirJson's reader read | 1,976,622 | 1,976,942 |
+| of them: answers / refusals | 1,689,267 / 287,355 | 1,689,550 / 287,392 |
+| panics, aborts | 0, 0 | 0, 0 |
+| **`ERR INTERNAL`** | - | **0** (the second run: 5,496) |
+| hangs, past the memory bound | 1, 1 | 0, 2 |
+| digest | `0e25f3762c1da162` (the second run's) | `966ed7bb73c25829` (the second run: `c22a58f7ef5bc443`) |
+| time, 8 jobs | 1,542 s | 1,282 s |
+
+Both targets FAIL, as in the second run, on the same two inputs and nothing else (case 366259: past the memory
+bound at both; case 705427: no answer in 120 s at the seam, past the memory bound at the C boundary): they are as
+they were, by the brief. The seam's digest and every count of the seam are the second run's. At the C boundary the
+5,496 answers that were `INTERNAL` are now refusals of their own class:
+
+| | second run | third run |
+|---|---|---|
+| a refusal whose message holds a NUL | 5,097 `INTERNAL` | 5,097 by class: `IllegalArgumentException` 5,074, `DialectCapability` 19, `IllegalStateException` 4 (25 of an input the reader read) |
+| `java.lang.NumberFormatException` | 359 `INTERNAL` | 359 `NUMBER_FORMAT` |
+| `java.lang.StackOverflowError` (ClickHouse) | 40 `INTERNAL` | 40 `STACK_OVERFLOW` |
+| an answer over 2^31-9 bytes | 4 `INVALID_ARGUMENT` | 4 `INVALID_ARGUMENT` (lite-ffi's own, not a dialect's refusal) |
+
+
+### What main's Java does on the two inputs with no answer ("Open", 1 and 2: was inferred, now measured)
+
+Main's Java, the flag unset: main's jars by cquery of `//core:sql_dialect //core:execution_plan //core:database` at
+`54b1bc0050` (0 Java files of main's differ from `5947f98e7b`; no `com.legend.ffi` class, no provider; the code source
+of the dialect printed by every call), JDK 25.0.4, each call a fresh dialect in a JVM of its own with `-Xmx8g`, on a
+thread of 256 MB of stack, under a time bound, its resident memory read each 0.5 s. Beside it the Rust seam on the
+same bytes of args. The record: `sql-fuzz/round2.main-java.txt`; the scan: `sql-fuzz/round2.list-transform-depth.tsv`.
+
+**Input 1** (`rust/oracles/mir/suite-f9d7c7c530-harness.jsonl.zst` line 52 at Postgres `query.renderStatement`; the
+runner's check: at its own dialect, DuckDb, main's Java and Rust both write the oracle's 46,322 bytes). **Main's Java
+throws `java.lang.OutOfMemoryError: Required array length 2147483638 + 10 is too large` after 3.4 s**: its
+`StringBuilder` reached the JVM's largest array (`ArraysSupport.hugeLength`, 2^31-9 bytes), not the heap (2.7 GB of
+the 8 GB used). ERROR-ONLY, not a behaviour difference: main gives no answer.
+
+| LIST_TRANSFORM levels kept | main's Java: bytes of SQL (FNV-1a 64), time | Rust seam: bytes of SQL (FNV-1a 64), time |
+|---|---|---|
+| 1 | 57,342 (`44836fe53749a83c`), 38 ms | 57,342 (`44836fe53749a83c`), 4 ms |
+| 2 | 360,960 (`a7f1f7dae915d501`), 64 ms | 360,960 (`a7f1f7dae915d501`), 7 ms |
+| 3 | 2,129,496 (`e158b1b06757e881`), 117 ms | 2,129,496 (`e158b1b06757e881`), 29 ms |
+| 4 | 12,476,184 (`fa0314ab65e65a91`), 453 ms | 12,476,184 (`fa0314ab65e65a91`), 153 ms |
+| 5 | 68,143,704 (`09df59c0caf19681`), 780 ms | 68,143,704 (`09df59c0caf19681`), 1,103 ms |
+| 6 | 404,943,000 (`abdbf51a0ca92221`), 2,319 ms, 2.8 GB resident | 404,943,000 (`abdbf51a0ca92221`), 5,730 ms, 1.6 GB resident |
+| 7 | **`OutOfMemoryError: Required array length 2147483638 + 64 is too large`**, 3.5 s | **answers 2,187,995,352 bytes** in 32 s, 8.4 GB resident (at the seam; the C boundary refuses an answer over 2^31-9 bytes as `INVALID_ARGUMENT`) |
+| 14 (the line) | **`OutOfMemoryError: Required array length 2147483638 + 10 is too large`**, 3.4 s | no answer (the first round: 120 s; about 7e14 bytes, inferred) |
+
+So the text is the same byte for byte wherever both answer (the first round's "Java behaves the same" is measured
+for the sizes), and they part at 2^31-9 bytes: main ends there with an `Error` in 3.5 s; Rust writes on. THE BOUND
+THAT WOULD BE CRASH-TO-ERROR, by this measurement: the writer refusing as `java.lang.OutOfMemoryError` once its text
+passes 2^31-9 bytes (`lite-ffi`'s `ANSWER_MAX`, the same number): exactly where main's `StringBuilder` dies for a
+text of Latin-1 characters, and no answer main gives is lost (a text with a character above U+00FF dies in Java at
+half of it, 2^30-1 chars, as `WIDE_ANSWER_MAX` already says of the hand-off: read, not run). Not added here: the
+lead's decision. Rust needs about 31 s and 8 GB to reach the bound on this input where Java needs 3.5 s (one call
+each, no benchmark): a lower cap would be faster and would refuse answers main gives. The scan
+(`round2.list-transform-depth.tsv`, 916,193 oracle lines of 76 files): **the deepest LIST_TRANSFORM nesting among the
+81,815 Postgres lines is 3** (80 lines; 669 hold one at all); DuckDb's and H2's deepest is 19. Main's own suite
+plans this shape for Postgres three deep at most; the wall is between six and seven.
+
+**Input 2** (`sql-fuzz/case-366259.args.json` at H2 `query.renderStatement`). The input holds five of the seam's
+`tagged` nodes, which main's own `MirJson.readQuery` refuses by design (`unknown expression tag 'tagged'`, measured),
+so it was read by the overlay's generated `SeamMirJson` (main's `MirJson` with the two tagged forms), compiled apart
+and on the class path of these runs only: ONE OVERLAY CLASS, a reader, on a main-side class path -- a deviation from
+"flag unset" that the helper's brief did not name; the dialect and everything it calls are main's. **Main's Java
+gives no answer within 1,800 s** (`-Xmx8g`; a second call with `-Xmx2g` was ended by hand after 40 s as redundant: the heap is not what bounds it): one core busy, resident memory FLAT at 729 MiB, the thread 554 frames
+deep in `SqlRewriter.rewriteExpr`/`mapList` under `AnsiSqlRenderer.passed` (three stack samples,
+`sql-fuzz/round2.case-366259.jstack.txt`). ERROR-ONLY (no answer either side), but NOT THE SAME FAILURE: Java spends
+time and no memory (its rewrite keeps the unchanged subtrees by reference), Rust holds 50 GB after 25 s (the first
+round; its rewrite copies). Under the swap the JVM's process would grow by about 2 GB a second where main's only
+spins: a hang becomes the host's memory.
+
+The input's nest of LIST_AT (65 deep) cut to fewer levels, main's Java beside the Rust seam on the same bytes
+(`sql-fuzz/round2.main-java.txt`, the second ladder). At every level both REFUSE with the same class and message,
+`com.legend.sql.DialectCapability: LIST_FILTER reached a dialect without a list encoding`:
+
+| LIST_AT levels | main's Java: time, resident | Rust seam: time, resident |
+|---|---|---|
+| 2 to 9 | 12 to 19 ms | 0.5 to 2.8 ms (the process's first call 13.8 ms) |
+| 10 | 20 ms | 12.5 ms |
+| 14 | 40 ms | 81 ms |
+| 16 | 101 ms | 280 ms |
+| 18 | 346 ms, 194 MiB | 1.13 s, 901 MiB |
+| 20 | 1.33 s, 574 MiB | 4.42 s, 3,590 MiB |
+| 22 | 5.21 s, 724 MiB | 19.0 s, 14,350 MiB |
+| 24 | 20.8 s, 723 MiB | stopped at the runner's 16 GiB after 4 s |
+| 26 | 82.7 s, 728 MiB | stopped at 16 GiB after 4 s |
+| 28, 30, 32 | no answer in 240 s, 736 MiB | stopped at 16 GiB |
+| 65 (the input) | no answer in 1,800 s, 729 MiB | 50 GB in 25 s (the first round) |
+
+Main's time quadruples with every two levels from 16 on (3.4, 3.8, 3.9, 4.0, 4.0), its memory stays flat; Rust's
+time and memory both quadruple, and its time is 3.3 to 3.6 times main's from 18 on (one call each, no benchmark). At
+that rate main's Java would refuse the whole input, with the same `DialectCapability`, after about 2^41 times 20.8
+s, some 1.4 million years (inferred from the ladder; the 1,800 s are measured). So input 2 is not a crash of main's:
+it is a refusal main never reaches. WHAT BOUND WOULD BE CRASH-TO-ERROR, by this measurement: NONE ON MEMORY ALONE
+is one in the strict sense, because main does not die of this input, it works on it without end and without memory;
+every memory or work bound in Rust refuses, at some level, an input main refuses too but with main's own class
+(18 levels: 0.35 s in Java; 22 levels: 5 s), which is an error-only difference of class, to be listed. Two things
+would make the two sides fail alike, neither done here (the lead's decision): (a) the Rust rewrite keeping
+unchanged subtrees by reference as Java's `SqlRewriter.mapList` does (then Rust spends time and no memory, as
+main), or (b) a bound on the rewrite's work that is past anything main answers in a time a caller waits (main at
+26 levels: 83 s; Rust reaches 14 GB at 22 levels, which main refuses in 5 s).
+
 ## Open
 
 1. **No bound on the text (the owner's decision).** The oracle line
@@ -296,12 +458,18 @@ at the C boundary it is `INTERNAL`. All 40 `StackOverflowError` refusals of the 
    characters (`1.01E+2147483647`, case 632276) make a 6.4 GB answer in 18 s, which the C boundary then refuses,
    and is what the ladders' and the pilots' left-out calls (723 and 23 at the lane size; 839 and 1,122 at the full
    size) would run into.
+   *Round 2, measured: Java ends with `OutOfMemoryError: Required array length 2147483638 + 10 is too large` after
+   3.4 s (StringBuilder's limit, not the heap); the text is Rust's byte for byte at 1 to 6 levels; the deepest
+   nesting among the oracles' Postgres lines is 3. Still open: the cap (at 2^31-9 bytes it is crash-to-error).*
 2. **No bound on the carrier rewrite's work.** `sql-fuzz/case-366259.args.json` (60 KB: a LIST_GET of a literal
    array at a computed position, nested 64 times) at H2 `query.renderStatement`: with 2 to 5 copies the call
    refuses in 2 ms (`DialectCapability`); with 64 the process holds 50 GB after 25 s and has not answered.
    `CarrierStrategies::literal_pick` rewrites the position once for every element of the array, as Java's
    `literalPick` does (read), so the tree grows by the array's length at each level. Java would end with its heap
    (inferred). The pilots cannot see this class: their answers are refusals of the same text.
+   *Round 2, measured: Java does NOT end with its heap. It gives no answer in 1,800 s with 729 MiB resident, flat
+   (its rewrite shares the unchanged subtrees), and at every cut-down level refuses as Rust does. Still open: the
+   two sides fail differently (time against memory). The round's section.*
 3. **A refusal whose message holds a NUL is `ERR INTERNAL` at the C boundary** (`an answer held a NUL character`,
    as SEAM.md section 5 says): the message quotes a string of the input. 109 at the lane size, 5,097 at the full
    size, 25 of them of an input the reader read (16 at MongoDb). At the seam the same refusals keep their class
@@ -309,6 +477,7 @@ at the C boundary it is `INTERNAL`. All 40 `StackOverflowError` refusals of the 
    (inferred), so under the swap these answers differ from main's. The gate's brief counts an `ERR INTERNAL` as a
    panic; the test counts these apart and does not fail on them, because the seam documents them. A change is in
    `rust/lite-ffi/src` (how a C string carries the NUL), which is not this helper's.
+   *Round 2: closed. The message crosses escaped under the phase `NUL_ESCAPED`; 0 `INTERNAL` at both sizes.*
 4. **Quadratic time and memory on deep chains** (above): bounded by the depth limit at 7 s and 10.5 GB resident a
    child (2,044 nested IN subqueries at SQLite, 1.4 MB of args). The memory is `CommonSubexpressions`' memo, which
    keeps each nested select by value where Java keeps a reference (read). Three slow calls of other kinds were not
@@ -316,6 +485,7 @@ at the C boundary it is `INTERNAL`. All 40 `StackOverflowError` refusals of the 
    elements at H2 (28 s for a 720 KB answer); a pump x1,853 through a join's left side at H2 (46 s, refused).
 5. **`java.lang.StackOverflowError` is not a class SEAM.md section 5 names** (the ClickHouse guard of `04c51ff4e8`;
    section 6 has it for SQLite). A line there is the lead's.
+   *Round 2: closed. The kind `STACK_OVERFLOW`; the JVM rethrows a `StackOverflowError`.*
 6. **The lane's memory on other machines.** The lane has run on one Mac only. One child held 10.5 GB at the lane
    size (cases 2362 and 2363; 2353 and 2354 are of the same kind and run beside them on other jobs): the sum over
    the 8 children was not measured, and the four shard maps put both targets on CI runners whose memory this was
