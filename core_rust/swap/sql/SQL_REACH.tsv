@@ -1,0 +1,245 @@
+# class	public	disposition	JVMs that loaded it	JVMs that entered it	entries from test (JVMs)	entries from product (JVMs)	entries from generator (JVMs)	entries from overlay (JVMs)	entries from third-party (JVMs)	linked from outside the layer by	note
+com.legend.sql.dialect.AggregatesDeliverDouble	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery ClickHouse Databricks H2 +2	-
+com.legend.sql.dialect.AnsiSqlRenderer	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: CapabilityMatrix CapabilityReach CarrierDifferentialTest DialectVocabularyTest +24; layer: BigQuery ClickHouse Databricks DuckDb +11	-
+com.legend.sql.dialect.AnsiSqlRenderer$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.AnsiSqlRenderer$Infix	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.AnsiSqlRenderer$ParameterType	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery ClickHouse Databricks DuckDb +6	-
+com.legend.sql.dialect.AsOfAsPick	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: Trino	-
+com.legend.sql.dialect.BigQuery	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BigQueryDialectTest BinaryCollateTest CatalogGridTest ConcatWsRenderTest +5	-
+com.legend.sql.dialect.BigQuery$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.CarrierStrategies	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CarrierDifferentialTest; layer: AsOfAsPick BigQuery ClickHouse Databricks +11	-
+com.legend.sql.dialect.CarrierStrategies$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.CarrierStrategies$AsOfKey	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AsOfAsPick Databricks	-
+com.legend.sql.dialect.CarrierStrategies$Caps	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CarrierDifferentialTest; layer: BigQuery ClickHouse Databricks DuckDb +7	-
+com.legend.sql.dialect.CarrierStrategies$Dedup	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.CatalogModel	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest HostOperationsTest PostgresCatalogTest TsGsquantParityTest +1; layer: CatalogRules DuckDb DuckDbHostOperations HostOperation +2	-
+com.legend.sql.dialect.CatalogModel$1	internal	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.CatalogModel$Column	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest HostOperationsTest PostgresCatalogTest TsGsquantParityTest +1; layer: CatalogRules DuckDb HostOperation Postgres +1	-
+com.legend.sql.dialect.CatalogModel$Conversion	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest HostOperationsTest PostgresCatalogTest; layer: DuckDb SqlDialect	-
+com.legend.sql.dialect.CatalogModel$Database	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest HostOperationsTest PostgresCatalogTest	-
+com.legend.sql.dialect.CatalogModel$Part	internal	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.CatalogModel$Several	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest TsGsquantParityTest TsReplayTest	-
+com.legend.sql.dialect.CatalogModel$Table	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest TsGsquantParityTest TsReplayTest	-
+com.legend.sql.dialect.CatalogRules	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb Postgres	-
+com.legend.sql.dialect.CatalogType	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest PostgresCatalogTest; layer: CatalogModel CatalogRules DuckDb Postgres	-
+com.legend.sql.dialect.CatalogType$Read	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest PostgresCatalogTest; layer: CatalogModel	-
+com.legend.sql.dialect.CellTexts	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer MongoDb	-
+com.legend.sql.dialect.CellTexts$Expansion	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer	-
+com.legend.sql.dialect.CellTexts$Rest	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer	-
+com.legend.sql.dialect.CheckedDefectsToLists	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ClickHouse Databricks DuckDb Snowflake +1	-
+com.legend.sql.dialect.ClickHouse	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ClickHouseDialectTest ClickHouseLambdaRaiseTest +8	-
+com.legend.sql.dialect.ClickHouse$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.ClickHouse$ArrayJoinColumnsNamed	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.ClickHouse$InnerAsOutput	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.ClickHouse$SortKey	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.ClickHouse$TablesRead	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.ClickHouse$UncorrelatableExistsAsJoins	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.CommonSubexpressions	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery SQLite	-
+com.legend.sql.dialect.ConstantKeysAsExpressions	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery ClickHouse Databricks DuckDb +5	-
+com.legend.sql.dialect.ConstantLateralsAsRows	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: H2	-
+com.legend.sql.dialect.ConstantLateralsAsRows$Explosion	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.CorrelatedFiltersAsJoins	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CorrelatedFiltersAsJoinsTest; layer: H2	-
+com.legend.sql.dialect.CorrelatedFiltersAsJoins$Reads	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.CorrelatedFiltersAsJoins$Respell	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.CteReadsAsCtes	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: Snowflake	-
+com.legend.sql.dialect.CteReadsAsCtes$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Databricks	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest SeedSpellingTest +4	-
+com.legend.sql.dialect.Databricks$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Databricks$SortKey	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.DateTimeCanonText	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer	-
+com.legend.sql.dialect.DateTimeCanonText$Expansion	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer	-
+com.legend.sql.dialect.DateTimeText	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer	-
+com.legend.sql.dialect.DateTimeText$Expansion	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer	-
+com.legend.sql.dialect.DdlSpelling	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Ddl; layer: ClickHouse Databricks DuckDb H2 +4	-
+com.legend.sql.dialect.DdlSpelling$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.DuckDb	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: AuthoredTest BinaryCollateTest CarrierDifferentialTest CatalogGridTest +41; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.DuckDb$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.DuckDb$2	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.DuckDb$3	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.DuckDb$Labels	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.DuckDbHostOperations	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb	-
+com.legend.sql.dialect.DuckDbHostOperations$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.DuckDbSpellings	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb	-
+com.legend.sql.dialect.DuckDbSpellings$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.ExplosionMarkers	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery ClickHouse CommonSubexpressions FoldsAsRecursiveCtes +4	-
+com.legend.sql.dialect.ExplosionMarkers$LateralUnnestAsMarker	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery ClickHouse MariaDb SQLite +2	-
+com.legend.sql.dialect.ExplosionMarkers$SelectListUnnestAsLateral	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery MariaDb SQLite Snowflake +1	-
+com.legend.sql.dialect.ExplosionMarkers$StarOverExplosionUnwrapped	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery ClickHouse MariaDb SQLite +2	-
+com.legend.sql.dialect.FoldToListReduce	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb	-
+com.legend.sql.dialect.FoldsAsRecursiveCtes	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery	-
+com.legend.sql.dialect.FrameGuard	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer	-
+com.legend.sql.dialect.H2	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CarrierDifferentialTest CatalogGridTest ConcatWsRenderTest +26	-
+com.legend.sql.dialect.H2$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.HostOperation	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner SnapCopy Synthesize; test: DuckDbHostStreamAndAttachTest DuckDbRemoteMountTest HostOperationsTest; layer: DuckDbHostOperations HostOperations	-
+com.legend.sql.dialect.HostOperation$Column	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Count	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$CurrentDatabase	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Drop	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner SnapCopy; test: DuckDbHostStreamAndAttachTest HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$DropSchema	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$DropSecret	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$ExtensionDirectory	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$ExtensionRepository	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Extensions	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$FileFormat	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$FileSearchPath	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Formula	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Synthesize; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Formula$Alternate	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Synthesize; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Formula$Cycle	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Synthesize; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Formula$Days	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Synthesize; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Formula$Numbered	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Synthesize; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Formula$Spread	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Synthesize; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$IcebergDataFiles	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$IcebergManifestLists	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$IcebergManifests	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Insert	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Kind	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner SnapCopy; test: DuckDbHostStreamAndAttachTest HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Literal	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Synthesize; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Location	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Location$Url	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Location$Variable	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$MakeRelation	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$MakeSchema	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner SnapCopy; test: DuckDbHostStreamAndAttachTest HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Name	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner SnapCopy Synthesize; test: DuckDbHostStreamAndAttachTest HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$NameTaken	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Platform	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$RelationExists	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$RemoteFormat	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: DuckDbRemoteMountTest HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$ResetVariable	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$SchemaExists	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Secret	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$SetVariable	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Source	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Source$HostFile	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Source$Relation	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Source$Remote	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Synthesize	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Synthesize; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$TablesIn	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Transaction	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: DuckDbHostStreamAndAttachTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperation$Transaction$Step	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner; test: DuckDbHostStreamAndAttachTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.HostOperations	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadPlanner ProjectData SnapCopy Synthesize +1; test: DuckDbHostStreamAndAttachTest HostOperationsTest; layer: DuckDbHostOperations Postgres SqlDialect	-
+com.legend.sql.dialect.HostOperations$Refused	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: Postgres SqlDialect	-
+com.legend.sql.dialect.HostOperations$TransactionStatements	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: SnapCopy Targets; test: HostOperationsTest; layer: DuckDbHostOperations	-
+com.legend.sql.dialect.InformationSchemaCatalog	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb H2	-
+com.legend.sql.dialect.InformationSchemaCatalog$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.InformationSchemaCatalog$TypeCode	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb H2	-
+com.legend.sql.dialect.InformationSchemaCatalog$Types	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb H2	-
+com.legend.sql.dialect.LateralExplodeToUnion	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: H2	-
+com.legend.sql.dialect.LateralExplodeToUnion$Element	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Lexicon	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: DuckDbKeywordsTest; layer: AnsiSqlRenderer BigQuery ClickHouse Databricks +8	-
+com.legend.sql.dialect.LongRowsFramesAsRanges	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: Snowflake	-
+com.legend.sql.dialect.MariaDb	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest ForeignSqlTest +5; layer: MySql	-
+com.legend.sql.dialect.MariaDb$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoDb	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: MongoDbDialectTest; layer: MongoDbPipeline	-
+com.legend.sql.dialect.MongoDb$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoDb$GroupField	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: MongoDbPipeline	-
+com.legend.sql.dialect.MongoDb$Scope	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoDbPipeline	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: MongoDb	-
+com.legend.sql.dialect.MongoDbPipeline$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoDbPipeline$Clauses	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoDbPipeline$Grouping	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoDbPipeline$Need	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoDbPipeline$Rewrite	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoDbPipeline$Shape	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoDbPipeline$SortCarry	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoDbPipeline$Stages	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoDbPipeline$Subqueries	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoDbPipeline$Windows	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.MongoJson	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: MongoDbDialectTest; layer: MongoDb MongoDbPipeline	-
+com.legend.sql.dialect.MySql	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest ForeignSqlTest +5	-
+com.legend.sql.dialect.MySql$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.OuterJoinResidualsAsMatches	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ClickHouse	-
+com.legend.sql.dialect.OuterJoinSubqueryFilters	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb	-
+com.legend.sql.dialect.OuterJoinSubqueryFilters$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.OuterJoinSubqueryFilters$2	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.OuterJoinSubqueryFilters$Walk	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.PivotAsGroupBy	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ClickHouse Trino	-
+com.legend.sql.dialect.Postgres	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest CatalogModelTest ConcatWsRenderTest +14	-
+com.legend.sql.dialect.Postgres$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Postgres$JsonbRead	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.ProjectionWrapsFold	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: ProjectionWrapsFoldTest; layer: H2	-
+com.legend.sql.dialect.QualifyToSubselect	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CarrierDifferentialTest; layer: H2 MariaDb Postgres SQLite +1	-
+com.legend.sql.dialect.QualifyToSubselect$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.QualifyToSubselect$2	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.QualifyToSubselect$3	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.QualifyToSubselect$Walk	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.QuantileOrder	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb	-
+com.legend.sql.dialect.QueryBlocks	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SourceSpelling StoredReads	-
+com.legend.sql.dialect.RaiseSite	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: LoadSteps PlanMaker; test: ComputedFrameOffsetTest CsvLoadRenderTest DataLoadsTest RaiseTextTest +1; layer: AnsiSqlRenderer RenderedStatement	-
+com.legend.sql.dialect.RenderedStatement	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: JudgePlans PlanAllocations PlanMaker; test: ChainTypeDispatchTest ClickHouseLambdaRaiseTest ComputedFrameOffsetTest DataDeliveryDeclaredTest +13; layer: AnsiSqlRenderer BigQuery ClickHouse Databricks +9	-
+com.legend.sql.dialect.RenderedStatement$AsText	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: PlanMaker; test: SqlWriterTest; layer: AnsiSqlRenderer BigQuery ClickHouse Databricks +7	-
+com.legend.sql.dialect.RenderedStatement$Bind	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: PlanMaker; test: DataDeliveryDeclaredTest DataSourcesDeliveryTest DuckDbValidityTest JsonPayloadFormsTest +3; layer: AnsiSqlRenderer BigQuery ClickHouse DuckDb +3	-
+com.legend.sql.dialect.RenderedStatement$Binding	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: PlanMaker; test: DataDeliveryDeclaredTest DataSourcesDeliveryTest DuckDbValidityTest JsonPayloadFormsTest +2; layer: AnsiSqlRenderer DuckDb MongoDb SqlWriter	-
+com.legend.sql.dialect.RenderedStatement$Binding$Array	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: PlanMaker; test: SqlWriterTest; layer: AnsiSqlRenderer MongoDb	-
+com.legend.sql.dialect.RenderedStatement$Binding$Key	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: PlanMaker; test: DuckDbValidityTest; layer: SqlWriter	-
+com.legend.sql.dialect.RenderedStatement$Binding$One	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: PlanMaker; test: SqlWriterTest; layer: AnsiSqlRenderer	-
+com.legend.sql.dialect.RenderedStatement$Binding$Payload	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: PlanMaker; test: DataDeliveryDeclaredTest DataSourcesDeliveryTest JsonPayloadFormsTest PlantedBoundRaise; layer: AnsiSqlRenderer	-
+com.legend.sql.dialect.RenderedStatement$Binding$Source	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: PlanMaker; layer: DuckDb	-
+com.legend.sql.dialect.RenderedStatement$Region	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: PlanMaker; test: DuckDbValidityTest PlanRoundTrip; layer: SqlWriter	-
+com.legend.sql.dialect.RootNumericTypes	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ClickHouse Databricks Postgres Snowflake +1	-
+com.legend.sql.dialect.SQLite	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest FloatCarrierHookTest +10	-
+com.legend.sql.dialect.SQLite$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SameValuesForm	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer MariaDb SQLite	-
+com.legend.sql.dialect.SelectLayers	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: SelectLayersTest SelectMergeQueriedOperandsTest; layer: ClickHouse DuckDb H2 Postgres +2	origin test: the same 2 cases of SelectMergeQueriedOperandsTest, through MAIN'S SelectLayers fed the shadow's OPERANDS_IN_A_QUERY (the Rust library's set)
+com.legend.sql.dialect.SelectLayers$Bases	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SelectLayers$Def	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SelectLayers$Expand	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SelectLayers$Resolve	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SelectLayers$Windows	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SelectLayers$Write	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SelectMerge	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: SelectMergeAliasTest SelectMergeQueriedOperandsTest; layer: ClickHouse DuckDb H2 Postgres +4	origin test: 2 cases of SelectMergeQueriedOperandsTest (selectLayersNeverLiftsAWindowUnderAListRead, aWindowReadThroughAListOperationStaysALevelWhereTheListIsAQuery) pass under the swap through MAIN'S SelectMerge / SelectLayers fed the shadow's OPERANDS_IN_A_QUERY (the Rust library's set): kept, not counted as checks of Rust
+com.legend.sql.dialect.SelectMerge$Reads	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SelectMerge$Substitute	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SharedRelationsInPlace	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: BodyDriver; layer: MongoDb	-
+com.legend.sql.dialect.SharedRelationsInPlace$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Snowflake	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest ForeignSqlTest +8	-
+com.legend.sql.dialect.Snowflake$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Snowflake$Binding	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Snowflake$Digits	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Snowflake$Param	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Snowflake$Pattern	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Snowflake$PivotAsGroupBy	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Snowflake$Ranged	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Snowflake$Resolved	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Snowflake$Scope	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.Snowflake$Window	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SourceSpelling	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: H2	-
+com.legend.sql.dialect.SourceSpelling$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SpellingArm	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: EdgeSpellingHookTest HookRulingTest	-
+com.legend.sql.dialect.SqlDialect	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Compiler CreateClass CsvSeed DataSources +24; test: ArchitectureTest BinaryCollateTest BoundaryRequestFieldsFuzzTest BurnLaneTest +96; layer: AnsiSqlRenderer BigQuery CatalogModel ClickHouse +10	-
+com.legend.sql.dialect.SqlDialect$CsvLoad	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: EffectPlanner LoadSteps; test: CsvLoadRenderTest DataLoadsPostgresTest DataLoadsTest ReplayRefereeFileReadTest +1; layer: AnsiSqlRenderer DuckDb H2 MongoDb	-
+com.legend.sql.dialect.SqlDialect$DataPayload	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: DataSources; test: CarrierDifferentialTest DataDeliveryDeclaredTest DataSourcesDeliveryTest JsonPayloadFormsTest; layer: BigQuery ClickHouse Databricks DuckDb +7	-
+com.legend.sql.dialect.SqlDialect$DatabaseSettings	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Targets; test: CarrierDifferentialTest H2SettingsReadBackTest TestBackends; layer: BigQuery ClickHouse Databricks DuckDb +7	-
+com.legend.sql.dialect.SqlDialect$KeysSnapshot	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: PlanMaker; layer: BigQuery ClickHouse Databricks DuckDb +7	-
+com.legend.sql.dialect.SqlDialect$RaiseReadBack	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Targets; test: CarrierDifferentialTest PlantedEdgeDecision RaiseReadBackTest; layer: BigQuery ClickHouse Databricks DuckDb +7	-
+com.legend.sql.dialect.SqlDialect$Savepoint	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: HostAsserts JudgePlans; layer: DuckDb Postgres	-
+com.legend.sql.dialect.SqlDialect$Setting	public	shared	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases Targets; test: H2SettingsReadBackTest TestBackends; layer: H2	-
+com.legend.sql.dialect.SqlWriter	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: DialectVocabularyTest PlantedBoundRaise SqlWriterTest; layer: AnsiSqlRenderer BigQuery ClickHouse Databricks +15	-
+com.legend.sql.dialect.SqlWriter$Expressions	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: SqlWriterTest; layer: AnsiSqlRenderer	-
+com.legend.sql.dialect.SqlWriter$OpenRegion	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SqlWriter$Piece	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer BigQuery ClickHouse Databricks +13	-
+com.legend.sql.dialect.SqliteDigests	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SQLite	-
+com.legend.sql.dialect.SqliteDigests$Schedule	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SqliteRegex	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SQLite	-
+com.legend.sql.dialect.SqliteRegex$Alt	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SqliteRegex$Anchor	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SqliteRegex$CharSet	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SqliteRegex$Edge	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SqliteRegex$Group	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SqliteRegex$Lit	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SqliteRegex$Node	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SqliteRegex$Repeat	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.SqliteRegex$Seq	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.StarExceptToColumns	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: MariaDb Postgres SQLite Snowflake +1	-
+com.legend.sql.dialect.Stars	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: StarExceptToColumns StoredReads VariantEgress	-
+com.legend.sql.dialect.StoredReads	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: StoredReadsTest; layer: AnsiSqlRenderer	-
+com.legend.sql.dialect.StoredReads$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.StringCountsAsInt	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: Postgres	-
+com.legend.sql.dialect.SubstringClamp	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery ClickHouse Databricks DuckDb +5	-
+com.legend.sql.dialect.Trino	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest StoreWritesTest +4	-
+com.legend.sql.dialect.Trino$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-
+com.legend.sql.dialect.UnqualifyPivotArgs	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: Databricks DuckDb	-
+com.legend.sql.dialect.VariantEgress	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb	-
+com.legend.sql.dialect.WholePartitionOrderedSets	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: Postgres SQLite	-
+com.legend.sql.dialect.WindowAggregatesAsCorrelated	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: MariaDb	-
+com.legend.sql.dialect.WindowsComputedBelow	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: MySql	-
+com.legend.sql.dialect.WireNames	public	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: WireTypeNamesTest; layer: BigQuery ClickHouse MariaDb SQLite +2	-

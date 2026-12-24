@@ -24,17 +24,21 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 /**
- * THE PUBLIC SURFACE OF A PARSER LAYER, READ FROM JARS (the Rust port's stage G, step G5, bar item 5): every class of
- * {@code com.legend.parser.**} and {@code com.legend.lexer.**} in the jars named, and for each PUBLIC one (itself and
- * every class it is nested in) its public constructors, methods and fields, compiler-made ones (synthetic, bridge)
- * left out. Read from class FILES -- under the parser's swap a class loaded by one of these names is the overlay's
+ * THE PUBLIC SURFACE OF A LAYER, READ FROM JARS (the Rust port's gates, bar item 5: stage G's step G5 for the parser,
+ * stage S's step S2 for SQL generation): every class of the {@link ReachLayer}'s packages ({@code com.legend.parser.**}
+ * and {@code com.legend.lexer.**}; {@code com.legend.sql.dialect}) in the jars named, and for each PUBLIC one (itself
+ * and every class it is nested in) its public constructors, methods and fields, compiler-made ones (synthetic, bridge)
+ * left out. Read from class FILES -- under a layer's swap a class loaded by one of these names is the overlay's
  * shadow, never main's.
  *
  * <pre>
- *   java -cp reach_agent_deploy.jar com.legend.corerust.reach.LayerMembers core/libparser.jar core/liblexer.jar
+ *   java -cp reach_agent_deploy.jar com.legend.corerust.reach.LayerMembers [parser|sql] [bodies] JAR...
  * </pre>
- * prints {@link Member#line} for each, sorted: what {@code docs/rust-port/PARSER_ENTRY_POINTS.tsv} names, row for row
- * (//core_rust:parser_entry_points_test).
+ * prints {@link Member#line} for each, sorted: what {@code core_rust/swap/parser/PARSER_ENTRY_POINTS.tsv} and
+ * {@code core_rust/swap/sql/SQL_ENTRY_POINTS.tsv} name, row for row (//core_rust:parser_entry_points_test,
+ * :sql_entry_points_test). The layer is the parser when none is named. With {@code bodies}, instead: one line per
+ * method that has code, of every class of the layer in the jars ({@link #bodies}) -- what a member's body is made of,
+ * for the tables' writer.
  */
 public final class LayerMembers {
 
@@ -57,26 +61,40 @@ public final class LayerMembers {
     }
 
     public static void main(String[] args) {
+        ReachLayer layer = ReachLayer.PARSER;
+        boolean bodies = false;
         List<Path> jars = new ArrayList<>();
         for (String a : args) {
-            jars.add(Path.of(a));
+            if (a.equals("parser") || a.equals("sql")) {
+                layer = ReachLayer.named(a);
+            } else if (a.equals("bodies")) {
+                bodies = true;
+            } else {
+                jars.add(Path.of(a));
+            }
         }
         StringBuilder out = new StringBuilder();
-        for (Member m : of(jars)) {
-            out.append(m.line()).append('\n');
+        if (bodies) {
+            for (String line : bodies(layer, jars)) {
+                out.append(line).append('\n');
+            }
+        } else {
+            for (Member m : of(layer, jars)) {
+                out.append(m.line()).append('\n');
+            }
         }
         System.out.print(out);
     }
 
-    /** Sorted by class, then kind, name and descriptor. A class two jars hold is read from the first. */
-    public static List<Member> of(List<Path> jars) {
+    /** The classes of the layer in the jars, by internal name. A class two jars hold is read from the first. */
+    private static Map<String, ClassModel> classes(ReachLayer layer, List<Path> jars) {
         Map<String, ClassModel> classes = new TreeMap<>();
         for (Path jar : jars) {
             try (JarFile file = new JarFile(jar.toFile())) {
                 for (Enumeration<JarEntry> entries = file.entries(); entries.hasMoreElements();) {
                     JarEntry entry = entries.nextElement();
                     String name = entry.getName();
-                    if (!name.endsWith(".class") || !ReachLog.inLayerPackages(name)
+                    if (!name.endsWith(".class") || !layer.holds(name)
                             || name.endsWith("/package-info.class")) {
                         continue;
                     }
@@ -89,6 +107,61 @@ public final class LayerMembers {
                 throw new UncheckedIOException(e);
             }
         }
+        return classes;
+    }
+
+    /**
+     * WHAT EACH METHOD'S BODY IS MADE OF: for every method with code of every class of the layer in the jars, a line
+     * {@code class TAB name TAB descriptor TAB instructions TAB calls}: the count of its instructions, and the methods
+     * it invokes, fields it reads or writes and classes it makes of first-party classes ({@code com.legend.**}, its
+     * own included), as {@code Owner.member} (binary owner names, sorted, space-separated; {@code -} when none). A method with no
+     * code (abstract) has no line. Compiler-made methods are included (a lambda's body is its own line). Each class
+     * has a line of its own first, {@code class TAB <class> TAB - TAB 0 TAB superclass}.
+     */
+    public static List<String> bodies(ReachLayer layer, List<Path> jars) {
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, ClassModel> e : classes(layer, jars).entrySet()) {
+            String self = e.getKey();
+            // the class itself: what it extends
+            out.add(String.join("\t", self.replace('/', '.'), "<class>", "-", "0", e.getValue().superclass()
+                    .map(c -> c.asInternalName().replace('/', '.')).orElse("-")));
+            for (MethodModel method : e.getValue().methods()) {
+                if (method.code().isEmpty()) {
+                    continue;
+                }
+                int[] count = {0};
+                java.util.Set<String> calls = new java.util.TreeSet<>();
+                method.code().get().forEach(element -> {
+                    if (element instanceof java.lang.classfile.Instruction) {
+                        count[0]++;
+                    }
+                    String owner = null;
+                    String member = null;
+                    if (element instanceof java.lang.classfile.instruction.InvokeInstruction invoke) {
+                        owner = invoke.owner().asInternalName();
+                        member = invoke.name().stringValue();
+                    } else if (element instanceof java.lang.classfile.instruction.FieldInstruction field) {
+                        owner = field.owner().asInternalName();
+                        member = field.name().stringValue();
+                    } else if (element instanceof java.lang.classfile.instruction.NewObjectInstruction made) {
+                        owner = made.className().asInternalName();
+                        member = "new";
+                    }
+                    if (owner != null && owner.startsWith("com/legend/")) {
+                        calls.add(owner.replace('/', '.') + "." + member);
+                    }
+                });
+                out.add(String.join("\t", self.replace('/', '.'), method.methodName().stringValue(),
+                        method.methodType().stringValue(), Integer.toString(count[0]),
+                        calls.isEmpty() ? "-" : String.join(" ", calls)));
+            }
+        }
+        return out;
+    }
+
+    /** Sorted by class, then kind, name and descriptor. A class two jars hold is read from the first. */
+    public static List<Member> of(ReachLayer layer, List<Path> jars) {
+        Map<String, ClassModel> classes = classes(layer, jars);
         Map<String, Member> out = new TreeMap<>();
         for (Map.Entry<String, ClassModel> e : classes.entrySet()) {
             String className = e.getKey().replace('/', '.');

@@ -67,7 +67,7 @@ class ParserReachGuardTest {
     private static final int UNSWAPPED_QUESTIONS = 300;
 
     private static boolean namesNoParserLayer(String swap) {
-        return swap.equals("none") || swap.equals("sql") || swap.equals("compiler_plan") || swap.equals("probe");
+        return !ReachLayer.PARSER.swappedUnder(swap);
     }
 
     private static Map<String, String> reachTable() throws IOException {
@@ -102,14 +102,14 @@ class ParserReachGuardTest {
     }
 
     private static Set<String> held() {
-        return new TreeSet<>(ReachLog.layerClasses().keySet());
+        return new TreeSet<>(ReachLog.layerClasses(ReachLayer.PARSER).keySet());
     }
 
     /** For each class, the first event that reached it from outside the layer: its origin and four frames. */
     private static String evidence(Set<String> classes) {
         StringBuilder out = new StringBuilder();
         Set<String> said = new TreeSet<>();
-        for (ReachLog.Event e : ReachLog.events()) {
+        for (ReachLog.Event e : ReachLog.events(ReachLayer.PARSER)) {
             if (classes.contains(e.className()) && (e.kind().equals("load") || e.direct())
                     && said.add(e.className())) {
                 String[] frames = e.stack().split(" < ");
@@ -200,17 +200,17 @@ class ParserReachGuardTest {
             });
         }
         Set<String> afterIde = held();
-        List<ReachLog.Event> upToIde = ReachLog.events();
+        List<ReachLog.Event> upToIde = ReachLog.events(ReachLayer.PARSER);
 
         // 3. NOT VACUOUS
         GqlParser.parseDocument("{ a }", 1, 1);
         boolean seen = false;
-        for (ReachLog.Event e : ReachLog.events()) {
+        for (ReachLog.Event e : ReachLog.events(ReachLayer.PARSER)) {
             seen |= e.kind().equals("enter") && e.className().equals("com.legend.parser.GqlParser")
                     && e.origin().equals(ParserReachGuardTest.class.getName());
         }
         assertTrue(seen, "the agent did not record this test's own call into main's GqlParser: its record is empty"
-                + " or main's layer is no longer core/libparser.jar + core/liblexer.jar (ReachLog.isMainsLayerJar)");
+                + " or main's layer is no longer core/libparser.jar + core/liblexer.jar (ReachLayer.PARSER)");
         assertEquals(List.of(), ReachLog.failures(), "classes the agent could not instrument");
         String undeclared = System.getenv("TEST_UNDECLARED_OUTPUTS_DIR");
         if (undeclared != null) {

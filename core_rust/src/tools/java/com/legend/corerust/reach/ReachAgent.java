@@ -19,18 +19,22 @@ import java.lang.instrument.Instrumentation;
 import java.security.ProtectionDomain;
 
 /**
- * WHO REACHES MAIN'S PARSER LAYER (the Rust port's stage G, step G5, bar item 5): a Java agent that sees every class
- * of {@code com.legend.parser.**} and {@code com.legend.lexer.**} a JVM defines FROM MAIN'S OWN JARS
- * ({@code core/libparser.jar}, {@code core/liblexer.jar}; never the overlay's shadows of the same names, never a
- * test's class in those packages), records the stack that loaded it, and puts one call at the head of each of its
- * methods and constructors that another class can call so that every entry is recorded with the caller that is not itself the layer
- * ({@link ReachLog}).
+ * WHO REACHES A LAYER OF MAIN'S JAVA (the Rust port's gates, bar item 5: the parser's at stage G, step G5; SQL
+ * generation's at stage S, step S2): a Java agent that sees every class of a {@link ReachLayer}'s packages
+ * ({@code com.legend.parser.**} and {@code com.legend.lexer.**}; {@code com.legend.sql.dialect}) a JVM defines FROM
+ * MAIN'S OWN JARS ({@code core/libparser.jar}, {@code core/liblexer.jar}; {@code core/libsql_dialect.jar}; never the
+ * overlay's shadows of the same names, never a test's class in those packages), records the stack that loaded it, and
+ * puts one call at the head of each of its methods and constructors that another class can call so that every entry
+ * is recorded with the caller that is not itself the layer ({@link ReachLog}). Every layer is recorded in every JVM,
+ * each by itself (a class of one layer is an ordinary caller to another's): a reader takes the layer it asks about.
  *
  * <pre>
  *   -javaagent:reach_agent_deploy.jar[=DIRECTORY]
  * </pre>
  * With a directory, the JVM writes {@code reach-<pid>-<nanos>.tsv} there when it ends ({@link ReachLog#dump});
- * without, the record is only read in the process ({@link ReachLog#events}: //core_rust:parser_reach_guard_test).
+ * without, the record is only read in the process ({@link ReachLog#events}: //core_rust:parser_reach_guard_test,
+ * :sql_reach_guard_test). Named twice on a command line (a run's {@code --jvmopt} beside a guard test's own flag), it
+ * is installed once and writes to the directory either names.
  * No class is changed in behaviour: the inserted call returns nothing and swallows nothing.
  */
 public final class ReachAgent {
@@ -42,21 +46,24 @@ public final class ReachAgent {
     }
 
     public static void premain(String arguments, Instrumentation instrumentation) {
-        ReachLog.start(arguments == null || arguments.isBlank() ? null : arguments);
+        if (!ReachLog.start(arguments == null || arguments.isBlank() ? null : arguments)) {
+            return;   // the second -javaagent of one JVM: the transformer is in already
+        }
         instrumentation.addTransformer(new ClassFileTransformer() {
             @Override
             public byte[] transform(ClassLoader loader, String name, Class<?> redefined, ProtectionDomain domain,
                     byte[] bytes) {
-                if (name == null || redefined != null || !ReachLog.inLayerPackages(name)) {
+                ReachLayer layer = name == null || redefined != null ? null : ReachLayer.of(name);
+                if (layer == null) {
                     return null;
                 }
                 String jar = ReachLog.jarOf(domain);
-                if (!ReachLog.isMainsLayerJar(jar)) {
+                if (!layer.isMainsJar(jar)) {
                     return null;
                 }
                 try {
                     String className = name.replace('/', '.');
-                    ReachLog.loaded(className, jar);
+                    ReachLog.loaded(layer, className, jar);
                     return instrument(loader, className, bytes);
                 } catch (Throwable t) {
                     ReachLog.failed(name, t);

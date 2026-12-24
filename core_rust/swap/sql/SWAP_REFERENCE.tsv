@@ -137,6 +137,8 @@
 //core_rust:parser_reach_guard_test	PASSED	
 //core_rust:seam_tests	PASSED	
 //core_rust:shadow_wins_test	PASSED	
+//core_rust:sql_entry_points_test	PASSED	
+//core_rust:sql_reach_guard_test	PASSED	
 //core_rust:typed_editions_line_test	PASSED	
 //core_rust:typed_editions_line_test_as_legend_engine	PASSED	
 //core_rust:update_front_records_test	PASSED	

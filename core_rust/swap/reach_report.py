@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""reach_report.py TESTONLY.txt OUT_DIR REPORT_DIR[=java_run]... : sums the reports the reach agent wrote
+"""reach_report.py [LAYER] TESTONLY.txt OUT_DIR REPORT_DIR[=java_run]... : sums the reports the reach agent wrote
 (//core_rust:reach_agent_deploy.jar, com.legend.corerust.reach; one reach-<pid>-<nanos>.tsv per JVM) over a run of
-main's suite under --//core_rust:swap=//core_rust:parser.
+main's suite under --//core_rust:swap=//core_rust:LAYER (layers.py; the parser when none is named). A report holds
+every layer's rows: the layer's are taken by the classes' packages.
 
 TESTONLY.txt: the labels `bazel query 'attr(testonly, 1, //...)'` prints (a jar's target is test code when it is one
 of them). A REPORT_DIR given as DIR=java_run holds the reports of build actions (java_run), any other the test JVMs'.
 
-Each JVM is SWAPPED when its class path's first PmcdParser is the overlay's (the report's `# first` lines), else NOT
+Each JVM is SWAPPED when its class path's first PmcdParser (sql: AnsiSqlRenderer) is the overlay's (the report's `# first` lines), else NOT
 SWAPPED (main's Java parser answers there by construction: the flag does not reach it) and kept apart.
 An event's KIND, by its ORIGIN (the nearest caller that is neither the layer nor the JDK):
   overlay     a class of the overlay's jars (core_rust/...): the hand-off reading main's types
@@ -21,7 +22,9 @@ Writes OUT_DIR/REACH_ORIGINS.tsv (swapped JVMs: class, event, kind, origin, its 
 directly, a first stack), OUT_DIR/REACH_CLASSES.tsv (per class: JVMs that loaded it, entered or only loaded, counts
 per kind), OUT_DIR/REACH_NOT_SWAPPED.tsv (the JVMs kept apart, by command) and prints the totals."""
 import sys, os, glob, collections, re
+from layers import LAYERS, layer_arg, in_layer
 
+layer = layer_arg(sys.argv); OVERLAY = LAYERS[layer]['overlay']; SENTINEL = LAYERS[layer]['sentinel']
 testonly_file, out_dir = sys.argv[1:3]
 dirs = sys.argv[3:]
 testonly = set(l.strip() for l in open(testonly_file) if l.startswith('//'))
@@ -44,8 +47,7 @@ def is_test_jar(jar):
     return False
 
 def kind_of(origin, jar, java_run):
-    if jar.startswith('core_rust/') and jar.split('/')[1] in ('libparser_doors.jar', 'librust_parser.jar', 'libffi.jar',
-                                                              'libparser_token_probe_doors.jar'):
+    if jar.startswith('core_rust/') and jar.split('/')[1] in OVERLAY:
         return 'overlay'
     if java_run:
         return 'generator'
@@ -68,19 +70,19 @@ for d in dirs:
             if f[0] == '# command': command = f[1]
             elif f[0] == '# first': first[f[1]] = f[2]
             elif f[0] == '# FAILED': failures.append((p, f[1]))
-            elif not f[0].startswith('#') and len(f) >= 8: rows.append(f)
+            elif not f[0].startswith('#') and len(f) >= 8 and in_layer(layer, f[1]): rows.append(f)
         where = 'java_run' if java_run else 'test'
         n['JVMs ' + where] += 1
         if not rows:
             n['JVMs %s with no layer class' % where] += 1
             continue
-        swapped = first.get('PmcdParser', '').startswith('core_rust/')
+        swapped = first.get(SENTINEL, '').startswith('core_rust/')
         main = command.split(' ')[0]
         sel = re.search(r'--select-class=(\S+)', command)
         tag = main if java_run or not sel else sel.group(1)
         if not swapped:
             n['JVMs %s NOT swapped with layer classes' % where] += 1
-            not_swapped[(where, main, first.get('PmcdParser', '?'))] += 1
+            not_swapped[(where, main, first.get(SENTINEL, '?'))] += 1
             for f in rows: ns_classes[(where, main)].add(f[1])
             continue
         n['JVMs %s swapped with layer classes' % where] += 1
@@ -105,7 +107,7 @@ with open(os.path.join(out_dir, 'REACH_CLASSES.tsv'), 'w') as o:
                           + ['%d (%d)' % (c['kinds'][('enter', k)], len(c['kjvms'][('enter', k)])) for k in KINDS]
                           + [str(c['kinds'][('load', k)]) for k in KINDS]) + '\n')
 with open(os.path.join(out_dir, 'REACH_NOT_SWAPPED.tsv'), 'w') as o:
-    o.write('# where\tmain class\tfirst PmcdParser on the class path\tJVMs\tlayer classes loaded\n')
+    o.write('# where\tmain class\tfirst %s on the class path\tJVMs\tlayer classes loaded\n' % SENTINEL)
     for (where, main, first), c in sorted(not_swapped.items()):
         o.write('\t'.join([where, main, first, str(c), str(len(ns_classes[(where, main)]))]) + '\n')
 for k in sorted(n): print(k, n[k])
