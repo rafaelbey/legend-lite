@@ -17,28 +17,28 @@ catalogRefused	1	1	1	0	0	0
 catalogType	85043	85043	85043	0	0	79603
 catalogTypes	2	2	1	0	1	0
 copySelectList	82	82	82	0	0	61
-ddlSpelling.engineText	77	0	0	77	77	3
-ddlSpelling.scaled	28	0	0	28	28	0
-ddlSpelling.sized	30	0	0	30	30	0
-ddlSpelling.unspelled	19	0	0	19	19	0
+ddlSpelling.engineText	77	0	77	77	0	3
+ddlSpelling.scaled	28	0	28	28	0	0
+ddlSpelling.sized	30	0	30	30	0	0
+ddlSpelling.unspelled	19	0	19	19	0	0
 deliversOwn	15093	15093	15093	0	0	0
-duckdb.joinCondition	1754	1754	0	0	1754	0
+duckdb.joinCondition	1754	1754	1754	0	0	0
 duckdb.tables	1	1	1	0	0	0
 finestTimestampDigits	4	4	4	0	0	0
-h2.freedByTheEngine	1	1	0	0	1	0
-h2.settings	7	0	0	7	7	0
+h2.freedByTheEngine	1	1	1	0	0	0
+h2.settings	7	0	7	7	0	0
 host.closeDatabase	217	217	217	0	0	185
 host.openDatabase	223	223	223	0	0	191
 host.statements	9714	9714	9714	0	0	6576
 host.transaction	13	13	13	0	0	0
 host.useDatabase	217	217	217	0	0	185
-inlineRows	671	671	0	0	671	0
+inlineRows	671	671	671	0	0	0
 insertColumnName	28994	28994	28994	0	0	0
 lexicon	19	19	1	0	18	1
-operandsInAQuery	2	0	0	2	2	0
+operandsInAQuery	2	0	2	2	0	0
 physicalName	14679	14679	14679	0	0	0
 query.renderInline	4	4	4	0	0	0
-quotedIdentifier	420	420	0	0	420	0
+quotedIdentifier	420	420	420	0	0	0
 readsStored	1024	1024	1024	0	0	0
 script	503	503	503	0	0	0
 seamFacts	19	19	19	0	0	1
@@ -46,7 +46,7 @@ storedName	29039	29039	29039	0	0	0
 tableName	5461	5461	5461	0	0	0
 typingWireName	1972	1972	1972	0	0	0
 wireTypeName	1912	1912	1912	0	0	0
-TOTAL	200018	199855	196990	163	3028	88288
+TOTAL	200018	199855	199999	163	19	88288
 # ROWS `query.renderInline <Dialect> ...`: per dialect, the DISTINCT (configuration, input) of the 71 render oracle
 # files' queries; how many renderInline answers as main's Java does (inline-answers.tsv: the SQL text or the refusal,
 # by hash); Java's JDK crashes answered by the class's refusal; inputs in the seam's tagged form, which main's own
