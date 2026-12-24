@@ -235,7 +235,10 @@ pub fn passed<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Re
 pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
     // (the compatibility edge's spelling passes, Java's `spellingPasses()` hook run before every other: gone on main,
     // `27896bd5f9`, merged 2026-12-02 -- no dialect rewrites the tree for an audience)
-    let mut ps: Vec<Box<dyn SqlRewriter>> = Vec::new();
+    // (the list sized once: the dialect's passes are made first, run where they were -- making a pass reads and
+    // changes nothing)
+    let own = d.passes();
+    let mut ps: Vec<Box<dyn SqlRewriter>> = Vec::with_capacity(own.len() + 5);
     ps.extend::<[Box<dyn SqlRewriter>; 4]>([
         Box::new(crate::texts::DateTimeTextExpansion),
         Box::new(crate::texts::DateTimeCanonTextExpansion),
@@ -244,7 +247,7 @@ pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
     ]);
     // (FloatShortestText.Expansion: gone on main, `3a77e88968`, merged 2026-12-02 -- legend-pure's print of a Float is
     // Java's at a last step, at the edge; no SQL composes it)
-    ps.extend(d.passes());
+    ps.extend(own);
     ps.push(Box::new(StoredReads::new(D::reads_stored)));
     ps
 }
@@ -514,7 +517,14 @@ pub fn append_qualify<D: AnsiSqlRenderer>(
 pub fn column_ref<D: AnsiSqlRenderer>(d: &D, c: &Column) -> Result<String, Refusal> {
     Ok(match &c.table {
         None => d.column_name(c)?,
-        Some(t) => format!("{}.{}", d.alias_ident(t), d.column_name(c)?),
+        Some(t) => {
+            let mut out = d.alias_ident(t);
+            let name = d.column_name(c)?;
+            out.reserve(name.len() + 1);
+            out.push('.');
+            out.push_str(&name);
+            out
+        }
     })
 }
 
@@ -3035,50 +3045,100 @@ pub fn column_name<D: AnsiSqlRenderer>(d: &D, c: &Column) -> String {
 /// identifier (its `delimited_body`).
 pub fn delimited<D: AnsiSqlRenderer>(d: &D, name: &str) -> String {
     let q = d.lexicon().quote_char();
-    format!("{q}{}{q}", d.delimited_body(name))
+    let body = d.delimited_body(name);
+    let mut out = String::with_capacity(body.len() + 2 * q.len_utf8());
+    out.push(q);
+    out.push_str(&body);
+    out.push(q);
+    out
 }
 
 /// `name` escaped for the inside of a delimited identifier (Java's base `delimitedBody`): the quote character doubled.
 pub fn delimited_body<D: AnsiSqlRenderer>(d: &D, name: &str) -> String {
-    let q = d.lexicon().quote_char();
-    let mut doubled = String::new();
-    doubled.push(q);
-    doubled.push(q);
-    name.replace(q, &doubled)
+    doubled(name, d.lexicon().quote_char())
+}
+
+/// `name` with each `q` doubled (`name.replace(q, qq)`), one string made.
+fn doubled(name: &str, q: char) -> String {
+    if !name.contains(q) {
+        return name.to_owned();
+    }
+    let mut out = String::with_capacity(name.len() + 2 * q.len_utf8());
+    for c in name.chars() {
+        out.push(c);
+        if c == q {
+            out.push(q);
+        }
+    }
+    out
+}
+
+/// Whether `interior` holds `q` only doubled: read left to right, pairs taken as they come, none is left over
+/// (`!interior.replace(qq, "").contains(q)`) -- every run of `q` is of even length. No string made.
+fn only_doubled(interior: &str, q: char) -> bool {
+    let mut run = 0usize;
+    for c in interior.chars() {
+        if c == q {
+            run += 1;
+        } else {
+            if run % 2 == 1 {
+                return false;
+            }
+            run = 0;
+        }
+    }
+    run.is_multiple_of(2)
 }
 
 /// Whether `name` is ALREADY a delimited identifier in `quote` (Java's `quotedIdentifier`, main's C4 audit): it starts
 /// and ends with the quote, and its interior holds that quote only doubled, so the database's lexer reads one
 /// identifier and nothing after it. The one check every pre-quoted shortcut asks.
 pub fn quoted_identifier(name: &str, quote: char) -> bool {
-    let units: Vec<u16> = name.encode_utf16().collect();
-    let mut q = [0u16; 2];
-    let q: &[u16] = quote.encode_utf16(&mut q);
-    if units.len() < 2 || q.len() != 1 || units[0] != q[0] || units[units.len() - 1] != q[0] {
+    // (Java reads UTF-16 units: a quote of one unit, the name's first and last unit that quote -- of two units at
+    // least. A unit that is such a quote is a whole character, so the name's first and last characters are read, and
+    // the interior between them is the units' between; no list of units or string is made.)
+    if quote.len_utf16() != 1 {
         return false;
     }
-    let qq: String = [quote, quote].iter().collect();
-    let interior = String::from_utf16_lossy(&units[1..units.len() - 1]);
-    !interior.replace(&qq, "").contains(quote)
+    let Some(interior) = name.strip_prefix(quote).and_then(|rest| rest.strip_suffix(quote)) else {
+        return false;
+    };
+    only_doubled(interior, quote)
 }
 
 /// Quote only when necessary, per this dialect's lexicon.
 pub fn ident<D: AnsiSqlRenderer>(d: &D, name: &str) -> String {
-    if is_plain(name) && !d.lexicon().is_reserved(&name.to_ascii_lowercase()) {
+    if is_plain(name) && !reserved_word(d.lexicon(), name) {
         return name.to_owned();
     }
     let q = d.lexicon().quote_char();
-    let mut qq = String::new();
-    qq.push(q);
-    qq.push(q);
     // a quote-bearing identity is already its own spelling, when its interior is a valid quoted body
     if name.len() > 1 && name.starts_with(q) && name.ends_with(q) {
         let interior = &name[q.len_utf8()..name.len() - q.len_utf8()];
-        if !interior.replace(&qq, "").contains(q) {
+        if only_doubled(interior, q) {
             return name.to_owned();
         }
     }
-    format!("{q}{}{q}", name.replace(q, &qq))
+    let body = doubled(name, q);
+    let mut out = String::with_capacity(body.len() + 2 * q.len_utf8());
+    out.push(q);
+    out.push_str(&body);
+    out.push(q);
+    out
+}
+
+/// Whether a plain name (ASCII), lower-cased, is one of the lexicon's reserved words: a short name is lower-cased
+/// where it is read, no string made.
+fn reserved_word(lexicon: &crate::renderer::Lexicon, name: &str) -> bool {
+    let mut buffer = [0u8; 64];
+    match buffer.get_mut(..name.len()) {
+        Some(lower) if name.is_ascii() => {
+            lower.copy_from_slice(name.as_bytes());
+            lower.make_ascii_lowercase();
+            lexicon.is_reserved(std::str::from_utf8(lower).expect("ASCII"))
+        }
+        _ => lexicon.is_reserved(&name.to_ascii_lowercase()),
+    }
 }
 
 /// `[A-Za-z_][A-Za-z0-9_]*`, the whole name.
@@ -3301,17 +3361,19 @@ fn labeled_query(q: SqlQuery) -> Result<SqlQuery, Refusal> {
                 .collect::<Result<Vec<_>, _>>()?;
             SqlQuery::Union(crate::build::union(branches, u.all, u.outputs)?)
         }
-        SqlQuery::Select(s) => SqlQuery::Select(Box::new(labeled_select(*s)?)),
+        SqlQuery::Select(s) => SqlQuery::Select(labeled_select(s)?),
     })
 }
 
 /// `s`, each column it answers labeled (Java's `labeledSelect`); itself when every one already is.
-fn labeled_select(s: SqlSelect) -> Result<SqlSelect, Refusal> {
-    let star = [crate::build::projection(crate::build::star(None), None, None)?];
-    let ps: &[Projection] = if s.projections.is_empty() {
-        &star
+/// (The select stays in its box and its projections are moved, none copied: one left as it is goes back as it came.)
+fn labeled_select(mut s: Box<SqlSelect>) -> Result<Box<SqlSelect>, Refusal> {
+    let star = crate::build::projection(crate::build::star(None), None, None)?;
+    let starless = s.projections.is_empty();
+    let ps = if starless {
+        vec![star]
     } else {
-        &s.projections
+        std::mem::take(&mut s.projections)
     };
     let mut out = Vec::with_capacity(ps.len());
     let mut changed = false;
@@ -3332,23 +3394,31 @@ fn labeled_select(s: SqlSelect) -> Result<SqlSelect, Refusal> {
                 out.extend(spelled);
                 changed = true;
             } else {
-                out.push(p.clone());
+                out.push(p);
             }
         } else if p.alias.is_none()
-            && !per_key(p)
-            && let Some(name) = projection_output_name(p)
+            && !per_key(&p)
+            && let Some(name) = projection_output_name(&p)
         {
-            out.push(crate::build::projection(p.expr.clone(), Some(name), p.out.clone())?);
+            out.push(crate::build::projection(p.expr, Some(name), p.out)?);
             changed = true;
         } else {
-            out.push(p.clone());
+            out.push(p);
         }
     }
     if changed {
-        crate::build::with_projections(s, out)
-    } else {
-        Ok(s)
+        // `withProjections`: refused for an empty list
+        if out.is_empty() {
+            return Err(Refusal::illegal_argument(
+                "withProjections(empty): a star frame's outputs are caller knowledge — use withOutputs",
+            ));
+        }
+        s.projections = out;
+        crate::build::select_in(&mut s)?;
+    } else if !starless {
+        s.projections = out;
     }
+    Ok(s)
 }
 
 /// `SqlSelect.Projection.outputName()`: the alias, else a bare column's own name (a stored read's column's), else

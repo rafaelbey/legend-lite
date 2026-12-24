@@ -223,7 +223,7 @@ fn snowflakes_own_pivot_pass_leaves_an_argumentless_using_to_the_writer() {
     assert_eq!(pass.name(), "Snowflake.PivotAsGroupBy");
     // COUNT(*): left as it came (the package's pass refuses it), then refused by the writer
     let counted = pivot(vec![string_lit("A")], Vec::new());
-    assert!(matches!(pass.source(counted.clone()).unwrap(), Rw::Same(_)));
+    assert!(!pass.source(&mut counted.clone()).unwrap());
     let q = build::query(build::star_of(counted).unwrap());
     let r = AnsiSqlRenderer::render(&Snowflake::new(), q).unwrap_err();
     assert_eq!(
@@ -236,7 +236,7 @@ fn snowflakes_own_pivot_pass_leaves_an_argumentless_using_to_the_writer() {
         r#type: TypeFact::Unknown,
     };
     let r = pass
-        .source(pivot(vec![date], vec![col("x", typed(Scalar::Bigint))]))
+        .source(&mut pivot(vec![date], vec![col("x", typed(Scalar::Bigint))]))
         .unwrap_err();
     assert_eq!(
         r,

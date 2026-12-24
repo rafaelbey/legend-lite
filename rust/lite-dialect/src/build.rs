@@ -599,15 +599,22 @@ pub fn output_col(name: &str, t: SqlType, nullable: bool) -> OutputCol {
 /// `new SqlSelect(...)`'s canonical constructor over `s`: a projection frame's outputs rebuilt from its projections,
 /// a star-framed join under a WHERE its pads neutralized; a star frame keeps the outputs it was given.
 pub fn select(mut s: SqlSelect) -> Result<SqlSelect, Refusal> {
+    select_in(&mut s)?;
+    Ok(s)
+}
+
+/// [`select`] over a select where it is held (a select in its box is not moved out to be rebuilt): refused, the
+/// select is as it was given.
+pub fn select_in(s: &mut SqlSelect) -> Result<(), Refusal> {
     if !s.projections.is_empty() {
-        s.outputs = typing::outputs_from(&s)?;
+        s.outputs = typing::outputs_from(s)?;
     } else if let (SqlSource::Join { .. }, Some(w)) = (&s.from, &s.r#where)
         && !s.outputs.is_empty()
     {
         let outputs = std::mem::take(&mut s.outputs);
         s.outputs = typing::where_pad_neutralized(&s.from, w, outputs);
     }
-    Ok(s)
+    Ok(())
 }
 
 /// A select of `projections` over `from` with every other clause empty (Java's eleven-argument constructor so).
@@ -760,7 +767,7 @@ pub fn subselect(inner: SqlQuery, alias: &str, frame_name: Option<String>) -> Sq
     }
 }
 
-/// A select as a query.
-pub fn query(s: SqlSelect) -> SqlQuery {
-    SqlQuery::Select(Box::new(s))
+/// A select as a query (a select already in its box keeps the box).
+pub fn query(s: impl Into<Box<SqlSelect>>) -> SqlQuery {
+    SqlQuery::Select(s.into())
 }

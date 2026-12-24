@@ -51,6 +51,7 @@ use lite_sql::{
     NameQuoting, NullOrder, Origin, OutputCol, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr,
     SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -482,7 +483,7 @@ fn closed(e: &SqlExpr, bound: &HashSet<String>) -> bool {
     ) {
         return false;
     }
-    typing::children(e).iter().all(|k| closed(k, bound))
+    crate::typing::all_children(e, |k| closed(k, bound))
 }
 
 /// `closed(e, Set.of())`.
@@ -1100,7 +1101,7 @@ impl MariaDb {
     /// Java's `delivered`: a root select's values as its labels deliver them -- a Float a DOUBLE, a value that claims
     /// no type its label's type -- a sort key naming a moved column its original expression. Answers the select and the
     /// positions of the values written as their text (Java's `asText`, MySQL's).
-    fn delivered(&self, s: SqlSelect, rooted: bool) -> Result<(SqlSelect, Vec<usize>), Refusal> {
+    fn delivered<'s>(&self, s: Cow<'s, SqlSelect>, rooted: bool) -> Result<(Cow<'s, SqlSelect>, Vec<usize>), Refusal> {
         let has_top = self.root_selects.borrow().last().is_some();
         let labels = self.roots.borrow().last().cloned();
         let Some(labels) = labels.filter(|l| has_top && rooted && l.len() == s.projections.len()) else {
@@ -1157,9 +1158,9 @@ impl MariaDb {
         let s = build::select(SqlSelect {
             projections: ps,
             order_by: order,
-            ..s
+            ..s.into_owned()
         })?;
-        Ok((s, as_text))
+        Ok((Cow::Owned(s), as_text))
     }
 
     /// Java's `explodedColumn`: an exploded column's list and the marker whose position reads it, cloned out of the
@@ -1782,20 +1783,25 @@ impl AnsiSqlRenderer for MariaDb {
         let rooted = self.is_root(s);
         let mut counts = Vec::new();
         let counted = self.modes_counted(s, &mut counts)?;
-        let s = counted.unwrap_or_else(|| s.clone());
+        // (the select is read where it stands until a step makes another: a select below it is no root select either
+        // way, the root's selects being the statement's own branches, never one inside a select)
+        let s = match counted {
+            Some(counted) => Cow::Owned(counted),
+            None => Cow::Borrowed(s),
+        };
         let mut scope = Vec::new();
         laterals_of(&s.from, &mut scope)?;
         // a select whose stars are spelled is made anew: no root select, so its values are delivered as they are
         let (spelled, as_text) = if scope.is_empty() {
             self.delivered(s, rooted)?
         } else {
-            (stars_spelled(s)?, Vec::new())
+            (Cow::Owned(stars_spelled(s.into_owned())?), Vec::new())
         };
         self.laterals.borrow_mut().push(scope);
         self.mode_counts.borrow_mut().push(counts);
         let written = (|| {
             let s = if spelled.offset.is_some() && spelled.limit.is_none() {
-                build::with_limit(spelled, Some(i64::MAX))?
+                Cow::Owned(build::with_limit(spelled.into_owned(), Some(i64::MAX))?)
             } else {
                 spelled
             };

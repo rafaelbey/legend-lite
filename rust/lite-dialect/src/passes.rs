@@ -170,25 +170,31 @@ impl SqlRewriter for QuantileOrder {
         "QuantileOrder"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        if let SqlExpr::Reducer(r) = &e
-            && ordered(r)
-        {
-            return Ok(Rw::New(encode(r)));
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back
+        if !matches!(e, SqlExpr::Reducer(_) | SqlExpr::WindowCall { .. }) {
+            return Ok(false);
         }
-        if let SqlExpr::WindowCall {
-            r#fn,
-            partition_by,
-            order_by,
-            frame,
-            ..
-        } = &e
-            && let SqlAgg::Reducer(r) = r#fn.as_ref()
-            && ordered(r)
-        {
-            return Ok(Rw::New(windowize(encode(r), partition_by, order_by, frame)));
-        }
-        Ok(Rw::Same(e))
+        crate::rewriter::expr_owned(e, |e| {
+            if let SqlExpr::Reducer(r) = &e
+                && ordered(r)
+            {
+                return Ok(Rw::New(encode(r)));
+            }
+            if let SqlExpr::WindowCall {
+                r#fn,
+                partition_by,
+                order_by,
+                frame,
+                ..
+            } = &e
+                && let SqlAgg::Reducer(r) = r#fn.as_ref()
+                && ordered(r)
+            {
+                return Ok(Rw::New(windowize(encode(r), partition_by, order_by, frame)));
+            }
+            Ok(Rw::Same(e))
+        })
     }
 }
 
@@ -302,34 +308,40 @@ impl SqlRewriter for UnqualifyPivotArgs {
         "UnqualifyPivotArgs"
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        let SqlSource::Pivot {
-            source,
-            on,
-            r#in,
-            named,
-            usings,
-            alias,
-            outputs,
-        } = s
-        else {
-            return Ok(Rw::Same(s));
-        };
-        Ok(Rw::New(SqlSource::Pivot {
-            source,
-            on: on.into_iter().map(unqualify).collect(),
-            r#in,
-            named,
-            usings: usings
-                .into_iter()
-                .map(|u| lite_sql::PivotUsing {
-                    agg: unqualify_reducer(u.agg),
-                    ..u
-                })
-                .collect(),
-            alias,
-            outputs,
-        }))
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        // any other source is handed back
+        if !matches!(s, SqlSource::Pivot { .. }) {
+            return Ok(false);
+        }
+        crate::rewriter::source_owned(s, |s| {
+            let SqlSource::Pivot {
+                source,
+                on,
+                r#in,
+                named,
+                usings,
+                alias,
+                outputs,
+            } = s
+            else {
+                return Ok(Rw::Same(s));
+            };
+            Ok(Rw::New(SqlSource::Pivot {
+                source,
+                on: on.into_iter().map(unqualify).collect(),
+                r#in,
+                named,
+                usings: usings
+                    .into_iter()
+                    .map(|u| lite_sql::PivotUsing {
+                        agg: unqualify_reducer(u.agg),
+                        ..u
+                    })
+                    .collect(),
+                alias,
+                outputs,
+            }))
+        })
     }
 }
 
@@ -348,51 +360,57 @@ impl SqlRewriter for FoldToListReduce {
         "FoldToListReduce"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        let SqlExpr::FoldCall {
-            source,
-            lambda,
-            init,
-            acc_is_list,
-            homogeneous,
-            ..
-        } = e
-        else {
-            return Ok(Rw::Same(e));
-        };
-        let elem = name_at(&lambda.params, 0)?.to_owned();
-        let acc = name_at(&lambda.params, 1)?.to_owned();
-        if !acc_is_list {
-            if !homogeneous {
-                return Err(Refusal::illegal_state(
-                    "fold body is not decomposable and the accumulator is scalar — rewrite accumulator-first ({e, a | \
-                     $a <op> ...}) so the reduction can decompose",
-                ));
-            }
-            let swapped = SqlExpr::Lambda(build::lambda_of(vec![acc, elem], *lambda.body));
-            // a fold over the empty (SQL NULL) collection is the init value
-            return Ok(Rw::New(call(
-                SqlFn::ListReduce,
-                vec![
-                    call(SqlFn::Coalesce, vec![*source, build::array_lit(Vec::new())]),
-                    swapped,
-                    *init,
-                ],
-            )));
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back
+        if !matches!(e, SqlExpr::FoldCall { .. }) {
+            return Ok(false);
         }
-        let wrapped = call(
-            SqlFn::ListTransform,
-            vec![
-                *source,
-                SqlExpr::Lambda(build::lambda_of(
-                    vec![elem.clone()],
-                    build::array_lit(vec![build::derived(None, &elem)]),
-                )),
-            ],
-        );
-        let body = unwrap_elem_refs(*lambda.body, &elem);
-        let swapped = SqlExpr::Lambda(build::lambda_of(vec![acc, elem], body));
-        Ok(Rw::New(call(SqlFn::ListReduce, vec![wrapped, swapped, *init])))
+        crate::rewriter::expr_owned(e, |e| {
+            let SqlExpr::FoldCall {
+                source,
+                lambda,
+                init,
+                acc_is_list,
+                homogeneous,
+                ..
+            } = e
+            else {
+                return Ok(Rw::Same(e));
+            };
+            let elem = name_at(&lambda.params, 0)?.to_owned();
+            let acc = name_at(&lambda.params, 1)?.to_owned();
+            if !acc_is_list {
+                if !homogeneous {
+                    return Err(Refusal::illegal_state(
+                        "fold body is not decomposable and the accumulator is scalar — rewrite accumulator-first ({e, a | \
+                     $a <op> ...}) so the reduction can decompose",
+                    ));
+                }
+                let swapped = SqlExpr::Lambda(build::lambda_of(vec![acc, elem], *lambda.body));
+                // a fold over the empty (SQL NULL) collection is the init value
+                return Ok(Rw::New(call(
+                    SqlFn::ListReduce,
+                    vec![
+                        call(SqlFn::Coalesce, vec![*source, build::array_lit(Vec::new())]),
+                        swapped,
+                        *init,
+                    ],
+                )));
+            }
+            let wrapped = call(
+                SqlFn::ListTransform,
+                vec![
+                    *source,
+                    SqlExpr::Lambda(build::lambda_of(
+                        vec![elem.clone()],
+                        build::array_lit(vec![build::derived(None, &elem)]),
+                    )),
+                ],
+            );
+            let body = unwrap_elem_refs(*lambda.body, &elem);
+            let swapped = SqlExpr::Lambda(build::lambda_of(vec![acc, elem], body));
+            Ok(Rw::New(call(SqlFn::ListReduce, vec![wrapped, swapped, *init])))
+        })
     }
 }
 
@@ -577,8 +595,12 @@ impl SqlRewriter for CheckedDefectsToLists {
         "CheckedDefectsToLists"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        match e {
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back
+        if !matches!(e, SqlExpr::CheckedChildValue { .. } | SqlExpr::CheckedDefects { .. }) {
+            return Ok(false);
+        }
+        crate::rewriter::expr_owned(e, |e| match e {
             SqlExpr::CheckedChildValue { envelope, to_many, .. } => {
                 if !to_many {
                     return Ok(Rw::New(variant_get(*envelope, "value")));
@@ -602,7 +624,7 @@ impl SqlRewriter for CheckedDefectsToLists {
                 Ok(Rw::New(all))
             }
             other => Ok(Rw::Same(other)),
-        }
+        })
     }
 }
 
@@ -620,29 +642,41 @@ impl SqlRewriter for SubstringClamp {
         "SubstringClamp"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        let SqlExpr::Call {
-            r#fn: SqlFn::Substring,
-            args,
-            r#type,
-        } = e
-        else {
-            return Ok(Rw::Same(e));
-        };
-        if args.len() < 2 || matches!(args[1], SqlExpr::IntLit { value, .. } if value >= 1) {
-            return Ok(Rw::Same(SqlExpr::Call {
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any other node is handed back
+        if !matches!(
+            e,
+            SqlExpr::Call {
+                r#fn: SqlFn::Substring,
+                ..
+            }
+        ) {
+            return Ok(false);
+        }
+        crate::rewriter::expr_owned(e, |e| {
+            let SqlExpr::Call {
                 r#fn: SqlFn::Substring,
                 args,
                 r#type,
-            }));
-        }
-        let mut a2 = args;
-        let st = std::mem::replace(&mut a2[1], build::null_lit());
-        a2[1] = match st {
-            SqlExpr::IntLit { .. } => int_lit(1),
-            st => call(SqlFn::Greatest, vec![st, int_lit(1)]),
-        };
-        Ok(Rw::New(call(SqlFn::Substring, a2)))
+            } = e
+            else {
+                return Ok(Rw::Same(e));
+            };
+            if args.len() < 2 || matches!(args[1], SqlExpr::IntLit { value, .. } if value >= 1) {
+                return Ok(Rw::Same(SqlExpr::Call {
+                    r#fn: SqlFn::Substring,
+                    args,
+                    r#type,
+                }));
+            }
+            let mut a2 = args;
+            let st = std::mem::replace(&mut a2[1], build::null_lit());
+            a2[1] = match st {
+                SqlExpr::IntLit { .. } => int_lit(1),
+                st => call(SqlFn::Greatest, vec![st, int_lit(1)]),
+            };
+            Ok(Rw::New(call(SqlFn::Substring, a2)))
+        })
     }
 }
 
@@ -718,41 +752,41 @@ impl SqlRewriter for ConstantKeysAsExpressions {
         "ConstantKeysAsExpressions"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let mut changed = false;
-        let mut s = s;
-        let group = std::mem::take(&mut s.group_by);
-        let mut g = Vec::with_capacity(group.len());
-        for e in group {
-            let k = if self.order_too || matches!(e, SqlExpr::IntLit { .. }) {
-                self.typed_key(e, "GROUP BY")?
-            } else {
-                Rw::Same(e)
-            };
-            g.push(k.take(&mut changed));
-        }
-        let order = std::mem::take(&mut s.order_by);
-        let mut ob = Vec::with_capacity(order.len());
-        for k in order {
-            let e = if self.order_too {
-                self.typed_key(k.expr, "ORDER BY")?
-            } else {
-                Rw::Same(k.expr)
-            };
-            ob.push(SortKey {
-                expr: e.take(&mut changed),
-                ..k
-            });
-        }
-        let s = SqlSelect {
-            group_by: g,
-            order_by: ob,
-            ..s
-        };
-        if !changed {
-            return Ok(Rw::Same(build::query(s)));
-        }
-        Ok(Rw::New(build::query(build::select(s)?)))
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_boxed(s, |s| {
+            let mut changed = false;
+            let mut s = s;
+            // (a GROUP BY none of whose keys is typed is left where it is: every key its own)
+            if self.order_too || s.group_by.iter().any(|e| matches!(e, SqlExpr::IntLit { .. })) {
+                let group = std::mem::take(&mut s.group_by);
+                let mut g = Vec::with_capacity(group.len());
+                for e in group {
+                    let k = if self.order_too || matches!(e, SqlExpr::IntLit { .. }) {
+                        self.typed_key(e, "GROUP BY")?
+                    } else {
+                        Rw::Same(e)
+                    };
+                    g.push(k.take(&mut changed));
+                }
+                s.group_by = g;
+            }
+            if self.order_too {
+                let order = std::mem::take(&mut s.order_by);
+                let mut ob = Vec::with_capacity(order.len());
+                for k in order {
+                    let e = self.typed_key(k.expr, "ORDER BY")?;
+                    ob.push(SortKey {
+                        expr: e.take(&mut changed),
+                        ..k
+                    });
+                }
+                s.order_by = ob;
+            }
+            if !changed {
+                return Ok(Rw::Same(build::query(s)));
+            }
+            Ok(Rw::New(build::query(build::select(*s)?)))
+        })
     }
 }
 
@@ -870,11 +904,13 @@ impl<F: FnMut(&SqlExpr) -> bool> SqlRewriter for Find<F> {
         "OuterJoinSubqueryFilters.Walk"
     }
 
-    fn expr(&mut self, x: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        if (self.0)(&x) {
-            self.1 = true;
-        }
-        Ok(Rw::Same(x))
+    fn expr(&mut self, x: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_read(x, |x| {
+            if (self.0)(x) {
+                self.1 = true;
+            }
+            Ok(())
+        })
     }
 }
 
@@ -899,13 +935,22 @@ impl SqlRewriter for OuterJoinSubqueryFilters {
         "OuterJoinSubqueryFilters"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let mut s = s;
-        let from = std::mem::replace(&mut s.from, SqlSource::Dual);
-        match moved(from)? {
-            Rw::Same(from) => Ok(Rw::Same(build::query(SqlSelect { from, ..s }))),
-            Rw::New(from) => Ok(Rw::New(build::query(build::select(SqlSelect { from, ..s })?))),
-        }
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_boxed(s, |s| {
+            let mut s = s;
+            // (`moved` hands a source that is no join back as it is)
+            if !matches!(s.from, SqlSource::Join { .. }) {
+                return Ok(Rw::Same(build::query(s)));
+            }
+            let from = std::mem::replace(&mut s.from, SqlSource::Dual);
+            match moved(from)? {
+                Rw::Same(from) => {
+                    s.from = from;
+                    Ok(Rw::Same(build::query(s)))
+                }
+                Rw::New(from) => Ok(Rw::New(build::query(build::select(SqlSelect { from, ..*s })?))),
+            }
+        })
     }
 }
 
@@ -993,34 +1038,45 @@ fn stored_variant(o: &OutputCol) -> bool {
     matches!(o.origin, Origin::Physical | Origin::PhysicalQuoted) && o.r#type == SqlType::Scalar(Scalar::Json)
 }
 
-fn variant_spelled(s: SqlSelect) -> Result<SqlSelect, Refusal> {
+/// (A select no star of which is spelled stays in its box, no projection of it copied: the ones before the first
+/// star spelled are copied when it is.)
+fn variant_spelled(s: Box<SqlSelect>) -> Result<Box<SqlSelect>, Refusal> {
     let leaves = Stars::sources(&s.from);
     if s.projections.is_empty() {
         if !holds_stored_variant(&leaves, None)? {
+            drop(leaves);
             return Ok(s);
         }
         let ps = Stars::columns(&leaves, None, &[], &mut |e| e)?;
-        return build::with_projections(s, ps);
+        drop(leaves);
+        return Ok(Box::new(build::with_projections(*s, ps)?));
     }
-    let mut ps = Vec::with_capacity(s.projections.len());
-    let mut any = false;
-    for p in &s.projections {
+    let mut spelled: Option<Vec<Projection>> = None;
+    for (i, p) in s.projections.iter().enumerate() {
         let (table, except) = match &p.expr {
             SqlExpr::Star { table, .. } => (table.as_deref(), &[][..]),
             SqlExpr::StarExcept { table, except, .. } => (table.as_deref(), &except[..]),
             _ => {
-                ps.push(p.clone());
+                if let Some(ps) = &mut spelled {
+                    ps.push(p.clone());
+                }
                 continue;
             }
         };
         if holds_stored_variant(&leaves, table)? {
-            ps.extend(Stars::columns(&leaves, table, except, &mut |e| e)?);
-            any = true;
-        } else {
+            let columns = Stars::columns(&leaves, table, except, &mut |e| e)?;
+            spelled
+                .get_or_insert_with(|| s.projections[..i].to_vec())
+                .extend(columns);
+        } else if let Some(ps) = &mut spelled {
             ps.push(p.clone());
         }
     }
-    if any { build::with_projections(s, ps) } else { Ok(s) }
+    drop(leaves);
+    match spelled {
+        Some(ps) => Ok(Box::new(build::with_projections(*s, ps)?)),
+        None => Ok(s),
+    }
 }
 
 impl SqlRewriter for VariantEgress {
@@ -1030,7 +1086,7 @@ impl SqlRewriter for VariantEgress {
 
     fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {
         match q {
-            SqlQuery::Select(s) => Ok(build::query(variant_spelled(*s)?)),
+            SqlQuery::Select(s) => Ok(build::query(variant_spelled(s)?)),
             SqlQuery::Union(u) => {
                 let branches = u
                     .branches
@@ -1112,24 +1168,26 @@ impl SqlRewriter for ReadTables<'_> {
         "StoredReads.collect"
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        if let SqlSource::Table {
-            alias, stored_types, ..
-        } = &s
-        {
-            let cols: Vec<(String, ColumnType)> =
-                stored_types.iter().filter(|(_, t)| (self.reads)(t)).cloned().collect();
-            if !cols.is_empty() {
-                // Java's `new LinkedHashMap<>(cols)` of a HashMap: the HashMap's order
-                let names: Vec<&str> = cols.iter().map(|(n, _)| n.as_str()).collect();
-                let ordered = crate::java::hash_map_order(&names)
-                    .into_iter()
-                    .map(|n| cols.iter().find(|(c, _)| c == n).expect("a collected name").clone())
-                    .collect();
-                self.read.insert(alias.clone(), ordered);
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        crate::rewriter::source_read(s, |s| {
+            if let SqlSource::Table {
+                alias, stored_types, ..
+            } = &s
+            {
+                let cols: Vec<(String, ColumnType)> =
+                    stored_types.iter().filter(|(_, t)| (self.reads)(t)).cloned().collect();
+                if !cols.is_empty() {
+                    // Java's `new LinkedHashMap<>(cols)` of a HashMap: the HashMap's order
+                    let names: Vec<&str> = cols.iter().map(|(n, _)| n.as_str()).collect();
+                    let ordered = crate::java::hash_map_order(&names)
+                        .into_iter()
+                        .map(|n| cols.iter().find(|(c, _)| c == n).expect("a collected name").clone())
+                        .collect();
+                    self.read.insert(alias.clone(), ordered);
+                }
             }
-        }
-        Ok(Rw::Same(s))
+            Ok(())
+        })
     }
 }
 
@@ -1196,81 +1254,95 @@ impl SqlRewriter for StoredReads {
         crate::query_blocks::each(q, &mut |b| self.block(b))
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        if let SqlExpr::Column(c) = &e
-            && let Some(table) = &c.table
-            && self.stored(table, &c.name).is_some()
-        {
-            return Ok(Rw::New(self.read_ref(e)));
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        // any node but a qualified column is handed back
+        if !matches!(e, SqlExpr::Column(c) if c.table.is_some()) {
+            return Ok(false);
         }
-        Ok(Rw::Same(e))
+        crate::rewriter::expr_owned(e, |e| {
+            if let SqlExpr::Column(c) = &e
+                && let Some(table) = &c.table
+                && self.stored(table, &c.name).is_some()
+            {
+                return Ok(Rw::New(self.read_ref(e)));
+            }
+            Ok(Rw::Same(e))
+        })
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        if let SqlSource::Pivot { source, .. } = &s {
-            for t in Stars::sources(source) {
-                if let SqlSource::Table { name, alias, .. } = t
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        // any source but a pivot is handed back
+        if !matches!(s, SqlSource::Pivot { .. }) {
+            return Ok(false);
+        }
+        crate::rewriter::source_owned(s, |s| {
+            if let SqlSource::Pivot { source, .. } = &s {
+                for t in Stars::sources(source) {
+                    if let SqlSource::Table { name, alias, .. } = t
+                        && let Some(cols) = self.read.get(alias)
+                    {
+                        let names: Vec<&str> = cols.iter().map(|(n, _)| n.as_str()).collect();
+                        return Err(Refusal::capability(format!(
+                            "a PIVOT straight over table '{name}' cannot read its columns [{}] by their declared types",
+                            names.join(", ")
+                        )));
+                    }
+                }
+            }
+            Ok(Rw::Same(s))
+        })
+    }
+
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_boxed(s, |s| {
+            let leaves = Stars::sources(&s.from);
+            let mut unqualified: HashMap<String, String> = HashMap::new();
+            let mut any = false;
+            for l in &leaves {
+                if let SqlSource::Table { name, alias, .. } = l
                     && let Some(cols) = self.read.get(alias)
                 {
-                    let names: Vec<&str> = cols.iter().map(|(n, _)| n.as_str()).collect();
-                    return Err(Refusal::capability(format!(
-                        "a PIVOT straight over table '{name}' cannot read its columns [{}] by their declared types",
-                        names.join(", ")
-                    )));
+                    any = true;
+                    for (n, _) in cols {
+                        unqualified.insert(n.clone(), name.clone());
+                    }
                 }
             }
-        }
-        Ok(Rw::Same(s))
-    }
-
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let leaves = Stars::sources(&s.from);
-        let mut unqualified: HashMap<String, String> = HashMap::new();
-        let mut any = false;
-        for l in &leaves {
-            if let SqlSource::Table { name, alias, .. } = l
-                && let Some(cols) = self.read.get(alias)
-            {
-                any = true;
-                for (n, _) in cols {
-                    unqualified.insert(n.clone(), name.clone());
+            if !any {
+                return Ok(Rw::Same(build::query(s)));
+            }
+            refuse_unqualified_select(&s, &unqualified)?;
+            if s.projections.is_empty() {
+                let ps = Stars::columns(&leaves, None, &[], &mut |e| self.read_ref(e))?;
+                return Ok(Rw::New(build::query(build::select(SqlSelect {
+                    projections: ps,
+                    ..*s
+                })?)));
+            }
+            let mut ps = Vec::new();
+            let mut expanded = false;
+            for p in &s.projections {
+                let spelled = match &p.expr {
+                    SqlExpr::Star { table, .. } => self.star_over(&leaves, table.as_deref(), &[])?,
+                    SqlExpr::StarExcept { table, except, .. } => self.star_over(&leaves, table.as_deref(), except)?,
+                    _ => None,
+                };
+                match spelled {
+                    None => ps.push(p.clone()),
+                    Some(cols) => {
+                        ps.extend(cols);
+                        expanded = true;
+                    }
                 }
             }
-        }
-        if !any {
-            return Ok(Rw::Same(build::query(s)));
-        }
-        refuse_unqualified_select(&s, &unqualified)?;
-        if s.projections.is_empty() {
-            let ps = Stars::columns(&leaves, None, &[], &mut |e| self.read_ref(e))?;
-            return Ok(Rw::New(build::query(build::select(SqlSelect {
+            if !expanded {
+                return Ok(Rw::Same(build::query(s)));
+            }
+            Ok(Rw::New(build::query(build::select(SqlSelect {
                 projections: ps,
-                ..s
-            })?)));
-        }
-        let mut ps = Vec::new();
-        let mut expanded = false;
-        for p in &s.projections {
-            let spelled = match &p.expr {
-                SqlExpr::Star { table, .. } => self.star_over(&leaves, table.as_deref(), &[])?,
-                SqlExpr::StarExcept { table, except, .. } => self.star_over(&leaves, table.as_deref(), except)?,
-                _ => None,
-            };
-            match spelled {
-                None => ps.push(p.clone()),
-                Some(cols) => {
-                    ps.extend(cols);
-                    expanded = true;
-                }
-            }
-        }
-        if !expanded {
-            return Ok(Rw::Same(build::query(s)));
-        }
-        Ok(Rw::New(build::query(build::select(SqlSelect {
-            projections: ps,
-            ..s
-        })?)))
+                ..*s
+            })?)))
+        })
     }
 }
 

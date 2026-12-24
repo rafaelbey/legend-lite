@@ -518,7 +518,7 @@ fn draws_afresh(e: &SqlExpr) -> bool {
     {
         return true;
     }
-    crate::typing::children(e).iter().any(|k| draws_afresh(k))
+    crate::typing::any_child(e, draws_afresh)
 }
 
 /// A date part as Postgres names it: `extract`'s field, `date_trunc`'s unit.

@@ -12,12 +12,19 @@
 //! it is: [`Rw::Same`] is Java's `return e` (the very node it was handed), [`Rw::New`] any other node. A hook that
 //! hands back what it was given answers `Same`; the walk rebuilds a parent through [`crate::build`] exactly where Java
 //! would, so a rewritten tree carries Java's facts.
+//!
+//! The walk is IN PLACE (stage S, S3): it is handed `&mut` a node and answers whether the node is now another
+//! (`true` is [`Rw::New`], `false` is [`Rw::Same`]). A node none of whose children changed and whose hook hands it
+//! back is never moved, unboxed or reallocated; a node whose child changed is taken out of its place, rebuilt through
+//! [`crate::build`] and put back -- at the same step of the walk as before, so a refusal of a rebuild or of a hook
+//! fires where it did. A hook is handed the node in its place; one written over an owned node goes through
+//! [`expr_owned`], [`select_owned`], [`source_owned`], [`union_owned`] or [`with_owned`]. The by-value entry points
+//! ([`rewrite`], [`rewrite_expr`], [`rewrite_source`], [`rewrite_agg`]) wrap the walk for a pass's own inner calls.
 
 use crate::build;
 use crate::refusal::Refusal;
 use lite_sql::{
-    Cte, Hoist, JsonArrayAggKey, PivotUsing, Projection, Reducer, SortKey, SqlAgg, SqlExpr, SqlQuery, SqlSelect,
-    SqlSource, SqlUnion, SqlWith, StructLitField, TypeFact, When,
+    PivotUsing, Reducer, SortKey, SqlAgg, SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlUnion, SqlWith, TypeFact,
 };
 
 /// A step's result: the node it was handed (Java's `==`), or another.
@@ -55,218 +62,353 @@ impl<T> Rw<T> {
         self.into_inner()
     }
 
-    /// `New` whatever it was, when `rebuilt`.
-    fn after(self, rebuilt: bool) -> Rw<T> {
-        if rebuilt { Rw::New(self.into_inner()) } else { self }
+    /// `New` when `new`, else `Same`.
+    pub fn of(t: T, new: bool) -> Rw<T> {
+        if new { Rw::New(t) } else { Rw::Same(t) }
     }
 }
 
-/// A MIR pass (Java's `SqlRewriter` subclass).
+/// A MIR pass (Java's `SqlRewriter` subclass). Each hook is handed the node in its place and answers whether the node
+/// it leaves there is another one (Java's `!=`): `Ok(false)` is Java's `return e`.
 pub trait SqlRewriter {
     /// The Java class the pass is.
     fn name(&self) -> &'static str;
 
     /// The renderer's entry: sees the statement root before the deep walk. Default: the plain deep rewrite.
     fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {
-        Ok(rewrite(self, q)?.into_inner())
+        let mut q = q;
+        rewrite_mut(self, &mut q)?;
+        Ok(q)
     }
 
-    /// A select, after its clauses were rewritten.
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        Ok(Rw::Same(SqlQuery::Select(Box::new(s))))
+    /// A select (`q` is a [`SqlQuery::Select`]), after its clauses were rewritten.
+    fn select(&mut self, _q: &mut SqlQuery) -> Result<bool, Refusal> {
+        Ok(false)
     }
 
-    /// A union, after its branches were rewritten.
-    fn union(&mut self, u: SqlUnion) -> Result<Rw<SqlQuery>, Refusal> {
-        Ok(Rw::Same(SqlQuery::Union(u)))
+    /// A union (`q` is a [`SqlQuery::Union`]), after its branches were rewritten.
+    fn union(&mut self, _q: &mut SqlQuery) -> Result<bool, Refusal> {
+        Ok(false)
     }
 
-    /// A WITH, after its common table expressions and body were rewritten, at every depth (Java's `with`, main's
-    /// 2026-10-31: a pass that reshapes a statement's CTEs). Default: identity.
-    fn with(&mut self, w: SqlWith) -> Result<Rw<SqlQuery>, Refusal> {
-        Ok(Rw::Same(SqlQuery::With(w)))
+    /// A WITH (`q` is a [`SqlQuery::With`]), after its common table expressions and body were rewritten, at every
+    /// depth (Java's `with`, main's 2026-10-31: a pass that reshapes a statement's CTEs). Default: identity.
+    fn with(&mut self, _q: &mut SqlQuery) -> Result<bool, Refusal> {
+        Ok(false)
     }
 
     /// A source, after its children were rewritten.
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        Ok(Rw::Same(s))
+    fn source(&mut self, _s: &mut SqlSource) -> Result<bool, Refusal> {
+        Ok(false)
     }
 
     /// An expression, after its children were rewritten.
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        Ok(Rw::Same(e))
+    fn expr(&mut self, _e: &mut SqlExpr) -> Result<bool, Refusal> {
+        Ok(false)
     }
 }
+
+// ==================================================================
+// A node taken out of its place and put back
+// ==================================================================
+
+/// What a place holds while its node is out: never read (the walk puts a node back, or its refusal drops the tree).
+fn no_expr() -> SqlExpr {
+    SqlExpr::NullLit {
+        r#type: TypeFact::Bottom,
+    }
+}
+
+fn no_query() -> SqlQuery {
+    SqlQuery::Union(SqlUnion {
+        branches: Vec::new(),
+        all: false,
+        outputs: Vec::new(),
+    })
+}
+
+fn take_expr(e: &mut SqlExpr) -> SqlExpr {
+    std::mem::replace(e, no_expr())
+}
+
+fn take_query(q: &mut SqlQuery) -> SqlQuery {
+    std::mem::replace(q, no_query())
+}
+
+fn take_source(s: &mut SqlSource) -> SqlSource {
+    std::mem::replace(s, SqlSource::Dual)
+}
+
+fn put<T>(place: &mut T, node: Rw<T>) -> bool {
+    let new = node.is_new();
+    *place = node.into_inner();
+    new
+}
+
+/// An `expr` hook written over an owned node: `e` taken out, `f`'s answer put in its place.
+#[inline(never)]
+pub fn expr_owned(e: &mut SqlExpr, f: impl FnOnce(SqlExpr) -> Result<Rw<SqlExpr>, Refusal>) -> Result<bool, Refusal> {
+    let node = f(take_expr(e))?;
+    Ok(put(e, node))
+}
+
+/// An `expr` hook that only reads the node (a collector): the node stays where it is, Java's `return e`.
+#[inline]
+pub fn expr_read(e: &mut SqlExpr, f: impl FnOnce(&SqlExpr) -> Result<(), Refusal>) -> Result<bool, Refusal> {
+    f(e)?;
+    Ok(false)
+}
+
+/// An `expr` hook that reads the node and answers what replaces it: `None` is Java's `return e`, the node left where
+/// it is.
+#[inline]
+pub fn expr_replaced(
+    e: &mut SqlExpr,
+    f: impl FnOnce(&SqlExpr) -> Result<Option<SqlExpr>, Refusal>,
+) -> Result<bool, Refusal> {
+    Ok(match f(e)? {
+        Some(n) => {
+            *e = n;
+            true
+        }
+        None => false,
+    })
+}
+
+/// A `source` hook that reads the node and answers what replaces it.
+#[inline]
+pub fn source_replaced(
+    s: &mut SqlSource,
+    f: impl FnOnce(&SqlSource) -> Result<Option<SqlSource>, Refusal>,
+) -> Result<bool, Refusal> {
+    Ok(match f(s)? {
+        Some(n) => {
+            *s = n;
+            true
+        }
+        None => false,
+    })
+}
+
+/// A `select` hook that reads the select and answers the query that replaces it: `None` leaves the select in its box.
+#[inline]
+pub fn select_replaced(
+    q: &mut SqlQuery,
+    f: impl FnOnce(&SqlSelect) -> Result<Option<SqlQuery>, Refusal>,
+) -> Result<bool, Refusal> {
+    let SqlQuery::Select(s) = &*q else {
+        return Err(Refusal::illegal_state("a select's hook handed another query"));
+    };
+    Ok(match f(s)? {
+        Some(n) => {
+            *q = n;
+            true
+        }
+        None => false,
+    })
+}
+
+/// A `source` hook that only reads the node.
+#[inline]
+pub fn source_read(s: &mut SqlSource, f: impl FnOnce(&SqlSource) -> Result<(), Refusal>) -> Result<bool, Refusal> {
+    f(s)?;
+    Ok(false)
+}
+
+/// A `source` hook written over an owned node.
+#[inline(never)]
+pub fn source_owned(
+    s: &mut SqlSource,
+    f: impl FnOnce(SqlSource) -> Result<Rw<SqlSource>, Refusal>,
+) -> Result<bool, Refusal> {
+    let node = f(take_source(s))?;
+    Ok(put(s, node))
+}
+
+/// A `select` hook written over an owned select: `q`'s select taken out of its box, `f`'s answer put in `q`'s place.
+#[inline(never)]
+pub fn select_owned(
+    q: &mut SqlQuery,
+    f: impl FnOnce(SqlSelect) -> Result<Rw<SqlQuery>, Refusal>,
+) -> Result<bool, Refusal> {
+    let SqlQuery::Select(s) = take_query(q) else {
+        return Err(Refusal::illegal_state("a select's hook handed another query"));
+    };
+    let node = f(*s)?;
+    Ok(put(q, node))
+}
+
+/// A `select` hook written over the select in its box: handing the box back (`SqlQuery::Select(s)`) allocates nothing.
+#[inline(never)]
+pub fn select_boxed(
+    q: &mut SqlQuery,
+    f: impl FnOnce(Box<SqlSelect>) -> Result<Rw<SqlQuery>, Refusal>,
+) -> Result<bool, Refusal> {
+    let SqlQuery::Select(s) = take_query(q) else {
+        return Err(Refusal::illegal_state("a select's hook handed another query"));
+    };
+    let node = f(s)?;
+    Ok(put(q, node))
+}
+
+/// A `union` hook written over an owned union.
+#[inline(never)]
+pub fn union_owned(
+    q: &mut SqlQuery,
+    f: impl FnOnce(SqlUnion) -> Result<Rw<SqlQuery>, Refusal>,
+) -> Result<bool, Refusal> {
+    let SqlQuery::Union(u) = take_query(q) else {
+        return Err(Refusal::illegal_state("a union's hook handed another query"));
+    };
+    let node = f(u)?;
+    Ok(put(q, node))
+}
+
+/// A `with` hook written over an owned WITH.
+#[inline(never)]
+pub fn with_owned(q: &mut SqlQuery, f: impl FnOnce(SqlWith) -> Result<Rw<SqlQuery>, Refusal>) -> Result<bool, Refusal> {
+    let SqlQuery::With(w) = take_query(q) else {
+        return Err(Refusal::illegal_state("a WITH's hook handed another query"));
+    };
+    let node = f(w)?;
+    Ok(put(q, node))
+}
+
+// ==================================================================
+// The by-value entry points (a pass's own inner walks)
+// ==================================================================
 
 /// Java's `rewrite(SqlQuery)`.
 pub fn rewrite<R: SqlRewriter + ?Sized>(r: &mut R, q: SqlQuery) -> Result<Rw<SqlQuery>, Refusal> {
-    match q {
-        SqlQuery::Select(s) => {
-            let s = *s;
-            let mut ch = false;
-            let mut projections = Vec::with_capacity(s.projections.len());
-            for p in s.projections {
-                let e2 = rewrite_expr(r, p.expr)?;
-                if e2.is_new() {
-                    ch = true;
-                    projections.push(build::projection(e2.into_inner(), p.alias, p.out)?);
-                } else {
-                    projections.push(Projection {
-                        expr: e2.into_inner(),
-                        alias: p.alias,
-                        out: p.out,
-                    });
-                }
-            }
-            let from = rewrite_source(r, s.from)?.take(&mut ch);
-            let r#where = opt(r, s.r#where, &mut ch)?;
-            let group_by = exprs(r, s.group_by, &mut ch)?;
-            let having = opt(r, s.having, &mut ch)?;
-            let qualify = opt(r, s.qualify, &mut ch)?;
-            let order_by = keys(r, s.order_by, &mut ch)?;
-            let out = SqlSelect {
-                projections,
-                from,
-                r#where,
-                group_by,
-                having,
-                qualify,
-                order_by,
-                ..s
-            };
-            let out = if ch { build::select(out)? } else { out };
-            Ok(r.select(out)?.after(ch))
-        }
-        SqlQuery::Union(u) => {
-            let mut ch = false;
-            let mut branches = Vec::with_capacity(u.branches.len());
-            for b in u.branches {
-                branches.push(rewrite(r, b)?.take(&mut ch));
-            }
-            let out = if ch {
-                build::union(branches, u.all, u.outputs)?
-            } else {
-                SqlUnion { branches, ..u }
-            };
-            Ok(r.union(out)?.after(ch))
-        }
-        SqlQuery::With(w) => {
-            let mut ch = false;
-            let mut ctes = Vec::with_capacity(w.ctes.len());
-            for c in w.ctes {
-                ctes.push(Cte {
-                    query: rewrite(r, c.query)?.take(&mut ch),
-                    ..c
-                });
-            }
-            let body = Box::new(rewrite(r, *w.body)?.take(&mut ch));
-            let out = SqlWith {
-                ctes,
-                body,
-                recursive: w.recursive,
-            };
-            Ok(r.with(out)?.after(ch))
-        }
-    }
-}
-
-fn opt<R: SqlRewriter + ?Sized>(r: &mut R, e: Option<SqlExpr>, ch: &mut bool) -> Result<Option<SqlExpr>, Refusal> {
-    e.map(|e| Ok(rewrite_expr(r, e)?.take(ch))).transpose()
-}
-
-fn exprs<R: SqlRewriter + ?Sized>(r: &mut R, es: Vec<SqlExpr>, ch: &mut bool) -> Result<Vec<SqlExpr>, Refusal> {
-    es.into_iter().map(|e| Ok(rewrite_expr(r, e)?.take(ch))).collect()
-}
-
-fn keys<R: SqlRewriter + ?Sized>(r: &mut R, ks: Vec<SortKey>, ch: &mut bool) -> Result<Vec<SortKey>, Refusal> {
-    ks.into_iter()
-        .map(|k| {
-            Ok(SortKey {
-                expr: rewrite_expr(r, k.expr)?.take(ch),
-                ..k
-            })
-        })
-        .collect()
-}
-
-/// A boxed child rewritten in its box.
-fn boxed<R: SqlRewriter + ?Sized>(r: &mut R, mut e: Box<SqlExpr>, ch: &mut bool) -> Result<Box<SqlExpr>, Refusal> {
-    let child = std::mem::replace(
-        &mut *e,
-        SqlExpr::NullLit {
-            r#type: TypeFact::Bottom,
-        },
-    );
-    *e = rewrite_expr(r, child)?.take(ch);
-    Ok(e)
-}
-
-/// A boxed subquery rewritten in its box.
-fn subquery<R: SqlRewriter + ?Sized>(r: &mut R, mut q: Box<SqlQuery>, ch: &mut bool) -> Result<Box<SqlQuery>, Refusal> {
-    let child = std::mem::replace(
-        &mut *q,
-        SqlQuery::Union(SqlUnion {
-            branches: Vec::new(),
-            all: false,
-            outputs: Vec::new(),
-        }),
-    );
-    *q = rewrite(r, child)?.take(ch);
-    Ok(q)
+    let mut q = q;
+    let new = rewrite_mut(r, &mut q)?;
+    Ok(Rw::of(q, new))
 }
 
 /// Java's `rewriteSource`.
 pub fn rewrite_source<R: SqlRewriter + ?Sized>(r: &mut R, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-    let mut ch = false;
-    let out = match s {
-        SqlSource::Subselect {
-            inner,
-            alias,
-            frame_name,
-        } => SqlSource::Subselect {
-            inner: subquery(r, inner, &mut ch)?,
-            alias,
-            frame_name,
-        },
-        SqlSource::Values {
-            rows,
-            columns,
-            alias,
-            outputs,
-            payload,
-        } => SqlSource::Values {
-            rows: rows
-                .into_iter()
-                .map(|row| exprs(r, row, &mut ch))
-                .collect::<Result<_, _>>()?,
-            columns,
-            alias,
-            outputs,
-            // main's SqlRewriter keeps it (b1f4359b8)
-            payload,
-        },
-        SqlSource::Join {
-            left,
-            right,
-            kind,
-            on,
-            outputs,
-        } => {
-            let left = rewrite_source(r, *left)?.take(&mut ch);
-            let right = rewrite_source(r, *right)?.take(&mut ch);
-            let on = on
-                .map(|e| Ok::<_, Refusal>(rewrite_expr(r, *e)?.take(&mut ch)))
-                .transpose()?;
-            if ch {
-                build::join(left, right, kind, on)?
-            } else {
-                SqlSource::Join {
-                    left: Box::new(left),
-                    right: Box::new(right),
-                    kind,
-                    on: on.map(Box::new),
-                    outputs,
+    let mut s = s;
+    let new = rewrite_source_mut(r, &mut s)?;
+    Ok(Rw::of(s, new))
+}
+
+/// Java's `rewriteExpr`.
+pub fn rewrite_expr<R: SqlRewriter + ?Sized>(r: &mut R, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
+    let mut e = e;
+    let new = rewrite_expr_mut(r, &mut e)?;
+    Ok(Rw::of(e, new))
+}
+
+/// Java's `rewriteAgg`: a reducer, a ranking or a value function, its arguments rewritten (no hook sees it).
+pub fn rewrite_agg<R: SqlRewriter + ?Sized>(r: &mut R, a: SqlAgg) -> Result<Rw<SqlAgg>, Refusal> {
+    let mut a = a;
+    let new = rewrite_agg_mut(r, &mut a)?;
+    Ok(Rw::of(a, new))
+}
+
+// ==================================================================
+// The walk, in place
+// ==================================================================
+
+/// Java's `rewrite(SqlQuery)`, in place: whether `q` is now another node.
+pub fn rewrite_mut<R: SqlRewriter + ?Sized>(r: &mut R, q: &mut SqlQuery) -> Result<bool, Refusal> {
+    match q {
+        SqlQuery::Select(s) => {
+            let s: &mut SqlSelect = s;
+            let mut ch = false;
+            for p in &mut s.projections {
+                if rewrite_expr_mut(r, &mut p.expr)? {
+                    ch = true;
+                    *p = build::projection(take_expr(&mut p.expr), p.alias.take(), p.out.take())?;
                 }
+            }
+            ch |= rewrite_source_mut(r, &mut s.from)?;
+            opt(r, &mut s.r#where, &mut ch)?;
+            exprs(r, &mut s.group_by, &mut ch)?;
+            opt(r, &mut s.having, &mut ch)?;
+            opt(r, &mut s.qualify, &mut ch)?;
+            keys(r, &mut s.order_by, &mut ch)?;
+            if ch {
+                rebuilt_select(q)?;
+            }
+            Ok(r.select(q)? | ch)
+        }
+        SqlQuery::Union(u) => {
+            let mut ch = false;
+            for b in &mut u.branches {
+                ch |= rewrite_mut(r, b)?;
+            }
+            if ch {
+                let (branches, outputs) = (std::mem::take(&mut u.branches), std::mem::take(&mut u.outputs));
+                *u = build::union(branches, u.all, outputs)?;
+            }
+            Ok(r.union(q)? | ch)
+        }
+        SqlQuery::With(w) => {
+            let mut ch = false;
+            for c in &mut w.ctes {
+                ch |= rewrite_mut(r, &mut c.query)?;
+            }
+            ch |= rewrite_mut(r, &mut w.body)?;
+            Ok(r.with(q)? | ch)
+        }
+    }
+}
+
+/// A select one of whose clauses changed, built again in its place (its outputs recomputed).
+#[inline(never)]
+fn rebuilt_select(q: &mut SqlQuery) -> Result<(), Refusal> {
+    if let SqlQuery::Select(s) = take_query(q) {
+        *q = SqlQuery::Select(Box::new(build::select(*s)?));
+    }
+    Ok(())
+}
+
+fn opt<R: SqlRewriter + ?Sized>(r: &mut R, e: &mut Option<SqlExpr>, ch: &mut bool) -> Result<(), Refusal> {
+    if let Some(e) = e {
+        *ch |= rewrite_expr_mut(r, e)?;
+    }
+    Ok(())
+}
+
+fn opt_boxed<R: SqlRewriter + ?Sized>(r: &mut R, e: &mut Option<Box<SqlExpr>>, ch: &mut bool) -> Result<(), Refusal> {
+    if let Some(e) = e {
+        *ch |= rewrite_expr_mut(r, e)?;
+    }
+    Ok(())
+}
+
+fn exprs<R: SqlRewriter + ?Sized>(r: &mut R, es: &mut [SqlExpr], ch: &mut bool) -> Result<(), Refusal> {
+    for e in es {
+        *ch |= rewrite_expr_mut(r, e)?;
+    }
+    Ok(())
+}
+
+fn keys<R: SqlRewriter + ?Sized>(r: &mut R, ks: &mut [SortKey], ch: &mut bool) -> Result<(), Refusal> {
+    for k in ks {
+        *ch |= rewrite_expr_mut(r, &mut k.expr)?;
+    }
+    Ok(())
+}
+
+/// Java's `rewriteSource`, in place: whether `s` is now another node.
+pub fn rewrite_source_mut<R: SqlRewriter + ?Sized>(r: &mut R, s: &mut SqlSource) -> Result<bool, Refusal> {
+    let mut ch = false;
+    match s {
+        SqlSource::Subselect { inner, .. } => ch |= rewrite_mut(r, inner)?,
+        // (its payload kept: main's SqlRewriter, b1f4359b8)
+        SqlSource::Values { rows, .. } => {
+            for row in rows {
+                exprs(r, row, &mut ch)?;
+            }
+        }
+        SqlSource::Join { left, right, on, .. } => {
+            ch |= rewrite_source_mut(r, left)?;
+            ch |= rewrite_source_mut(r, right)?;
+            opt_boxed(r, on, &mut ch)?;
+            if ch {
+                rebuilt_join(s)?;
             }
         }
         SqlSource::Pivot {
@@ -275,366 +417,142 @@ pub fn rewrite_source<R: SqlRewriter + ?Sized>(r: &mut R, s: SqlSource) -> Resul
             r#in,
             named,
             usings,
-            alias,
-            outputs,
+            ..
         } => {
-            let source = Box::new(rewrite_source(r, *source)?.take(&mut ch));
-            let on = exprs(r, on, &mut ch)?;
-            let r#in = exprs(r, r#in, &mut ch)?;
-            let named = exprs(r, named, &mut ch)?;
-            let mut us = Vec::with_capacity(usings.len());
-            for u in usings {
-                match rewrite_expr(r, SqlExpr::Reducer(u.agg))? {
-                    Rw::Same(SqlExpr::Reducer(agg)) => us.push(PivotUsing { agg, ..u }),
-                    Rw::New(SqlExpr::Reducer(agg)) => {
-                        ch = true;
-                        us.push(PivotUsing { agg, ..u });
-                    }
-                    // Java's `(SqlAgg.Reducer) rewriteExpr(u.agg())`: its ClassCastException's message, less the JVM's
-                    // class-loader clause (`(... are in unnamed module of loader 'app')`)
-                    other => {
-                        return Err(Refusal {
-                            class: Refusal::CLASS_CAST,
-                            message: format!(
-                                "class com.legend.sql.SqlExpr${} cannot be cast to class com.legend.sql.SqlAgg$Reducer",
-                                crate::java::simple_name(other.get())
-                            ),
-                        });
-                    }
-                }
-            }
-            SqlSource::Pivot {
-                source,
-                on,
-                r#in,
-                named,
-                usings: us,
-                alias,
-                outputs,
-            }
+            ch |= rewrite_source_mut(r, source)?;
+            exprs(r, on, &mut ch)?;
+            exprs(r, r#in, &mut ch)?;
+            exprs(r, named, &mut ch)?;
+            pivot_usings(r, usings, &mut ch)?;
         }
         // a raw grid's report: its grid a lowered query, rewritten as any subselect is (main's S3c audit, 2026-10-31)
-        SqlSource::GridReport {
-            grid,
-            part,
-            alias,
-            outputs,
-        } => SqlSource::GridReport {
-            grid: subquery(r, grid, &mut ch)?,
-            part,
-            alias,
-            outputs,
-        },
+        SqlSource::GridReport { grid, .. } => ch |= rewrite_mut(r, grid)?,
         // a list's elements: its list rewritten (main's #179, merged 2026-12-16 at `5947f98e7b`)
-        SqlSource::ListElements(mut le) => {
-            le.list = boxed(r, le.list, &mut ch)?;
-            SqlSource::ListElements(le)
-        }
+        SqlSource::ListElements(le) => ch |= rewrite_expr_mut(r, &mut le.list)?,
         // the leaves: a table, a CTE reference, a URL, a plan variable, carried text, a catalog grid, Dual
-        leaf => leaf,
-    };
-    Ok(r.source(out)?.after(ch))
+        _ => {}
+    }
+    Ok(r.source(s)? | ch)
 }
 
-/// Java's `rewriteExpr`.
-pub fn rewrite_expr<R: SqlRewriter + ?Sized>(r: &mut R, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
+/// A join one of whose sides or whose condition changed, built again in its place (its delivered columns recomputed).
+#[inline(never)]
+fn rebuilt_join(s: &mut SqlSource) -> Result<(), Refusal> {
+    if let SqlSource::Join {
+        left, right, kind, on, ..
+    } = take_source(s)
+    {
+        *s = build::join(*left, *right, kind, on.map(|e| *e))?;
+    }
+    Ok(())
+}
+
+/// A pivot's aggregates, each rewritten as the `Reducer` expression it is (a hook sees it).
+#[inline(never)]
+fn pivot_usings<R: SqlRewriter + ?Sized>(
+    r: &mut R,
+    usings: &mut Vec<PivotUsing>,
+    ch: &mut bool,
+) -> Result<(), Refusal> {
+    let taken = std::mem::take(usings);
+    usings.reserve_exact(taken.len());
+    for u in taken {
+        let mut agg = SqlExpr::Reducer(u.agg);
+        *ch |= rewrite_expr_mut(r, &mut agg)?;
+        match agg {
+            SqlExpr::Reducer(agg) => usings.push(PivotUsing { agg, ..u }),
+            // Java's `(SqlAgg.Reducer) rewriteExpr(u.agg())`: its ClassCastException's message, less the JVM's
+            // class-loader clause (`(... are in unnamed module of loader 'app')`)
+            other => {
+                return Err(Refusal {
+                    class: Refusal::CLASS_CAST,
+                    message: format!(
+                        "class com.legend.sql.SqlExpr${} cannot be cast to class com.legend.sql.SqlAgg$Reducer",
+                        crate::java::simple_name(&other)
+                    ),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Java's `rewriteExpr`, in place: whether `e` is now another node.
+pub fn rewrite_expr_mut<R: SqlRewriter + ?Sized>(r: &mut R, e: &mut SqlExpr) -> Result<bool, Refusal> {
     let mut ch = false;
     let c = &mut ch;
-    let out = match e {
-        SqlExpr::StoredRead { column, stored, r#type } => match rewrite_expr(r, SqlExpr::Column(column))? {
-            Rw::Same(SqlExpr::Column(column)) => SqlExpr::StoredRead { column, stored, r#type },
-            Rw::New(SqlExpr::Column(column)) => {
-                *c = true;
-                build::stored_read(column, stored)
-            }
-            other => {
-                return Err(Refusal::illegal_state(format!(
-                    "a pass rewrote a stored read's column into {}: a stored read reads a table column, nothing else",
-                    crate::java::expr_text(other.get())
-                )));
-            }
-        },
+    // the children, each in its place, in Java's order
+    match e {
+        SqlExpr::StoredRead { .. } => stored_read(r, e, c)?,
         // its rows after its collection, rewritten where it has them (main's, merged 2026-11-30)
         SqlExpr::Membership {
             needle,
             collection,
             rows,
-            r#type,
+            ..
         } => {
-            let needle = boxed(r, needle, c)?;
-            let collection = boxed(r, collection, c)?;
-            let rows = rows.map(|o| boxed(r, o, c)).transpose()?;
-            if *c {
-                build::membership_rows(*needle, *collection, rows.map(|o| *o))
-            } else {
-                SqlExpr::Membership {
-                    needle,
-                    collection,
-                    rows,
-                    r#type,
-                }
+            *c |= rewrite_expr_mut(r, needle)?;
+            *c |= rewrite_expr_mut(r, collection)?;
+            opt_boxed(r, rows, c)?;
+        }
+        SqlExpr::ReduceCollection { collection, extras, .. } => {
+            *c |= rewrite_expr_mut(r, collection)?;
+            exprs(r, extras, c)?;
+        }
+        SqlExpr::Group { inner, .. } => *c |= rewrite_expr_mut(r, inner)?,
+        SqlExpr::OrderedListAgg { value, order_by, .. } => {
+            *c |= rewrite_expr_mut(r, value)?;
+            *c |= rewrite_expr_mut(r, order_by)?;
+        }
+        SqlExpr::ArrayLit { elements, .. } => exprs(r, elements, c)?,
+        SqlExpr::StructLit { fields, .. } => {
+            for f in fields {
+                *c |= rewrite_expr_mut(r, &mut f.value)?;
             }
         }
-        SqlExpr::ReduceCollection {
-            reducer,
-            collection,
-            extras,
-            r#type,
-        } => {
-            let collection = boxed(r, collection, c)?;
-            let extras = exprs(r, extras, c)?;
-            if *c {
-                build::reduce_collection(reducer, *collection, extras)
-            } else {
-                SqlExpr::ReduceCollection {
-                    reducer,
-                    collection,
-                    extras,
-                    r#type,
-                }
+        SqlExpr::StructGet { source, .. } => *c |= rewrite_expr_mut(r, source)?,
+        SqlExpr::Call { args, .. } => exprs(r, args, c)?,
+        SqlExpr::Case { whens, otherwise, .. } => {
+            for w in whens {
+                *c |= rewrite_expr_mut(r, &mut w.condition)?;
+                *c |= rewrite_expr_mut(r, &mut w.then)?;
+            }
+            opt_boxed(r, otherwise, c)?;
+        }
+        SqlExpr::Exists { subquery, .. } => *c |= rewrite_mut(r, subquery)?,
+        SqlExpr::InSubquery { value, subquery, .. } => {
+            *c |= rewrite_expr_mut(r, value)?;
+            *c |= rewrite_mut(r, subquery)?;
+        }
+        SqlExpr::Quantified { value, subquery, .. } => {
+            *c |= rewrite_expr_mut(r, value)?;
+            *c |= rewrite_mut(r, subquery)?;
+        }
+        SqlExpr::CheckedDefects { own, hoists, .. } => {
+            *c |= rewrite_expr_mut(r, own)?;
+            for h in hoists {
+                *c |= rewrite_expr_mut(r, &mut h.envelope)?;
             }
         }
-        SqlExpr::Group { inner, r#type } => {
-            let inner = boxed(r, inner, c)?;
-            if *c {
-                build::group(*inner)
-            } else {
-                SqlExpr::Group { inner, r#type }
-            }
-        }
-        SqlExpr::OrderedListAgg {
-            value,
-            order_by,
-            r#type,
-        } => {
-            let value = boxed(r, value, c)?;
-            let order_by = boxed(r, order_by, c)?;
-            if *c {
-                build::ordered_list_agg(*value, *order_by)
-            } else {
-                SqlExpr::OrderedListAgg {
-                    value,
-                    order_by,
-                    r#type,
-                }
-            }
-        }
-        SqlExpr::ArrayLit { elements, r#type } => {
-            let elements = exprs(r, elements, c)?;
-            // the one-argument constructor: the given type is gone
-            if *c {
-                build::array_lit(elements)
-            } else {
-                SqlExpr::ArrayLit { elements, r#type }
-            }
-        }
-        SqlExpr::StructLit { fields, r#type } => {
-            let fields = fields
-                .into_iter()
-                .map(|f| {
-                    Ok(StructLitField {
-                        value: rewrite_expr(r, f.value)?.take(c),
-                        ..f
-                    })
-                })
-                .collect::<Result<Vec<_>, Refusal>>()?;
-            if *c {
-                build::struct_lit(fields)
-            } else {
-                SqlExpr::StructLit { fields, r#type }
-            }
-        }
-        SqlExpr::StructGet { source, field, r#type } => {
-            let source = boxed(r, source, c)?;
-            // the two-argument constructor: the given type is gone
-            if *c {
-                build::struct_get_given(*source, field, TypeFact::Unknown)
-            } else {
-                SqlExpr::StructGet { source, field, r#type }
-            }
-        }
-        SqlExpr::Call { r#fn, args, r#type } => {
-            let args = exprs(r, args, c)?;
-            if *c {
-                build::call(r#fn, args)
-            } else {
-                SqlExpr::Call { r#fn, args, r#type }
-            }
-        }
-        SqlExpr::Case {
-            whens,
-            otherwise,
-            reason,
-            r#type,
-        } => {
-            let whens = whens
-                .into_iter()
-                .map(|w| {
-                    let condition = rewrite_expr(r, w.condition)?.take(c);
-                    let then = rewrite_expr(r, w.then)?.take(c);
-                    Ok(When { condition, then })
-                })
-                .collect::<Result<Vec<_>, Refusal>>()?;
-            let otherwise = otherwise.map(|o| boxed(r, o, c)).transpose()?;
-            if *c {
-                build::case_reason(whens, otherwise.map(|o| *o), reason)
-            } else {
-                SqlExpr::Case {
-                    whens,
-                    otherwise,
-                    reason,
-                    r#type,
-                }
-            }
-        }
-        SqlExpr::Exists { subquery: q, r#type } => {
-            let q = subquery(r, q, c)?;
-            if *c {
-                build::exists(*q)
-            } else {
-                SqlExpr::Exists { subquery: q, r#type }
-            }
-        }
-        SqlExpr::InSubquery {
-            value,
-            subquery: q,
-            r#type,
-        } => {
-            let value = boxed(r, value, c)?;
-            let q = subquery(r, q, c)?;
-            if *c {
-                build::in_subquery(*value, *q)
-            } else {
-                SqlExpr::InSubquery {
-                    value,
-                    subquery: q,
-                    r#type,
-                }
-            }
-        }
-        SqlExpr::Quantified {
-            value,
-            comparison,
-            quantifier,
-            subquery: q,
-            r#type,
-        } => {
-            let value = boxed(r, value, c)?;
-            let q = subquery(r, q, c)?;
-            if *c {
-                build::quantified(*value, comparison, quantifier, *q)
-            } else {
-                SqlExpr::Quantified {
-                    value,
-                    comparison,
-                    quantifier,
-                    subquery: q,
-                    r#type,
-                }
-            }
-        }
-        SqlExpr::CheckedDefects { own, hoists, r#type } => {
-            let own = boxed(r, own, c)?;
-            let hoists = hoists
-                .into_iter()
-                .map(|h| {
-                    Ok(Hoist {
-                        envelope: rewrite_expr(r, h.envelope)?.take(c),
-                        ..h
-                    })
-                })
-                .collect::<Result<Vec<_>, Refusal>>()?;
-            if *c {
-                build::checked_defects(*own, hoists)
-            } else {
-                SqlExpr::CheckedDefects { own, hoists, r#type }
-            }
-        }
-        SqlExpr::CheckedChildValue {
-            envelope,
-            to_many,
-            r#type,
-        } => {
-            let envelope = boxed(r, envelope, c)?;
-            if *c {
-                build::checked_child_value(*envelope, to_many)
-            } else {
-                SqlExpr::CheckedChildValue {
-                    envelope,
-                    to_many,
-                    r#type,
-                }
-            }
-        }
+        SqlExpr::CheckedChildValue { envelope, .. } => *c |= rewrite_expr_mut(r, envelope)?,
         // rewriteExpr, not the hook alone: a pass reaches the calls nested under the wrapper
-        // Java's `withList`: its flags and stated size kept
-        SqlExpr::CheckedOne {
-            list,
-            scalar_carrier,
-            at_least_only,
-            stated_size,
-            r#type,
-        } => {
-            let list = boxed(r, list, c)?;
-            if *c {
-                build::checked_one_sized(*list, scalar_carrier, at_least_only, stated_size)
-            } else {
-                SqlExpr::CheckedOne {
-                    list,
-                    scalar_carrier,
-                    at_least_only,
-                    stated_size,
-                    r#type,
-                }
-            }
-        }
-        SqlExpr::CompactList { list, r#type } => {
-            let list = boxed(r, list, c)?;
-            if *c {
-                build::compact_list(*list)
-            } else {
-                SqlExpr::CompactList { list, r#type }
-            }
-        }
-        SqlExpr::ScalarSubquery { subquery: q, r#type } => {
-            let q = subquery(r, q, c)?;
-            if *c {
-                build::scalar_subquery(*q)
-            } else {
-                SqlExpr::ScalarSubquery { subquery: q, r#type }
-            }
-        }
+        SqlExpr::CheckedOne { list, .. } => *c |= rewrite_expr_mut(r, list)?,
+        SqlExpr::CompactList { list, .. } => *c |= rewrite_expr_mut(r, list)?,
+        SqlExpr::ScalarSubquery { subquery, .. } => *c |= rewrite_mut(r, subquery)?,
         // its kind kept, its operands rewritten (main's RaiseText, merged 2026-11-30); its type is always VARCHAR
-        SqlExpr::RaiseText { kind, operands } => SqlExpr::RaiseText {
-            kind,
-            operands: exprs(r, operands, c)?,
-        },
-        // its children rewritten in `children()`'s order, rebuilt where one moved (main's SqlRewriter: `same ? t :
-        // t.withChildren(cs)`; the seam's form of a tagged value or list, 2026-11-30)
+        SqlExpr::RaiseText { operands, .. } => exprs(r, operands, c)?,
+        // its children rewritten in `children()`'s order (main's SqlRewriter: `same ? t : t.withChildren(cs)`; the
+        // seam's form of a tagged value or list, 2026-11-30)
         SqlExpr::Tagged {
             tag,
             comparable,
             candidates,
-            r#type,
+            ..
         } => {
-            let tag = boxed(r, tag, c)?;
-            let comparable = boxed(r, comparable, c)?;
-            let mut cs = Vec::with_capacity(candidates.len());
+            *c |= rewrite_expr_mut(r, tag)?;
+            *c |= rewrite_expr_mut(r, comparable)?;
             for cd in candidates {
-                cs.push(lite_sql::TaggedCandidate {
-                    value: rewrite_expr(r, cd.value)?.take(c),
-                    ..cd
-                });
-            }
-            if *c {
-                build::tagged(*tag, *comparable, cs)?
-            } else {
-                SqlExpr::Tagged {
-                    tag,
-                    comparable,
-                    candidates: cs,
-                    r#type,
-                }
+                *c |= rewrite_expr_mut(r, &mut cd.value)?;
             }
         }
         SqlExpr::TaggedList {
@@ -643,73 +561,22 @@ pub fn rewrite_expr<R: SqlRewriter + ?Sized>(r: &mut R, e: SqlExpr) -> Result<Rw
             comparable,
             channels,
             rows,
-            order,
-            r#type,
+            ..
         } => {
-            let positions = boxed(r, positions, c)?;
-            let tags = boxed(r, tags, c)?;
-            let comparable = boxed(r, comparable, c)?;
-            let mut chs = Vec::with_capacity(channels.len());
+            *c |= rewrite_expr_mut(r, positions)?;
+            *c |= rewrite_expr_mut(r, tags)?;
+            *c |= rewrite_expr_mut(r, comparable)?;
             for ch in channels {
-                chs.push(lite_sql::TaggedChannel {
-                    values: rewrite_expr(r, ch.values)?.take(c),
-                    ..ch
-                });
+                *c |= rewrite_expr_mut(r, &mut ch.values)?;
             }
-            let rows = rows.map(|o| boxed(r, o, c)).transpose()?;
-            if *c {
-                build::tagged_list(*positions, *tags, *comparable, chs, rows.map(|o| *o), order)?
-            } else {
-                SqlExpr::TaggedList {
-                    positions,
-                    tags,
-                    comparable,
-                    channels: chs,
-                    rows,
-                    order,
-                    r#type,
-                }
-            }
+            opt_boxed(r, rows, c)?;
         }
-        SqlExpr::JsonObject { kv, r#type } => {
-            let kv = exprs(r, kv, c)?;
-            if *c {
-                build::json_object(kv)
-            } else {
-                SqlExpr::JsonObject { kv, r#type }
-            }
-        }
-        SqlExpr::JsonArray { elements, r#type } => {
-            let elements = exprs(r, elements, c)?;
-            if *c {
-                build::json_array(elements)
-            } else {
-                SqlExpr::JsonArray { elements, r#type }
-            }
-        }
-        SqlExpr::JsonArrayAgg {
-            value,
-            order_keys,
-            r#type,
-        } => {
-            let value = boxed(r, value, c)?;
-            let order_keys = order_keys
-                .into_iter()
-                .map(|k| {
-                    Ok(JsonArrayAggKey {
-                        expr: rewrite_expr(r, k.expr)?.take(c),
-                        desc: k.desc,
-                    })
-                })
-                .collect::<Result<Vec<_>, Refusal>>()?;
-            if *c {
-                build::json_array_agg(*value, order_keys)
-            } else {
-                SqlExpr::JsonArrayAgg {
-                    value,
-                    order_keys,
-                    r#type,
-                }
+        SqlExpr::JsonObject { kv, .. } => exprs(r, kv, c)?,
+        SqlExpr::JsonArray { elements, .. } => exprs(r, elements, c)?,
+        SqlExpr::JsonArrayAgg { value, order_keys, .. } => {
+            *c |= rewrite_expr_mut(r, value)?;
+            for k in order_keys {
+                *c |= rewrite_expr_mut(r, &mut k.expr)?;
             }
         }
         SqlExpr::WindowCall {
@@ -717,126 +584,226 @@ pub fn rewrite_expr<R: SqlRewriter + ?Sized>(r: &mut R, e: SqlExpr) -> Result<Rw
             partition_by,
             order_by,
             frame,
-            r#type,
+            ..
         } => {
-            let f = rewrite_agg(r, *r#fn)?.take(c);
-            let partition_by = exprs(r, partition_by, c)?;
-            let order_by = keys(r, order_by, c)?;
+            *c |= rewrite_agg_mut(r, r#fn)?;
+            exprs(r, partition_by, c)?;
+            keys(r, order_by, c)?;
             // the offsets the database computes, rewritten as any expression (main's fa9ecbe27)
-            let frame = match frame {
-                Some(fr) if fr.computed() => {
-                    let offsets = exprs(r, fr.offsets().into_iter().cloned().collect(), c)?;
-                    Some(
-                        fr.with_offsets(&mut offsets.into_iter())
-                            .ok_or_else(|| Refusal::illegal_state("a frame's offsets rewritten fewer"))?,
-                    )
-                }
-                other => other,
+            if frame.as_ref().is_some_and(lite_sql::Frame::computed) {
+                frame_offsets(r, frame, c)?;
+            }
+        }
+        SqlExpr::Lambda(l) => *c |= rewrite_expr_mut(r, &mut l.body)?,
+        SqlExpr::Cast { value, .. } => *c |= rewrite_expr_mut(r, value)?,
+        SqlExpr::FoldCall { .. } => fold_call(r, e, c)?,
+        SqlExpr::Reducer(red) => rewrite_reducer_mut(r, red, c)?,
+        // the leaves
+        _ => {}
+    }
+    // a node whose child changed, built again through its constructor (Java's record constructor: its fact recomputed)
+    if ch {
+        rebuilt_expr(e)?;
+    }
+    Ok(r.expr(e)? | ch)
+}
+
+/// A stored read: its column rewritten as the `Column` expression it is (a hook sees it), the read built again where
+/// the column changed.
+#[inline(never)]
+fn stored_read<R: SqlRewriter + ?Sized>(r: &mut R, e: &mut SqlExpr, c: &mut bool) -> Result<(), Refusal> {
+    let SqlExpr::StoredRead { column, stored, r#type } = take_expr(e) else {
+        return Ok(());
+    };
+    let mut col = SqlExpr::Column(column);
+    let new = rewrite_expr_mut(r, &mut col)?;
+    match col {
+        SqlExpr::Column(column) => {
+            // (built here, not in `rebuilt_expr`: `c` is this node's own flag)
+            *e = if new {
+                *c = true;
+                build::stored_read(column, stored)
+            } else {
+                SqlExpr::StoredRead { column, stored, r#type }
             };
-            if *c {
-                build::window_call(f, partition_by, order_by, frame)
-            } else {
-                SqlExpr::WindowCall {
-                    r#fn: Box::new(f),
-                    partition_by,
-                    order_by,
-                    frame,
-                    r#type,
-                }
-            }
+            Ok(())
         }
-        SqlExpr::Lambda(mut l) => {
-            l.body = boxed(r, l.body, c)?;
-            // the two-argument constructor: a rebuilt lambda's fact is UNKNOWN
-            if *c {
-                SqlExpr::Lambda(build::lambda_of(l.params, *l.body))
-            } else {
-                SqlExpr::Lambda(l)
-            }
-        }
-        SqlExpr::Cast {
-            value,
-            target,
+        other => Err(Refusal::illegal_state(format!(
+            "a pass rewrote a stored read's column into {}: a stored read reads a table column, nothing else",
+            crate::java::expr_text(&other)
+        ))),
+    }
+}
+
+/// A fold: its source, its lambda rewritten as the `Lambda` expression it is (a hook sees it), its seed.
+#[inline(never)]
+fn fold_call<R: SqlRewriter + ?Sized>(r: &mut R, e: &mut SqlExpr, c: &mut bool) -> Result<(), Refusal> {
+    let SqlExpr::FoldCall {
+        mut source,
+        lambda,
+        mut init,
+        acc_is_list,
+        homogeneous,
+        r#type,
+    } = take_expr(e)
+    else {
+        return Ok(());
+    };
+    *c |= rewrite_expr_mut(r, &mut source)?;
+    let mut l = SqlExpr::Lambda(lambda);
+    *c |= rewrite_expr_mut(r, &mut l)?;
+    let lambda = match l {
+        SqlExpr::Lambda(l) => l,
+        other => return Err(Refusal::class_cast(crate::java::simple_name(&other), "Lambda")),
+    };
+    *c |= rewrite_expr_mut(r, &mut init)?;
+    // put back as it is: `rebuilt_expr` builds it again where `c`
+    *e = SqlExpr::FoldCall {
+        source,
+        lambda,
+        init,
+        acc_is_list,
+        homogeneous,
+        r#type,
+    };
+    Ok(())
+}
+
+/// A window's computed frame offsets, rewritten (Java's `withOffsets`: the frame made again).
+#[inline(never)]
+fn frame_offsets<R: SqlRewriter + ?Sized>(
+    r: &mut R,
+    frame: &mut Option<lite_sql::Frame>,
+    c: &mut bool,
+) -> Result<(), Refusal> {
+    if let Some(fr) = frame.take() {
+        let mut offsets: Vec<SqlExpr> = fr.offsets().into_iter().cloned().collect();
+        exprs(r, &mut offsets, c)?;
+        *frame = Some(
+            fr.with_offsets(&mut offsets.into_iter())
+                .ok_or_else(|| Refusal::illegal_state("a frame's offsets rewritten fewer"))?,
+        );
+    }
+    Ok(())
+}
+
+/// `e`, one of whose children changed, built again in its place: each variant through the constructor Java's
+/// `rewriteExpr` calls for it.
+#[inline(never)]
+fn rebuilt_expr(e: &mut SqlExpr) -> Result<(), Refusal> {
+    *e = match take_expr(e) {
+        SqlExpr::Membership {
+            needle,
+            collection,
+            rows,
+            ..
+        } => build::membership_rows(*needle, *collection, rows.map(|o| *o)),
+        SqlExpr::ReduceCollection {
+            reducer,
+            collection,
+            extras,
+            ..
+        } => build::reduce_collection(reducer, *collection, extras),
+        SqlExpr::Group { inner, .. } => build::group(*inner),
+        SqlExpr::OrderedListAgg { value, order_by, .. } => build::ordered_list_agg(*value, *order_by),
+        // the one-argument constructor: the given type is gone
+        SqlExpr::ArrayLit { elements, .. } => build::array_lit(elements),
+        SqlExpr::StructLit { fields, .. } => build::struct_lit(fields),
+        // the two-argument constructor: the given type is gone
+        SqlExpr::StructGet { source, field, .. } => build::struct_get_given(*source, field, TypeFact::Unknown),
+        SqlExpr::Call { r#fn, args, .. } => build::call(r#fn, args),
+        SqlExpr::Case {
+            whens,
+            otherwise,
             reason,
-            r#type,
-        } => {
-            let value = boxed(r, value, c)?;
-            if *c {
-                build::cast_reason(*value, target, reason)
-            } else {
-                SqlExpr::Cast {
-                    value,
-                    target,
-                    reason,
-                    r#type,
-                }
-            }
-        }
+            ..
+        } => build::case_reason(whens, otherwise.map(|o| *o), reason),
+        SqlExpr::Exists { subquery, .. } => build::exists(*subquery),
+        SqlExpr::InSubquery { value, subquery, .. } => build::in_subquery(*value, *subquery),
+        SqlExpr::Quantified {
+            value,
+            comparison,
+            quantifier,
+            subquery,
+            ..
+        } => build::quantified(*value, comparison, quantifier, *subquery),
+        SqlExpr::CheckedDefects { own, hoists, .. } => build::checked_defects(*own, hoists),
+        SqlExpr::CheckedChildValue { envelope, to_many, .. } => build::checked_child_value(*envelope, to_many),
+        // Java's `withList`: its flags and stated size kept
+        SqlExpr::CheckedOne {
+            list,
+            scalar_carrier,
+            at_least_only,
+            stated_size,
+            ..
+        } => build::checked_one_sized(*list, scalar_carrier, at_least_only, stated_size),
+        SqlExpr::CompactList { list, .. } => build::compact_list(*list),
+        SqlExpr::ScalarSubquery { subquery, .. } => build::scalar_subquery(*subquery),
+        SqlExpr::Tagged {
+            tag,
+            comparable,
+            candidates,
+            ..
+        } => build::tagged(*tag, *comparable, candidates)?,
+        SqlExpr::TaggedList {
+            positions,
+            tags,
+            comparable,
+            channels,
+            rows,
+            order,
+            ..
+        } => build::tagged_list(*positions, *tags, *comparable, channels, rows.map(|o| *o), order)?,
+        SqlExpr::JsonObject { kv, .. } => build::json_object(kv),
+        SqlExpr::JsonArray { elements, .. } => build::json_array(elements),
+        SqlExpr::JsonArrayAgg { value, order_keys, .. } => build::json_array_agg(*value, order_keys),
+        SqlExpr::WindowCall {
+            r#fn,
+            partition_by,
+            order_by,
+            frame,
+            ..
+        } => build::window_call(*r#fn, partition_by, order_by, frame),
+        // the two-argument constructor: a rebuilt lambda's fact is UNKNOWN
+        SqlExpr::Lambda(l) => SqlExpr::Lambda(build::lambda_of(l.params, *l.body)),
+        SqlExpr::Cast {
+            value, target, reason, ..
+        } => build::cast_reason(*value, target, reason),
         SqlExpr::FoldCall {
             source,
             lambda,
             init,
             acc_is_list,
             homogeneous,
-            r#type,
-        } => {
-            let source = boxed(r, source, c)?;
-            let lambda = match rewrite_expr(r, SqlExpr::Lambda(lambda))? {
-                Rw::Same(SqlExpr::Lambda(l)) => l,
-                Rw::New(SqlExpr::Lambda(l)) => {
-                    *c = true;
-                    l
-                }
-                other => return Err(Refusal::class_cast(crate::java::simple_name(other.get()), "Lambda")),
-            };
-            let init = boxed(r, init, c)?;
-            if *c {
-                build::fold_call(*source, lambda, *init, acc_is_list, homogeneous)
-            } else {
-                SqlExpr::FoldCall {
-                    source,
-                    lambda,
-                    init,
-                    acc_is_list,
-                    homogeneous,
-                    r#type,
-                }
-            }
-        }
-        SqlExpr::Reducer(red) => SqlExpr::Reducer(rewrite_reducer(r, red, c)?),
-        // the leaves
-        leaf => leaf,
+            ..
+        } => build::fold_call(*source, lambda, *init, acc_is_list, homogeneous),
+        // a stored read and a reducer were built where their own child changed; a raise's text keeps its kind and has
+        // no fact to recompute; a leaf has no child
+        other => other,
     };
-    Ok(r.expr(out)?.after(ch))
+    Ok(())
 }
 
-fn rewrite_reducer<R: SqlRewriter + ?Sized>(r: &mut R, red: Reducer, c: &mut bool) -> Result<Reducer, Refusal> {
+fn rewrite_reducer_mut<R: SqlRewriter + ?Sized>(r: &mut R, red: &mut Reducer, c: &mut bool) -> Result<(), Refusal> {
     let mut ch = false;
-    let args = exprs(r, red.args, &mut ch)?;
-    let order_by = keys(r, red.order_by, &mut ch)?;
-    *c |= ch;
-    Ok(if ch {
-        build::reducer(red.r#fn, args, red.distinct, order_by)
-    } else {
-        Reducer { args, order_by, ..red }
-    })
+    exprs(r, &mut red.args, &mut ch)?;
+    keys(r, &mut red.order_by, &mut ch)?;
+    if ch {
+        *c = true;
+        let (args, order_by) = (std::mem::take(&mut red.args), std::mem::take(&mut red.order_by));
+        *red = build::reducer(red.r#fn, args, red.distinct, order_by);
+    }
+    Ok(())
 }
 
-/// Java's `rewriteAgg`: a reducer, a ranking or a value function, its arguments rewritten (no hook sees it).
-pub fn rewrite_agg<R: SqlRewriter + ?Sized>(r: &mut R, a: SqlAgg) -> Result<Rw<SqlAgg>, Refusal> {
+/// Java's `rewriteAgg`, in place: a reducer, a ranking or a value function, its arguments rewritten (no hook sees it).
+pub fn rewrite_agg_mut<R: SqlRewriter + ?Sized>(r: &mut R, a: &mut SqlAgg) -> Result<bool, Refusal> {
     let mut ch = false;
-    let out = match a {
-        SqlAgg::Reducer(red) => SqlAgg::Reducer(rewrite_reducer(r, red, &mut ch)?),
-        SqlAgg::RankingFn { r#fn, args } => SqlAgg::RankingFn {
-            r#fn,
-            args: exprs(r, args, &mut ch)?,
-        },
-        SqlAgg::ValueFn { r#fn, args } => SqlAgg::ValueFn {
-            r#fn,
-            args: exprs(r, args, &mut ch)?,
-        },
-    };
-    Ok(if ch { Rw::New(out) } else { Rw::Same(out) })
+    match a {
+        SqlAgg::Reducer(red) => rewrite_reducer_mut(r, red, &mut ch)?,
+        SqlAgg::RankingFn { args, .. } | SqlAgg::ValueFn { args, .. } => exprs(r, args, &mut ch)?,
+    }
+    Ok(ch)
 }
 
 /// An expression walked with no pass's hooks (every hook the identity): for a pass's own inner walks.

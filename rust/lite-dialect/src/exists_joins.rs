@@ -212,7 +212,7 @@ fn refs_outside(e: &SqlExpr, allowed: &[String]) -> bool {
     match e {
         SqlExpr::Column(c) => c.table.as_ref().is_some_and(|t| !allowed.contains(t)),
         SqlExpr::Exists { .. } | SqlExpr::ScalarSubquery { .. } => true,
-        _ => crate::typing::children(e).iter().any(|c| refs_outside(c, allowed)),
+        _ => crate::typing::any_child(e, |c| refs_outside(c, allowed)),
     }
 }
 

@@ -24,6 +24,7 @@ use lite_sql::{
 };
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::ops::ControlFlow;
 
 #[cfg(test)]
 mod alias_twin_tests;
@@ -54,15 +55,20 @@ impl BareLabel {
 
 /// `SqlSelect.Projection.outputName()`: the alias, else a bare column's own name (a stored read's column's).
 fn output_name(p: &Projection) -> Option<String> {
+    output_name_of(p).map(str::to_owned)
+}
+
+/// [`output_name`], read where it is held.
+fn output_name_of(p: &Projection) -> Option<&str> {
     match (&p.alias, &p.expr) {
-        (Some(a), _) => Some(a.clone()),
-        (None, SqlExpr::Column(c)) => Some(c.name.clone()),
-        (None, SqlExpr::StoredRead { column, .. }) => Some(column.name.clone()),
+        (Some(a), _) => Some(a),
+        (None, SqlExpr::Column(c)) => Some(&c.name),
+        (None, SqlExpr::StoredRead { column, .. }) => Some(&column.name),
         _ => None,
     }
 }
 
-fn same(s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
+fn same(s: impl Into<Box<SqlSelect>>) -> Result<Rw<SqlQuery>, Refusal> {
     Ok(Rw::Same(build::query(s)))
 }
 
@@ -105,8 +111,8 @@ impl<F: FnMut(SqlExpr) -> Result<Rw<SqlExpr>, Refusal>> SqlRewriter for ExprHook
         "SqlRewriter"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        (self.0)(e)
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| (self.0)(e))
     }
 }
 
@@ -180,79 +186,81 @@ impl SqlRewriter for ProjectionWrapsFold {
         "ProjectionWrapsFold"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let (SqlSource::Subselect { inner, alias, .. }, true) = (&s.from, wrap_only(&s)) else {
-            return same(s);
-        };
-        let SqlQuery::Select(inner) = inner.as_ref() else {
-            return same(s);
-        };
-        if !foldable(inner) {
-            return same(s);
-        }
-        let mut by_name: HashMap<String, &Projection> = HashMap::new();
-        for p in &inner.projections {
-            let name = output_name(p);
-            let Some(name) = name.filter(|_| !matches!(p.expr, SqlExpr::Star { .. })) else {
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_boxed(s, |s| {
+            let (SqlSource::Subselect { inner, alias, .. }, true) = (&s.from, wrap_only(&s)) else {
                 return same(s);
             };
-            if by_name.insert(name, p).is_some() {
-                return same(s);
-            }
-        }
-        let mut folded = Vec::with_capacity(s.projections.len());
-        let mut reads: HashMap<String, usize> = HashMap::new();
-        for p in &s.projections {
-            let name = output_name(p);
-            let (SqlExpr::Column(c), Some(name)) = (&p.expr, name) else {
+            let SqlQuery::Select(inner) = inner.as_ref() else {
                 return same(s);
             };
-            if c.table.as_deref() != Some(alias.as_str()) {
+            if !foldable(inner) {
                 return same(s);
             }
-            let Some(source) = by_name.get(&c.name) else {
-                return same(s);
+            let mut by_name: HashMap<String, &Projection> = HashMap::new();
+            for p in &inner.projections {
+                let name = output_name(p);
+                let Some(name) = name.filter(|_| !matches!(p.expr, SqlExpr::Star { .. })) else {
+                    return same(s);
+                };
+                if by_name.insert(name, p).is_some() {
+                    return same(s);
+                }
+            }
+            let mut folded = Vec::with_capacity(s.projections.len());
+            let mut reads: HashMap<String, usize> = HashMap::new();
+            for p in &s.projections {
+                let name = output_name(p);
+                let (SqlExpr::Column(c), Some(name)) = (&p.expr, name) else {
+                    return same(s);
+                };
+                if c.table.as_deref() != Some(alias.as_str()) {
+                    return same(s);
+                }
+                let Some(source) = by_name.get(&c.name) else {
+                    return same(s);
+                };
+                // a value the subselect computes is computed once: read twice, it would be written twice (SelectMerge's
+                // rule, the final review of PR #81, 2026-11-09)
+                let n = reads.entry(c.name.clone()).or_insert(0);
+                *n += 1;
+                if *n > 1 && !matches!(source.expr, SqlExpr::Column(_)) {
+                    return same(s);
+                }
+                let named = named_as(&source.expr, &name, self.bare);
+                folded.push(build::projection(
+                    source.expr.clone(),
+                    if named { None } else { Some(name) },
+                    p.out.clone(),
+                )?);
+            }
+            // a column the wrap does not read is dropped only where it keeps the rows and raises nothing
+            for (name, p) in &by_name {
+                if !reads.contains_key(name) && !raises_nothing(&p.expr) {
+                    return same(s);
+                }
+            }
+            let SqlSource::Subselect { inner, .. } = s.from else {
+                unreachable!("matched above")
             };
-            // a value the subselect computes is computed once: read twice, it would be written twice (SelectMerge's
-            // rule, the final review of PR #81, 2026-11-09)
-            let n = reads.entry(c.name.clone()).or_insert(0);
-            *n += 1;
-            if *n > 1 && !matches!(source.expr, SqlExpr::Column(_)) {
-                return same(s);
-            }
-            let named = named_as(&source.expr, &name, self.bare);
-            folded.push(build::projection(
-                source.expr.clone(),
-                if named { None } else { Some(name) },
-                p.out.clone(),
-            )?);
-        }
-        // a column the wrap does not read is dropped only where it keeps the rows and raises nothing
-        for (name, p) in &by_name {
-            if !reads.contains_key(name) && !raises_nothing(&p.expr) {
-                return same(s);
-            }
-        }
-        let SqlSource::Subselect { inner, .. } = s.from else {
-            unreachable!("matched above")
-        };
-        let SqlQuery::Select(inner) = *inner else {
-            unreachable!("matched above")
-        };
-        let inner = *inner;
-        Ok(Rw::New(build::query(select_of(
-            folded,
-            false,
-            inner.from,
-            inner.r#where,
-            inner.group_by,
-            inner.having,
-            inner.qualify,
-            inner.order_by,
-            inner.limit,
-            inner.offset,
-            s.outputs,
-        )?)))
+            let SqlQuery::Select(inner) = *inner else {
+                unreachable!("matched above")
+            };
+            let inner = *inner;
+            Ok(Rw::New(build::query(select_of(
+                folded,
+                false,
+                inner.from,
+                inner.r#where,
+                inner.group_by,
+                inner.having,
+                inner.qualify,
+                inner.order_by,
+                inner.limit,
+                inner.offset,
+                s.outputs,
+            )?)))
+        })
     }
 }
 
@@ -357,15 +365,17 @@ impl SqlRewriter for SelectMerge {
         "SelectMerge"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let mut out = s;
-        let mut changed = false;
-        while let Some(next) = merged(&out, self.bare, self.queried)? {
-            out = next;
-            changed = true;
-        }
-        let q = build::query(out);
-        Ok(if changed { Rw::New(q) } else { Rw::Same(q) })
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_boxed(s, |s| {
+            let mut out = s;
+            let mut changed = false;
+            while let Some(next) = merged(&mut out, self.bare, self.queried)? {
+                *out = next;
+                changed = true;
+            }
+            let q = build::query(out);
+            Ok(if changed { Rw::New(q) } else { Rw::Same(q) })
+        })
     }
 }
 
@@ -374,7 +384,7 @@ fn constant(e: &SqlExpr) -> bool {
     if matches!(e, SqlExpr::Column(_) | SqlExpr::WindowCall { .. }) || aggregates_select(e) {
         return false;
     }
-    children(e).iter().all(|c| constant(c))
+    crate::typing::all_children(e, constant)
 }
 
 /// Whether `e` holds an aggregate or an UNNEST: a value of its select's groups or its rows' count.
@@ -385,7 +395,7 @@ fn grouping(e: &SqlExpr) -> bool {
     if aggregates_select(e) || is_call(e, SqlFn::Unnest) {
         return true;
     }
-    children(e).iter().any(|c| grouping(c))
+    crate::typing::any_child(e, grouping)
 }
 
 /// Whether `e` holds an aggregate, a window or an UNNEST: a value of its select's level, not of a row of its source.
@@ -393,7 +403,7 @@ fn levelled(e: &SqlExpr) -> bool {
     if matches!(e, SqlExpr::WindowCall { .. }) || aggregates_select(e) || is_call(e, SqlFn::Unnest) {
         return true;
     }
-    children(e).iter().any(|c| levelled(c))
+    crate::typing::any_child(e, levelled)
 }
 
 /// The outer select's reads of the subselect `alias` (Java's `SelectMerge.Reads`): each column's count, the ones read
@@ -427,40 +437,51 @@ impl Reads {
         }
     }
 
-    fn of(&mut self, s: &SqlSelect, projections: &[Projection]) -> Result<(), Refusal> {
+    /// The outer select's reads: its projections' (`projections`: its own, or a star's columns), then each clause's.
+    /// (Each expression is walked where it is held: the reader's hook hands every node back, so the walk changes
+    /// none.)
+    fn of(
+        &mut self,
+        projections: &mut [Projection],
+        r#where: &mut Option<SqlExpr>,
+        group_by: &mut [SqlExpr],
+        having: &mut Option<SqlExpr>,
+        qualify: &mut Option<SqlExpr>,
+        order_by: &mut [SortKey],
+    ) -> Result<(), Refusal> {
         for p in projections {
             if let SqlExpr::Column(c) = &p.expr
                 && c.table.as_deref() == Some(self.alias.as_str())
             {
                 self.bare.insert(c.name.clone());
             }
-            self.read(&p.expr)?;
+            self.read(&mut p.expr)?;
         }
-        if let Some(w) = &s.r#where {
+        if let Some(w) = r#where {
             self.read(w)?;
         }
-        for g in &s.group_by {
+        for g in group_by {
             self.read(g)?;
         }
-        if let Some(h) = &s.having {
+        if let Some(h) = having {
             self.read(h)?;
         }
-        if let Some(q) = &s.qualify {
+        if let Some(q) = qualify {
             self.read(q)?;
         }
-        for k in &s.order_by {
-            self.read(&k.expr)?;
+        for k in order_by {
+            self.read(&mut k.expr)?;
         }
         Ok(())
     }
 
-    /// Whether `s` orders by a value of the subselect's level (an aggregate, a window).
-    fn orders_by(&self, s: &SqlSelect, by_name: &HashMap<String, SqlExpr>) -> Result<bool, Refusal> {
-        for k in &s.order_by {
+    /// Whether the select orders by a value of the subselect's level (an aggregate, a window).
+    fn orders_by(&self, order_by: &mut [SortKey], by_name: &HashMap<&str, &SqlExpr>) -> Result<bool, Refusal> {
+        for k in order_by {
             let mut key_reads = Reads::new(&self.alias, self.queried_by);
-            key_reads.walk(&k.expr)?;
+            key_reads.walk(&mut k.expr)?;
             for name in key_reads.count.keys() {
-                match by_name.get(name) {
+                match by_name.get(name.as_str()) {
                     None => return Ok(true),
                     Some(v) if levelled(v) => return Ok(true),
                     Some(_) => {}
@@ -470,7 +491,7 @@ impl Reads {
         Ok(false)
     }
 
-    fn read(&mut self, e: &SqlExpr) -> Result<(), Refusal> {
+    fn read(&mut self, e: &mut SqlExpr) -> Result<(), Refusal> {
         self.levelled |= levelled(e);
         self.grouping |= grouping(e);
         self.in_windows(e)?;
@@ -483,33 +504,41 @@ impl Reads {
     fn in_queries(&mut self, e: &SqlExpr) -> Result<(), Refusal> {
         if self.queried_by.test(e) {
             let mut inside = Reads::new(&self.alias, self.queried_by);
-            inside.walk(e)?;
+            inside.walk(&mut e.clone())?;
             self.queried.extend(inside.count.into_keys());
             return Ok(());
         }
-        for c in children(e) {
-            self.in_queries(&c)?;
+        match crate::typing::each_child(e, |c| match self.in_queries(c) {
+            Ok(()) => ControlFlow::Continue(()),
+            Err(refused) => ControlFlow::Break(refused),
+        }) {
+            ControlFlow::Break(refused) => Err(refused),
+            ControlFlow::Continue(()) => Ok(()),
         }
-        Ok(())
     }
 
     /// Each of the subselect's columns a window in `e` reads, into `windowed`.
     fn in_windows(&mut self, e: &SqlExpr) -> Result<(), Refusal> {
         if let SqlExpr::WindowCall { .. } = e {
             let mut inside = Reads::new(&self.alias, self.queried_by);
-            inside.walk(e)?;
+            inside.walk(&mut e.clone())?;
             self.windowed.extend(inside.count.into_keys());
             return Ok(());
         }
-        for c in children(e) {
-            self.in_windows(&c)?;
+        match crate::typing::each_child(e, |c| match self.in_windows(c) {
+            Ok(()) => ControlFlow::Continue(()),
+            Err(refused) => ControlFlow::Break(refused),
+        }) {
+            ControlFlow::Break(refused) => Err(refused),
+            ControlFlow::Continue(()) => Ok(()),
         }
-        Ok(())
     }
 
-    /// Java's `rewriteExpr(e)` over this reader: its `expr` hook at every node.
-    fn walk(&mut self, e: &SqlExpr) -> Result<(), Refusal> {
-        rewrite_expr(self, e.clone())?;
+    /// Java's `rewriteExpr(e)` over this reader: its `expr` hook at every node, the rewriter's own walk over `e` where
+    /// it is held (no node is changed: the hook reads).
+    fn walk(&mut self, e: &mut SqlExpr) -> Result<(), Refusal> {
+        let changed = crate::rewriter::rewrite_expr_mut(self, e)?;
+        debug_assert!(!changed, "a reader's walk changes no node");
         Ok(())
     }
 }
@@ -519,33 +548,35 @@ impl SqlRewriter for Reads {
         "SelectMerge.Reads"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        match &e {
-            SqlExpr::Column(c) => match c.table.as_deref() {
-                None => self.refused = true,
-                Some(t) if t == self.alias => *self.count.entry(c.name.clone()).or_insert(0) += 1,
-                Some(_) => {}
-            },
-            SqlExpr::Star { .. }
-            | SqlExpr::StarExcept { .. }
-            | SqlExpr::ScalarSubquery { .. }
-            | SqlExpr::Exists { .. }
-            | SqlExpr::InSubquery { .. }
-            | SqlExpr::Quantified { .. }
-            | SqlExpr::Lambda(_) => self.refused = true,
-            _ => {}
-        }
-        Ok(Rw::Same(e))
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_read(e, |e| {
+            match &e {
+                SqlExpr::Column(c) => match c.table.as_deref() {
+                    None => self.refused = true,
+                    Some(t) if t == self.alias => *self.count.entry(c.name.clone()).or_insert(0) += 1,
+                    Some(_) => {}
+                },
+                SqlExpr::Star { .. }
+                | SqlExpr::StarExcept { .. }
+                | SqlExpr::ScalarSubquery { .. }
+                | SqlExpr::Exists { .. }
+                | SqlExpr::InSubquery { .. }
+                | SqlExpr::Quantified { .. }
+                | SqlExpr::Lambda(_) => self.refused = true,
+                _ => {}
+            }
+            Ok(())
+        })
     }
 }
 
 /// `e` with each column of the subselect `alias` replaced by the subselect's expression for it (Java's
 /// `SelectMerge.Substitute`).
-fn substitute(e: SqlExpr, alias: &str, by_name: &HashMap<String, SqlExpr>) -> Result<SqlExpr, Refusal> {
+fn substitute(e: SqlExpr, alias: &str, by_name: &HashMap<&str, &SqlExpr>) -> Result<SqlExpr, Refusal> {
     walk(e, |x| match &x {
-        SqlExpr::Column(c) if c.table.as_deref() == Some(alias) => match by_name.get(&c.name) {
+        SqlExpr::Column(c) if c.table.as_deref() == Some(alias) => match by_name.get(c.name.as_str()) {
             // every read was checked to name one of the subselect's columns (merged)
-            Some(v) => Ok(Rw::New(v.clone())),
+            Some(v) => Ok(Rw::New((*v).clone())),
             None => Err(Refusal::null_pointer(c.name.clone())),
         },
         _ => Ok(Rw::Same(x)),
@@ -553,8 +584,25 @@ fn substitute(e: SqlExpr, alias: &str, by_name: &HashMap<String, SqlExpr>) -> Re
 }
 
 /// `s` merged with its one subselect, or none where the merge could change the answer (Java's `SelectMerge.merged`).
-fn merged(s: &SqlSelect, bare: BareLabel, queried: Queried) -> Result<Option<SqlSelect>, Refusal> {
-    let SqlSource::Subselect { inner, alias, .. } = &s.from else {
+/// None: `s` is as it was given. Merged: the subselect's source and clauses are MOVED into the answer, so `s` is what
+/// is left of it and is the caller's to replace (refused: the caller's to drop). What is read to decide is read where
+/// it is held -- the subselect's expressions by reference, the outer's walked in place -- and nothing of the
+/// subselect's own source is copied; every check, substitution and build is made in the order it was.
+fn merged(s: &mut SqlSelect, bare: BareLabel, queried: Queried) -> Result<Option<SqlSelect>, Refusal> {
+    let SqlSelect {
+        projections: s_projections,
+        distinct: s_distinct,
+        from: s_from,
+        r#where: s_where,
+        group_by: s_group_by,
+        having: s_having,
+        qualify: s_qualify,
+        order_by: s_order_by,
+        limit: s_limit,
+        offset: s_offset,
+        outputs: s_outputs,
+    } = s;
+    let SqlSource::Subselect { inner, alias, .. } = &*s_from else {
         return Ok(None);
     };
     let SqlQuery::Select(inn) = inner.as_ref() else {
@@ -568,41 +616,46 @@ fn merged(s: &SqlSelect, bare: BareLabel, queried: Queried) -> Result<Option<Sql
     {
         return Ok(None);
     }
-    let mut by_name: HashMap<String, SqlExpr> = HashMap::new();
+    let mut by_name: HashMap<&str, &SqlExpr> = HashMap::with_capacity(inn.projections.len());
     for p in &inn.projections {
-        let Some(name) = output_name(p) else {
+        let Some(name) = output_name_of(p) else {
             return Ok(None);
         };
-        if by_name.insert(name, p.expr.clone()).is_some() {
+        if by_name.insert(name, &p.expr).is_some() {
             return Ok(None);
         }
     }
     // SELECT * (no projections) reads each of the subselect's columns once, under its own name
-    let outer: Vec<Projection> = if !s.projections.is_empty() {
-        s.projections.clone()
+    let mut star_columns: Vec<Projection>;
+    let outer: &mut Vec<Projection> = if !s_projections.is_empty() {
+        s_projections
     } else {
-        inn.projections
+        star_columns = inn
+            .projections
             .iter()
             .map(|p| {
-                let name = output_name(p).expect("checked above");
-                build::projection(build::derived(Some(alias), &name), None, p.out.clone())
+                let name = output_name_of(p).expect("checked above");
+                build::projection(build::derived(Some(alias), name), None, p.out.clone())
             })
-            .collect::<Result<_, _>>()?
+            .collect::<Result<_, _>>()?;
+        &mut star_columns
     };
     let mut reads = Reads::new(alias, queried);
-    reads.of(s, &outer)?;
-    if reads.refused || !reads.count.keys().all(|k| by_name.contains_key(k)) {
+    reads.of(outer, s_where, s_group_by, s_having, s_qualify, s_order_by)?;
+    if reads.refused || !reads.count.keys().all(|k| by_name.contains_key(k.as_str())) {
         return Ok(None);
     }
     // a value of the subselect's level read where the dialect writes a query of its own would be computed there, over
     // that query's rows (main's H11 P1): it stays the subselect's column
     for n in &reads.queried {
-        let v = by_name.get(n).ok_or_else(|| Refusal::null_pointer(n.clone()))?;
+        let v = by_name
+            .get(n.as_str())
+            .ok_or_else(|| Refusal::null_pointer(n.clone()))?;
         if levelled(v) {
             return Ok(None);
         }
     }
-    let filters = s.r#where.is_some() || !s.group_by.is_empty() || s.having.is_some() || s.qualify.is_some();
+    let filters = s_where.is_some() || !s_group_by.is_empty() || s_having.is_some() || s_qualify.is_some();
     // a subselect that groups (or qualifies, or unnests) is one level of its own; one with windows alone takes the
     // outer's windows beside its own where they read none of its levelled values
     let grouped = !inn.group_by.is_empty()
@@ -611,37 +664,40 @@ fn merged(s: &SqlSelect, bare: BareLabel, queried: Queried) -> Result<Option<Sql
         || inn.projections.iter().any(|p| grouping(&p.expr));
     let windowed = inn.projections.iter().any(|p| levelled(&p.expr));
     let in_levels = grouped || windowed;
-    if grouped && (filters || reads.levelled || reads.orders_by(s, &by_name)?) {
+    if grouped && (filters || reads.levelled || reads.orders_by(s_order_by, &by_name)?) {
         return Ok(None);
     }
     if !grouped
         && windowed
         && (filters
             || reads.grouping
-            || reads.orders_by(s, &by_name)?
-            || reads.windowed.iter().any(|n| by_name.get(n).is_none_or(levelled)))
+            || reads.orders_by(s_order_by, &by_name)?
+            || reads
+                .windowed
+                .iter()
+                .any(|n| by_name.get(n.as_str()).is_none_or(|v| levelled(v))))
     {
         return Ok(None);
     }
     for p in &inn.projections {
-        let name = output_name(p).expect("checked above");
-        let n = reads.count.get(&name).copied().unwrap_or(0);
+        let name = output_name_of(p).expect("checked above");
+        let n = reads.count.get(name).copied().unwrap_or(0);
         if n > 1 && !matches!(p.expr, SqlExpr::Column(_)) {
             return Ok(None);
         }
         if !raises_nothing(&p.expr)
-            && (n != 1 || !reads.bare.contains(&name) || filters || s.limit.is_some() || s.offset.is_some())
+            && (n != 1 || !reads.bare.contains(name) || filters || s_limit.is_some() || s_offset.is_some())
         {
             return Ok(None);
         }
     }
-    if let (Some(w), Some(_)) = (&s.r#where, &inn.r#where)
+    if let (Some(w), Some(_)) = (&*s_where, &inn.r#where)
         && !raises_nothing(w)
     {
         return Ok(None);
     }
     let mut ps = Vec::with_capacity(outer.len());
-    for p in &outer {
+    for p in outer.iter() {
         let Some(name) = output_name(p) else {
             return Ok(None);
         };
@@ -653,14 +709,9 @@ fn merged(s: &SqlSelect, bare: BareLabel, queried: Queried) -> Result<Option<Sql
             p.out.clone(),
         )?);
     }
-    let outer_where = s.r#where.clone().map(|w| substitute(w, alias, &by_name)).transpose()?;
-    let r#where = match (inn.r#where.clone(), outer_where) {
-        (None, ow) => ow,
-        (Some(iw), None) => Some(iw),
-        (Some(iw), Some(ow)) => Some(build::call(SqlFn::And, vec![iw, ow])),
-    };
-    let mut order_by = Vec::with_capacity(s.order_by.len());
-    for k in &s.order_by {
+    let outer_where = s_where.clone().map(|w| substitute(w, alias, &by_name)).transpose()?;
+    let mut order_by = Vec::with_capacity(s_order_by.len());
+    for k in s_order_by.iter() {
         order_by.push(build::sort_key(
             substitute(k.expr.clone(), alias, &by_name)?,
             k.ascending,
@@ -669,40 +720,58 @@ fn merged(s: &SqlSelect, bare: BareLabel, queried: Queried) -> Result<Option<Sql
         ));
     }
     // a levelled subselect brings its own clauses (the outer has none); a plain one has none of its own but WHERE
-    let group_by = if in_levels {
-        inn.group_by.clone()
+    let outer_group_by = if in_levels {
+        Vec::new()
     } else {
-        s.group_by
+        s_group_by
             .iter()
             .map(|g| substitute(g.clone(), alias, &by_name))
             .collect::<Result<Vec<_>, _>>()?
     };
     // a constant GROUP BY or ORDER BY key is a column's position on some databases (GROUP BY 1): never made by a merge
-    if (!in_levels && group_by.iter().any(constant)) || order_by.iter().any(|k| constant(&k.expr)) {
+    if (!in_levels && outer_group_by.iter().any(constant)) || order_by.iter().any(|k| constant(&k.expr)) {
         return Ok(None);
     }
-    let having = if in_levels {
-        inn.having.clone()
+    let outer_having = if in_levels {
+        None
     } else {
-        s.having.clone().map(|h| substitute(h, alias, &by_name)).transpose()?
+        s_having.clone().map(|h| substitute(h, alias, &by_name)).transpose()?
     };
-    let qualify = if in_levels {
-        inn.qualify.clone()
+    let outer_qualify = if in_levels {
+        None
     } else {
-        s.qualify.clone().map(|q| substitute(q, alias, &by_name)).transpose()?
+        s_qualify.clone().map(|q| substitute(q, alias, &by_name)).transpose()?
+    };
+    // merged: the subselect's source and its clauses are moved, not copied (nothing is refused or answered none
+    // between here and the build)
+    let SqlSource::Subselect { inner, .. } = s_from else {
+        unreachable!("read as a subselect above")
+    };
+    let SqlQuery::Select(inn) = inner.as_mut() else {
+        unreachable!("read as a select above")
+    };
+    let r#where = match (inn.r#where.take(), outer_where) {
+        (None, ow) => ow,
+        (Some(iw), None) => Some(iw),
+        (Some(iw), Some(ow)) => Some(build::call(SqlFn::And, vec![iw, ow])),
+    };
+    let (group_by, having, qualify) = if in_levels {
+        (std::mem::take(&mut inn.group_by), inn.having.take(), inn.qualify.take())
+    } else {
+        (outer_group_by, outer_having, outer_qualify)
     };
     Ok(Some(select_of(
         ps,
-        s.distinct,
-        inn.from.clone(),
+        *s_distinct,
+        std::mem::replace(&mut inn.from, SqlSource::Dual),
         r#where,
         group_by,
         having,
         qualify,
         order_by,
-        s.limit,
-        s.offset,
-        s.outputs.clone(),
+        *s_limit,
+        *s_offset,
+        std::mem::take(s_outputs),
     )?))
 }
 
@@ -735,15 +804,17 @@ impl SqlRewriter for SelectLayers {
         "SelectLayers"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let mut out = laid_out(&s, self.bare, false)?;
-        if out.is_none() && s.qualify.is_some() && s.r#where.is_none() {
-            out = checked_where_its_reads_are(&s, self.bare)?;
-        }
-        match out {
-            Some(out) => Ok(Rw::New(build::query(out))),
-            None => same(s),
-        }
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_boxed(s, |s| {
+            let mut out = laid_out(&s, self.bare, false)?;
+            if out.is_none() && s.qualify.is_some() && s.r#where.is_none() {
+                out = checked_where_its_reads_are(&s, self.bare)?;
+            }
+            match out {
+                Some(out) => Ok(Rw::New(build::query(out))),
+                None => same(s),
+            }
+        })
     }
 }
 
@@ -1239,9 +1310,9 @@ fn keeps_rows(s: &SqlSelect, bottom: bool) -> bool {
     {
         return false;
     }
-    let mut names = HashSet::new();
+    let mut names: HashSet<&str> = HashSet::new();
     for p in &s.projections {
-        let Some(n) = output_name(p) else {
+        let Some(n) = output_name_of(p) else {
             return false;
         };
         if !names.insert(n) || !plain(&p.expr) {
@@ -1262,6 +1333,11 @@ fn subselect_alias(s: &SqlSelect) -> Result<&str, Refusal> {
 /// `laidOut`; `top_checked`, a top whose QUALIFY [`checked_where_its_reads_are`] reads as its WHERE: no more levels, an
 /// equal number allowed -- main's #289, merged 2026-12-16 at `5947f98e7b`).
 fn laid_out(top: &SqlSelect, bare: BareLabel, top_checked: bool) -> Result<Option<SqlSelect>, Refusal> {
+    // (a chain is two levels at least, the top over a select as its one subselect: a top over anything else is none,
+    // told before its names are gathered -- nothing below refuses before the chain's length is read)
+    if !matches!(&top.from, SqlSource::Subselect { inner, .. } if matches!(inner.as_ref(), SqlQuery::Select(_))) {
+        return Ok(None);
+    }
     // the chain, top first: levels each over the next as its one subselect, keeping its rows (a top checked: its WHERE
     // its QUALIFY, checks and the filters that stay its own)
     let kept = if top_checked {
