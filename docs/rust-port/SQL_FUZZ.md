@@ -370,8 +370,11 @@ same bytes of args. The record: `sql-fuzz/round2.main-java.txt`; the scan: `sql-
 **Input 1** (`rust/oracles/mir/suite-f9d7c7c530-harness.jsonl.zst` line 52 at Postgres `query.renderStatement`; the
 runner's check: at its own dialect, DuckDb, main's Java and Rust both write the oracle's 46,322 bytes). **Main's Java
 throws `java.lang.OutOfMemoryError: Required array length 2147483638 + 10 is too large` after 3.4 s**: its
-`StringBuilder` reached the JVM's largest array (`ArraysSupport.hugeLength`, 2^31-9 bytes), not the heap (2.7 GB of
-the 8 GB used). ERROR-ONLY, not a behaviour difference: main gives no answer.
+`StringBuilder` reached the JVM's largest array (`ArraysSupport.hugeLength`), not the heap (2.7 GB of the 8 GB
+used). The builder was a UTF-16 one: the text holds U+2400 from two levels on (the input's own `␀`), 2,147,483,638
+bytes are 1,073,741,819 chars at two bytes each, `(2^31-9) >> 1` (`AbstractStringBuilder.newCapacity`, read in the
+JDK's sources, 25.0.4; a Latin-1 builder stops at 2^31-9 bytes). ERROR-ONLY, not a behaviour difference: main gives
+no answer.
 
 | LIST_TRANSFORM levels kept | main's Java: bytes of SQL (FNV-1a 64), time | Rust seam: bytes of SQL (FNV-1a 64), time |
 |---|---|---|
@@ -385,13 +388,18 @@ the 8 GB used). ERROR-ONLY, not a behaviour difference: main gives no answer.
 | 14 (the line) | **`OutOfMemoryError: Required array length 2147483638 + 10 is too large`**, 3.4 s | no answer (the first round: 120 s; about 7e14 bytes, inferred) |
 
 So the text is the same byte for byte wherever both answer (the first round's "Java behaves the same" is measured
-for the sizes), and they part at 2^31-9 bytes: main ends there with an `Error` in 3.5 s; Rust writes on. THE BOUND
-THAT WOULD BE CRASH-TO-ERROR, by this measurement: the writer refusing as `java.lang.OutOfMemoryError` once its text
-passes 2^31-9 bytes (`lite-ffi`'s `ANSWER_MAX`, the same number): exactly where main's `StringBuilder` dies for a
-text of Latin-1 characters, and no answer main gives is lost (a text with a character above U+00FF dies in Java at
-half of it, 2^30-1 chars, as `WIDE_ANSWER_MAX` already says of the hand-off: read, not run). Not added here: the
-lead's decision. Rust needs about 31 s and 8 GB to reach the bound on this input where Java needs 3.5 s (one call
-each, no benchmark): a lower cap would be faster and would refuse answers main gives. The scan
+for the sizes), and they part where main's builder ends: main dies with an `Error` in 3.5 s once the text passes
+1,073,741,819 UTF-16 units (about 1.07 GB here: between the sixth level's 405 MB and the seventh's 2.19 GB); Rust
+writes on. THE BOUND THAT WOULD BE CRASH-TO-ERROR, by this measurement, has two tiers, as `lite-ffi`'s `passes`
+already has for the hand-off: the writer refusing as `java.lang.OutOfMemoryError` once its text holds more than
+`(2^31-9) >> 1` = 1,073,741,819 UTF-16 units and a character above U+00FF (measured: this input), or more than
+2^31-9 units of Latin-1 alone (read in the JDK's sources, not run). It must count as Java does, in UTF-16 units and
+by whether a character above U+00FF was written: the Rust writer counts UTF-8 bytes, which are never fewer, so a
+cap on bytes at the same numbers would refuse a text main still answers. No answer main gives is lost by the
+two-tier bound (main's writer may hold more than one builder, each with the same limit: read, not measured beyond
+this input). Not added here: the lead's decision. On this input Rust is at 405 MB after 5.7 s and at 2.19 GB after
+32 s with 8.4 GB resident, so it reaches the bound after about 15 s and 4 GB where Java needs 3.5 s (inferred from
+the two rungs; one call each, no benchmark): a lower cap would be faster and would refuse answers main gives. The scan
 (`round2.list-transform-depth.tsv`, 916,193 oracle lines of 76 files): **the deepest LIST_TRANSFORM nesting among the
 81,815 Postgres lines is 3** (80 lines; 669 hold one at all); DuckDb's and H2's deepest is 19. Main's own suite
 plans this shape for Postgres three deep at most; the wall is between six and seven.
@@ -404,8 +412,8 @@ and on the class path of these runs only: ONE OVERLAY CLASS, a reader, on a main
 gives no answer within 1,800 s** (`-Xmx8g`; a second call with `-Xmx2g` was ended by hand after 40 s as redundant: the heap is not what bounds it): one core busy, resident memory FLAT at 729 MiB, the thread 554 frames
 deep in `SqlRewriter.rewriteExpr`/`mapList` under `AnsiSqlRenderer.passed` (three stack samples,
 `sql-fuzz/round2.case-366259.jstack.txt`). ERROR-ONLY (no answer either side), but NOT THE SAME FAILURE: Java spends
-time and no memory (its rewrite keeps the unchanged subtrees by reference), Rust holds 50 GB after 25 s (the first
-round; its rewrite copies). Under the swap the JVM's process would grow by about 2 GB a second where main's only
+time and no memory (its rewrite keeps the unchanged subtrees by reference: `SqlRewriter.mapList`, read), Rust holds 50 GB after 25 s (the first
+round; its rewrite copies). Under the swap the JVM's process would grow by about 2 GB a second (inferred from the 50 GB in 25 s) where main's only
 spins: a hang becomes the host's memory.
 
 The input's nest of LIST_AT (65 deep) cut to fewer levels, main's Java beside the Rust seam on the same bytes
@@ -459,8 +467,9 @@ main), or (b) a bound on the rewrite's work that is past anything main answers i
    and is what the ladders' and the pilots' left-out calls (723 and 23 at the lane size; 839 and 1,122 at the full
    size) would run into.
    *Round 2, measured: Java ends with `OutOfMemoryError: Required array length 2147483638 + 10 is too large` after
-   3.4 s (StringBuilder's limit, not the heap); the text is Rust's byte for byte at 1 to 6 levels; the deepest
-   nesting among the oracles' Postgres lines is 3. Still open: the cap (at 2^31-9 bytes it is crash-to-error).*
+   3.4 s (a UTF-16 StringBuilder's limit, 1,073,741,819 chars, not the heap); the text is Rust's byte for byte at 1
+   to 6 levels; the deepest nesting among the oracles' Postgres lines is 3. Still open: the cap (crash-to-error at
+   Java's two limits, counted in UTF-16 units: the round's section).*
 2. **No bound on the carrier rewrite's work.** `sql-fuzz/case-366259.args.json` (60 KB: a LIST_GET of a literal
    array at a computed position, nested 64 times) at H2 `query.renderStatement`: with 2 to 5 copies the call
    refuses in 2 ms (`DialectCapability`); with 64 the process holds 50 GB after 25 s and has not answered.
