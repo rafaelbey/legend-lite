@@ -661,9 +661,10 @@ matched exactly (a subclass not listed is not its parent's kind):
 | `java.lang.StringIndexOutOfBoundsException` | `STRING_INDEX_OUT_OF_BOUNDS` | `new StringIndexOutOfBoundsException(message)` |
 | `java.lang.ArithmeticException` | `ARITHMETIC` | `new ArithmeticException(message)` |
 | `java.util.NoSuchElementException` | `NO_SUCH_ELEMENT` | `new NoSuchElementException(message)`, or `()` for no message |
+| `java.lang.OutOfMemoryError` | `OUT_OF_MEMORY` | `new OutOfMemoryError(message)` (an `Error`, as main's) |
 | anything else | `INTERNAL` | `new IllegalStateException("INTERNAL: <class>: <Java's message>")` |
 
-The thirteen classes are every class the dialects' code throws (2026-12-23, stage S, S2: until then the last five
+The first thirteen classes are every class the dialects' code throws (2026-12-23, stage S, S2: until then the last five
 were `INTERNAL` with the class in the message, and the JVM rethrew an `IllegalStateException` where main throws the
 class itself). Where each comes from in main's Java (the sites as this section and `PARITY.md` listed them before
 that day; read again on it: ClickHouse's `inRange` and `raiseGuards`, MongoDB's `scopes.getFirst()`; RUN, main's
@@ -679,6 +680,19 @@ empty at the seam and `null` on the JVM, as main's; `StringIndexOutOfBoundsExcep
 week-long window frame offset past a long); `NoSuchElementException` (MongoDB's `ArrayDeque.getFirst` on no scope:
 no message). So an `INTERNAL` answer of `lite_dialect` is a panic of the Rust side and nothing else, and
 `//rust/lite-ffi:ffi_dialect_fuzz_test` fails on one.
+
+`OUT_OF_MEMORY` (the fourteenth, 2026-12-24, stage S, S3) is no class of the dialects' code: it is the JVM's, where
+main's writer cannot hold the SQL text. Main writes a statement into one `StringBuilder` (`SqlWriter.sql`); MEASURED
+on main's jars (JDK 25.0.4, aarch64, one char at a time: `rust/oracles/mir/SizeMain.java`,
+`docs/rust-port/SQL_FUZZ.md` "The writer's cap") the longest text it answers is 2,147,483,645 chars of Latin-1 alone
+and 1,073,741,822 chars once a char is above U+00FF, and one char more ends in `java.lang.OutOfMemoryError`
+(`Requested array size exceeds VM limit`, `Required length exceeds implementation limit` or `Required array length
+<n> + <m> is too large`, by how the builder grew: the JVM's words, not held). The Rust writer refuses the same texts
+(`writer::JAVA_TEXT_MAX_LATIN1`, `JAVA_TEXT_MAX_UTF16`; `SqlWriter::within`) with this kind and its own words (`the
+SQL text is longer than the <n> chars a Java StringBuilder holds (...)`), so that the caller sees main's class; a
+text of the limit's length is answered, main's byte for byte (`tests/dialect_text_cap.rs`). The limit is the JDK's
+array limit, which no heap moves; a JVM with too small a heap ends earlier, with the same class (`Java heap space`),
+where Rust still answers.
 
 **A message that holds a NUL** (a refusal quotes a string of its input, and a string of the MIR may hold U+0000)
 cannot stand in a C string as it is. `lite_dialect` answers it as `ERR\n<kind>\nNUL_ESCAPED\n-\n<escaped>`: the

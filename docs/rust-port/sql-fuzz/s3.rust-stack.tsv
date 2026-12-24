@@ -1,0 +1,349 @@
+shape	dialect	levels of JSON	the shape's levels	smallest stack that ends properly (KiB, within 1/64)	bytes a level of JSON	how it ends on 256 MB
+groups	DuckDb	4097	4090	14095	3522	A sql
+groups	H2	4097	4090	14095	3522	A sql
+groups	Postgres	4097	4090	14095	3522	A sql
+groups	SQLite	4097	4090	14095	3522	A sql
+groups	Trino	4097	4090	14095	3522	A sql
+groups	Databricks	4097	4090	14095	3522	A sql
+groups	ClickHouse	4097	4090	14095	3522	A sql
+groups	BigQuery	4097	4090	14095	3522	A sql
+groups	Snowflake	4097	4090	14095	3522	A sql
+groups	MariaDb	4097	4090	14095	3522	A sql
+groups	MySql	4097	4090	14095	3522	A sql
+groups	MongoDb	4097	4090	14095	3522	A sql
+calls of one argument	DuckDb	4097	2045	7631	1907	A sql
+calls of one argument	H2	4097	2045	7631	1907	A sql
+calls of one argument	Postgres	4097	2045	7631	1907	A sql
+calls of one argument	SQLite	4097	2045	7631	1907	A sql
+calls of one argument	Trino	4097	2045	7631	1907	A sql
+calls of one argument	Databricks	4097	2045	7631	1907	A sql
+calls of one argument	ClickHouse	4097	2045	7631	1907	A sql
+calls of one argument	BigQuery	4097	2045	7631	1907	A sql
+calls of one argument	Snowflake	4097	2045	7631	1907	A sql
+calls of one argument	MariaDb	4097	2045	7631	1907	A sql
+calls of one argument	MySql	4097	2045	7631	1907	A sql
+calls of one argument	MongoDb	4097	2045	7631	1907	A sql
+NOT calls in a filter	DuckDb	4097	2045	7631	1907	A sql
+NOT calls in a filter	H2	4097	2045	7631	1907	A sql
+NOT calls in a filter	Postgres	4097	2045	7631	1907	A sql
+NOT calls in a filter	SQLite	4097	2045	7631	1907	A sql
+NOT calls in a filter	Trino	4097	2045	7631	1907	A sql
+NOT calls in a filter	Databricks	4097	2045	7631	1907	A sql
+NOT calls in a filter	ClickHouse	4097	2045	7631	1907	A sql
+NOT calls in a filter	BigQuery	4097	2045	7631	1907	A sql
+NOT calls in a filter	Snowflake	4097	2045	7631	1907	A sql
+NOT calls in a filter	MariaDb	4097	2045	7631	1907	A sql
+NOT calls in a filter	MySql	4097	2045	7631	1907	A sql
+NOT calls in a filter	MongoDb	4097	2045	7631	1907	A sql
+PLUS chain to the left	DuckDb	4097	2045	7631	1907	A sql
+PLUS chain to the left	H2	4097	2045	7631	1907	A sql
+PLUS chain to the left	Postgres	4097	2045	7631	1907	A sql
+PLUS chain to the left	SQLite	4097	2045	7631	1907	A sql
+PLUS chain to the left	Trino	4097	2045	7631	1907	A sql
+PLUS chain to the left	Databricks	4097	2045	7631	1907	A sql
+PLUS chain to the left	ClickHouse	4097	2045	7631	1907	A sql
+PLUS chain to the left	BigQuery	4097	2045	7631	1907	A sql
+PLUS chain to the left	Snowflake	4097	2045	7631	1907	A sql
+PLUS chain to the left	MariaDb	4097	2045	7631	1907	A sql
+PLUS chain to the left	MySql	4097	2045	7631	1907	A sql
+PLUS chain to the left	MongoDb	4097	2045	7631	1907	A sql
+PLUS chain to the right	DuckDb	4097	2045	7631	1907	A sql
+PLUS chain to the right	H2	4097	2045	7631	1907	A sql
+PLUS chain to the right	Postgres	4097	2045	7631	1907	A sql
+PLUS chain to the right	SQLite	4097	2045	7631	1907	A sql
+PLUS chain to the right	Trino	4097	2045	7631	1907	A sql
+PLUS chain to the right	Databricks	4097	2045	7631	1907	A sql
+PLUS chain to the right	ClickHouse	4097	2045	7631	1907	A sql
+PLUS chain to the right	BigQuery	4097	2045	7631	1907	A sql
+PLUS chain to the right	Snowflake	4097	2045	7631	1907	A sql
+PLUS chain to the right	MariaDb	4097	2045	7631	1907	A sql
+PLUS chain to the right	MySql	4097	2045	7631	1907	A sql
+PLUS chain to the right	MongoDb	4097	2045	7631	1907	A sql
+AND chain in a filter	DuckDb	4097	2045	7631	1907	A sql
+AND chain in a filter	H2	4097	2045	7631	1907	A sql
+AND chain in a filter	Postgres	4097	2045	7631	1907	A sql
+AND chain in a filter	SQLite	4097	2045	7631	1907	A sql
+AND chain in a filter	Trino	4097	2045	7631	1907	A sql
+AND chain in a filter	Databricks	4097	2045	7631	1907	A sql
+AND chain in a filter	ClickHouse	4097	2045	7631	1907	A sql
+AND chain in a filter	BigQuery	4097	2045	7631	1907	A sql
+AND chain in a filter	Snowflake	4097	2045	7631	1907	A sql
+AND chain in a filter	MariaDb	4097	2045	7631	1907	A sql
+AND chain in a filter	MySql	4097	2045	7631	1907	A sql
+AND chain in a filter	MongoDb	4097	2045	7631	1907	A sql
+CONCAT chain	DuckDb	4097	2045	7631	1907	A sql
+CONCAT chain	H2	4097	2045	7631	1907	A sql
+CONCAT chain	Postgres	4097	2045	7631	1907	A sql
+CONCAT chain	SQLite	4097	2045	7631	1907	A sql
+CONCAT chain	Trino	4097	2045	7631	1907	A sql
+CONCAT chain	Databricks	4097	2045	7631	1907	A sql
+CONCAT chain	ClickHouse	4097	2045	7631	1907	A sql
+CONCAT chain	BigQuery	4097	2045	7631	1907	A sql
+CONCAT chain	Snowflake	4097	2045	7631	1907	A sql
+CONCAT chain	MariaDb	4097	2045	7631	1907	A sql
+CONCAT chain	MySql	4097	2045	7631	1907	A sql
+CONCAT chain	MongoDb	4097	2045	7631	1907	A sql
+case chain in otherwise	DuckDb	4097	4086	14095	3522	A sql
+case chain in otherwise	H2	4097	4086	14095	3522	A sql
+case chain in otherwise	Postgres	4097	4086	14095	3522	A sql
+case chain in otherwise	SQLite	4097	4086	14095	3522	A sql
+case chain in otherwise	Trino	4097	4086	14095	3522	A sql
+case chain in otherwise	Databricks	4097	4086	14095	3522	A sql
+case chain in otherwise	ClickHouse	4097	4086	14095	3522	A sql
+case chain in otherwise	BigQuery	4097	4086	14095	3522	A sql
+case chain in otherwise	Snowflake	4097	4086	14095	3522	A sql
+case chain in otherwise	MariaDb	4097	4086	14095	3522	A sql
+case chain in otherwise	MySql	4097	4086	14095	3522	A sql
+case chain in otherwise	MongoDb	4097	4086	14095	3522	A sql
+case chain in then	DuckDb	4095	1362	6735	1684	A sql
+case chain in then	H2	4095	1362	6735	1684	A sql
+case chain in then	Postgres	4095	1362	6735	1684	A sql
+case chain in then	SQLite	4095	1362	6735	1684	A sql
+case chain in then	Trino	4095	1362	6735	1684	A sql
+case chain in then	Databricks	4095	1362	6735	1684	A sql
+case chain in then	ClickHouse	4095	1362	6735	1684	A sql
+case chain in then	BigQuery	4095	1362	6735	1684	A sql
+case chain in then	Snowflake	4095	1362	6735	1684	A sql
+case chain in then	MariaDb	4095	1362	6735	1684	A sql
+case chain in then	MySql	4095	1362	6735	1684	A sql
+case chain in then	MongoDb	4095	1362	6735	1684	A sql
+case chain in condition	DuckDb	4095	1362	6735	1684	A sql
+case chain in condition	H2	4095	1362	6735	1684	A sql
+case chain in condition	Postgres	4095	1362	6735	1684	A sql
+case chain in condition	SQLite	4095	1362	6735	1684	A sql
+case chain in condition	Trino	4095	1362	6735	1684	A sql
+case chain in condition	Databricks	4095	1362	6735	1684	A sql
+case chain in condition	ClickHouse	4095	1362	6735	1684	A sql
+case chain in condition	BigQuery	4095	1362	6735	1684	A sql
+case chain in condition	Snowflake	4095	1362	6735	1684	A sql
+case chain in condition	MariaDb	4095	1362	6735	1684	A sql
+case chain in condition	MySql	4095	1362	6735	1684	A sql
+case chain in condition	MongoDb	4095	1362	6735	1684	A sql
+casts	DuckDb	4097	4090	14095	3522	A sql
+casts	H2	4097	4090	14095	3522	A sql
+casts	Postgres	4097	4090	14095	3522	A sql
+casts	SQLite	4097	4090	14095	3522	A sql
+casts	Trino	4097	4090	14095	3522	A sql
+casts	Databricks	4097	4090	14095	3522	A sql
+casts	ClickHouse	4097	4090	14095	3522	A sql
+casts	BigQuery	4097	4090	14095	3522	A sql
+casts	Snowflake	4097	4090	14095	3522	A sql
+casts	MariaDb	4097	4090	14095	3522	A sql
+casts	MySql	4097	4090	14095	3522	A sql
+casts	MongoDb	4097	4090	14095	3522	A sql
+selects in FROM	DuckDb	4097	2045	15759	3938	A sql
+selects in FROM	H2	4097	2045	15759	3938	A sql
+selects in FROM	Postgres	4097	2045	15759	3938	A sql
+selects in FROM	SQLite	4097	2045	15759	3938	A sql
+selects in FROM	Trino	4097	2045	15759	3938	A sql
+selects in FROM	Databricks	4097	2045	15759	3938	A sql
+selects in FROM	ClickHouse	4097	2045	15759	3938	A sql
+selects in FROM	BigQuery	4097	2045	17166	4290	A sql
+selects in FROM	Snowflake	4097	2045	15759	3938	A sql
+selects in FROM	MariaDb	4097	2045	15759	3938	A sql
+selects in FROM	MySql	4097	2045	15759	3938	A sql
+selects in FROM	MongoDb	4097	2045	15759	3938	A sql
+scalar subqueries	DuckDb	4095	1022	8015	2004	A sql
+scalar subqueries	H2	4095	1022	8015	2004	A sql
+scalar subqueries	Postgres	4095	1022	8015	2004	A sql
+scalar subqueries	SQLite	4095	1022	8015	2004	A sql
+scalar subqueries	Trino	4095	1022	8015	2004	A sql
+scalar subqueries	Databricks	4095	1022	8015	2004	A sql
+scalar subqueries	ClickHouse	4095	1022	8015	2004	A sql
+scalar subqueries	BigQuery	4095	1022	9615	2404	A sql
+scalar subqueries	Snowflake	4095	1022	8079	2020	A sql
+scalar subqueries	MariaDb	4095	1022	8591	2148	A sql
+scalar subqueries	MySql	4095	1022	8591	2148	A sql
+scalar subqueries	MongoDb	4095	1022	8079	2020	A sql
+EXISTS in a filter	DuckDb	4097	2045	16015	4002	A sql
+EXISTS in a filter	H2	4097	2045	16015	4002	A sql
+EXISTS in a filter	Postgres	4097	2045	16015	4002	A sql
+EXISTS in a filter	SQLite	4097	2045	16015	4002	A sql
+EXISTS in a filter	Trino	4097	2045	16015	4002	A sql
+EXISTS in a filter	Databricks	4097	2045	16015	4002	A sql
+EXISTS in a filter	ClickHouse	4097	2045	16015	4002	A sql
+EXISTS in a filter	BigQuery	4097	2045	18190	4546	A sql
+EXISTS in a filter	Snowflake	4097	2045	16143	4034	A sql
+EXISTS in a filter	MariaDb	4097	2045	16143	4034	A sql
+EXISTS in a filter	MySql	4097	2045	16143	4034	A sql
+EXISTS in a filter	MongoDb	4097	2045	16143	4034	A sql
+IN subqueries	DuckDb	4097	2045	16015	4002	A sql
+IN subqueries	H2	4097	2045	16015	4002	A sql
+IN subqueries	Postgres	4097	2045	16015	4002	A sql
+IN subqueries	SQLite	4097	2045	16015	4002	A sql
+IN subqueries	Trino	4097	2045	16015	4002	A sql
+IN subqueries	Databricks	4097	2045	16015	4002	A sql
+IN subqueries	ClickHouse	4097	2045	16015	4002	A sql
+IN subqueries	BigQuery	4097	2045	18190	4546	A sql
+IN subqueries	Snowflake	4097	2045	16143	4034	A sql
+IN subqueries	MariaDb	4097	2045	16143	4034	A sql
+IN subqueries	MySql	4097	2045	16143	4034	A sql
+IN subqueries	MongoDb	4097	2045	16143	4034	A sql
+CTEs in the body	DuckDb	4097	4088	19470	4866	A sql
+CTEs in the body	H2	4097	4088	19470	4866	A sql
+CTEs in the body	Postgres	4097	4088	19470	4866	A sql
+CTEs in the body	SQLite	4097	4088	19470	4866	A sql
+CTEs in the body	Trino	4097	4088	19470	4866	A sql
+CTEs in the body	Databricks	4097	4088	19470	4866	A sql
+CTEs in the body	ClickHouse	4097	4088	19470	4866	A sql
+CTEs in the body	BigQuery	4097	4088	19470	4866	A sql
+CTEs in the body	Snowflake	4097	4088	19726	4930	A sql
+CTEs in the body	MariaDb	4097	4088	19470	4866	A sql
+CTEs in the body	MySql	4097	4088	19470	4866	A sql
+CTEs in the body	MongoDb	4097	4088	19726	4930	E com.legend.sql.DialectCapability:
+CTEs in a definition	DuckDb	4096	1363	6543	1635	A sql
+CTEs in a definition	H2	4096	1363	6543	1635	A sql
+CTEs in a definition	Postgres	4096	1363	6543	1635	A sql
+CTEs in a definition	SQLite	4096	1363	6543	1635	A sql
+CTEs in a definition	Trino	4096	1363	6543	1635	A sql
+CTEs in a definition	Databricks	4096	1363	6543	1635	A sql
+CTEs in a definition	ClickHouse	4096	1363	6543	1635	A sql
+CTEs in a definition	BigQuery	4096	1363	6543	1635	A sql
+CTEs in a definition	Snowflake	4096	1363	6607	1651	A sql
+CTEs in a definition	MariaDb	4096	1363	6543	1635	A sql
+CTEs in a definition	MySql	4096	1363	6543	1635	A sql
+CTEs in a definition	MongoDb	4096	1363	6607	1651	E com.legend.sql.DialectCapability:
+unions to the left	DuckDb	4097	2045	9743	2435	A sql
+unions to the left	H2	4097	2045	9743	2435	A sql
+unions to the left	Postgres	4097	2045	9743	2435	A sql
+unions to the left	SQLite	4097	2045	9743	2435	A sql
+unions to the left	Trino	4097	2045	9743	2435	A sql
+unions to the left	Databricks	4097	2045	9743	2435	A sql
+unions to the left	ClickHouse	4097	2045	9743	2435	A sql
+unions to the left	BigQuery	4097	2045	9743	2435	A sql
+unions to the left	Snowflake	4097	2045	9871	2467	A sql
+unions to the left	MariaDb	4097	2045	9743	2435	A sql
+unions to the left	MySql	4097	2045	9743	2435	A sql
+unions to the left	MongoDb	4097	2045	9871	2467	A sql
+unions to the right	DuckDb	4097	2045	9743	2435	A sql
+unions to the right	H2	4097	2045	9743	2435	A sql
+unions to the right	Postgres	4097	2045	9743	2435	A sql
+unions to the right	SQLite	4097	2045	9743	2435	A sql
+unions to the right	Trino	4097	2045	9743	2435	A sql
+unions to the right	Databricks	4097	2045	9743	2435	A sql
+unions to the right	ClickHouse	4097	2045	9743	2435	A sql
+unions to the right	BigQuery	4097	2045	9743	2435	A sql
+unions to the right	Snowflake	4097	2045	9871	2467	A sql
+unions to the right	MariaDb	4097	2045	9743	2435	A sql
+unions to the right	MySql	4097	2045	9743	2435	A sql
+unions to the right	MongoDb	4097	2045	9871	2467	A sql
+joins to the left	DuckDb	4097	4090	18702	4674	A sql
+joins to the left	H2	4097	4090	10767	2691	A sql
+joins to the left	Postgres	4097	4090	10767	2691	A sql
+joins to the left	SQLite	4097	4090	10767	2691	A sql
+joins to the left	Trino	4097	4090	10767	2691	A sql
+joins to the left	Databricks	4097	4090	10767	2691	A sql
+joins to the left	ClickHouse	4097	4090	10767	2691	A sql
+joins to the left	BigQuery	4097	4090	10767	2691	A sql
+joins to the left	Snowflake	4097	4090	10767	2691	A sql
+joins to the left	MariaDb	4097	4090	10767	2691	A sql
+joins to the left	MySql	4097	4090	10767	2691	A sql
+joins to the left	MongoDb	4097	4090	10767	2691	A sql
+joins to the right	DuckDb	4097	4093	18702	4674	A sql
+joins to the right	H2	4097	4093	10767	2691	A sql
+joins to the right	Postgres	4097	4093	10767	2691	A sql
+joins to the right	SQLite	4097	4093	10767	2691	A sql
+joins to the right	Trino	4097	4093	10767	2691	A sql
+joins to the right	Databricks	4097	4093	10767	2691	A sql
+joins to the right	ClickHouse	4097	4093	10767	2691	E java.lang.IllegalStateException:
+joins to the right	BigQuery	4097	4093	10767	2691	A sql
+joins to the right	Snowflake	4097	4093	10767	2691	A sql
+joins to the right	MariaDb	4097	4093	10767	2691	A sql
+joins to the right	MySql	4097	4093	10767	2691	A sql
+joins to the right	MongoDb	4097	4093	10767	2691	E com.legend.sql.DialectCapability:
+array types	DuckDb	4097	4090	1343	335	A sql
+array types	H2	4097	4090	1343	335	A sql
+array types	Postgres	4097	4090	1343	335	A sql
+array types	SQLite	4097	4090	1343	335	A sql
+array types	Trino	4097	4090	1343	335	A sql
+array types	Databricks	4097	4090	1343	335	A sql
+array types	ClickHouse	4097	4090	1343	335	A sql
+array types	BigQuery	4097	4090	1343	335	A sql
+array types	Snowflake	4097	4090	1343	335	A sql
+array types	MariaDb	4097	4090	1343	335	A sql
+array types	MySql	4097	4090	1343	335	A sql
+array types	MongoDb	4097	4090	1343	335	A sql
+struct types	DuckDb	4096	1363	1327	331	A sql
+struct types	H2	4096	1363	1327	331	A sql
+struct types	Postgres	4096	1363	1327	331	A sql
+struct types	SQLite	4096	1363	1327	331	A sql
+struct types	Trino	4096	1363	1327	331	A sql
+struct types	Databricks	4096	1363	1327	331	A sql
+struct types	ClickHouse	4096	1363	1327	331	A sql
+struct types	BigQuery	4096	1363	1327	331	A sql
+struct types	Snowflake	4096	1363	1327	331	A sql
+struct types	MariaDb	4096	1363	1327	331	A sql
+struct types	MySql	4096	1363	1327	331	A sql
+struct types	MongoDb	4096	1363	1327	331	A sql
+array literals	DuckDb	4097	2045	7631	1907	A sql
+array literals	H2	4097	2045	7631	1907	A sql
+array literals	Postgres	4097	2045	7631	1907	E com.legend.sql.DialectCapability:
+array literals	SQLite	4097	2045	7631	1907	A sql
+array literals	Trino	4097	2045	7631	1907	A sql
+array literals	Databricks	4097	2045	7631	1907	A sql
+array literals	ClickHouse	4097	2045	7631	1907	A sql
+array literals	BigQuery	4097	2045	7631	1907	E com.legend.sql.DialectCapability:
+array literals	Snowflake	4097	2045	7631	1907	A sql
+array literals	MariaDb	4097	2045	7631	1907	A sql
+array literals	MySql	4097	2045	7631	1907	A sql
+array literals	MongoDb	4097	2045	7631	1907	A sql
+struct literals	DuckDb	4096	1363	5775	1443	A sql
+struct literals	H2	4096	1363	5775	1443	A sql
+struct literals	Postgres	4096	1363	5775	1443	A sql
+struct literals	SQLite	4096	1363	5775	1443	A sql
+struct literals	Trino	4096	1363	5775	1443	E com.legend.sql.DialectCapability:
+struct literals	Databricks	4096	1363	5775	1443	A sql
+struct literals	ClickHouse	4096	1363	5775	1443	E com.legend.sql.DialectCapability:
+struct literals	BigQuery	4096	1363	5775	1443	A sql
+struct literals	Snowflake	4096	1363	5775	1443	A sql
+struct literals	MariaDb	4096	1363	5775	1443	A sql
+struct literals	MySql	4096	1363	5775	1443	A sql
+struct literals	MongoDb	4096	1363	5775	1443	A sql
+struct reads	DuckDb	4097	4090	14095	3522	A sql
+struct reads	H2	4097	4090	14095	3522	A sql
+struct reads	Postgres	4097	4090	14095	3522	A sql
+struct reads	SQLite	4097	4090	14095	3522	A sql
+struct reads	Trino	4097	4090	14095	3522	A sql
+struct reads	Databricks	4097	4090	14095	3522	A sql
+struct reads	ClickHouse	4097	4090	14095	3522	A sql
+struct reads	BigQuery	4097	4090	14095	3522	A sql
+struct reads	Snowflake	4097	4090	14095	3522	A sql
+struct reads	MariaDb	4097	4090	14095	3522	A sql
+struct reads	MySql	4097	4090	14095	3522	A sql
+struct reads	MongoDb	4097	4090	14095	3522	A sql
+lambdas	DuckDb	4096	1363	9743	2435	A sql
+lambdas	H2	4096	1363	9743	2435	E com.legend.sql.DialectCapability:
+lambdas	Postgres	4096	1363	9743	2435	E com.legend.sql.DialectCapability:
+lambdas	SQLite	4096	1363	13583	3395	A sql
+lambdas	Trino	4096	1363	9743	2435	A sql
+lambdas	Databricks	4096	1363	9743	2435	A sql
+lambdas	ClickHouse	4096	1363	9743	2435	A sql
+lambdas	BigQuery	4096	1363	13583	3395	A sql
+lambdas	Snowflake	4096	1363	9743	2435	A sql
+lambdas	MariaDb	4096	1363	9743	2435	A sql
+lambdas	MySql	4096	1363	9743	2435	A sql
+lambdas	MongoDb	4096	1363	9743	2435	A sql
+a delete's filter	DuckDb	4097	4090	14095	3522	A sql
+a delete's filter	H2	4097	4090	14095	3522	A sql
+a delete's filter	Postgres	4097	4090	14095	3522	A sql
+a delete's filter	SQLite	4097	4090	7439	1859	E com.legend.sql.DialectCapability:
+a delete's filter	Trino	4097	4090	7439	1859	E com.legend.sql.DialectCapability:
+a delete's filter	Databricks	4097	4090	7439	1859	E com.legend.sql.DialectCapability:
+a delete's filter	ClickHouse	4097	4090	7439	1859	E com.legend.sql.DialectCapability:
+a delete's filter	BigQuery	4097	4090	7439	1859	E com.legend.sql.DialectCapability:
+a delete's filter	Snowflake	4097	4090	7439	1859	E com.legend.sql.DialectCapability:
+a delete's filter	MariaDb	4097	4090	7439	1859	E com.legend.sql.DialectCapability:
+a delete's filter	MySql	4097	4090	7439	1859	E com.legend.sql.DialectCapability:
+a delete's filter	MongoDb	4097	4090	7439	1859	E com.legend.sql.DialectCapability:
+an insert's query	DuckDb	4096	2044	15759	3939	A sql
+an insert's query	H2	4096	2044	15759	3939	A sql
+an insert's query	Postgres	4096	2044	15759	3939	A sql
+an insert's query	SQLite	4096	2044	7631	1907	E com.legend.sql.DialectCapability:
+an insert's query	Trino	4096	2044	7631	1907	E com.legend.sql.DialectCapability:
+an insert's query	Databricks	4096	2044	7631	1907	E com.legend.sql.DialectCapability:
+an insert's query	ClickHouse	4096	2044	7631	1907	E com.legend.sql.DialectCapability:
+an insert's query	BigQuery	4096	2044	7631	1907	E com.legend.sql.DialectCapability:
+an insert's query	Snowflake	4096	2044	7631	1907	E com.legend.sql.DialectCapability:
+an insert's query	MariaDb	4096	2044	7631	1907	E com.legend.sql.DialectCapability:
+an insert's query	MySql	4096	2044	7631	1907	E com.legend.sql.DialectCapability:
+an insert's query	MongoDb	4096	2044	7631	1907	E com.legend.sql.DialectCapability:

@@ -91,7 +91,8 @@ public final class RustDialect implements SqlDialect {
     /** SEAM.md §5: the kind a refusal crosses as, back to the Java class the dialect threw. A
      *  {@code STACK_OVERFLOW} is main's {@link StackOverflowError}, an {@code Error}: thrown here, not returned. It
      *  and a {@code NO_SUCH_ELEMENT} of no message are thrown with none (main's is {@code null}: the JVM's own
-     *  overflow, {@code ArrayDeque.getFirst}'s {@code new NoSuchElementException()}). */
+     *  overflow, {@code ArrayDeque.getFirst}'s {@code new NoSuchElementException()}). An {@code OUT_OF_MEMORY} is
+     *  main's {@link OutOfMemoryError} at its {@code StringBuilder}'s limit, thrown likewise, with the seam's words. */
     static RuntimeException rethrown(String kind, String message) {
         return switch (kind) {
             case "DIALECT_CAPABILITY" -> new DialectCapability(message);
@@ -109,6 +110,8 @@ public final class RustDialect implements SqlDialect {
             case "ARITHMETIC" -> new ArithmeticException(message);
             case "NO_SUCH_ELEMENT" -> message.isEmpty()
                     ? new java.util.NoSuchElementException() : new java.util.NoSuchElementException(message);
+            // main's own OutOfMemoryError where its StringBuilder could hold no more SQL text (an Error: thrown)
+            case "OUT_OF_MEMORY" -> throw new OutOfMemoryError(message);
             default -> new IllegalStateException(kind + ": " + message);
         };
     }

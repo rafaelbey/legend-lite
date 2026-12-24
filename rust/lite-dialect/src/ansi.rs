@@ -991,6 +991,8 @@ pub fn tagged_reached(candidates: usize, r#type: &lite_sql::TypeFact) -> Refusal
 
 /// An expression, written: a leaf spelled as text, a sub-expression written into the same writer.
 pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_prec: i32) -> Result<(), Refusal> {
+    // the writer's cap (main's StringBuilder limit, `writer::JAVA_TEXT_MAX_LATIN1`): the walk ends with the text
+    w.within()?;
     match e {
         SqlExpr::Group { inner, .. } => {
             w.append("(").expr(d, inner, 0)?.append(")");

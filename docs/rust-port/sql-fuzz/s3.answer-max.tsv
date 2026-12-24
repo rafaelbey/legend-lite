@@ -1,0 +1,26 @@
+# 709078 oracle lines of 71 files; the longest string of each line's answer, in chars (UTF-16 units)
+dialect	tier	longest answer text (chars)	main's limit for the tier	times under	file	line
+BigQuery	latin1	54502	2147483645	39402	dialects-dump.jsonl	12
+BigQuery	wide	2538	1073741822	423066	staged-dialect-duckdb-arms.jsonl	439
+ClickHouse	latin1	54502	2147483645	39402	dialects-dump.jsonl	40
+ClickHouse	wide	2538	1073741822	423066	staged-dialect-duckdb-arms.jsonl	438
+Databricks	latin1	6242954	2147483645	344	suite-dump.jsonl	4503
+Databricks	wide	2538	1073741822	423066	staged-dialect-duckdb-arms.jsonl	437
+DuckDb	latin1	1358386	2147483645	1581	suite-5947f98e7b.jsonl	8035
+DuckDb	wide	79863	1073741822	13445	suite-8d6bc27c5-upstream.jsonl	16865
+H2	latin1	6242954	2147483645	344	suite-dump.jsonl	4502
+H2	wide	5646	1073741822	190177	suite-8d6bc27c5-upstream.jsonl	13680
+MariaDb	latin1	94598	2147483645	22701	suite-8d6bc27c5.jsonl	276074
+MariaDb	wide	2538	1073741822	423066	staged-dialect-duckdb-arms.jsonl	441
+MongoDb	latin1	42511	2147483645	50516	stagec-dialect-texts-arms.jsonl	2391
+MongoDb	wide	2538	1073741822	423066	staged-dialect-duckdb-arms.jsonl	443
+MySql	latin1	139021	2147483645	15447	suite-8d6bc27c5.jsonl	277964
+MySql	wide	2538	1073741822	423066	staged-dialect-duckdb-arms.jsonl	442
+Postgres	latin1	1967901	2147483645	1091	suite-2a35b99442.jsonl	4270
+Postgres	wide	5019	1073741822	213935	suite-8d6bc27c5.jsonl	259267
+SQLite	latin1	177369	2147483645	12107	dialects-dump.jsonl	4548
+SQLite	wide	2538	1073741822	423066	staged-dialect-duckdb-arms.jsonl	435
+Snowflake	latin1	54502	2147483645	39402	dialects-dump.jsonl	6024
+Snowflake	wide	2538	1073741822	423066	staged-dialect-duckdb-arms.jsonl	440
+Trino	latin1	1013289	2147483645	2119	suite-dump.jsonl	4559
+Trino	wide	2538	1073741822	423066	staged-dialect-duckdb-arms.jsonl	436

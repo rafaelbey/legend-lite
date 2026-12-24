@@ -73,7 +73,7 @@ testonly_names = {l.strip().rpartition(':')[2] for l in open(testonly_f) if l.st
 census = json.load(open(census_f)); jar_of = census['jar_of']
 
 # ── THE SQL LAYER (stage S, step S2; docs/rust-port/SQL_ENTRY_POINTS.md) ────────────────────────────────────────────
-# Nothing of its table is written by hand but SHARED_WHY, FIELD_DOORS and NOTES: the shared types are the classes of
+# Nothing of its table is written by hand but SHARED_WHY, SHARED_CALL, FIELD_DOORS and NOTES: the shared types are the classes of
 # main's layer the overlay's jars name and do not shadow (OVERLAY_CENSUS.json: layer_census.py over the overlay's
 # jars); a twin's Rust door and a shared member's body are read from the class files (MAIN.bodies / OVERLAY.bodies:
 # LayerMembers' `bodies`); a member a shadow lacks is held to core_rust/swap/sql/SWAP_DIFFERENCES.tsv.
@@ -83,10 +83,23 @@ SHARED_WHY = {
     'HostOperations': "the interface over a dialect's host operations: com.legend.ffi.RustDialect answers it over the seam",
     'RenderedStatement': "the rendered statement's carrier (text, binds, regions): com.legend.ffi.RustDialect builds it from the seam's answer",
     'RaiseSite': "a raise's place in a statement (a record): built from the seam's answer",
-    'CatalogModel': "the catalog's records (Column, Conversion): parameters of SqlDialect's catalog methods, written to the seam",
-    'CatalogType': "a catalog type's reading (records): built by RustDialect / RustDialectProvider from the seam's answer",
-    'Lexicon': "a dialect's word lists: DuckDb.LEXICON is built by RustDialectProvider from the seam's answer",
+    'CatalogModel': "the catalog's model, built from a caller's catalog rows by main's own Java: records (Column, the parameter of SqlDialect.catalogType that RustDialectJson writes to the seam; Conversion; Table; Database; Several) and the builder `database` / `copyConversions`, which asks the dialect (catalogType, bareNameReaches: the shadows, so Rust) and writes the Pure `###Relational Database` text, the accessor and each conversion's SQL fragment (the dialect's template with the column's name double-quoted by CatalogModel.sqlIdent). No SqlQuery is rendered there; that fragment IS SQL text put together by main's Java. Rust has copyConversions and sqlIdent (rust/lite-dialect src/catalog_model.rs); the Database writer `database` stays on the JVM, with no Rust twin",
+    'CatalogType': "a catalog type's reading (a record, its four factories, the enum Read): no text is written; the constructor checks that read / declared / conversion / reason agree. Under the swap RustDialect / RustDialectProvider build it from the seam's answer and main's CatalogModel reads it",
+    'Lexicon': "a dialect's quote character and reserved words (a record): its constructor copies the set unmodifiable and nothing else; no text is written. Under the swap DuckDb.LEXICON is built by RustDialectProvider from the seam's answer",
 }
+# who called each shared type shared (the list of bar item 5, "met with list"): written into SQL_SHARED_REACH.tsv's head
+SHARED_CALL = {
+    'SqlDialect': "the coordinator, S2 answer 1",
+    'HostOperation': "the coordinator, S2 answer 1",
+    'HostOperations': "the coordinator, S2 answer 1",
+    'RenderedStatement': "the coordinator, S2 answer 1",
+    'RaiseSite': "the coordinator, S2 answer 1",
+    'CatalogModel': "the coordinator, S3 call 4 (2026-12-24): LISTED SHARED; flagged for the owner's ruling",
+    'CatalogType': "the coordinator, S3 call 4 (2026-12-24): LISTED SHARED; flagged for the owner's ruling",
+    'Lexicon': "the coordinator, S3 call 4 (2026-12-24): LISTED SHARED; flagged for the owner's ruling",
+}
+# a shared type's method is "no logic beyond the carrier" up to this many instructions (an accessor, a plain constructor)
+CARRIER_INSTRUCTIONS = 8
 # the overlay's public constants, each with where its value comes from (the overlay's sources)
 FIELD_DOORS = {
     ('DuckDb', 'CATALOG_REFUSED'): 'RustDialects.catalogRefused -> lite-ffi `lite_dialect`',
@@ -130,6 +143,8 @@ if SQL:
     named = {k.split('|')[0].replace('/', '.') for k, us in oc['refs'].items()
              if any(oc['jar_of'].get(u) in OVERLAY_JARS for u in us)}
     shared_tops = {top(c) for c in named} - shadow_tops
+    for t in sorted({P + k for k in SHARED_WHY} ^ {P + k for k in SHARED_CALL}):
+        sql_faults.append("SHARED_CALL does not name who called %s shared (or names a type SHARED_WHY lacks)" % t)
     for t in sorted(shared_tops ^ {P + k for k in SHARED_WHY}):
         sql_faults.append("the shared types are not SHARED_WHY's: %s (named by the overlay's jars and not shadowed: %s)"
                           % (t, t in shared_tops))
@@ -196,7 +211,7 @@ if SQL:
                 sql_faults.append("%s#%s%s runs main's SQL Java (%s) and is reached from %s" % (cls, name, desc, ' '.join(sorted(calls['mains'])), summary(l) + ' / ' + summary(e)))
                 return 'OPEN', why + ": reached from main's product code under the swap, no Rust twin"
             return 'out-of-scope', ('test-direct: ' if l.get('test') or e.get('test') else 'no-outside-caller: ') + why
-        return 'shared', ('no logic beyond the carrier: ' if n <= 8 and not calls['shadow'] else 'logic, answered by main\'s Java itself (a carrier\'s own; not SQL generation\'s passes): ') + why
+        return 'shared', ('no logic beyond the carrier: ' if n <= CARRIER_INSTRUCTIONS and not calls['shadow'] else 'logic, answered by main\'s Java itself (a carrier\'s own; not SQL generation\'s passes): ') + why
     def sql_not_carried(cls, kind, name, desc, static, l, e):
         """a public member of a class the overlay shadows that the shadow does not have"""
         if cls == P + 'AnsiSqlRenderer' and kind == 'method' and static == '-' and (P + 'SqlDialect', kind, name, desc, static) in main_keys:
@@ -369,17 +384,26 @@ with open(os.path.join(out_dir, 'SQL_SHARED_REACH.tsv' if SQL else 'PARSER_IDE_R
   if SQL:
     # WHAT RUNS OF MAIN'S LAYER ON THE SWAPPED PATH: every method of a shared type entered directly, under the swap,
     # from an origin that is not a test -- main's product code, a build action, the overlay itself -- with its body
-    o.write("# THE SHARED TYPES ON THE SWAPPED PATH: every method of a shared class of main's SQL layer entered directly under the swap from an origin that is not a test (the reach run), with what its body is (class files)\n")
-    o.write('# class\tmember\tdescriptor\tinstructions\tcalls of the layer outside its own class (main\'s unshadowed | the shadowed)\tentered from\n')
-    ide_rows = []
+    ide_rows = []; shared_lines = []; logic = collections.Counter()
     for (cls, m), ks in sorted(entered.items()):
         if cls not in SHARED or not any(ks.get(k) for k in ('product', 'generator', 'overlay')): continue
         name, desc = m[:m.index('(')], m[m.index('('):]
         n, calls = layer_calls(cls, name, desc) if (cls, name, desc) in mb else (0, {})
         if calls.get('mains'): sql_faults.append("%s#%s runs main's unshadowed %s under the swap, entered from %s" % (cls, m, ' '.join(sorted(calls['mains'])), summary(ks)))
         ide_rows.append((cls, 'enter', name, desc))
-        o.write('\t'.join([cls, name, desc, str(n), (' '.join(sorted(calls.get('mains', ()))) or '-') + ' | ' + (' '.join(sorted(calls.get('shadow', ()))) or '-'),
-                           summary(ks, ('product', 'generator', 'overlay'))]) + '\n')
+        # LOGIC ENTERED FROM PRODUCT CODE: a body past the carrier's line that main's product code enters directly
+        is_logic = n > CARRIER_INSTRUCTIONS and bool(ks.get('product'))
+        if is_logic: logic[top(cls)[len(P):]] += 1
+        shared_lines.append('\t'.join([cls, name, desc, str(n), (' '.join(sorted(calls.get('mains', ()))) or '-') + ' | ' + (' '.join(sorted(calls.get('shadow', ()))) or '-'),
+                                       summary(ks, ('product', 'generator', 'overlay')), 'logic-from-product' if is_logic else '-']) + '\n')
+    o.write("# THE SHARED TYPES ON THE SWAPPED PATH: every method of a shared class of main's SQL layer entered directly under the swap from an origin that is not a test (the reach run), with what its body is (class files)\n")
+    o.write("# THE LIST (bar item 5, met with list): the shared types -- the classes of main's layer the overlay's jars name and do not shadow -- each with who called it shared and the reason (docs/rust-port/SQL_ENTRY_POINTS.md, table C)\n")
+    for k in sorted(SHARED_WHY):
+        o.write('# shared\t%s\t%s\t%s\n' % (P + k, SHARED_CALL.get(k, '-'), SHARED_WHY[k]))
+    o.write("# LOGIC ENTERED FROM PRODUCT CODE (the last column's `logic-from-product`): a method of more than %d instructions entered directly from main's product code: %d (%s). Columns four and five are of the method's own body and its own nest: its calls of other shared types (SqlDialect's methods, which the shadows answer) are not listed\n"
+            % (CARRIER_INSTRUCTIONS, sum(logic.values()), ', '.join('%s %d' % (k, logic[k]) for k in sorted(logic)) or 'none'))
+    o.write('# class\tmember\tdescriptor\tinstructions\tcalls of the layer outside its own class (main\'s unshadowed | the shadowed)\tentered from\tlogic entered from product code\n')
+    for line in shared_lines: o.write(line)
     faults += sql_faults
   else:
     o.write('# OUT OF SCOPE: IDE, SERVER STAGE (ruling 64; the coordinator, 2026-12-22). What main\'s com.legend.ide links and enters of main\'s parser layer under the swap: exact, guarded both ways\n')
@@ -394,6 +418,7 @@ with open(os.path.join(out_dir, 'SQL_SHARED_REACH.tsv' if SQL else 'PARSER_IDE_R
         o.write('\t'.join(r) + '\n')
 if SQL:
     print("methods of shared types entered under the swap from an origin that is not a test:", len(ide_rows))
+    print("of them logic entered from product code (more than %d instructions):" % CARRIER_INSTRUCTIONS, sum(logic.values()), dict(logic))
     for w in sql_warnings: print('NOTE', w)
 else:
     print('the ide list:', collections.Counter(r[1] for r in ide_rows), 'callers', sorted({r[0] for r in ide_rows}))

@@ -1290,10 +1290,15 @@ mod tests {
             folded(lite_dialect::Refusal::STACK_OVERFLOW, ""),
             "ERR\nSTACK_OVERFLOW\n-\n-\n"
         );
+        // main's OutOfMemoryError at its StringBuilder's limit, the writer's cap (stage S, S3)
+        assert_eq!(
+            folded(lite_dialect::Refusal::OUT_OF_MEMORY, "x"),
+            "ERR\nOUT_OF_MEMORY\n-\n-\nx"
+        );
         // a class the seam names no kind for is INTERNAL, the class kept in the message
         assert_eq!(
-            folded("java.lang.OutOfMemoryError", "Java heap space"),
-            "ERR\nINTERNAL\n-\n-\njava.lang.OutOfMemoryError: Java heap space"
+            folded("java.lang.InternalError", "x"),
+            "ERR\nINTERNAL\n-\n-\njava.lang.InternalError: x"
         );
     }
 
@@ -1334,12 +1339,12 @@ mod tests {
         );
         // an INTERNAL class's message too, its class named before it
         let internal = dialect_refusal(&lite_dialect::Refusal {
-            class: "java.lang.OutOfMemoryError",
+            class: "java.lang.InternalError",
             message: "x\0".to_owned(),
         });
         assert_eq!(
             fold(&Answer::Err(internal)),
-            "ERR\nINTERNAL\nNUL_ESCAPED\n-\njava.lang.OutOfMemoryError: x\\0"
+            "ERR\nINTERNAL\nNUL_ESCAPED\n-\njava.lang.InternalError: x\\0"
         );
     }
 

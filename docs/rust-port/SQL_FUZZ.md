@@ -19,8 +19,11 @@ it says inferred or read.
 0 at both sizes** -- every class has a kind, a NUL in a refusal's message crosses escaped, and the C twin fails on
 any `INTERNAL` -- and what main's Java does on the two inputs is measured: an `OutOfMemoryError` at
 `StringBuilder`'s limit after 3.5 s on the first (error-only), no answer in 1,800 s with flat memory on the second
-(error-only, but a hang where Rust exhausts memory). The full size still fails on those two inputs alone. The table
-and the text below are the first round's.
+(error-only, but a hang where Rust exhausts memory). The full size still fails on those two inputs alone. **Round 3
+(2026-12-24, at the end): both targets PASS at the full size** with two bounds set from main's measured limits (the
+writer's cap, the literal pick's arms): digests `c4b6707a8a5636b6` (seam) and `8b8c85db84d8f30f` (C boundary), the
+lane digests unchanged; main's own depth is measured per shape and dialect. The table and the text below are the
+first round's.
 
 | | lane (the gate's) | full (the record) |
 |---|---|---|
@@ -127,7 +130,9 @@ cd rust && LITE_ORACLES="..." cargo test --release -p lite-dialect --test dialec
 Knobs, none of which changes what a case asks: `LITE_FUZZ_SIZE` (`lane`, `full`); `LITE_FUZZ_JOBS` (default: the
 machine's parallelism, at most 8); `LITE_FUZZ_BOUND_SECS`; `LITE_FUZZ_MEMORY_MIB`; `LITE_FUZZ_DUMP=<dir>` (a
 failing case's calls); `LITE_FUZZ_ONLY=<case>` (one case, each call printed); `LITE_FUZZ_UPTO`; `LITE_FUZZ_LIST`;
-`LITE_FUZZ_SHAPE=<shape>@<levels>,...` with `LITE_FUZZ_DIALECT` and `LITE_FUZZ_OP` (a growth table).
+`LITE_FUZZ_SHAPE=<shape>@<levels>,...` with `LITE_FUZZ_DIALECT` and `LITE_FUZZ_OP` (a growth table);
+`LITE_FUZZ_SHAPE_TEXT=<dir>` beside `LITE_FUZZ_SHAPE` (the shapes' texts written as files, nothing asked: what
+`rust/oracles/mir/depth_main.py` gives main's Java).
 
 The lane size takes every 48th oracle line and the first line of each (dialect, op, kind): 15,337 lines. The full
 size takes every line once. The digest is the sum of a hash of every call asked and every answer or refusal given.
@@ -447,6 +452,274 @@ unchanged subtrees by reference as Java's `SqlRewriter.mapList` does (then Rust 
 main), or (b) a bound on the rewrite's work that is past anything main answers in a time a caller waits (main at
 26 levels: 83 s; Rust reaches 14 GB at 22 levels, which main refuses in 5 s).
 
+## Round 3 (2026-12-24; stage S step S3, helper `limits`, branch `stageS-limits`): main's own depth, and two bounds from main's measured limits
+
+Everything here was measured on one Mac (aarch64, 16 cores, 64 GB) with main's jars by cquery (the flag unset, the
+code source printed at each run's head) on JDK 25.0.4: the numbers are this machine's and this JDK's. "Measured" is
+a run recorded under `sql-fuzz/s3.*` or `sql-fuzz/depth-main.tsv`; "inferred" is said where it applies.
+
+### Main's own depth (the coordinator's call 2: measure; `MAX_DEPTH` is not changed)
+
+`sql-fuzz/depth-main.tsv` (1,369 rows): for each of the engine's deep shapes and each of the twelve dialects, the
+deepest nesting main's Java ends properly on and the shallowest that ends in `StackOverflowError`, over repeated
+rounds in a warmed JVM and in the interpreter alone; the same for the overlay's own recursions of the hand-off
+(`SeamMirJson`'s writer, `Json.toCompact`, `Json.parse`, the reader). `rust/oracles/mir/DepthMain.java` is the probe
+server (one JVM, many probes), `rust/oracles/mir/depth_main.py` the driver.
+
+**The stack and the thread** (measured): a `junit_test` passes `-Duser.timezone` and `-Xmx<memory_mb>m` and no `-Xss`
+(`tools/junit/defs.bzl`, read; `-XX:+PrintFlagsFinal` in a test JVM of `//core:section_grammar_registry_test`:
+`ThreadStackSize = 2048 {default}`), and JUnitMain runs the tests on the JVM's main thread. The product renders on
+Jetty's `QueuedThreadPool` (platform threads of the default stack), and the warehouse server on a virtual-thread
+executor and its `warehouse-statement` platform threads (read). So the depth that counts is the default 2 MB
+platform thread's; the main thread and a virtual thread were measured on eight shapes (the deepest answer by shape, main thread / virtual thread / platform thread: groups 24,647 / 24,647 / 24,647; IN
+subqueries 18,987 / 20,551 / 17,631; lambdas 30,793 / 30,778 / 30,823; case chain in otherwise 12,331 / 12,331 /
+13,707: the same within the JIT's own movement).
+
+**Main answers far past 4,096 levels on every shape, and how far depends on the shape, the dialect and the JIT.**
+Levels of JSON (a level of a shape is 1 to 4 of them), a default platform thread:
+
+| shape | main ANSWERS, JIT: least .. most over the dialects that answer (levels of JSON) | shallowest StackOverflowError, JIT | interpreter alone: least answered / shallowest overflow | the shim's writer overflows at (JIT / interpreter) | Rust: bytes of stack a level, levels on 256 MB |
+|---|---|---|---|---|---|
+| groups | 12,327 (ClickHouse) .. 24,647 (Trino) | 12,359 (ClickHouse) | 1,343 (Postgres) / 1,347 | 15,431 / 3,743 | 3,523, 76,197 |
+| calls of one argument | 15,399 (MySql) .. 24,647 (MongoDb) | 15,431 (MySql) | 2,303 (SQLite) / 2,311 | 30,855 / 5,879 | 1,907, 140,742 |
+| case chain in otherwise | 5,613 (ClickHouse) .. 13,707 (Trino) | 4,619 (ClickHouse) | 1,035 (H2) / 1,055 | 11,243 / 2,947 | 3,523, 76,197 |
+| selects in FROM | 8,199 (MariaDb) .. 18,977 (MongoDb) | 6,855 (MariaDb) | 1,261 (BigQuery) / 1,265 | 17,671 / 8,807 | 4,290, 62,565 |
+| IN subqueries | 6,845 (ClickHouse) .. 17,631 (Postgres) | 4,103 (MariaDb) | 1,405 (BigQuery) / 1,409 | 13,735 / 5,367 | 4,546, 59,043 |
+| CTEs in the body | 11,209 (H2) .. 20,553 (Trino); refuses at any depth: MongoDb | 11,241 (H2) | 5,353 (BigQuery) / 5,369 | 12,361 / 9,513 | 4,930, 54,446 |
+| unions to the left | 20,551 (Postgres) .. 30,855 (MySql) | 16,391 (Databricks) | 2,743 (BigQuery) / 2,751 | 24,711 / 20,551 | 2,467, 108,803 |
+| lambdas | 8,599 (MySql) .. 30,823 (MongoDb); refuses at any depth: H2, Postgres | 6,919 (ClickHouse) | 1,990 (SQLite) / 1,996 | 16,855 / 4,939 | 3,396, 79,050 |
+| a delete's filter | 24,647 (DuckDb) .. 24,647 (Postgres); refuses at any depth: BigQuery, ClickHouse, Databricks, MariaDb, MongoDb, MySql, SQLite, Snowflake, Trino | 24,711 (DuckDb) | - | 15,431 / 3,743 | 3,523, 76,197 |
+| an insert's query | 17,608 (DuckDb) .. 18,952 (Postgres); refuses at any depth: BigQuery, ClickHouse, Databricks, MariaDb, MongoDb, MySql, SQLite, Snowflake, Trino | 17,672 (DuckDb) | - | 17,672 / 8,808 | 3,940, 68,135 |
+| NOT calls in a filter | 15,399 (ClickHouse) .. 22,407 (Trino) | 15,431 (ClickHouse) | - | 30,855 / 5,879 | 1,907, 140,742 |
+| PLUS chain to the left | 12,967 (SQLite) .. 24,647 (MongoDb) | 12,999 (SQLite) | - | 30,855 / 5,879 | 1,907, 140,742 |
+| PLUS chain to the right | 12,967 (SQLite) .. 24,647 (MongoDb) | 10,727 (ClickHouse) | - | 30,855 / 5,879 | 1,907, 140,742 |
+| AND chain in a filter | 9,863 (SQLite) .. 16,455 (Trino) | 8,519 (SQLite) | - | 30,855 / 5,879 | 1,907, 140,742 |
+| CONCAT chain | 27,399 (BigQuery) .. 37,895 (Trino) | 27,463 (BigQuery) | - | 30,855 / 5,879 | 1,907, 140,742 |
+| case chain in then | 16,089 (SQLite) .. 26,445 (H2) | 15,369 (ClickHouse) | - | 19,497 / 8,817 | 1,684, 159,388 |
+| case chain in condition | 16,089 (SQLite) .. 36,969 (H2) | 16,137 (SQLite) | - | 24,777 / 8,817 | 1,684, 159,388 |
+| casts | 7,703 (SQLite) .. 12,327 (Trino) | 6,503 (ClickHouse) | - | 15,463 / 3,743 | 3,523, 76,197 |
+| scalar subqueries | 16,391 (MariaDb) .. 35,247 (DuckDb) | 8,455 (SQLite) | - | 21,511 / 9,159 | 2,404, 111,646 |
+| EXISTS in a filter | 8,199 (SQLite) .. 18,951 (Trino) | 8,231 (SQLite) | - | 16,519 / 5,367 | 4,546, 59,043 |
+| CTEs in a definition | 26,407 (BigQuery) .. 41,095 (Trino); refuses at any depth: MongoDb | 24,775 (BigQuery) | - | 37,063 / 28,519 | 1,652, 162,515 |
+| unions to the right | 18,951 (Databricks) .. 30,855 (MongoDb) | 16,519 (SQLite) | - | 24,711 / 20,551 | 2,467, 108,803 |
+| joins to the left | 8,807 (MongoDb) .. 17,607 (Databricks) | 4,103 (H2) | - | 17,671 / 8,231 | 4,674, 57,427 |
+| joins to the right | 10,279 (MariaDb) .. 17,625 (H2); refuses at any depth: ClickHouse, MongoDb | 10,311 (MariaDb) | - | 20,615 / 8,231 | 4,674, 57,427 |
+| array types | 61,575 (BigQuery) .. 131,079 (Trino) | 61,703 (BigQuery) | - | 20,615 / 8,807 | 336, 799,705 |
+| struct types | 393,223 (BigQuery) .. 393,223 (Trino) | none seen | - | none seen / none seen | 332, 809,149 |
+| array literals | 8,183 (SQLite) .. 41,095 (Trino); refuses at any depth: BigQuery | 21,191 (Postgres) | - | 40,839 / 5,879 | 1,907, 140,742 |
+| struct literals | 7,663 (BigQuery) .. 52,807 (MongoDb) | 24,583 (ClickHouse) | - | 61,831 / 23,191 | 1,444, 185,929 |
+| struct reads | 8,199 (MySql) .. 24,647 (H2) | 8,231 (MySql) | - | 15,431 / 3,743 | 3,523, 76,197 |
+
+- The least any dialect answers in a warmed JVM is 5,613 levels (case chain in otherwise, ClickHouse); the deepest
+  ANSWER of a shape that recurses is 52,807 (struct literals, MongoDb), then 41,095 (array literals and CTEs in a
+  definition, Trino) and 37,895 (CONCAT chain). The two type nests do not recurse in the renderer the same way:
+  array types are answered to 131,079 levels and struct types to the search's cap (131,072 nested, 393,223 levels
+  of JSON) with no overflow seen.
+- **The JIT moves it**: the same cell overflows at different depths between rounds of one JVM (IN subqueries at
+  DuckDb: 5,119 nested in the first round, 8,814 in the second and third; SQLite answered 4,096 nested once and
+  then overflowed at 3,737). The table gives the deepest answered and the shallowest overflow over all rounds, so
+  for one cell the two can cross.
+- Six cells were left unfinished when the first run was stopped in its slow tail (array literals at BigQuery and
+  SQLite; struct literals at BigQuery, ClickHouse, SQLite and Trino): their probes ended at the 120 s cap of a
+  probe, not at the stack (main's time there is more than linear), so their "least" is a floor set by the clock.
+- Main ANSWERS on 323 of the 348 cells; on 25 it gives its own refusal at any depth (a `DialectCapability` or an
+  `IllegalStateException`: MongoDb's CTEs, the DML shapes at nine dialects, the right joins at ClickHouse and
+  MongoDb, lambdas at H2 and Postgres, array literals at BigQuery). The table's columns are of answers; the TSV
+  gives "ends properly" (an answer or such a refusal) for every cell.
+- **In the interpreter alone (`-Xint`: the frames of a JVM that has compiled nothing) main overflows far earlier**
+  (eight shapes): groups at 1,347 levels of JSON (Postgres), case chain in otherwise at 1,055 (ClickHouse), selects
+  in FROM 1,265, IN subqueries 1,409, lambdas 1,996, calls of one argument 2,311, unions 2,751, CTEs in the body
+  5,369 (the other 21 shapes were not run in the interpreter). So main's own depth spans 1,051 to 393,223 levels by
+  shape, dialect and how warm the JVM is; a cold main
+  already ends in `StackOverflowError` under today's 4,096 on seven of those eight shapes.
+
+**The number the seam's counted limit must be at or above** is therefore not one number: the largest depth main was
+seen to answer is 393,223 levels of JSON (struct types, every dialect, the search's cap: no limit found), 131,079
+for array types, and 52,807 for a shape whose rendering recurses (all three ANSWERS). Today's 4,096 is under what main answers on every
+one of the 29 shapes at every dialect, warmed; in the interpreter alone main's own least over the eight shapes run there is 1,051 levels (case chain in otherwise,
+ClickHouse), under it.
+
+**Five of the engine's 29 deep shapes never reach a renderer** (measured: `DepthMain`'s `load`): the three case
+chains and the casts spell the reason `USER` (MirJson's word is `user`: main's reader AND Rust's refuse the text),
+and the joins nested to the right are LEFT joins with `on: null`, which main's reader refuses (`LEFT requires an ON
+condition`) and Rust's reader ANSWERS (`LEFT OUTER JOIN T AS t0` with no ON, measured natively): a difference of
+the two readers on an input no planner writes, not listed before this round and not listed by it (the shape is the
+fuzz engine's, `tests/support/fuzz.rs`; the engine's text is not changed here, so the lane digests stand). They are
+measured above with the reason spelled `user` and the ON `t0.ID = 1`.
+
+**The hand-off's own recursion** (measured). Under the swap
+the tree crosses as JSON written by the overlay's `SeamMirJson` on the calling JVM thread. Warmed, its writer
+overflows between 12,361 and 61,831 levels of JSON by shape (struct types: none seen), `Json.toCompact` from 13,735,
+and `Json.parse` not at all up to the cap. In the interpreter alone the writer overflows at **2,947 levels** (case
+chain in otherwise, a virtual thread), 3,743 (groups, casts, struct reads, a delete's filter) and 4,939 to 28,519 on
+the others: under the seam's own 4,096 on four shapes. So a first call in a cold JVM with a tree of 3,000 to 4,096
+levels can end in `StackOverflowError` inside the shim's writer where the seam would have answered: the class
+main's own overflow has, and deeper than main's own interpreter gets on the same shapes (groups: main 1,347, the
+shim's writer 3,743; case chain in otherwise: 1,055 against 2,947). Warmed, the shim's writer overflows under
+main's renderer's most on 18 of the 27 query shapes (groups: 15,431 against main's 24,647), so between those depths the swapped
+product ends in `StackOverflowError` (or, past 4,096, in the seam's depth refusal) where main answers: the depth
+row of `listed-differences.tsv`, not ruled. No saved or suite input is near (the deepest frozen MIR is far inside
+the limit: S2).
+
+**What Rust needs** (measured natively, release, `sql-fuzz/s3.rust-stack.tsv`: each shape at the most levels
+MirJson reads today, each dialect, the smallest thread stack on which the call ends properly, bisected to 1/64, a
+child process a try): 332 bytes of stack a level of JSON (the type nests) to 4,930 (CTEs in the body, Snowflake);
+the expression shapes 1,444 to 4,674.
+- On an 8 MB main thread today's 4,096 levels already do not fit on 16 of the 29 shapes (they need up to 19.7 MB:
+  natively the limit holds only on the big-stack thread the seam and the tests use; an 8 MB thread holds 1,701
+  levels of the worst shape).
+- On the library's 256 MB worker the stack holds 54,446 levels of the worst shape (CTEs in the body) and 57,427 to
+  185,929 of the other recursing shapes: more than main's deepest answer on each recursing shape (the narrowest margins: CTEs in the
+  body, main 20,553 against 54,446, and lambdas, 30,823 against 79,050, 2.6 times each; struct literals 52,807
+  against 185,929), 799,705 of array
+  types (main 131,079), and 809,149 of struct types (main at least 393,223). So ONE counted limit at main's largest
+  (393,223) would not be held by the 256 MB stack on the recursing shapes (the worst needs 1.9 GB at that depth,
+  inferred from the bytes a level): a limit above about 54,000 levels needs either a limit per shape, a larger or
+  growing stack, or an iterative decode and rewrite.
+- **Memory, not stack, is what a higher limit costs first.** `CommonSubexpressions`' memo is quadratic in nested
+  subqueries: measured today at SQLite `query.renderStatement`, 511, 1,022 and 2,045 nested IN subqueries hold 419
+  MiB, 1,633 MiB and 6,246 MiB resident and take 0.4 s, 2.0 s and 9.7 s (`sql-fuzz/s3.rust-memo.txt`; S2 measured
+  10.5 GB at 2,044 before helper `tune`'s changes). At the depth main answers that shape (8,812 nested at
+  Postgres, 17,631 levels) the same law gives 116 GB and 181 s (inferred), where main's Java shares the nested
+  selects. The quadratic shapes (IN and scalar subqueries, EXISTS, selects in FROM, CTEs in the body) need the memo
+  to hold references before the limit can rise to main's depth on them.
+
+### The writer's cap (call 5, bound 1)
+
+Main's writer is one `StringBuilder`. `rust/oracles/mir/SizeMain.java` walks a statement's length across the JDK's
+limits one char at a time (a select of string literals whose statement is exactly N chars; `-Xmx24g`): DuckDb
+`query.render` and `query.renderStatement` by one append and by sixteen, Postgres and H2 `query.renderStatement`
+(210 runs, `sql-fuzz/s3.main-text-limit.txt`; at the limits with the text's hash, `s3.main-text-limit.at.txt`).
+
+| tier | main answers up to (chars) | main ends at | main's error |
+|---|---|---|---|
+| Latin-1 alone (every char up to U+00FF; 'a' and U+00FF measured) | 2,147,483,645 | 2,147,483,646 | `OutOfMemoryError`: `Requested array size exceeds VM limit` / `Required length exceeds implementation limit` |
+| a char above U+00FF (U+4E2D measured) | 1,073,741,822 | 1,073,741,823 | `OutOfMemoryError`: `Requested array size exceeds VM limit` / `Required array length <n> + <m> is too large` |
+
+The same at every dialect, op and number of appends measured. (S2's 1,073,741,819 was the builder's capacity
+plateau, three chars under the limit: main answers the three texts between.) The Rust writer now holds the same
+limit (`writer::JAVA_TEXT_MAX_LATIN1`, `JAVA_TEXT_MAX_UTF16`): it counts what Java's builder would hold -- UTF-16
+units, by whether a char above U+00FF was written, a wide char after more Latin-1 than a UTF-16 builder holds
+ending the text (main's inflation there is read in the JDK's sources, not run: every text measured on main was of
+one tier from its first char) -- and refuses a text of one char more, and no shorter one, with the new
+kind `OUT_OF_MEMORY` (SEAM.md section 5), which the JVM's shim throws again as `OutOfMemoryError`. A write costs
+one comparison until the text is past 1,073,741,822 bytes.
+
+- Held at lowered limits by six unit tests (`writer::cap_tests`: U+00E9, U+00FF, U+0100, a char outside the BMP,
+  inflation, one long write).
+- Held at the real limits by `tests/dialect_text_cap.rs` (`//rust/lite-dialect:dialect_text_cap_test`, manual: 34.6
+  GB resident, 88 s): at the limit Rust's text is main's BYTE FOR BYTE (FNV-1a 64 of the UTF-8, both sides:
+  `88e97482bdd6aeaa` Latin-1 'a', `0e2b9720c00b29bb` U+00FF, `cc0d92c3a18635d7` U+4E2D), and one char more is
+  refused. 4 of 4 pass (measured).
+- The largest saved or suite answer is far under: the longest answer text of the 709,078 oracle lines is 6,242,954
+  chars (H2 and Databricks; per dialect and tier in `sql-fuzz/s3.answer-max.tsv`), 172 times under the lower limit.
+- The S2 input (oracle line 52 less one struct field, Postgres): at six levels Rust still answers main's 404,943,000
+  bytes (`abdbf51a0ca92221`, 3.9 s); at seven and whole it is refused in 7.4 s and 9.2 s at 1.09 GB resident
+  (measured, one call each on a busy machine), where it wrote 2.19 GB and on.
+- Not measured: the bench's allocation counters after the change (`bench.py` records are the lead's); the cap adds
+  no allocation (read).
+
+### The pick's bound (call 5, bound 2), and what it does not close
+
+`CarrierStrategies`' literal pick writes a literal array read at a computed position as a CASE of one WHEN an
+element, the position once an element: a pick whose position is a pick multiplies (2 elements nested d times:
+2^(d+1) - 2 arms). Main's Java builds each pick once and hands the same position object to every arm, so its tree
+costs no memory; the passes after it and the writer walk every arm. Rust's tree holds its children by value: 1.7 KB
+an arm (S2), the host's memory on fuzz case 366259 (65 levels).
+
+Main, measured (`sql-fuzz/s3.main-pick.txt`; H2 `query.renderStatement`, a nest of LIST_AT of two integers; the
+times are of a machine busy with other runs and vary 2.5 times between two takes):
+
+| heap | levels | arms | main |
+|---|---|---|---|
+| `-Xmx512m` (core's own tests) | 22 | 8,388,606 | answers 205,520,884 chars in 27 s to 67 s |
+| `-Xmx512m` | 5 x 20 in one statement | 10,485,750 | `OutOfMemoryError: Java heap space` after 34 s |
+| `-Xmx512m` | 23, 24 | 16,777,214, 33,554,430 | `OutOfMemoryError: Java heap space` after 71 s, 127 s |
+| `-Xmx4096m` (30 of the suite's targets) | 23, 24, 25 | to 67,108,862 | answers 411,041,780 to 1,644,167,156 chars in 54 s, 124 s, 226 s |
+| `-Xmx8192m` | 26 | 134,217,726 | `OutOfMemoryError: Required array length 2147483644 + 7 is too large` after 492 s (the writer's limit above) |
+| `-Xmx512m`, the nest folded away (`LIST_LENGTH` of a literal holding it) | 3, 10, 30, 65 | never written | answers `SELECT 1 ...` in 42 ms to 50 ms |
+
+About 24.5 chars an arm at H2; the pick is also what Postgres, SQLite, MariaDb and MySql write for LIST_GET
+(BigQuery not probed). ONE pick just over the bound (5 elements over 20 levels of 2: 10,485,755 arms) and the
+22-level nest, at the 512 MB heap by dialect (`s3.main-pick.txt`, the last block):
+
+| dialect | 22 levels (8,388,606 arms) | one pick of 10,485,755 arms |
+|---|---|---|
+| H2 (LIST_AT) | answers 205,520,884 chars | `OutOfMemoryError: Java heap space` after 28 s |
+| Postgres (LIST_GET) | answers 205,520,884 chars in 23 s | `OutOfMemoryError: Java heap space` after 28 s |
+| MariaDb (LIST_GET) | answers 213,909,494 chars in 5 s | `OutOfMemoryError: Java heap space` after 6 s |
+| **SQLite (LIST_GET)** | **answers 2,363 chars in 25 s** | **answers 2,331 chars in 28 s** |
+
+SQLite's answer is short at every depth: its pass over common subexpressions writes the shared position once
+(Rust gives the same text, byte for byte by length, at 3, 10 and 16 levels: measured). So at SQLite main's Java
+answers a pick of any size in time that doubles a level and in no memory.
+
+**The bound**: `carrier::PICK_ARMS_MAX = 10,485,749`: one arm under the 10,485,750 of the smallest statement main
+was seen to fail on at the 512 MB heap (five picks; one pick of 10,485,755 arms fails there too at H2, Postgres and
+MariaDb; main answered 8,388,606 there). The count is a pick's own, not a statement's. A pick of more arms is refused as `java.lang.OutOfMemoryError`
+BEFORE its position is copied again. Measured with it (`s3.main-pick.txt`, the Rust lines): case 366259 is refused
+in 10.8 s at 14.3 GB resident (it held 50 GB after 25 s); 23 levels are refused in 9.3 s at 12.8 GB; 21 levels are
+answered (102,760,436 bytes, main's length) in 50 s at 6.8 GB. The largest pick any oracle line asks for is 42
+arms (`//rust/lite-dialect:dialect_differential_test` prints it and holds it under a hundredth of the bound; the
+crash oracles: 0).
+
+**It is derived from main's growth at the 512 MB heap of core's own tests (`_CORE_TEST_MEMORY_MB`; the suite's
+heaps run from 256 MB to 8,192 MB, 30 targets at 4,096), and it is not main's limit.** Four things stay open, each
+listed (`rust/oracles/mir/listed-differences.tsv`):
+1. *Main at a larger heap answers what Rust refuses* (23 to 25 levels with 4 GB: the table). NOT RULED. Rust
+   cannot follow with any bound: by value those trees are 29 to 114 GB (inferred from 14 GB at 22 levels).
+2. *A pick main never writes in full*: one that a later fold drops (main answers at any depth in 50 ms), and
+   every pick at SQLite (the table above: main answers 10,485,755 arms in 28 s at 512 MB, and deeper in time that
+   doubles). Rust copies the position at every level and refuses past the bound (the folded nest from 23 levels,
+   answering to 19 at 1.2 GB; SQLite's 10,485,755 arms after 1.3 s at 3.2 GB; measured). NOT RULED.
+3. *Between 8,388,606 and 10,485,749 arms* main at 512 MB was not measured; Rust answers there if the host has 15
+   to 18 GB (inferred).
+4. The count is of the arms under CASE, call, cast and group nodes of the position (`whens_under`): a pick reached
+   only through another node kind is not counted, so such a nest is not refused and still takes memory (none was
+   built; case 366259, which goes through `tagged` nodes, is refused).
+What closes 1 and 2 is the rewrite sharing an unchanged subtree, as main's does (lite-sql's tree; a later round or
+the owner's ruling), not a bound. The earlier design of this round -- a bound at the writer's limit, counted before
+the tree is made -- was built and dropped: it cannot fire before Rust has made 76 million arms (130 GB), and counting
+arms at rewrite time refuses the folded-away class main answers.
+
+### Full size, fourth run (Bazel, 2026-12-24, with both bounds; `sql-fuzz/full-4.seam.txt`, `sql-fuzz/full-4.c-boundary.txt`)
+
+Both targets PASS at the full size for the first time (they failed in the three earlier runs on cases 366259 and
+705427), `--test_env=LITE_FUZZ_SIZE=full`, one after the other, alone under `heavy.sh` on AC:
+
+| | the seam | the C boundary |
+|---|---|---|
+| verdict | PASSED in 1,636 s | PASSED in 1,420 s |
+| panics, aborts, hangs, calls past the memory bound, other failures | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| inputs answered whole | 732,474 (third run: 732,472) | 732,474 (732,472) |
+| the children's most resident memory | 22,488 MiB (case 671299, DuckDb) | 14,232 MiB (case 366259, H2: the pick's refusal) |
+| digest | `c4b6707a8a5636b6` (third run, red: `0e25f3762c1da162`) | `8b8c85db84d8f30f` (third run, red: `966ed7bb73c25829`) |
+
+**The cases that moved** are three, by the new class's count (six refusals of `java.lang.OutOfMemoryError` at each
+target, by dialect: Databricks 1, DuckDb 1, H2 2, Postgres 1, Snowflake 1; no other class is new):
+- case 632276 (the decimal literal `1.01E+2147483647` written out in full) at Databricks, DuckDb, H2 and Snowflake:
+  was a 6.4 GB answer at the seam and lite-ffi's `INVALID_ARGUMENT` at the C boundary; now the writer's cap at both;
+- case 705427 at Postgres: was no answer in 120 s (the seam) and past the memory bound (the C boundary); now the
+  writer's cap;
+- case 366259 at H2: was past the memory bound at both; now the pick's bound.
+The third run's and this run's printed counts differ by exactly that, at both targets (a diff of the two outputs'
+count lines): 13 more calls (the two cases that used to be stopped are now asked to their end), 15 more refusals
+(the six of `OutOfMemoryError` and 9 of `DialectCapability`), 2 fewer answers at the seam (case 632276's four
+answers gone, 2 answers among the calls newly asked) and 2 more at the C boundary (where 632276 was lite-ffi's
+`INVALID_ARGUMENT`, four rows gone); every other class's count is the same. Which of the two cases the 9 and the 2
+belong to was not looked at, and no case was asked alone at the tip (the S2 scratch oracles the single-case tool
+reads were deleted), so "exactly these three" rests on the counts and on the lane digests, which did not move
+(`409472c7e0dad82a`, `308115430c5b4a92`: after the cap alone, after both bounds, and at the final tree, each run
+recorded). There was no pinned full digest before (the earlier runs were red).
+The recorded outputs mark the class "NOT A NAMED REFUSAL": both full runs were made before the engine's list of
+SEAM.md's classes got the fourteenth (`tests/support/fuzz.rs` `NAMED`, edited while the C boundary's run was under
+way, its binary already built). That the label does not move a digest is read (the digest hashes calls and
+answers), not run: the lane holds no `OutOfMemoryError` refusal.
+
+After each of the two source changes (Bazel, `//rust/lite-dialect:all //rust/lite-ffi:all //rust/lite-sql:all
+//core_rust:seam_tests`, 10 of 10 pass each time): the differential 699,041 = 699,035 identical + 6 listed, 0
+unlisted; the ops counts and the crash test exact; both lane digests unchanged.
+
 ## Open
 
 1. **No bound on the text (the owner's decision).** The oracle line
@@ -470,6 +743,8 @@ main), or (b) a bound on the rewrite's work that is past anything main answers i
    3.4 s (a UTF-16 StringBuilder's limit, 1,073,741,819 chars, not the heap); the text is Rust's byte for byte at 1
    to 6 levels; the deepest nesting among the oracles' Postgres lines is 3. Still open: the cap (crash-to-error at
    Java's two limits, counted in UTF-16 units: the round's section).*
+   *Round 3: closed. The writer's cap at main's measured limits (2,147,483,645 and 1,073,741,822 chars), refused
+   as `OutOfMemoryError`; both targets pass at the full size.*
 2. **No bound on the carrier rewrite's work.** `sql-fuzz/case-366259.args.json` (60 KB: a LIST_GET of a literal
    array at a computed position, nested 64 times) at H2 `query.renderStatement`: with 2 to 5 copies the call
    refuses in 2 ms (`DialectCapability`); with 64 the process holds 50 GB after 25 s and has not answered.
@@ -479,6 +754,9 @@ main), or (b) a bound on the rewrite's work that is past anything main answers i
    *Round 2, measured: Java does NOT end with its heap. It gives no answer in 1,800 s with 729 MiB resident, flat
    (its rewrite shares the unchanged subtrees), and at every cut-down level refuses as Rust does. Still open: the
    two sides fail differently (time against memory). The round's section.*
+   *Round 3: bounded, not closed. A pick of more than 10,485,749 arms is refused as `OutOfMemoryError` (main's own
+   end at the 512 MB heap of core's tests); main at a larger heap, and main on a pick that is folded away, answer
+   where Rust refuses: listed, not ruled (the round's section).*
 3. **A refusal whose message holds a NUL is `ERR INTERNAL` at the C boundary** (`an answer held a NUL character`,
    as SEAM.md section 5 says): the message quotes a string of the input. 109 at the lane size, 5,097 at the full
    size, 25 of them of an input the reader read (16 at MongoDb). At the seam the same refusals keep their class

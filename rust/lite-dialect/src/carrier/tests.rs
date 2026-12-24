@@ -1221,3 +1221,34 @@ fn a_changed_child_rebuilds_its_parents_with_their_other_children_as_they_were()
     );
     assert_eq!(rename(&tree).unwrap(), Some(expected));
 }
+
+// ---- the pick's bound (PICK_ARMS_MAX; stage S, S3)
+
+/// A literal of `k` strings read at the position `at`, nested `d` times: each level's position is the level under it.
+fn pick_nest(k: usize, d: usize) -> SqlExpr {
+    let mut e = c("t", "i", Scalar::Bigint);
+    for _ in 0..d {
+        let channel = cast(
+            array_lit((0..k).map(|_| int_lit(7)).collect()),
+            SqlType::Array {
+                element: Box::new(ty(Scalar::Bigint)),
+            },
+        );
+        e = call(SqlFn::ListGet, vec![channel, e]);
+    }
+    e
+}
+
+#[test]
+fn a_pick_whose_position_is_a_pick_holds_the_position_once_an_element_and_the_bound_counts_that() {
+    // 2 elements nested d times: 2^(d+1) - 2 WHEN arms; 3 elements: 3, 12, 39 (k * (1 + the level under))
+    for (k, d, arms) in [(2, 1, 2u64), (2, 2, 6), (2, 3, 14), (2, 10, 2046), (3, 1, 3), (3, 2, 12), (3, 3, 39)] {
+        let r = on(H2, pick_nest(k, d)).into_inner();
+        assert_eq!(whens_under(&r), arms, "{k} elements, {d} levels");
+        assert_eq!(sql_e(&r).matches(" WHEN ").count() as u64, arms, "every arm is written");
+    }
+    // the count the saved inputs are held under the bound by is the largest any pick asked for
+    assert!(pick_arms_most() >= 2046);
+    // the count stops once past the bound: the walk of a refused pick's position is bounded too
+    assert!(PICK_ARMS_MAX == 10_485_749, "main's measured failure at 512 MB less one: see the constant's note");
+}

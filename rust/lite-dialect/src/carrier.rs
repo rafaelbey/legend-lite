@@ -2054,6 +2054,20 @@ impl CarrierStrategies {
                 self.expr(&mut x)?;
                 x
             };
+            if i == 0 {
+                // THE PICK'S BOUND (`PICK_ARMS_MAX`), before the position is copied once more: the pick writes the
+                // position once an element, so a pick whose position is itself a pick multiplies -- main's Java
+                // shares the one position object (its hook hands the rewritten node back); here every copy is a tree
+                let arms = (elements.len() as u64).saturating_mul(1 + whens_under(&pos));
+                PICK_ARMS_MOST.fetch_max(arms, std::sync::atomic::Ordering::Relaxed);
+                if arms > PICK_ARMS_MAX {
+                    return Err(Refusal::out_of_memory(format!(
+                        "a literal array of {} elements read at a computed position would be written as a CASE of \
+                         {arms} WHEN arms, more than the {PICK_ARMS_MAX} this rewrite holds",
+                        elements.len()
+                    )));
+                }
+            }
             let then = {
                 let mut x = el.clone();
                 self.expr(&mut x)?;
@@ -2068,6 +2082,61 @@ impl CarrierStrategies {
             None => pick,
         }))
     }
+}
+
+/// THE MOST WHEN ARMS A LITERAL PICK MAY HOLD (`literal_pick`; stage S, S3, the coordinator's call 5: a bound from
+/// main's own growth at the suite's heap; docs/rust-port/SQL_FUZZ.md "The pick's bound"). The pick writes its position
+/// once an element, so a pick whose position is a pick multiplies: 2 elements nested d times are 2^(d+1) - 2 arms.
+/// Main's Java shares the one position object and holds such a tree in no memory, but writes every arm (24.5 chars
+/// an arm measured at H2). MEASURED on main's jars at the 512 MB heap of core's own tests (`-Xmx512m`: the suite's
+/// smallest heap that renders; H2, `rust/oracles/mir/DepthMain.java`): the largest pick main answered is 8,388,606
+/// arms (22 levels of 2 elements, 205,520,884 chars, 27 s), and the smallest it was seen to fail on is 10,485,750
+/// arms (five picks of 20 levels in one statement, 257 MB of text): `java.lang.OutOfMemoryError: Java heap space`,
+/// as at 16,777,214 arms (23 levels). The bound is one arm under that smallest failure: a pick of more arms is
+/// refused here with main's class BEFORE its position is copied again, where this rewrite -- which holds the tree
+/// by value, 1.7 KB an arm -- would otherwise take the host's memory (fuzz case 366259: 50 GB in 25 s).
+/// NOT main's limit at a larger heap: with 4 GB main answers 25 levels (67,108,862 arms, 1,644,167,156 chars,
+/// 226 s) and ends at 26 with its `StringBuilder` (492 s); and a pick that a later fold drops main answers at any
+/// depth, since it never writes it. Both are listed (rust/oracles/mir/listed-differences.tsv) and open.
+pub const PICK_ARMS_MAX: u64 = 10_485_749;
+
+/// The most arms any pick of this process was asked to write (the measure the saved and suite inputs are held
+/// under the bound by: `tests/dialect_differential.rs`).
+static PICK_ARMS_MOST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// [`PICK_ARMS_MOST`]'s value.
+pub fn pick_arms_most() -> u64 {
+    PICK_ARMS_MOST.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The WHEN arms of the CASEs in `e` (its expression children's too; a subquery is not entered: its arms are
+/// written as well, so the count is never more than what is written), stopped once past the bound.
+fn whens_under(e: &SqlExpr) -> u64 {
+    let mut arms = 0u64;
+    let mut left: Vec<&SqlExpr> = vec![e];
+    while let Some(x) = left.pop() {
+        match x {
+            SqlExpr::Case { whens, otherwise, .. } => {
+                arms += whens.len() as u64;
+                if arms > PICK_ARMS_MAX {
+                    return arms;
+                }
+                for w in whens {
+                    left.push(&w.condition);
+                    left.push(&w.then);
+                }
+                if let Some(o) = otherwise {
+                    left.push(o);
+                }
+            }
+            SqlExpr::Call { args, .. } => left.extend(args.iter()),
+            SqlExpr::Cast { value, .. } => left.push(value),
+            SqlExpr::Group { inner, .. } => left.push(inner),
+            // any other node: its arms, if it holds any, are written too and are left uncounted
+            _ => {}
+        }
+    }
+    arms
 }
 
 /// `CarrierStrategies.fuse`: the reduction pushed into its collecting subselect, or none when the collection is no

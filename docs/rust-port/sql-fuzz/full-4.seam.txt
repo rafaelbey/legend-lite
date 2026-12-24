@@ -1,0 +1,477 @@
+exec ${PAGER:-/usr/bin/less} "$0" || exit 1
+Executing tests from //rust/lite-dialect:dialect_fuzz_test
+-----------------------------------------------------------------------------
+
+running 1 test
+test the_seam_answers_or_refuses_every_mutated_input has been running for over 60 seconds
+  job 4: 2000 cases, at case 15996
+  job 6: 2000 cases, at case 15998
+  job 2: 2000 cases, at case 15994
+  job 4: 4000 cases, at case 31994
+  job 4: 6000 cases, at case 47994
+  job 4: 8000 cases, at case 63994
+  job 4: 10000 cases, at case 79994
+  job 4: 12000 cases, at case 95994
+  job 4: 14000 cases, at case 111994
+  job 4: 16000 cases, at case 127994
+  job 4: 18000 cases, at case 143994
+  job 4: 20000 cases, at case 159994
+  job 4: 22000 cases, at case 175994
+  job 4: 24000 cases, at case 191994
+  job 4: 26000 cases, at case 207994
+  job 4: 28000 cases, at case 223994
+  job 4: 30000 cases, at case 239994
+  job 4: 32000 cases, at case 255994
+  job 4: 34000 cases, at case 271994
+  job 4: 36000 cases, at case 287994
+  job 4: 38000 cases, at case 303994
+  job 4: 40000 cases, at case 319994
+  job 4: 42000 cases, at case 335994
+  job 4: 44000 cases, at case 351994
+  job 3: 2000 cases, at case 15995
+  job 6: 4000 cases, at case 32004
+  job 3: 4000 cases, at case 31993
+  job 3: 6000 cases, at case 47993
+  job 3: 8000 cases, at case 63993
+  job 4: 46000 cases, at case 367994
+  job 0: 2000 cases, at case 15992
+  job 3: 10000 cases, at case 79993
+  job 4: 48000 cases, at case 383994
+  job 2: 4000 cases, at case 31992
+  job 3: 12000 cases, at case 95993
+  job 3: 14000 cases, at case 111993
+  job 0: 4000 cases, at case 31990
+  job 3: 16000 cases, at case 127993
+  job 4: 50000 cases, at case 399994
+  job 4: 52000 cases, at case 415994
+  job 4: 54000 cases, at case 431994
+  job 3: 18000 cases, at case 143993
+  job 0: 6000 cases, at case 47990
+  job 4: 56000 cases, at case 447994
+  job 4: 58000 cases, at case 463994
+  job 3: 20000 cases, at case 159993
+  job 4: 60000 cases, at case 479994
+  job 4: 62000 cases, at case 495994
+  job 4: 64000 cases, at case 511994
+  job 3: 22000 cases, at case 175993
+  job 0: 8000 cases, at case 63990
+  job 4: 66000 cases, at case 527994
+  job 5: 2000 cases, at case 15997
+  job 4: 68000 cases, at case 543994
+  job 3: 24000 cases, at case 191993
+  job 3: 26000 cases, at case 207993
+  job 7: 2000 cases, at case 15999
+  job 3: 28000 cases, at case 223993
+  job 0: 10000 cases, at case 79990
+  job 0: 12000 cases, at case 95990
+  job 3: 30000 cases, at case 239993
+  job 0: 14000 cases, at case 111990
+  job 3: 32000 cases, at case 255993
+  job 0: 16000 cases, at case 127990
+  job 3: 34000 cases, at case 271993
+  job 0: 18000 cases, at case 143990
+  job 3: 36000 cases, at case 287993
+  job 0: 20000 cases, at case 159990
+  job 3: 38000 cases, at case 303993
+  job 0: 22000 cases, at case 175990
+  job 0: 24000 cases, at case 191990
+  job 4: 70000 cases, at case 559994
+  job 0: 26000 cases, at case 207990
+  job 3: 40000 cases, at case 319993
+  job 0: 28000 cases, at case 223990
+  job 0: 30000 cases, at case 239990
+  job 0: 32000 cases, at case 255990
+  job 0: 34000 cases, at case 271990
+  job 3: 42000 cases, at case 335993
+  job 0: 36000 cases, at case 287990
+  job 0: 38000 cases, at case 303990
+  job 0: 40000 cases, at case 319990
+  job 4: 72000 cases, at case 575994
+  job 3: 44000 cases, at case 351993
+  job 0: 42000 cases, at case 335990
+  job 6: 6000 cases, at case 48004
+  job 4: 74000 cases, at case 591994
+  job 0: 44000 cases, at case 351990
+  job 2: 6000 cases, at case 47992
+  job 4: 76000 cases, at case 607994
+  job 3: 46000 cases, at case 367993
+  job 0: 46000 cases, at case 367990
+  job 3: 48000 cases, at case 383993
+  job 4: 78000 cases, at case 623994
+  job 3: 50000 cases, at case 399993
+  job 0: 48000 cases, at case 383990
+  job 3: 52000 cases, at case 415993
+  job 3: 54000 cases, at case 431993
+  job 3: 56000 cases, at case 447993
+  job 3: 58000 cases, at case 463993
+  job 4: 80000 cases, at case 639994
+  job 0: 50000 cases, at case 399990
+  job 3: 60000 cases, at case 479993
+  job 0: 52000 cases, at case 415990
+  job 0: 54000 cases, at case 431990
+  job 3: 62000 cases, at case 495993
+  job 0: 56000 cases, at case 447990
+  job 3: 64000 cases, at case 511993
+  job 0: 58000 cases, at case 463990
+  job 3: 66000 cases, at case 527993
+  job 0: 60000 cases, at case 479990
+  job 0: 62000 cases, at case 495990
+  job 3: 68000 cases, at case 543993
+  job 4: 82000 cases, at case 655994
+  job 0: 64000 cases, at case 511990
+  job 7: 4000 cases, at case 32005
+  job 0: 66000 cases, at case 527990
+  job 0: 68000 cases, at case 543990
+  job 7: 6000 cases, at case 48005
+  job 4: 84000 cases, at case 671994
+  job 7: 8000 cases, at case 64005
+  job 5: 4000 cases, at case 31995
+  job 4: 86000 cases, at case 687994
+  job 3: 70000 cases, at case 559993
+  job 7: 10000 cases, at case 80005
+  job 1: 2000 cases, at case 15993
+  job 0: 70000 cases, at case 559990
+  job 7: 12000 cases, at case 96005
+  job 4: 88000 cases, at case 703994
+  job 7: 14000 cases, at case 112005
+  job 7: 16000 cases, at case 128005
+  job 7: 18000 cases, at case 144005
+  job 3: 72000 cases, at case 575993
+  job 7: 20000 cases, at case 160005
+  job 4: 90000 cases, at case 719994
+  job 0: 72000 cases, at case 575990
+  job 7: 22000 cases, at case 176005
+  job 5: 6000 cases, at case 47995
+  job 7: 24000 cases, at case 192005
+  job 7: 26000 cases, at case 208005
+  job 1: 4000 cases, at case 31991
+  job 7: 28000 cases, at case 224005
+  job 3: 74000 cases, at case 591993
+  job 0: 74000 cases, at case 591990
+  job 7: 30000 cases, at case 240005
+  job 7: 32000 cases, at case 256005
+  job 7: 34000 cases, at case 272005
+  job 7: 36000 cases, at case 288005
+  job 3: 76000 cases, at case 607993
+  job 7: 38000 cases, at case 304005
+  job 0: 76000 cases, at case 607990
+  job 7: 40000 cases, at case 320005
+  job 1: 6000 cases, at case 47991
+  job 7: 42000 cases, at case 336005
+  job 3: 78000 cases, at case 623993
+  job 0: 78000 cases, at case 623990
+  job 7: 44000 cases, at case 352005
+  job 3: 80000 cases, at case 639993
+  job 0: 80000 cases, at case 639990
+  job 5: 8000 cases, at case 63995
+  job 3: 82000 cases, at case 655993
+  job 0: 82000 cases, at case 655990
+  job 3: 84000 cases, at case 671993
+  job 0: 84000 cases, at case 671990
+  job 7: 46000 cases, at case 368005
+  job 3: 86000 cases, at case 687993
+  job 0: 86000 cases, at case 687990
+  job 7: 48000 cases, at case 384005
+  job 3: 88000 cases, at case 703993
+  job 5: 10000 cases, at case 79995
+  job 0: 88000 cases, at case 703990
+  job 7: 50000 cases, at case 400005
+  job 7: 52000 cases, at case 416005
+  job 7: 54000 cases, at case 432005
+  job 3: 90000 cases, at case 719993
+  job 7: 56000 cases, at case 448005
+  job 0: 90000 cases, at case 719990
+  job 7: 58000 cases, at case 464005
+  job 7: 60000 cases, at case 480005
+  job 7: 62000 cases, at case 496005
+  job 7: 64000 cases, at case 512005
+  job 7: 66000 cases, at case 528005
+  job 7: 68000 cases, at case 544005
+  job 5: 12000 cases, at case 95995
+  job 1: 8000 cases, at case 63991
+  job 7: 70000 cases, at case 560005
+  job 5: 14000 cases, at case 111995
+  job 7: 72000 cases, at case 576005
+  job 7: 74000 cases, at case 592005
+  job 6: 8000 cases, at case 64004
+  job 5: 16000 cases, at case 127995
+  job 7: 76000 cases, at case 608005
+  job 7: 78000 cases, at case 624005
+  job 7: 80000 cases, at case 640005
+  job 5: 18000 cases, at case 143995
+  job 7: 82000 cases, at case 656005
+  job 7: 84000 cases, at case 672005
+  job 7: 86000 cases, at case 688005
+  job 7: 88000 cases, at case 704005
+  job 5: 20000 cases, at case 159995
+  job 7: 90000 cases, at case 720005
+  job 1: 10000 cases, at case 79991
+  job 6: 10000 cases, at case 80004
+  job 5: 22000 cases, at case 175995
+  job 1: 12000 cases, at case 95991
+  job 1: 14000 cases, at case 111991
+  job 5: 24000 cases, at case 191995
+  job 2: 8000 cases, at case 63992
+  job 5: 26000 cases, at case 207995
+  job 6: 12000 cases, at case 96004
+  job 1: 16000 cases, at case 127991
+  job 5: 28000 cases, at case 223995
+  job 1: 18000 cases, at case 143991
+  job 5: 30000 cases, at case 239995
+  job 1: 20000 cases, at case 159991
+  job 5: 32000 cases, at case 255995
+  job 6: 14000 cases, at case 112004
+  job 5: 34000 cases, at case 271995
+  job 1: 22000 cases, at case 175991
+  job 1: 24000 cases, at case 191991
+  job 1: 26000 cases, at case 207991
+  job 6: 16000 cases, at case 128004
+  job 2: 10000 cases, at case 79992
+  job 1: 28000 cases, at case 223991
+  job 1: 30000 cases, at case 239991
+  job 5: 36000 cases, at case 287995
+  job 2: 12000 cases, at case 95992
+  job 1: 32000 cases, at case 255991
+  job 6: 18000 cases, at case 144004
+  job 1: 34000 cases, at case 271991
+  job 2: 14000 cases, at case 111992
+  job 6: 20000 cases, at case 160004
+  job 1: 36000 cases, at case 287991
+  job 2: 16000 cases, at case 127992
+  job 5: 38000 cases, at case 303995
+  job 6: 22000 cases, at case 176004
+  job 1: 38000 cases, at case 303991
+  job 5: 40000 cases, at case 319995
+  job 1: 40000 cases, at case 319991
+  job 2: 18000 cases, at case 143992
+  job 6: 24000 cases, at case 192004
+  job 5: 42000 cases, at case 335995
+  job 1: 42000 cases, at case 335991
+  job 2: 20000 cases, at case 159992
+  job 6: 26000 cases, at case 208004
+  job 1: 44000 cases, at case 351991
+  job 5: 44000 cases, at case 351995
+  job 2: 22000 cases, at case 175992
+  job 6: 28000 cases, at case 224004
+  job 2: 24000 cases, at case 191992
+  job 1: 46000 cases, at case 367991
+  job 6: 30000 cases, at case 240004
+  job 5: 46000 cases, at case 367995
+  job 2: 26000 cases, at case 207992
+  job 6: 32000 cases, at case 256004
+  job 1: 48000 cases, at case 383991
+  job 5: 48000 cases, at case 383995
+  job 1: 50000 cases, at case 399991
+  job 2: 28000 cases, at case 223992
+  job 5: 50000 cases, at case 399995
+  job 6: 34000 cases, at case 272004
+  job 1: 52000 cases, at case 415991
+  job 5: 52000 cases, at case 415995
+  job 1: 54000 cases, at case 431991
+  job 2: 30000 cases, at case 239992
+  job 5: 54000 cases, at case 431995
+  job 1: 56000 cases, at case 447991
+  job 6: 36000 cases, at case 288004
+  job 5: 56000 cases, at case 447995
+  job 1: 58000 cases, at case 463991
+  job 2: 32000 cases, at case 255992
+  job 5: 58000 cases, at case 463995
+  job 1: 60000 cases, at case 479991
+  job 6: 38000 cases, at case 304004
+  job 5: 60000 cases, at case 479995
+  job 1: 62000 cases, at case 495991
+  job 2: 34000 cases, at case 271992
+  job 5: 62000 cases, at case 495995
+  job 1: 64000 cases, at case 511991
+  job 5: 64000 cases, at case 511995
+  job 6: 40000 cases, at case 320004
+  job 1: 66000 cases, at case 527991
+  job 5: 66000 cases, at case 527995
+  job 2: 36000 cases, at case 287992
+  job 5: 68000 cases, at case 543995
+  job 1: 68000 cases, at case 543991
+  job 6: 42000 cases, at case 336004
+  job 2: 38000 cases, at case 303992
+  job 5: 70000 cases, at case 559995
+  job 1: 70000 cases, at case 559991
+  job 5: 72000 cases, at case 575995
+  job 2: 40000 cases, at case 319992
+  job 6: 44000 cases, at case 352004
+  job 1: 72000 cases, at case 575991
+  job 5: 74000 cases, at case 591995
+  job 2: 42000 cases, at case 335992
+  job 1: 74000 cases, at case 591991
+  job 5: 76000 cases, at case 607995
+  job 6: 46000 cases, at case 368004
+  job 5: 78000 cases, at case 623995
+  job 1: 76000 cases, at case 607991
+  job 2: 44000 cases, at case 351992
+  job 1: 78000 cases, at case 623991
+  job 5: 80000 cases, at case 639995
+  job 5: 82000 cases, at case 655995
+  job 1: 80000 cases, at case 639991
+  job 5: 84000 cases, at case 671995
+  job 6: 48000 cases, at case 384004
+  job 1: 82000 cases, at case 655991
+  job 2: 46000 cases, at case 367992
+  job 1: 84000 cases, at case 671991
+  job 6: 50000 cases, at case 400004
+  job 5: 86000 cases, at case 687995
+  job 1: 86000 cases, at case 687991
+  job 5: 88000 cases, at case 703995
+  job 1: 88000 cases, at case 703991
+  job 6: 52000 cases, at case 416004
+  job 2: 48000 cases, at case 383992
+  job 1: 90000 cases, at case 719991
+  job 5: 90000 cases, at case 719995
+  job 6: 54000 cases, at case 432004
+  job 2: 50000 cases, at case 399992
+  job 6: 56000 cases, at case 448004
+  job 2: 52000 cases, at case 415992
+  job 6: 58000 cases, at case 464004
+  job 2: 54000 cases, at case 431992
+  job 2: 56000 cases, at case 447992
+  job 6: 60000 cases, at case 480004
+  job 2: 58000 cases, at case 463992
+  job 6: 62000 cases, at case 496004
+  job 2: 60000 cases, at case 479992
+  job 6: 64000 cases, at case 512004
+  job 2: 62000 cases, at case 495992
+  job 6: 66000 cases, at case 528004
+  job 2: 64000 cases, at case 511992
+  job 6: 68000 cases, at case 544004
+  job 2: 66000 cases, at case 527992
+  job 6: 70000 cases, at case 560004
+  job 2: 68000 cases, at case 543992
+  job 6: 72000 cases, at case 576004
+  job 2: 70000 cases, at case 559992
+  job 2: 72000 cases, at case 575992
+  job 6: 74000 cases, at case 592004
+  job 2: 74000 cases, at case 591992
+  job 2: 76000 cases, at case 607992
+  job 6: 76000 cases, at case 608004
+  job 2: 78000 cases, at case 623992
+  job 6: 78000 cases, at case 624004
+  job 2: 80000 cases, at case 639992
+  job 6: 80000 cases, at case 640004
+  job 2: 82000 cases, at case 655992
+  job 6: 82000 cases, at case 656004
+  job 2: 84000 cases, at case 671992
+  job 6: 84000 cases, at case 672004
+  job 2: 86000 cases, at case 687992
+  job 6: 86000 cases, at case 688004
+  job 6: 88000 cases, at case 704004
+  job 2: 88000 cases, at case 703992
+  job 2: 90000 cases, at case 719992
+  job 6: 90000 cases, at case 720004
+[dialect-fuzz]   slowest call: 51940 ms, 0 bytes of answer, case 297179 (line 280773 (H2 passed), round 0: pump x1853 through join left: H2 query.render)
+[dialect-fuzz]   slowest call: 49162 ms, 720119 bytes of answer, case 586000 (line 569594 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements: H2 query.render)
+[dialect-fuzz]   slowest call: 48571 ms, 720234 bytes of answer, case 594060 (line 577654 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements: H2 query.renderStatement)
+[dialect-fuzz]   slowest call: 40150 ms, 17763021 bytes of answer, case 590140 (line 573734 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements: H2 passed)
+[dialect-fuzz]   slowest call: 22369 ms, 0 bytes of answer, case 74359 (line 57953 (SQLite query.renderStatement), round 0: pump x1195 through join left: SQLite query.renderStatement)
+[dialect-fuzz]   slowest call: 18784 ms, 2064794 bytes of answer, case 16365 (fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested: BigQuery x12)
+[dialect-fuzz]   slowest call: 18742 ms, 260214 bytes of answer, case 75784 (line 59378 (SQLite query.renderStatement), round 0: swap 0<->0 of struct fields; widen x20000 at arrayLit elements: SQLite query.renderStatement)
+[dialect-fuzz]   slowest call: 18603 ms, 2064794 bytes of answer, case 16367 (fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested: BigQuery x12)
+[dialect-fuzz]   slowest call: 15779 ms, 0 bytes of answer, case 622660 (line 606254 (DuckDb query.renderStatement), round 0: widen x1088 at select projections: SQLite query.renderStatement)
+[dialect-fuzz]   slowest call: 14442 ms, 2064794 bytes of answer, case 16364 (fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested: BigQuery x12)
+[dialect-fuzz]   slowest call: 14412 ms, 820115 bytes of answer, case 50040 (line 33634 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements: H2 query.renderStatement)
+[dialect-fuzz]   slowest call: 13735 ms, 920085 bytes of answer, case 50180 (line 33774 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements: H2 query.render)
+[dialect-fuzz] 839 ladders closed by an answer of more than 1048576 bytes; the 6 largest answers and the 6 longest calls among them:
+[dialect-fuzz]   15138944 bytes in 69 ms: fixed: ladder: TIMEZONE of 2, argument 1 nested: ClickHouse x32
+[dialect-fuzz]   9472504 bytes in 78 ms: fixed: ladder: PARSE_DATE of 3, argument 0 nested: MariaDb x4
+[dialect-fuzz]   9472504 bytes in 61 ms: fixed: ladder: PARSE_DATE of 1, argument 0 nested: MariaDb x4
+[dialect-fuzz]   9472504 bytes in 56 ms: fixed: ladder: PARSE_DATE of 2, argument 0 nested: MariaDb x4
+[dialect-fuzz]   9077304 bytes in 76 ms: fixed: ladder: PARSE_DATE of 3, argument 0 nested: MySql x4
+[dialect-fuzz]   9077304 bytes in 56 ms: fixed: ladder: PARSE_DATE of 1, argument 0 nested: MySql x4
+[dialect-fuzz]   18784 ms for 2064794 bytes: fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested: BigQuery x12
+[dialect-fuzz]   18603 ms for 2064794 bytes: fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested: BigQuery x12
+[dialect-fuzz]   14442 ms for 2064794 bytes: fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested: BigQuery x12
+[dialect-fuzz]   941 ms for 1257552 bytes: fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested: SQLite x9
+[dialect-fuzz]   744 ms for 3031082 bytes: fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested: Snowflake x9
+[dialect-fuzz]   684 ms for 1257552 bytes: fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested: SQLite x9
+[dialect-fuzz] 1122 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 39:
+[dialect-fuzz]   202: pump x through call args, SQLite (13969 bytes at 2 copies, 97661 at 3, 683505 at 4, 4784413 at 5: inf bytes at 5000 copies)
+[dialect-fuzz]   131: pump x through call args, MySql (53090 bytes at 2 copies, 210786 at 3, 841570 at 4, 3364706 at 5: inf bytes at 4090 copies)
+[dialect-fuzz]   116: pump x through call args, ClickHouse (4142 bytes at 2 copies, 11918 at 3, 35246 at 4, 105230 at 5: inf bytes at 2048 copies)
+[dialect-fuzz]   102: pump x through call args, MariaDb (5563 bytes at 2 copies, 14677 at 3, 41092 at 4, 119152 at 5: inf bytes at 2040 copies)
+[dialect-fuzz]   82: pump x through call args, H2 (6622 bytes at 2 copies, 24223 at 3, 93026 at 4, 366247 at 5: inf bytes at 4096 copies)
+[dialect-fuzz]   80: pump x through call args, Snowflake (3716 bytes at 2 copies, 18341 at 3, 91466 at 4, 457091 at 5: inf bytes at 5000 copies)
+[dialect-fuzz]   77: pump x through call args, BigQuery (674 bytes at 2 copies, 2069 at 3, 6254 at 4, 18809 at 5: 1.077e124 bytes at 256 copies)
+[dialect-fuzz]   72: pump x through call args, Trino (23801 bytes at 2 copies, 142889 at 3, 857417 at 4, 5144585 at 5: 4.191e52 bytes at 64 copies)
+[dialect-fuzz]   61: pump x through call args, Databricks (2180 bytes at 2 copies, 4564 at 3, 9332 at 4, 18868 at 5: inf bytes at 2048 copies)
+[dialect-fuzz]   60: pump x through call args, Postgres (1176 bytes at 2 copies, 2448 at 3, 4992 at 4, 10080 at 5: inf bytes at 5000 copies)
+[dialect-fuzz]   51: pump x through call args, DuckDb (587 bytes at 2 copies, 1171 at 3, 2339 at 4, 4675 at 5: inf bytes at 4090 copies)
+[dialect-fuzz]   13: widen x at select projections, SQLite (3918 bytes at 2 copies, 7198 at 3, 11576 at 4, 17052 at 5: 1.390e10 bytes at 5031 copies)
+[dialect-fuzz]   10: pump x through call args, MongoDb (2394 bytes at 2 copies, 3298 at 3, 4332 at 4, 5496 at 5: 1.093e9 bytes at 4096 copies)
+[dialect-fuzz]   8: widen x at reducer orderBy, Databricks (1615 bytes at 2 copies, 3263 at 3, 6543 at 4, 13087 at 5: 3.868e302 bytes at 1000 copies)
+[dialect-fuzz]   6: widen x at select projections, MariaDb (15350 bytes at 2 copies, 18742 at 3, 23376 at 4, 29252 at 5: 7.823e9 bytes at 3549 copies)
+[dialect-fuzz]   6: widen x at select projections, ClickHouse (2862 bytes at 2 copies, 4397 at 3, 6290 at 4, 8541 at 5: 1.796e8 bytes at 1000 copies)
+[dialect-fuzz]   6: widen x at call args, SQLite (256 bytes at 2 copies, 343 at 3, 444 at 4, 559 at 5: 2.801e9 bytes at 20000 copies)
+[dialect-fuzz]   4: widen x at call args, BigQuery (161 bytes at 2 copies, 241 at 3, 341 at 4, 461 at 5: 4.001e9 bytes at 20000 copies)
+[dialect-fuzz]   4: pump x through call args, bent: (13289 bytes at 2 copies, 79817 at 3, 478985 at 4, 2873993 at 5: 6.208e8 bytes at 8 copies)
+[dialect-fuzz]   3: widen x at call args, ClickHouse (818 bytes at 2 copies, 1065 at 3, 1358 at 4, 1697 at 5: 9.203e9 bytes at 20000 copies)
+[dialect-fuzz]   3: pump x through join left, MongoDb (2022 bytes at 2 copies, 2658 at 3, 3313 at 4, 3987 at 5: 7.797e7 bytes at 2834 copies)
+[dialect-fuzz]   2: widen x at select projections, MySql (2857 bytes at 2 copies, 3411 at 3, 4175 at 4, 5149 at 5: 1.050e8 bytes at 1000 copies)
+[dialect-fuzz]   2: widen x at call args, Snowflake (698 bytes at 2 copies, 903 at 3, 1108 at 4, 1318 at 5: 1.004e9 bytes at 20000 copies)
+[dialect-fuzz]   2: widen x at call args, MariaDb (473 bytes at 2 copies, 648 at 3, 853 at 4, 1088 at 5: 6.002e9 bytes at 20000 copies)
+[dialect-fuzz]   slowest: 89826 ms, case 586000 (line 569594 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements)
+[dialect-fuzz]   slowest: 77473 ms, case 15024 (fixed: deep: IN subqueries x2044)
+[dialect-fuzz]   slowest: 73459 ms, case 15025 (fixed: deep: IN subqueries x2045)
+[dialect-fuzz]   slowest: 71697 ms, case 590140 (line 573734 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements)
+[dialect-fuzz]   slowest: 57007 ms, case 15014 (fixed: deep: EXISTS in a filter x2044)
+[dialect-fuzz]   slowest: 56319 ms, case 15015 (fixed: deep: EXISTS in a filter x2045)
+[dialect-fuzz]   slowest: 51985 ms, case 297179 (line 280773 (H2 passed), round 0: pump x1853 through join left)
+[dialect-fuzz]   slowest: 48632 ms, case 594060 (line 577654 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements)
+[dialect-fuzz] the wide shapes' time by width, the 12 steepest of 392:
+[dialect-fuzz]   fixed: wide: CTEs, Snowflake query.render: 250: 3266 us, 17449 bytes; 1000: 17547 us, 69949 bytes; 4000: 265507 us, 282949 bytes; 16000: 2860390 us, 1140949 bytes => exponent 1.63  <- MORE THAN LINEAR
+[dialect-fuzz]   fixed: wide: CTEs, Snowflake query.renderStatement: 250: 3228 us, 17492 bytes; 1000: 18115 us, 69992 bytes; 4000: 248146 us, 282992 bytes; 16000: 2804292 us, 1140992 bytes => exponent 1.63  <- MORE THAN LINEAR
+[dialect-fuzz]   fixed: wide: CTEs, Snowflake passed: 250: 3737 us, 119873 bytes; 1000: 19038 us, 478373 bytes; 4000: 287648 us, 1915373 bytes; 16000: 2792421 us, 7669373 bytes => exponent 1.59  <- MORE THAN LINEAR
+[dialect-fuzz]   fixed: wide: group keys, MongoDb query.renderStatement: 250: 355 us, 5989 bytes; 1000: 1190 us, 23989 bytes; 4000: 4874 us, 101989 bytes; 16000: 130892 us, 425989 bytes => exponent 1.42
+[dialect-fuzz]   fixed: wide: an IN list, SQLite passed: 250: 624 us, 29840 bytes; 1000: 2022 us, 117590 bytes; 4000: 7939 us, 471590 bytes; 16000: 177119 us, 1893590 bytes => exponent 1.36
+[dialect-fuzz]   fixed: wide: an IN list, MongoDb query.render: 250: 287 us, 7184 bytes; 1000: 934 us, 28184 bytes; 4000: 3571 us, 115184 bytes; 16000: 62359 us, 469184 bytes => exponent 1.29
+[dialect-fuzz]   fixed: wide: an IN list, MySql query.render: 250: 317 us, 1219 bytes; 1000: 1052 us, 4969 bytes; 4000: 4059 us, 22969 bytes; 16000: 66285 us, 100969 bytes => exponent 1.28
+[dialect-fuzz]   fixed: wide: group keys, Snowflake query.render: 250: 473 us, 4203 bytes; 1000: 1529 us, 16953 bytes; 4000: 6268 us, 70953 bytes; 16000: 84887 us, 292953 bytes => exponent 1.25
+[dialect-fuzz]   fixed: wide: one call's arguments, Postgres passed: 250: 544 us, 29550 bytes; 1000: 1606 us, 117300 bytes; 4000: 6469 us, 471300 bytes; 16000: 94141 us, 1893300 bytes => exponent 1.24
+[dialect-fuzz]   fixed: wide: group keys, ClickHouse query.renderStatement: 250: 465 us, 4551 bytes; 1000: 1671 us, 17301 bytes; 4000: 6615 us, 71301 bytes; 16000: 80393 us, 293301 bytes => exponent 1.24
+[dialect-fuzz]   fixed: wide: union branches, MongoDb query.render: 250: 1471 us, 33753 bytes; 1000: 4978 us, 135003 bytes; 4000: 21613 us, 540003 bytes; 16000: 230485 us, 2160003 bytes => exponent 1.22
+[dialect-fuzz]   fixed: wide: an IN list, MariaDb passed: 250: 460 us, 29840 bytes; 1000: 1561 us, 117590 bytes; 4000: 6162 us, 471590 bytes; 16000: 63222 us, 1893590 bytes => exponent 1.18
+[dialect-fuzz] seed 0x4c49544553320004, size full: 716068 oracle lines x 1 mutations + 16406 fixed cases = 732474 inputs (287225766146 bytes of args)
+[dialect-fuzz] 3201513 calls: 1691657 answers, 1509856 refusals (70383 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 1976635 calls with an input MirJson's reader read (the renderer entered): 1689265 answers, 287370 refusals; 62987 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz]   refusals of class com.legend.sql.DialectCapability: 190294 (189370 of an input the reader read)
+[dialect-fuzz]   refusals of class com.legend.sql.DialectCapability[NUL-in-message]@MariaDb: 2 (2 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class com.legend.sql.DialectCapability[NUL-in-message]@MongoDb: 16 (16 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class com.legend.sql.DialectCapability[NUL-in-message]@MySql: 1 (1 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.ClassCastException: 2453 (2453 of an input the reader read)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException: 1173939 (33182 of an input the reader read)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@BigQuery: 514 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@ClickHouse: 719 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Databricks: 516 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@DuckDb: 2008 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@H2: 1882 (1 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@MariaDb: 563 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@MongoDb: 500 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@MySql: 515 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Postgres: 957 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@SQLite: 815 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Snowflake: 779 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Trino: 517 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@no-dialect: 5 (3 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalStateException: 41760 (41760 of an input the reader read)
+[dialect-fuzz]   refusals of class java.lang.IllegalStateException[NUL-in-message]@ClickHouse: 2 (2 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalStateException[NUL-in-message]@H2: 1 (1 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IllegalStateException[NUL-in-message]@MySql: 1 (1 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[dialect-fuzz]   refusals of class java.lang.IndexOutOfBoundsException: 20049 (20049 of an input the reader read)
+[dialect-fuzz]   refusals of class java.lang.NullPointerException: 6 (6 of an input the reader read)
+[dialect-fuzz]   refusals of class java.lang.NumberFormatException: 359 (359 of an input the reader read)
+[dialect-fuzz]   refusals of class java.lang.OutOfMemoryError@Databricks: 1 (1 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
+[dialect-fuzz]   refusals of class java.lang.OutOfMemoryError@DuckDb: 1 (1 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
+[dialect-fuzz]   refusals of class java.lang.OutOfMemoryError@H2: 2 (2 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
+[dialect-fuzz]   refusals of class java.lang.OutOfMemoryError@Postgres: 1 (1 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
+[dialect-fuzz]   refusals of class java.lang.OutOfMemoryError@Snowflake: 1 (1 of an input the reader read)  <- NOT A NAMED REFUSAL of SEAM.md section 5
+[dialect-fuzz]   refusals of class java.lang.StackOverflowError: 40 (40 of an input the reader read)
+[dialect-fuzz]   refusals of class java.lang.UnsupportedOperationException: 254 (118 of an input the reader read)
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest c4b6707a8a5636b6; 732474 inputs answered whole; 1634.0 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 22488 MiB (at case 671299, call DuckDb query.renderStatement)
+test the_seam_answers_or_refuses_every_mutated_input ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 1636.23s
+

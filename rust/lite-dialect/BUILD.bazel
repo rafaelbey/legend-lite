@@ -282,6 +282,29 @@ rust_test(
     ],
 )
 
+# THE WRITER'S CAP AT MAIN'S OWN LIMITS (stage S, S3; SEAM.md section 5's OUT_OF_MEMORY, docs/rust-port/SQL_FUZZ.md
+# "The writer's cap"): a statement of exactly the longest text main's StringBuilder was measured to hold is answered,
+# main's byte for byte, and one char more is refused with main's class; an answer too large for the Java hand-off is
+# still answered natively (ruling 66). Each case holds 2 to 4 GiB of text several times over, so every test is
+# ignored and the target is manual: run it alone (its args run the ignored tests one at a time; 34.6 GB resident at
+# the peak, 88 s, measured).
+rust_test(
+    name = "dialect_text_cap_test",
+    size = "enormous",
+    srcs = ["tests/dialect_text_cap.rs"],
+    args = [
+        "--ignored",
+        "--test-threads",
+        "1",
+    ],
+    edition = "2024",
+    tags = [
+        "exclusive",
+        "manual",
+    ],
+    deps = [":lite_dialect"],
+)
+
 # the mutation test's engine, for the same test at the C boundary (//rust/lite-ffi:ffi_dialect_fuzz_test)
 exports_files(
     ["tests/support/fuzz.rs"],
