@@ -292,7 +292,7 @@ section are the first round's and stand as they were written.
 ### The C boundary's `INTERNAL` answers are closed ("Open", 3 and 5)
 
 - **Kinds.** Every Java class the dialects' code names as a refusal's has a kind of its own (SEAM.md section 5:
-  fourteen; the new five are `NUMBER_FORMAT`, `STACK_OVERFLOW`, `STRING_INDEX_OUT_OF_BOUNDS`, `ARITHMETIC`,
+  thirteen; the new five are `NUMBER_FORMAT`, `STACK_OVERFLOW`, `STRING_INDEX_OUT_OF_BOUNDS`, `ARITHMETIC`,
   `NO_SUCH_ELEMENT`), and the JVM's shim rethrows main's class for each (`RustDialect.rethrown`; a
   `StackOverflowError` with no message, as the JVM's own). The first round saw two of the five (`NumberFormatException`,
   `StackOverflowError`); the other three were `INTERNAL` the same way and were never reached by a run.

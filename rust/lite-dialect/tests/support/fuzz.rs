@@ -3326,7 +3326,7 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
     }
 }
 
-/// The classes a refusal of the seam may name (SEAM.md section 5): the fourteen kinds' classes, which are every class
+/// The classes a refusal of the seam may name (SEAM.md section 5): the thirteen kinds' classes, which are every class
 /// the dialects' code throws. Any other is `INTERNAL` at the seam with the class in the message, and marked here.
 pub const NAMED: &[&str] = &[
     "com.legend.sql.DialectCapability",

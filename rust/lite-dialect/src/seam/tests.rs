@@ -818,7 +818,7 @@ fn refusals_fold_to_the_seams_kinds() {
         assert_eq!((r.kind(), r.seam_message().as_str()), (kind, "m"));
     }
     // a class the seam names no kind for -- none the dialects' code throws: `grep -rhoE '"(java|com)\.[A-Za-z.]+
-    // (Exception|Error|Capability)"' src` names the fourteen of KINDS -- is INTERNAL, the class kept in the message; a
+    // (Exception|Error|Capability)"' src` names the thirteen of KINDS -- is INTERNAL, the class kept in the message; a
     // subclass is not its parent's kind
     for class in ["java.lang.ArrayIndexOutOfBoundsException", "java.lang.OutOfMemoryError"] {
         let r = Refusal {

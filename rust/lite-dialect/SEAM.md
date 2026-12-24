@@ -663,7 +663,7 @@ matched exactly (a subclass not listed is not its parent's kind):
 | `java.util.NoSuchElementException` | `NO_SUCH_ELEMENT` | `new NoSuchElementException(message)`, or `()` for no message |
 | anything else | `INTERNAL` | `new IllegalStateException("INTERNAL: <class>: <Java's message>")` |
 
-The fourteen classes are every class the dialects' code throws (2026-12-23, stage S, S2: until then the last five
+The thirteen classes are every class the dialects' code throws (2026-12-23, stage S, S2: until then the last five
 were `INTERNAL` with the class in the message, and the JVM rethrew an `IllegalStateException` where main throws the
 class itself). Where each comes from in main's Java (the sites as this section and `PARITY.md` listed them before
 that day; read again on it: ClickHouse's `inRange` and `raiseGuards`, MongoDB's `scopes.getFirst()`; RUN, main's
