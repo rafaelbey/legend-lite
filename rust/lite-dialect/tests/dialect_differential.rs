@@ -517,6 +517,19 @@ fn renders_as_java_does(dialect: &'static str) {
     if let Err(red) = verdict {
         panic!("{red}\n{report}");
     }
+    // THE PICK'S BOUND (carrier::PICK_ARMS_MAX) is far above every saved and suite input: the largest literal pick any
+    // statement read so far in this process asked for (the dialects' tests share the count: the last line is all of
+    // them), held under a hundredth of the bound
+    let most = lite_dialect::carrier::pick_arms_most();
+    log(&format!(
+        "[dialect-differential] {dialect}: the largest literal pick so far in this process: {most} WHEN arms \
+         (the bound: {})\n",
+        lite_dialect::carrier::PICK_ARMS_MAX
+    ));
+    assert!(
+        most <= lite_dialect::carrier::PICK_ARMS_MAX / 100,
+        "{dialect}: a saved or suite input asks for a literal pick of {most} arms, within a hundredth of the bound"
+    );
 }
 
 /// A line of the test's log that a passing test shows too.

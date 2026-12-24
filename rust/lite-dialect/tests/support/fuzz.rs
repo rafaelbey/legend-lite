@@ -34,7 +34,9 @@
 //! one case's index, asked in this process with each call printed; `LITE_FUZZ_UPTO`, a number of cases to stop at (a
 //! look at the first ones, not a run of the size); `LITE_FUZZ_LIST`, to print the fixed cases' names and ask nothing;
 //! `LITE_FUZZ_MEMORY_MIB`, the resident memory a child may hold (default [`MEMORY_MIB`]); `LITE_FUZZ_SHAPE` = `<a deep or wide shape's name>@<levels>,<levels>,...` (with `LITE_FUZZ_DIALECT`, `LITE_FUZZ_OP`),
-//! to ask one shape at those levels with each call's time printed (a growth table) and nothing else.
+//! to ask one shape at those levels with each call's time printed (a growth table) and nothing else; with
+//! `LITE_FUZZ_SHAPE_TEXT=<dir>` beside it the shape's args are written there as `<shape>@<levels>.json` and nothing
+//! is asked.
 
 use lite_json::{Node, parse_with_depth};
 use lite_sql::MAX_DEPTH;
@@ -3327,7 +3329,9 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
 }
 
 /// The classes a refusal of the seam may name (SEAM.md section 5): the thirteen kinds' classes, which are every class
-/// the dialects' code throws. Any other is `INTERNAL` at the seam with the class in the message, and marked here.
+/// the dialects' code throws, and the JVM's `OutOfMemoryError` (main's end where its writer holds no more text: the
+/// writer's cap and the pick's bound, stage S step S3). Any other is `INTERNAL` at the seam with the class in the
+/// message, and marked here.
 pub const NAMED: &[&str] = &[
     "com.legend.sql.DialectCapability",
     "java.lang.IllegalStateException",
@@ -3342,6 +3346,7 @@ pub const NAMED: &[&str] = &[
     "java.lang.StringIndexOutOfBoundsException",
     "java.lang.ArithmeticException",
     "java.util.NoSuchElementException",
+    "java.lang.OutOfMemoryError",
 ];
 
 /// The test: as a child, its share of the cases; with `LITE_FUZZ_ONLY`, one case, traced; else the parent, which runs
@@ -3387,6 +3392,14 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
             let wide = WIDES.iter().find(|s| s.name == shape).map(|s| ("query", (s.build)(n)));
             let (key, input) = deep.or(wide).expect("a shape of that name");
             let args = format!("{{\"{key}\":{input}}}");
+            if let Ok(dir) = std::env::var("LITE_FUZZ_SHAPE_TEXT") {
+                // the shape's args as a file, asked of nothing: the input of a measurement outside this test
+                // (main's Java at a depth the seam does not read: docs/rust-port/sql-fuzz/depth-main.tsv)
+                let file = format!("{dir}/{}@{n}.json", shape.replace(' ', "_"));
+                std::fs::write(&file, &args).expect("the shape's text is written");
+                println!("[{name}] wrote {file}\t{key}\t{} bytes\t{} levels of JSON", args.len(), depth_of(&args));
+                continue;
+            }
             let ops: &[&str] = if key == "query" {
                 QUERY_OPS
             } else {

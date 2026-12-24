@@ -286,7 +286,8 @@ rust_test(
 # "The writer's cap"): a statement of exactly the longest text main's StringBuilder was measured to hold is answered,
 # main's byte for byte, and one char more is refused with main's class; an answer too large for the Java hand-off is
 # still answered natively (ruling 66). Each case holds 2 to 4 GiB of text several times over, so every test is
-# ignored and the target is manual: run it alone (--test_arg=--ignored is its args; about 20 GB of memory).
+# ignored and the target is manual: run it alone (its args run the ignored tests one at a time; 34.6 GB resident at
+# the peak, 88 s, measured).
 rust_test(
     name = "dialect_text_cap_test",
     size = "enormous",

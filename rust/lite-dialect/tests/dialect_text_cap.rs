@@ -14,7 +14,8 @@
 //! - and (the answer-size hand-off row, ruling 66) a text of more UTF-8 bytes than the Java hand-off takes -- which
 //!   the C boundary refuses, rust/lite-ffi -- is still ANSWERED natively, as main's Java answers it.
 //!
-//! Each case holds some gigabytes (the input, the tree and the answer: 13 GB measured for the largest), so all are
+//! Each case holds some gigabytes (the input, the tree and the answer: 34.6 GB resident at the peak of the four,
+//! 88 s, measured 2026-12-24), so all are
 //! `#[ignore]`: `cargo test --release -p lite-dialect --test dialect_text_cap -- --ignored --test-threads 1`, or
 //! `//rust/lite-dialect:dialect_text_cap_test` (manual).
 
