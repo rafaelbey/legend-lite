@@ -20,6 +20,7 @@ use lite_sql::{
     Bound, Frame, FrameKind, JoinKind, NullOrder, Origin, OutputCol, Projection, Quantifier, SortKey, SqlAgg, SqlExpr,
     SqlFn, SqlQuery, SqlSelect, SqlSource, SqlUnion,
 };
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 /// The stages written so far at one level: a comma before each but the first.
@@ -251,10 +252,31 @@ fn output_name(p: &Projection) -> Option<String> {
 
 /// `p` with its expression replaced: itself when the walk handed the expression back (Java's `e == p.expr()`), else
 /// a new projection keeping its output's name.
-fn reprojected(p: &Projection, e: Option<SqlExpr>) -> Result<Projection, Refusal> {
+/// (Read where it stands when it is itself: a stage that rewrites nothing copies nothing.)
+fn reprojected(p: &Projection, e: Option<SqlExpr>) -> Result<Cow<'_, Projection>, Refusal> {
     match e {
-        None => Ok(p.clone()),
-        Some(e) => build::projection(e, p.alias.clone().or_else(|| output_name(p)), p.out.clone()),
+        None => Ok(Cow::Borrowed(p)),
+        Some(e) => Ok(Cow::Owned(build::projection(
+            e,
+            p.alias.clone().or_else(|| output_name(p)),
+            p.out.clone(),
+        )?)),
+    }
+}
+
+/// A sort key with its expression replaced: itself, read where it stands, when the walk handed the expression back.
+fn rekeyed(k: &SortKey, e: Option<SqlExpr>) -> Cow<'_, SortKey> {
+    match e {
+        None => Cow::Borrowed(k),
+        Some(e) => Cow::Owned(build::sort_key(e, k.ascending, k.null_order, k.output_name.clone())),
+    }
+}
+
+/// An expression as a walk left it: itself, read where it stands, when the walk handed it back.
+fn reread(e: &SqlExpr, rewritten: Option<SqlExpr>) -> Cow<'_, SqlExpr> {
+    match rewritten {
+        None => Cow::Borrowed(e),
+        Some(e) => Cow::Owned(e),
     }
 }
 
@@ -263,11 +285,11 @@ fn reprojected(p: &Projection, e: Option<SqlExpr>) -> Result<Projection, Refusal
 // ==================================================================
 
 /// A select's clauses with each subquery read through its lookup's marker.
-struct Clauses {
-    r#where: Option<SqlExpr>,
-    projections: Vec<Projection>,
-    having: Option<SqlExpr>,
-    order_by: Vec<SortKey>,
+struct Clauses<'s> {
+    r#where: Option<Cow<'s, SqlExpr>>,
+    projections: Vec<Cow<'s, Projection>>,
+    having: Option<Cow<'s, SqlExpr>>,
+    order_by: Vec<Cow<'s, SortKey>>,
 }
 
 /// The subqueries of a select's expressions, each replaced by its marker.
@@ -318,11 +340,11 @@ impl Subqueries {
 
 /// Each subquery of the select as a `$lookup` into a marker field, after the sources and before the clauses that read
 /// it: the row's aliases are the lookup's `let` variables.
-fn subqueries(d: &MongoDb, w: &mut SqlWriter, s: &SqlSelect, st: &mut Stages) -> Result<Clauses, Refusal> {
+fn subqueries<'s>(d: &MongoDb, w: &mut SqlWriter, s: &'s SqlSelect, st: &mut Stages) -> Result<Clauses<'s>, Refusal> {
     let mut sub = Subqueries::default();
     let r#where = match &s.r#where {
         None => None,
-        Some(e) => Some(sub.applied(e)?),
+        Some(e) => Some(reread(e, sub.apply(e)?)),
     };
     let mut ps = Vec::with_capacity(s.projections.len());
     for p in &s.projections {
@@ -331,16 +353,11 @@ fn subqueries(d: &MongoDb, w: &mut SqlWriter, s: &SqlSelect, st: &mut Stages) ->
     }
     let having = match &s.having {
         None => None,
-        Some(e) => Some(sub.applied(e)?),
+        Some(e) => Some(reread(e, sub.apply(e)?)),
     };
     let mut keys = Vec::with_capacity(s.order_by.len());
     for k in &s.order_by {
-        keys.push(build::sort_key(
-            sub.applied(&k.expr)?,
-            k.ascending,
-            k.null_order,
-            k.output_name.clone(),
-        ));
+        keys.push(rekeyed(k, sub.apply(&k.expr)?));
     }
     if !sub.found.is_empty() {
         let outer = aliases(&s.from)?;
@@ -1012,10 +1029,10 @@ fn column_of(e: &SqlExpr) -> Option<&lite_sql::Column> {
 
 /// A grouped select's rewritten clauses: each aggregate node a marker the group stage computed, each group key a read
 /// of the group's `_id`.
-struct Grouping {
-    projections: Vec<Projection>,
-    having: Option<SqlExpr>,
-    order_by: Vec<SortKey>,
+struct Grouping<'s> {
+    projections: Vec<Cow<'s, Projection>>,
+    having: Option<Cow<'s, SqlExpr>>,
+    order_by: Vec<Cow<'s, SortKey>>,
 }
 
 /// The rewrite: aggregates to markers, keys to `_id` reads.
@@ -1056,17 +1073,17 @@ fn reads_key(e: &SqlExpr) -> bool {
 }
 
 /// The `$group` stage when the select groups or aggregates; the clauses rewritten over its outputs.
-fn group(
+fn group<'s>(
     d: &MongoDb,
     w: &mut SqlWriter,
     group_by: &[SqlExpr],
-    projections: Vec<Projection>,
-    having0: Option<SqlExpr>,
-    order_by: Vec<SortKey>,
+    projections: Vec<Cow<'s, Projection>>,
+    having0: Option<Cow<'s, SqlExpr>>,
+    order_by: Vec<Cow<'s, SortKey>>,
     st: &mut Stages,
-) -> Result<Grouping, Refusal> {
+) -> Result<Grouping<'s>, Refusal> {
     let aggregates = projections.iter().any(|p| aggregates_select(&p.expr))
-        || having0.as_ref().is_some_and(aggregates_select)
+        || having0.as_deref().is_some_and(aggregates_select)
         || order_by.iter().any(|k| aggregates_select(&k.expr));
     if group_by.is_empty() && !aggregates {
         return Ok(Grouping {
@@ -1083,24 +1100,24 @@ fn group(
     for p in &projections {
         // the output keeps its name: a key projected bare reads the group's _id, under the column's own name
         let e = rewrite.applied(&p.expr)?;
-        ps.push(build::projection(
+        ps.push(Cow::Owned(build::projection(
             e,
             p.alias.clone().or_else(|| output_name(p)),
             p.out.clone(),
-        )?);
+        )?));
     }
     let having = match &having0 {
         None => None,
-        Some(h) => Some(rewrite.applied(h)?),
+        Some(h) => Some(Cow::Owned(rewrite.applied(h)?)),
     };
     let mut keys = Vec::with_capacity(order_by.len());
     for k in &order_by {
-        keys.push(build::sort_key(
+        keys.push(Cow::Owned(build::sort_key(
             rewrite.applied(&k.expr)?,
             k.ascending,
             k.null_order,
             k.output_name.clone(),
-        ));
+        )));
     }
     st.begin(w).append("{\"$group\": {\"_id\": ");
     if group_by.is_empty() {
@@ -1211,10 +1228,6 @@ impl Windows {
         }
         carrier::map_children(e, &mut |c| self.apply(c))
     }
-
-    fn applied(&mut self, e: &SqlExpr) -> Result<SqlExpr, Refusal> {
-        Ok(self.apply(e)?.unwrap_or_else(|| e.clone()))
-    }
 }
 
 /// What a window function asks of the stage that computes it (Java's `Need`, in its declaration order).
@@ -1307,35 +1320,49 @@ fn nulls_first(k: &SortKey) -> bool {
 
 /// The window functions of the select, after its group and before its sort and projection, each a field of a
 /// `$setWindowFields` stage, grouped by their window specification; a QUALIFY is the match after the stages.
-fn windows(
+fn windows<'s>(
     d: &MongoDb,
     w: &mut SqlWriter,
     st: &mut Stages,
-    g: Grouping,
+    g: Grouping<'s>,
     qualify: Option<&SqlExpr>,
-) -> Result<Grouping, Refusal> {
+) -> Result<Grouping<'s>, Refusal> {
     let mut rewrite = Windows::default();
-    let mut ps = Vec::with_capacity(g.projections.len());
+    // (each clause's own rewrite, none where the walk handed it back: the grouping's clauses are moved, not copied)
+    let mut ps: Vec<Option<Projection>> = Vec::with_capacity(g.projections.len());
     for p in &g.projections {
         let e = rewrite.apply(&p.expr)?;
-        ps.push(reprojected(p, e)?);
+        ps.push(match reprojected(p, e)? {
+            Cow::Borrowed(_) => None,
+            Cow::Owned(p) => Some(p),
+        });
     }
     let qualified = match qualify {
         None => None,
-        Some(q) => Some(rewrite.applied(q)?),
+        Some(q) => Some(reread(q, rewrite.apply(q)?)),
     };
-    let mut keys = Vec::with_capacity(g.order_by.len());
+    let mut keys: Vec<Option<SortKey>> = Vec::with_capacity(g.order_by.len());
     for k in &g.order_by {
-        keys.push(build::sort_key(
-            rewrite.applied(&k.expr)?,
-            k.ascending,
-            k.null_order,
-            k.output_name.clone(),
-        ));
+        keys.push(match rekeyed(k, rewrite.apply(&k.expr)?) {
+            Cow::Borrowed(_) => None,
+            Cow::Owned(k) => Some(k),
+        });
     }
     if rewrite.found.is_empty() {
         return Ok(g);
     }
+    let ps: Vec<Cow<'s, Projection>> = g
+        .projections
+        .into_iter()
+        .zip(ps)
+        .map(|(p, rewritten)| rewritten.map_or(p, Cow::Owned))
+        .collect();
+    let keys: Vec<Cow<'s, SortKey>> = g
+        .order_by
+        .into_iter()
+        .zip(keys)
+        .map(|(k, rewritten)| rewritten.map_or(k, Cow::Owned))
+        .collect();
     let mut reads: Vec<(String, Pc<'static>)> = Vec::new();
     // the calls grouped by their window specification, in first-seen order
     let mut groups: Vec<Vec<usize>> = Vec::new();
