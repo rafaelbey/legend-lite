@@ -3015,11 +3015,13 @@ fn render_inline_answers_as_java_does_over_every_frozen_query() {
     }
 }
 
-/// THE HAND-OFF'S DEPTH LIMIT, a listed behaviour difference (`rust/oracles/mir/listed-differences.tsv`, class
-/// `behaviour-through-the-hand-off`): the seam reads a MIR nested at most 4,096 levels (`lite_sql::MAX_DEPTH`), and
-/// refuses a deeper one, where main's Java -- which holds the tree, never its JSON -- renders it while its thread's
-/// stack lasts (`OpsArms.java depth`, measured: a projection of 4,091 nested groups, 4,097 levels, answered by all
-/// twelve dialects on a 2 MB thread). The limit is where the list says it is: 4,090 groups answer, 4,091 are refused.
+/// THE HAND-OFF'S DEPTH LIMIT (`rust/oracles/mir/listed-differences.tsv`, the depth row): until stage S step S3 the
+/// seam read a MIR nested at most 4,096 levels and refused a deeper one, where main's Java -- which holds the tree,
+/// never its JSON -- renders it while its thread's stack lasts (`OpsArms.java depth`, measured: a projection of 4,091
+/// nested groups, 4,097 levels, answered by all twelve dialects on a 2 MB thread; `DepthMain.java`: 24,640 groups at
+/// Trino). The seam now reads `lite_sql::MAX_DEPTH` levels (65,536) outside a type's own nesting, above the deepest
+/// tree main was measured to answer on any shape (52,807 levels), and refuses a deeper one with main's class: the
+/// answers of 4,090 and 4,091 groups are main's (8,205 and 8,207 chars), 65,530 groups answer, 65,531 are refused.
 #[test]
 fn a_query_nested_past_the_hand_offs_depth_limit_is_refused_by_the_seam() {
     let typed = r#"{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false}"#;
@@ -3034,20 +3036,23 @@ fn a_query_nested_past_the_hand_offs_depth_limit_is_refused_by_the_seam() {
     };
     on_a_big_stack(move || {
         let spec = spec("DuckDb", None);
-        let at = dispatch(&spec, "query.render", &query(4090)).expect("4,096 levels are read");
-        let sql = parse_with_depth(&at, MAX_DEPTH).unwrap();
-        assert_eq!(
-            sql.as_str().unwrap().len(),
-            8205,
-            "main's DuckDb answers 8,205 chars: {}",
-            &at[..60]
-        );
-        let past = dispatch(&spec, "query.render", &query(4091)).expect_err("4,097 levels are refused");
+        let chars = |groups: usize| {
+            let at = dispatch(&spec, "query.render", &query(groups))
+                .unwrap_or_else(|r| panic!("{groups} groups are read: {r}"));
+            // (the answer is one JSON string)
+            parse_with_depth(&at, 8).unwrap().as_str().unwrap().len()
+        };
+        assert_eq!(chars(4090), 8205, "main's DuckDb answers 8,205 chars");
+        assert_eq!(chars(4091), 8207, "main's DuckDb answers 4,091 groups (4,097 levels)");
+        // the args object and 6 levels more hold the innermost literal's type: 65,530 groups nest the MIR 65,536 levels
+        assert_eq!(MAX_DEPTH, 65_536);
+        assert_eq!(chars(MAX_DEPTH - 6), 25 + 2 * (MAX_DEPTH - 6));
+        let past = dispatch(&spec, "query.render", &query(MAX_DEPTH - 5)).expect_err("65,537 levels are refused");
         assert_eq!(
             (past.class, past.message.as_str()),
             (
-                "java.lang.IllegalArgumentException",
-                "Nesting depth exceeds limit of 4097 at line 1 col 458296"
+                "java.lang.StackOverflowError",
+                "a MIR nests more than 65536 levels of JSON outside its types"
             ),
             "{past}"
         );

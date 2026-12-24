@@ -164,8 +164,10 @@ fn panic_message(payload: &(dyn Any + Send)) -> String {
 }
 
 /// The stack a dialect call needs: a MIR nests thousands deep (the golden dump's deepest statement needs more than
-/// 1 MB in a debug build), and the thread the host calls from may have 1 MB (a JVM thread's default).
-pub const DIALECT_STACK_BYTES: usize = 256 << 20;
+/// 1 MB in a debug build), and the thread the host calls from may have 1 MB (a JVM thread's default). It holds a MIR
+/// of `lite_dialect::stack::FAST_LEVELS` levels; a deeper one, to the seam's limits, is answered on a thread made for
+/// that call (`lite_dialect::stack`, stage S step S3).
+pub const DIALECT_STACK_BYTES: usize = lite_dialect::stack::FAST_BYTES;
 
 /// The stack of a calling thread's worker ([`on_big_stack`]): the deeper of the calls it runs, a dialect's
 /// ([`DIALECT_STACK_BYTES`]) and a parser door's (`lite_front::doors::PARSE_STACK`). Reserved, not committed.
@@ -190,7 +192,12 @@ fn worker() -> Result<Sender<Job>, String> {
     std::thread::Builder::new()
         .name("lite-worker".to_owned())
         .stack_size(WORKER_STACK_BYTES)
-        .spawn(move || inbox.into_iter().for_each(|job| job()))
+        .spawn(move || {
+            // a dialect call nested at most `lite_dialect::stack::FAST_LEVELS` deep is answered here; a deeper one on
+            // a thread of its own (`lite_dialect::dispatch`)
+            lite_dialect::stack::declare(WORKER_STACK_BYTES);
+            inbox.into_iter().for_each(|job| job())
+        })
         .map_err(|e| format!("the lite-worker thread did not start: {e}"))?;
     Ok(jobs)
 }

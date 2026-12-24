@@ -562,3 +562,19 @@ ops-derived.jsonl.zst	the same; OpsArms.java derive over the 71 files above; ops
 inline-answers.tsv.zst	dialect, config, fnv1a64 of the MirJson text, text|throws, fnv1a64 of the answer, class; OpsArms.java derive; op query.renderInline	83b0c7e49a4bb6154a98639724518baf37fc3fc3fbbfa929e36c05605fc0fa84
 suite-uncovered-targets.tsv	NOT an oracle (uncompressed, read by no test): the coverage statement of "every suite input" for this layer -- the targets of main's suite outside the suite-5947f98e7b probe, a reason each	-
 listed-differences.tsv	NOT an oracle (uncompressed; its crash rows are held by //rust/lite-dialect:dialect_crash_test): the gate's item 2 list, error-only and behaviour apart	-
+# ---- MAIN'S DEEPEST ANSWERS (stage S step S3 round 2, 2026-12-24; rust/oracles/mir/depth_answers.py, the taker, over
+# DepthMain.java's `handoff` and `answer` on main's jars by cquery, the flag unset, JDK 25.0.4, -Xmx12g). For each of the
+# 348 cells of docs/rust-port/sql-fuzz/depth-main.tsv (29 deep shapes x 12 dialects; render / platform /
+# query.renderStatement / jit: the deepest nesting main's Java ended properly on, on a default 2 MB thread, warmed), the
+# mutation test's shape text at that nesting is read by main's MirJson, and frozen are (a) THE ARGS THE SHIM HANDS THE
+# LIBRARY for main's tree (SeamMirJson's writing, compact: not the engine's text -- main's records make their own
+# types) and (b) main's own end on that tree on a thread of 1 GiB: `A <UTF-8 bytes> <fnv1a64>` or `E <class>: <message>`
+# (the answers are hashes: 323 answers, 4.18 GB as text). 162 texts (cells of one nesting share a line), 699,836,361 bytes plain
+# (sha256 ca5642b9d640ccd7ed9da8bc56272f931a1f538e167fd7ae8204f0890954bfd1). Struct and array literals are frozen at 1,000 nested, marked `capped`, not at
+# main's depth (17,600 and 20,544): their hand-off text grows as the square of the nesting (listed-differences.tsv).
+# The two DML shapes are frozen at the measurement's cap (131,072 levels), where main refuses the statement at nine
+# dialects whatever its depth. READ BY //rust/lite-dialect:dialect_fuzz_test (the_seam_answers_mains_deepest_answers)
+# and //rust/lite-ffi:ffi_dialect_fuzz_test (the_c_boundary_answers_mains_deepest_answers): 322 cells the same byte for
+# byte, 8 not asked (memory, listed), 18 refused for their depth where main refuses otherwise (listed), 0 different,
+# the counts asserted. In no file the render differential or the MIR's round trip reads.
+depth-answers.tsv.zst	shape, levels, JSON levels of the args, op, `Dialect=A bytes fnv1a64` or `Dialect=E class: message` joined by `;;`, the shim's args text; depth_answers.py; op query.renderStatement / dml.renderStatement	4075ce2317a13c14f8f77532f19de913bda0d5c00c1c85584b2ab3a0fac4c593

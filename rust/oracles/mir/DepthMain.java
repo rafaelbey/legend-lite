@@ -41,6 +41,8 @@ import java.util.Map;
  *                             compact (Json.toCompact of those maps), parse (Json.parse of the text, at the depth
  *                             the shim reads an answer with, PlanJson.MAX_DEPTH), read (SeamMirJson.readQuery /
  *                             readDml of the parsed text). -> as probe
+ *   handoff ID FILE           the args text the shim hands the library for the tree, written to FILE -> R A <chars> <ms>
+ *   answer ID DIALECT OP [FILE]  main's answer on a 1 GiB thread (its SQL written to FILE): -> R A <UTF-8 bytes> <fnv1a64 of them> <ms> | as probe
  *   drop ID | quit
  * </pre>
  */
@@ -167,6 +169,46 @@ public class DepthMain {
                             default -> throw new IllegalArgumentException("op " + op);
                         };
                         return String.valueOf(sql.length());
+                    });
+                }
+                case "answer" -> {
+                    // main's answer itself, for the frozen file of main's deepest answers (depth-answers.tsv): on a
+                    // thread of 1 GiB of stack, so that the JIT's state decides nothing (the text is the tree's)
+                    Loaded l = LOADED.get(c[1]);
+                    String dialect = c[2];
+                    String op = c[3];
+                    answer = on(String.valueOf(1 << 20), () -> {
+                        SqlDialect d = (SqlDialect) Class.forName("com.legend.sql.dialect." + dialect)
+                                .getDeclaredConstructor().newInstance();
+                        String sql = switch (op) {
+                            case "query.render" -> d.render((SqlQuery) l.tree());
+                            case "query.renderStatement" -> d.renderStatement((SqlQuery) l.tree()).sql();
+                            case "dml.render" -> d.render((SqlDml) l.tree());
+                            case "dml.renderStatement" -> d.renderStatement((SqlDml) l.tree()).sql();
+                            default -> throw new IllegalArgumentException("op " + op);
+                        };
+                        if (c.length > 4) {
+                            Files.writeString(Path.of(c[4]), sql, StandardCharsets.UTF_8);
+                        }
+                        long h = 0xcbf29ce484222325L;
+                        for (byte b : sql.getBytes(StandardCharsets.UTF_8)) {
+                            h = (h ^ (b & 0xff)) * 0x100000001b3L;
+                        }
+                        return sql.getBytes(StandardCharsets.UTF_8).length + " " + String.format("%016x", h);
+                    });
+                }
+                case "handoff" -> {
+                    // the args text the shim hands the library for this tree ({"KEY": SeamMirJson's writing of it},
+                    // compact), written to FILE: what the Rust side is asked with (depth-answers)
+                    Loaded l = LOADED.get(c[1]);
+                    Class<?> seam = Class.forName("com.legend.executionplan.SeamMirJson");
+                    answer = on(String.valueOf(1 << 20), () -> {
+                        Map<String, Object> args = new LinkedHashMap<>();
+                        args.put(l.key(), l.key().equals("query") ? call(seam, "query", SqlQuery.class, l.tree())
+                                : call(seam, "dml", SqlDml.class, l.tree()));
+                        String text = Json.toCompact(args);
+                        Files.writeString(Path.of(c[2]), text, StandardCharsets.UTF_8);
+                        return String.valueOf(text.length());
                     });
                 }
                 case "shim" -> {

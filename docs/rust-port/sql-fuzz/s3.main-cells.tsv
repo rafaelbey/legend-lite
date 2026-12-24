@@ -1,0 +1,355 @@
+# RUST AT MAIN'S OWN DEEPEST PROPER END, per shape and dialect (stage S step S3 round 2, 2026-12-24): lite_dialect::dispatch natively, a release build
+# (cargo), one call a process on a thread of 256 MB nobody declared (so every text past 128 levels is answered on the seam's deep stack), 4 at once, each
+# under a bound of 120 s and 8,000 MiB of resident memory (sampled; the peak is the child's ru_maxrss). The text is the fuzz engine's shape at the
+# levels of docs/rust-port/sql-fuzz/depth-main.tsv's render/platform/query.renderStatement/jit row (its 7th column). A measurement of TIME AND MEMORY:
+# the answers are held byte for byte by rust/oracles/mir/depth-answers.tsv.zst (the shim's own hand-off text), not by this table, which was taken
+# before SQLite's concat was written in calls of 100.
+shape	levels	dialect	op	Rust	wall s	peak resident MiB	main (depth-main.tsv)
+AND chain in a filter	4928	SQLite	query.renderStatement	answer, 69039 bytes of SQL	0.2	57	main ends properly at 4928 levels (9863 of JSON); overflow 4256
+AND chain in a filter	5872	ClickHouse	query.renderStatement	answer, 158918 bytes of SQL	0.2	63	main ends properly at 5872 levels (11751 of JSON); overflow 5888
+AND chain in a filter	6160	H2	query.renderStatement	answer, 98615 bytes of SQL	0.2	61	main ends properly at 6160 levels (12327 of JSON); overflow 5376
+AND chain in a filter	6160	MySql	query.renderStatement	answer, 110941 bytes of SQL	0.2	61	main ends properly at 6160 levels (12327 of JSON); overflow 6176
+AND chain in a filter	6480	Postgres	query.renderStatement	answer, 103735 bytes of SQL	0.2	64	main ends properly at 6480 levels (12967 of JSON); overflow 6496
+AND chain in a filter	6848	Snowflake	query.renderStatement	answer, 123325 bytes of SQL	0.2	68	main ends properly at 6848 levels (13703 of JSON); overflow 6864
+AND chain in a filter	7248	BigQuery	query.renderStatement	answer, 130525 bytes of SQL	0.2	83	main ends properly at 7248 levels (14503 of JSON); overflow 7264
+AND chain in a filter	7248	DuckDb	query.renderStatement	answer, 101519 bytes of SQL	0.2	71	main ends properly at 7248 levels (14503 of JSON); overflow 7264
+AND chain in a filter	7696	MariaDb	query.renderStatement	answer, 138589 bytes of SQL	0.2	75	main ends properly at 7696 levels (15399 of JSON); overflow 7712
+AND chain in a filter	7710	MongoDb	query.renderStatement	answer, 1472928 bytes of SQL	0.2	85	main ends properly at 7710 levels (15427 of JSON); overflow 7168
+AND chain in a filter	8224	Databricks	query.renderStatement	answer, 156318 bytes of SQL	0.2	80	main ends properly at 8224 levels (16455 of JSON); overflow 8256
+AND chain in a filter	8224	Trino	query.renderStatement	answer, 222118 bytes of SQL	0.2	80	main ends properly at 8224 levels (16455 of JSON); overflow 8256
+CONCAT chain	13696	BigQuery	query.renderStatement	answer, 232887 bytes of SQL	0.2	101	main ends properly at 13696 levels (27399 of JSON); overflow 13728
+CONCAT chain	13696	SQLite	query.renderStatement	answer, 68517 bytes of SQL	0.2	101	main ends properly at 13696 levels (27399 of JSON); overflow 13728
+CONCAT chain	18944	ClickHouse	query.renderStatement	answer, 549747 bytes of SQL	0.2	116	main ends properly at 18944 levels (37895 of JSON); overflow 19008
+CONCAT chain	18944	Databricks	query.renderStatement	answer, 94770 bytes of SQL	0.2	116	main ends properly at 18944 levels (37895 of JSON); overflow 19008
+CONCAT chain	18944	DuckDb	query.renderStatement	answer, 94757 bytes of SQL	0.2	116	main ends properly at 18944 levels (37895 of JSON); overflow 19008
+CONCAT chain	18944	H2	query.renderStatement	answer, 94761 bytes of SQL	0.2	116	main ends properly at 18944 levels (37895 of JSON); overflow 19008
+CONCAT chain	18944	MariaDb	query.renderStatement	answer, 94770 bytes of SQL	0.2	123	main ends properly at 18944 levels (37895 of JSON); overflow 19008
+CONCAT chain	18944	MongoDb	query.renderStatement	answer, 720031 bytes of SQL	0.2	131	main ends properly at 18944 levels (37895 of JSON); overflow 19008
+CONCAT chain	18944	MySql	query.renderStatement	answer, 94770 bytes of SQL	0.2	124	main ends properly at 18944 levels (37895 of JSON); overflow 19008
+CONCAT chain	18944	Postgres	query.renderStatement	answer, 171345 bytes of SQL	0.2	116	main ends properly at 18944 levels (37895 of JSON); overflow 19008
+CONCAT chain	18944	Snowflake	query.renderStatement	answer, 132645 bytes of SQL	0.2	123	main ends properly at 18944 levels (37895 of JSON); overflow 19008
+CONCAT chain	18944	Trino	query.renderStatement	answer, 94770 bytes of SQL	0.2	123	main ends properly at 18944 levels (37895 of JSON); overflow 19008
+CTEs in a definition	8800	BigQuery	query.renderStatement	answer, 155355241 bytes of SQL	0.8	544	main ends properly at 8800 levels (26407 of JSON); overflow 8256
+CTEs in a definition	9472	DuckDb	query.renderStatement	answer, 179854367 bytes of SQL	0.8	621	main ends properly at 9472 levels (28423 of JSON); overflow 9504
+CTEs in a definition	11193	ClickHouse	query.renderStatement	answer, 251171265 bytes of SQL	1.2	845	main ends properly at 11193 levels (33586 of JSON); overflow 9216
+CTEs in a definition	11200	H2	query.renderStatement	answer, 251440037 bytes of SQL	1.2	845	main ends properly at 11200 levels (33607 of JSON); overflow 10304
+CTEs in a definition	11200	Postgres	query.renderStatement	answer, 251440037 bytes of SQL	1.2	844	main ends properly at 11200 levels (33607 of JSON); overflow 10304
+CTEs in a definition	12320	Databricks	query.renderStatement	answer, 304230121 bytes of SQL	1.4	1009	main ends properly at 12320 levels (36967 of JSON); overflow 10304
+CTEs in a definition	12320	MySql	query.renderStatement	answer, 304230121 bytes of SQL	1.5	1007	main ends properly at 12320 levels (36967 of JSON); overflow 10304
+CTEs in a definition	12320	SQLite	query.renderStatement	answer, 304106911 bytes of SQL	1.5	1008	main ends properly at 12320 levels (36967 of JSON); overflow 8256
+CTEs in a definition	12320	Snowflake	query.renderStatement	answer, 304254761 bytes of SQL	5.0	1009	main ends properly at 12320 levels (36967 of JSON); overflow 8832
+CTEs in a definition	13696	MariaDb	query.renderStatement	answer, 375900457 bytes of SQL	1.9	1227	main ends properly at 13696 levels (41095 of JSON); overflow 10304
+CTEs in a definition	13696	Trino	query.renderStatement	answer, 375900457 bytes of SQL	1.7	1227	main ends properly at 13696 levels (41095 of JSON); overflow 13728
+CTEs in a definition	15424	MongoDb	query.renderStatement	refusal com.legend.sql.DialectCapability: a WITH (common table expressions) reached MongoDb, which has no shape for one yet	0.2	167	main ends properly at 15424 levels (46279 of JSON); overflow 8256
+CTEs in the body	11200	H2	query.renderStatement	answer, 582437 bytes of SQL	0.2	116	main ends properly at 11200 levels (11209 of JSON); overflow 11232
+CTEs in the body	13696	SQLite	query.renderStatement	answer, 630047 bytes of SQL	0.2	141	main ends properly at 13696 levels (13705 of JSON); overflow 12352
+CTEs in the body	15424	ClickHouse	query.renderStatement	answer, 802397 bytes of SQL	0.4	160	main ends properly at 15424 levels (15433 of JSON); overflow 15456
+CTEs in the body	15424	Databricks	query.renderStatement	answer, 802093 bytes of SQL	0.4	162	main ends properly at 15424 levels (15433 of JSON); overflow 15456
+CTEs in the body	15424	DuckDb	query.renderStatement	answer, 647843 bytes of SQL	0.4	163	main ends properly at 15424 levels (15433 of JSON); overflow 15456
+CTEs in the body	15424	MariaDb	query.renderStatement	answer, 863785 bytes of SQL	0.2	160	main ends properly at 15424 levels (15433 of JSON); overflow 15456
+CTEs in the body	15424	MongoDb	query.renderStatement	refusal com.legend.sql.DialectCapability: a WITH (common table expressions) reached MongoDb, which has no shape for one yet	0.2	155	main ends properly at 15424 levels (15433 of JSON); overflow 15456
+CTEs in the body	15424	MySql	query.renderStatement	answer, 863785 bytes of SQL	0.2	159	main ends properly at 15424 levels (15433 of JSON); overflow 15456
+CTEs in the body	15424	Postgres	query.renderStatement	answer, 740393 bytes of SQL	0.4	161	main ends properly at 15424 levels (15433 of JSON); overflow 15456
+CTEs in the body	17600	BigQuery	query.renderStatement	answer, 985641 bytes of SQL	0.2	181	main ends properly at 17600 levels (17609 of JSON); overflow 12352
+CTEs in the body	20544	Snowflake	query.renderStatement	answer, 1109421 bytes of SQL	13.3	220	main ends properly at 20544 levels (20553 of JSON); overflow 15456
+CTEs in the body	20544	Trino	query.renderStatement	answer, 1068333 bytes of SQL	0.6	212	main ends properly at 20544 levels (20553 of JSON); overflow 15456
+EXISTS in a filter	4096	SQLite	query.renderStatement	answer, 151599 bytes of SQL	0.8	53	main ends properly at 4096 levels (8199 of JSON); overflow 4112
+EXISTS in a filter	4928	MariaDb	query.renderStatement	answer, 202109 bytes of SQL	0.2	71	main ends properly at 4928 levels (9863 of JSON); overflow 4352
+EXISTS in a filter	4928	MySql	query.renderStatement	answer, 202109 bytes of SQL	0.2	70	main ends properly at 4928 levels (9863 of JSON); overflow 4352
+EXISTS in a filter	5131	ClickHouse	query.renderStatement	answer, 210745 bytes of SQL	9.6	62	main ends properly at 5131 levels (10269 of JSON); overflow 4160
+EXISTS in a filter	5132	BigQuery	query.renderStatement	STOPPED: resident memory past the bound	3.2	8556	main ends properly at 5132 levels (10271 of JSON); overflow 4352
+EXISTS in a filter	5358	Snowflake	query.renderStatement	answer, 219739 bytes of SQL	0.2	50	main ends properly at 5358 levels (10723 of JSON); overflow 4224
+EXISTS in a filter	5600	MongoDb	query.renderStatement	STOPPED: resident memory past the bound	2.4	8768	main ends properly at 5600 levels (11207 of JSON); overflow 4160
+EXISTS in a filter	9472	Databricks	query.renderStatement	answer, 388414 bytes of SQL	0.2	86	main ends properly at 9472 levels (18951 of JSON); overflow 8448
+EXISTS in a filter	9472	DuckDb	query.renderStatement	answer, 350511 bytes of SQL	0.2	85	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+EXISTS in a filter	9472	H2	query.renderStatement	answer, 369463 bytes of SQL	0.2	86	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+EXISTS in a filter	9472	Postgres	query.renderStatement	answer, 369463 bytes of SQL	0.2	85	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+EXISTS in a filter	9472	Trino	query.renderStatement	answer, 388422 bytes of SQL	0.2	119	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+IN subqueries	3419	ClickHouse	query.renderStatement	answer, 215771 bytes of SQL	5.0	59	main ends properly at 3419 levels (6845 of JSON); overflow 2560
+IN subqueries	4096	SQLite	query.renderStatement	answer, 200751 bytes of SQL	2.1	76	main ends properly at 4096 levels (8199 of JSON); overflow 3528
+IN subqueries	4246	MySql	query.renderStatement	answer, 267559 bytes of SQL	0.2	82	main ends properly at 4246 levels (8499 of JSON); overflow 2432
+IN subqueries	4251	BigQuery	query.renderStatement	STOPPED: resident memory past the bound	3.6	8865	main ends properly at 4251 levels (8509 of JSON); overflow 2176
+IN subqueries	4339	MariaDb	query.renderStatement	answer, 273418 bytes of SQL	0.2	84	main ends properly at 4339 levels (8685 of JSON); overflow 2048
+IN subqueries	5358	Snowflake	query.renderStatement	answer, 337615 bytes of SQL	0.2	78	main ends properly at 5358 levels (10723 of JSON); overflow 4224
+IN subqueries	5594	MongoDb	query.renderStatement	STOPPED: resident memory past the bound	2.2	8333	main ends properly at 5594 levels (11195 of JSON); overflow 2080
+IN subqueries	7247	Trino	query.renderStatement	answer, 456631 bytes of SQL	0.2	127	main ends properly at 7247 levels (14501 of JSON); overflow 5120
+IN subqueries	7695	Databricks	query.renderStatement	answer, 484847 bytes of SQL	0.2	107	main ends properly at 7695 levels (15397 of JSON); overflow 5120
+IN subqueries	7695	H2	query.renderStatement	answer, 438670 bytes of SQL	0.2	107	main ends properly at 7695 levels (15397 of JSON); overflow 5120
+IN subqueries	8812	DuckDb	query.renderStatement	answer, 431835 bytes of SQL	0.2	122	main ends properly at 8812 levels (17631 of JSON); overflow 5120
+IN subqueries	8812	Postgres	query.renderStatement	answer, 502339 bytes of SQL	0.2	122	main ends properly at 8812 levels (17631 of JSON); overflow 5120
+NOT calls in a filter	7696	ClickHouse	query.renderStatement	answer, 46550 bytes of SQL	0.2	42	main ends properly at 7696 levels (15399 of JSON); overflow 7712
+NOT calls in a filter	7696	SQLite	query.renderStatement	answer, 30831 bytes of SQL	0.2	47	main ends properly at 7696 levels (15399 of JSON); overflow 7712
+NOT calls in a filter	7696	Snowflake	query.renderStatement	answer, 30845 bytes of SQL	0.2	41	main ends properly at 7696 levels (15399 of JSON); overflow 7712
+NOT calls in a filter	8192	MySql	query.renderStatement	answer, 32829 bytes of SQL	0.2	43	main ends properly at 8192 levels (16391 of JSON); overflow 8224
+NOT calls in a filter	8800	MongoDb	query.renderStatement	answer, 845118 bytes of SQL	0.2	52	main ends properly at 8800 levels (17607 of JSON); overflow 8832
+NOT calls in a filter	10240	Databricks	query.renderStatement	answer, 41022 bytes of SQL	0.2	53	main ends properly at 10240 levels (20487 of JSON); overflow 10272
+NOT calls in a filter	11200	BigQuery	query.renderStatement	answer, 44861 bytes of SQL	0.2	67	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+NOT calls in a filter	11200	DuckDb	query.renderStatement	answer, 44847 bytes of SQL	0.2	57	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+NOT calls in a filter	11200	H2	query.renderStatement	answer, 44855 bytes of SQL	0.2	58	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+NOT calls in a filter	11200	MariaDb	query.renderStatement	answer, 44861 bytes of SQL	0.2	58	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+NOT calls in a filter	11200	Postgres	query.renderStatement	answer, 44855 bytes of SQL	0.2	58	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+NOT calls in a filter	11200	Trino	query.renderStatement	answer, 44870 bytes of SQL	0.2	58	main ends properly at 11200 levels (22407 of JSON); overflow 10304
+PLUS chain to the left	6480	SQLite	query.renderStatement	answer, 25951 bytes of SQL	0.2	49	main ends properly at 6480 levels (12967 of JSON); overflow 6496
+PLUS chain to the left	6832	ClickHouse	query.renderStatement	answer, 89161 bytes of SQL	0.2	44	main ends properly at 6832 levels (13671 of JSON); overflow 6848
+PLUS chain to the left	6832	MySql	query.renderStatement	answer, 27369 bytes of SQL	0.2	47	main ends properly at 6832 levels (13671 of JSON); overflow 6848
+PLUS chain to the left	6832	Snowflake	query.renderStatement	answer, 27369 bytes of SQL	0.2	46	main ends properly at 6832 levels (13671 of JSON); overflow 6848
+PLUS chain to the left	8800	MariaDb	query.renderStatement	answer, 35241 bytes of SQL	0.2	59	main ends properly at 8800 levels (17607 of JSON); overflow 8832
+PLUS chain to the left	9472	BigQuery	query.renderStatement	answer, 37929 bytes of SQL	0.2	71	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+PLUS chain to the left	9472	Databricks	query.renderStatement	answer, 47401 bytes of SQL	0.2	59	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+PLUS chain to the left	9472	DuckDb	query.renderStatement	answer, 37919 bytes of SQL	0.2	59	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+PLUS chain to the left	9472	H2	query.renderStatement	answer, 37925 bytes of SQL	0.2	60	main ends properly at 9472 levels (18951 of JSON); overflow 6848
+PLUS chain to the left	9472	Postgres	query.renderStatement	answer, 37925 bytes of SQL	0.2	59	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+PLUS chain to the left	9472	Trino	query.renderStatement	answer, 123177 bytes of SQL	0.2	63	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+PLUS chain to the left	12320	MongoDb	query.renderStatement	answer, 418996 bytes of SQL	0.2	86	main ends properly at 12320 levels (24647 of JSON); overflow 12352
+PLUS chain to the right	6480	SQLite	query.renderStatement	answer, 38909 bytes of SQL	0.2	49	main ends properly at 6480 levels (12967 of JSON); overflow 6496
+PLUS chain to the right	6832	ClickHouse	query.renderStatement	answer, 102823 bytes of SQL	0.2	44	main ends properly at 6832 levels (13671 of JSON); overflow 5360
+PLUS chain to the right	6832	MySql	query.renderStatement	answer, 41031 bytes of SQL	0.2	47	main ends properly at 6832 levels (13671 of JSON); overflow 6848
+PLUS chain to the right	6832	Snowflake	query.renderStatement	answer, 41031 bytes of SQL	0.2	47	main ends properly at 6832 levels (13671 of JSON); overflow 6848
+PLUS chain to the right	8800	MariaDb	query.renderStatement	answer, 52839 bytes of SQL	0.2	59	main ends properly at 8800 levels (17607 of JSON); overflow 8832
+PLUS chain to the right	8800	Trino	query.renderStatement	answer, 132039 bytes of SQL	0.2	59	main ends properly at 8800 levels (17607 of JSON); overflow 8832
+PLUS chain to the right	9472	BigQuery	query.renderStatement	answer, 56871 bytes of SQL	0.2	71	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+PLUS chain to the right	9472	Databricks	query.renderStatement	answer, 66343 bytes of SQL	0.2	59	main ends properly at 9472 levels (18951 of JSON); overflow 8832
+PLUS chain to the right	9472	DuckDb	query.renderStatement	answer, 56861 bytes of SQL	0.2	59	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+PLUS chain to the right	9472	H2	query.renderStatement	answer, 56867 bytes of SQL	0.2	60	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+PLUS chain to the right	9472	Postgres	query.renderStatement	answer, 56867 bytes of SQL	0.2	59	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+PLUS chain to the right	12320	MongoDb	query.renderStatement	answer, 418996 bytes of SQL	0.2	86	main ends properly at 12320 levels (24647 of JSON); overflow 12352
+a delete's filter	24640	DuckDb	dml.renderStatement	answer, 49316 bytes of SQL	0.2	82	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+a delete's filter	24640	H2	dml.renderStatement	answer, 49320 bytes of SQL	0.2	82	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+a delete's filter	24640	Postgres	dml.renderStatement	answer, 49320 bytes of SQL	0.2	82	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+a delete's filter	131072	BigQuery	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	171	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+a delete's filter	131072	ClickHouse	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	171	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+a delete's filter	131072	Databricks	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	171	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+a delete's filter	131072	MariaDb	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	171	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+a delete's filter	131072	MongoDb	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	171	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+a delete's filter	131072	MySql	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	171	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+a delete's filter	131072	SQLite	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	171	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+a delete's filter	131072	Snowflake	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	171	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+a delete's filter	131072	Trino	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	171	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+an insert's query	8800	DuckDb	dml.renderStatement	answer, 51 bytes of SQL	0.2	73	main ends properly at 8800 levels (17608 of JSON); overflow 8832
+an insert's query	8800	H2	dml.renderStatement	answer, 57 bytes of SQL	0.2	74	main ends properly at 8800 levels (17608 of JSON); overflow 8832
+an insert's query	9472	Postgres	dml.renderStatement	answer, 57 bytes of SQL	0.2	79	main ends properly at 9472 levels (18952 of JSON); overflow 8832
+an insert's query	131072	BigQuery	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	350	main ends properly at 131072 levels (262152 of JSON); overflow none seen
+an insert's query	131072	ClickHouse	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	350	main ends properly at 131072 levels (262152 of JSON); overflow none seen
+an insert's query	131072	Databricks	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	350	main ends properly at 131072 levels (262152 of JSON); overflow none seen
+an insert's query	131072	MariaDb	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	350	main ends properly at 131072 levels (262152 of JSON); overflow none seen
+an insert's query	131072	MongoDb	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	350	main ends properly at 131072 levels (262152 of JSON); overflow none seen
+an insert's query	131072	MySql	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	350	main ends properly at 131072 levels (262152 of JSON); overflow none seen
+an insert's query	131072	SQLite	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	350	main ends properly at 131072 levels (262152 of JSON); overflow none seen
+an insert's query	131072	Snowflake	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	350	main ends properly at 131072 levels (262152 of JSON); overflow none seen
+an insert's query	131072	Trino	dml.renderStatement	refusal java.lang.StackOverflowError: a MIR nests more than 65536 levels of JSON outside its types	0.2	350	main ends properly at 131072 levels (262152 of JSON); overflow none seen
+array literals	4088	BigQuery	query.renderStatement	refusal com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "nested arrays are not suppo	0.2	24	main ends properly at 4088 levels (8183 of JSON); overflow none seen
+array literals	4088	SQLite	query.renderStatement	answer, 73605 bytes of SQL	0.2	26	main ends properly at 4088 levels (8183 of JSON); overflow none seen
+array literals	11200	Snowflake	query.renderStatement	answer, 190433 bytes of SQL	0.2	55	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+array literals	12320	ClickHouse	query.renderStatement	answer, 24986 bytes of SQL	0.2	58	main ends properly at 12320 levels (24647 of JSON); overflow 11232
+array literals	13184	MariaDb	query.renderStatement	answer, 342803 bytes of SQL	0.2	65	main ends properly at 13184 levels (26375 of JSON); overflow 10880
+array literals	13696	MySql	query.renderStatement	answer, 356115 bytes of SQL	0.2	68	main ends properly at 13696 levels (27399 of JSON); overflow 12352
+array literals	13696	Postgres	query.renderStatement	refusal com.legend.sql.DialectCapability: a list literal of Unknown[] reached Postgres: a list of unknown element type	0.2	63	main ends properly at 13696 levels (27399 of JSON); overflow 10592
+array literals	20544	Databricks	query.renderStatement	answer, 143842 bytes of SQL	0.2	93	main ends properly at 20544 levels (41095 of JSON); overflow 20608
+array literals	20544	DuckDb	query.renderStatement	answer, 41115 bytes of SQL	0.2	93	main ends properly at 20544 levels (41095 of JSON); overflow 20608
+array literals	20544	H2	query.renderStatement	answer, 513631 bytes of SQL	0.2	94	main ends properly at 20544 levels (41095 of JSON); overflow 20608
+array literals	20544	MongoDb	query.renderStatement	answer, 41216 bytes of SQL	0.2	101	main ends properly at 20544 levels (41095 of JSON); overflow 20608
+array literals	20544	Trino	query.renderStatement	answer, 143850 bytes of SQL	0.2	97	main ends properly at 20544 levels (41095 of JSON); overflow 20608
+array types	61568	BigQuery	query.renderStatement	answer, 41 bytes of SQL	0.2	47	main ends properly at 61568 levels (61575 of JSON); overflow 61696
+array types	61568	SQLite	query.renderStatement	answer, 31 bytes of SQL	0.2	47	main ends properly at 61568 levels (61575 of JSON); overflow 61696
+array types	131072	ClickHouse	query.renderStatement	answer, 345 bytes of SQL	0.2	91	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+array types	131072	Databricks	query.renderStatement	answer, 41 bytes of SQL	0.2	91	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+array types	131072	DuckDb	query.renderStatement	answer, 31 bytes of SQL	0.2	91	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+array types	131072	H2	query.renderStatement	answer, 37 bytes of SQL	0.2	91	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+array types	131072	MariaDb	query.renderStatement	answer, 41 bytes of SQL	0.2	91	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+array types	131072	MongoDb	query.renderStatement	answer, 116 bytes of SQL	0.2	91	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+array types	131072	MySql	query.renderStatement	answer, 41 bytes of SQL	0.2	91	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+array types	131072	Postgres	query.renderStatement	answer, 37 bytes of SQL	0.2	91	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+array types	131072	Snowflake	query.renderStatement	answer, 41 bytes of SQL	0.2	91	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+array types	131072	Trino	query.renderStatement	answer, 41 bytes of SQL	0.2	95	main ends properly at 131072 levels (131079 of JSON); overflow none seen
+calls of one argument	7696	MySql	query.renderStatement	answer, 38521 bytes of SQL	0.2	42	main ends properly at 7696 levels (15399 of JSON); overflow 7712
+calls of one argument	7696	SQLite	query.renderStatement	answer, 38511 bytes of SQL	0.2	47	main ends properly at 7696 levels (15399 of JSON); overflow 7712
+calls of one argument	7696	Snowflake	query.renderStatement	answer, 38521 bytes of SQL	0.2	42	main ends properly at 7696 levels (15399 of JSON); overflow 7712
+calls of one argument	8192	ClickHouse	query.renderStatement	answer, 229721 bytes of SQL	0.2	44	main ends properly at 8192 levels (16391 of JSON); overflow 8224
+calls of one argument	10240	BigQuery	query.renderStatement	answer, 51241 bytes of SQL	0.2	62	main ends properly at 10240 levels (20487 of JSON); overflow 10272
+calls of one argument	10240	MariaDb	query.renderStatement	answer, 51241 bytes of SQL	0.2	55	main ends properly at 10240 levels (20487 of JSON); overflow 10272
+calls of one argument	11200	Databricks	query.renderStatement	answer, 56041 bytes of SQL	0.2	58	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+calls of one argument	11200	DuckDb	query.renderStatement	answer, 56031 bytes of SQL	0.2	58	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+calls of one argument	11200	Postgres	query.renderStatement	answer, 56037 bytes of SQL	0.2	57	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+calls of one argument	11200	Trino	query.renderStatement	answer, 56041 bytes of SQL	0.2	60	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+calls of one argument	12320	H2	query.renderStatement	answer, 61637 bytes of SQL	0.2	63	main ends properly at 12320 levels (24647 of JSON); overflow 11232
+calls of one argument	12320	MongoDb	query.renderStatement	answer, 123316 bytes of SQL	0.2	68	main ends properly at 12320 levels (24647 of JSON); overflow 12352
+case chain in condition	5360	SQLite	query.renderStatement	answer, 155475 bytes of SQL	0.2	77	main ends properly at 5360 levels (16089 of JSON); overflow 5376
+case chain in condition	5600	ClickHouse	query.renderStatement	answer, 235558 bytes of SQL	2.7	76	main ends properly at 5600 levels (16809 of JSON); overflow 5616
+case chain in condition	6160	MariaDb	query.renderStatement	answer, 203325 bytes of SQL	0.2	81	main ends properly at 6160 levels (18489 of JSON); overflow 5888
+case chain in condition	6160	MySql	query.renderStatement	answer, 203325 bytes of SQL	0.2	81	main ends properly at 6160 levels (18489 of JSON); overflow 5888
+case chain in condition	7248	DuckDb	query.renderStatement	answer, 210227 bytes of SQL	0.2	91	main ends properly at 7248 levels (21753 of JSON); overflow 7264
+case chain in condition	7696	BigQuery	query.renderStatement	answer, 254013 bytes of SQL	0.2	109	main ends properly at 7696 levels (23097 of JSON); overflow 6176
+case chain in condition	8224	Databricks	query.renderStatement	answer, 279662 bytes of SQL	0.2	103	main ends properly at 8224 levels (24681 of JSON); overflow 8256
+case chain in condition	8224	Postgres	query.renderStatement	answer, 254985 bytes of SQL	0.2	104	main ends properly at 8224 levels (24681 of JSON); overflow 8256
+case chain in condition	8800	Snowflake	query.renderStatement	answer, 290445 bytes of SQL	0.2	114	main ends properly at 8800 levels (26409 of JSON); overflow 8256
+case chain in condition	9472	MongoDb	query.renderStatement	answer, 2301981 bytes of SQL	0.2	134	main ends properly at 9472 levels (28425 of JSON); overflow 8256
+case chain in condition	9472	Trino	query.renderStatement	answer, 397878 bytes of SQL	0.2	126	main ends properly at 9472 levels (28425 of JSON); overflow 8256
+case chain in condition	12320	H2	query.renderStatement	answer, 381961 bytes of SQL	0.2	153	main ends properly at 12320 levels (36969 of JSON); overflow 6496
+case chain in otherwise	5602	ClickHouse	query.renderStatement	answer, 325262 bytes of SQL	0.2	76	main ends properly at 5602 levels (5613 of JSON); overflow 4608
+case chain in otherwise	5856	SQLite	query.renderStatement	answer, 210843 bytes of SQL	0.2	80	main ends properly at 5856 levels (5867 of JSON); overflow 5616
+case chain in otherwise	6848	Snowflake	query.renderStatement	answer, 273953 bytes of SQL	0.2	84	main ends properly at 6848 levels (6859 of JSON); overflow 6864
+case chain in otherwise	7696	DuckDb	query.renderStatement	answer, 277083 bytes of SQL	0.2	88	main ends properly at 7696 levels (7707 of JSON); overflow 7264
+case chain in otherwise	7696	MariaDb	query.renderStatement	answer, 307873 bytes of SQL	0.2	94	main ends properly at 7696 levels (7707 of JSON); overflow 7712
+case chain in otherwise	7696	MySql	query.renderStatement	answer, 307873 bytes of SQL	0.2	94	main ends properly at 7696 levels (7707 of JSON); overflow 7712
+case chain in otherwise	8192	BigQuery	query.renderStatement	answer, 327713 bytes of SQL	0.2	111	main ends properly at 8192 levels (8203 of JSON); overflow 8224
+case chain in otherwise	8192	Postgres	query.renderStatement	answer, 311327 bytes of SQL	0.2	94	main ends properly at 8192 levels (8203 of JSON); overflow 7712
+case chain in otherwise	10272	H2	query.renderStatement	answer, 390367 bytes of SQL	0.2	117	main ends properly at 10272 levels (10283 of JSON); overflow 10304
+case chain in otherwise	10272	MongoDb	query.renderStatement	answer, 2660576 bytes of SQL	0.2	146	main ends properly at 10272 levels (10283 of JSON); overflow 10304
+case chain in otherwise	13696	Databricks	query.renderStatement	answer, 575266 bytes of SQL	0.2	155	main ends properly at 13696 levels (13707 of JSON); overflow 12352
+case chain in otherwise	13696	Trino	query.renderStatement	answer, 794410 bytes of SQL	0.2	169	main ends properly at 13696 levels (13707 of JSON); overflow 12352
+case chain in then	5360	SQLite	query.renderStatement	answer, 192987 bytes of SQL	0.2	86	main ends properly at 5360 levels (16089 of JSON); overflow 5376
+case chain in then	5602	ClickHouse	query.renderStatement	answer, 325262 bytes of SQL	0.2	79	main ends properly at 5602 levels (16815 of JSON); overflow 5120
+case chain in then	6480	Snowflake	query.renderStatement	answer, 259233 bytes of SQL	0.2	95	main ends properly at 6480 levels (19449 of JSON); overflow 6496
+case chain in then	7248	DuckDb	query.renderStatement	answer, 260955 bytes of SQL	0.2	100	main ends properly at 7248 levels (21753 of JSON); overflow 7264
+case chain in then	7696	MariaDb	query.renderStatement	answer, 307873 bytes of SQL	0.2	112	main ends properly at 7696 levels (23097 of JSON); overflow 7712
+case chain in then	7696	MySql	query.renderStatement	answer, 307873 bytes of SQL	0.2	112	main ends properly at 7696 levels (23097 of JSON); overflow 7712
+case chain in then	8192	BigQuery	query.renderStatement	answer, 327713 bytes of SQL	0.2	130	main ends properly at 8192 levels (24585 of JSON); overflow 8224
+case chain in then	8192	Postgres	query.renderStatement	answer, 311327 bytes of SQL	0.2	113	main ends properly at 8192 levels (24585 of JSON); overflow 6496
+case chain in then	8800	Databricks	query.renderStatement	answer, 369634 bytes of SQL	0.2	121	main ends properly at 8800 levels (26409 of JSON); overflow 8832
+case chain in then	8800	MongoDb	query.renderStatement	answer, 2279328 bytes of SQL	0.2	140	main ends properly at 8800 levels (26409 of JSON); overflow 8832
+case chain in then	8800	Trino	query.renderStatement	answer, 510442 bytes of SQL	0.2	131	main ends properly at 8800 levels (26409 of JSON); overflow 8832
+case chain in then	8812	H2	query.renderStatement	answer, 334887 bytes of SQL	0.2	121	main ends properly at 8812 levels (26445 of JSON); overflow 5120
+casts	7696	SQLite	query.renderStatement	answer, 130863 bytes of SQL	0.2	42	main ends properly at 7696 levels (7703 of JSON); overflow 7712
+casts	8192	ClickHouse	query.renderStatement	answer, 205145 bytes of SQL	0.2	36	main ends properly at 8192 levels (8199 of JSON); overflow 6496
+casts	8192	Snowflake	query.renderStatement	answer, 131113 bytes of SQL	0.2	38	main ends properly at 8192 levels (8199 of JSON); overflow 8224
+casts	11200	BigQuery	query.renderStatement	answer, 168041 bytes of SQL	0.2	56	main ends properly at 11200 levels (11207 of JSON); overflow 11232
+casts	11200	MongoDb	query.renderStatement	answer, 436916 bytes of SQL	0.2	59	main ends properly at 11200 levels (11207 of JSON); overflow 11232
+casts	12320	Databricks	query.renderStatement	answer, 197161 bytes of SQL	0.2	52	main ends properly at 12320 levels (12327 of JSON); overflow 12352
+casts	12320	DuckDb	query.renderStatement	answer, 197151 bytes of SQL	0.2	52	main ends properly at 12320 levels (12327 of JSON); overflow 8832
+casts	12320	H2	query.renderStatement	answer, 197157 bytes of SQL	0.2	53	main ends properly at 12320 levels (12327 of JSON); overflow 12352
+casts	12320	MariaDb	query.renderStatement	answer, 197161 bytes of SQL	0.2	56	main ends properly at 12320 levels (12327 of JSON); overflow 12352
+casts	12320	MySql	query.renderStatement	answer, 197161 bytes of SQL	0.2	56	main ends properly at 12320 levels (12327 of JSON); overflow 8224
+casts	12320	Postgres	query.renderStatement	answer, 197157 bytes of SQL	0.2	52	main ends properly at 12320 levels (12327 of JSON); overflow 8832
+casts	12320	Trino	query.renderStatement	answer, 197161 bytes of SQL	0.2	55	main ends properly at 12320 levels (12327 of JSON); overflow 12352
+groups	12320	ClickHouse	query.renderStatement	answer, 24986 bytes of SQL	0.2	41	main ends properly at 12320 levels (12327 of JSON); overflow 12352
+groups	12320	SQLite	query.renderStatement	answer, 24667 bytes of SQL	0.2	51	main ends properly at 12320 levels (12327 of JSON); overflow 12352
+groups	12320	Snowflake	query.renderStatement	answer, 24673 bytes of SQL	0.2	43	main ends properly at 12320 levels (12327 of JSON); overflow 12352
+groups	22400	BigQuery	query.renderStatement	answer, 44833 bytes of SQL	0.2	87	main ends properly at 22400 levels (22407 of JSON); overflow 22464
+groups	22400	MongoDb	query.renderStatement	answer, 128 bytes of SQL	0.2	91	main ends properly at 22400 levels (22407 of JSON); overflow 22464
+groups	24640	Databricks	query.renderStatement	answer, 49314 bytes of SQL	0.2	78	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+groups	24640	DuckDb	query.renderStatement	answer, 49307 bytes of SQL	0.2	78	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+groups	24640	H2	query.renderStatement	answer, 49311 bytes of SQL	0.2	78	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+groups	24640	MariaDb	query.renderStatement	answer, 49313 bytes of SQL	0.2	82	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+groups	24640	MySql	query.renderStatement	answer, 49313 bytes of SQL	0.2	82	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+groups	24640	Postgres	query.renderStatement	answer, 49311 bytes of SQL	0.2	78	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+groups	24640	Trino	query.renderStatement	answer, 49322 bytes of SQL	0.2	82	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+joins to the left	8800	MongoDb	query.renderStatement	answer, 584042916 bytes of SQL	12.4	1902	main ends properly at 8800 levels (8807 of JSON); overflow 8832
+joins to the left	9472	ClickHouse	query.renderStatement	answer, 407641 bytes of SQL	0.2	87	main ends properly at 9472 levels (9479 of JSON); overflow 8832
+joins to the left	10272	H2	query.renderStatement	answer, 308197 bytes of SQL	0.2	92	main ends properly at 10272 levels (10279 of JSON); overflow 4096
+joins to the left	10272	MariaDb	query.renderStatement	answer, 349289 bytes of SQL	0.2	92	main ends properly at 10272 levels (10279 of JSON); overflow 10304
+joins to the left	10272	MySql	query.renderStatement	answer, 349289 bytes of SQL	0.2	92	main ends properly at 10272 levels (10279 of JSON); overflow 10304
+joins to the left	11200	Postgres	query.renderStatement	answer, 336037 bytes of SQL	0.2	100	main ends properly at 11200 levels (11207 of JSON); overflow 11232
+joins to the left	11200	SQLite	query.renderStatement	answer, 291231 bytes of SQL	0.2	111	main ends properly at 11200 levels (11207 of JSON); overflow 11232
+joins to the left	11200	Trino	query.renderStatement	answer, 481641 bytes of SQL	0.2	101	main ends properly at 11200 levels (11207 of JSON); overflow 11232
+joins to the left	12320	DuckDb	query.renderStatement	answer, 320351 bytes of SQL	0.2	147	main ends properly at 12320 levels (12327 of JSON); overflow 12352
+joins to the left	12320	Snowflake	query.renderStatement	answer, 418921 bytes of SQL	0.2	110	main ends properly at 12320 levels (12327 of JSON); overflow 12352
+joins to the left	15392	BigQuery	query.renderStatement	answer, 523369 bytes of SQL	0.2	152	main ends properly at 15392 levels (15399 of JSON); overflow 15424
+joins to the left	17600	Databricks	query.renderStatement	answer, 616041 bytes of SQL	0.2	155	main ends properly at 17600 levels (17607 of JSON); overflow 17664
+joins to the right	10272	MariaDb	query.renderStatement	answer, 462281 bytes of SQL	0.2	93	main ends properly at 10272 levels (10279 of JSON); overflow 10304
+joins to the right	10272	MySql	query.renderStatement	answer, 462281 bytes of SQL	0.2	93	main ends properly at 10272 levels (10279 of JSON); overflow 10304
+joins to the right	11200	Postgres	query.renderStatement	answer, 459237 bytes of SQL	0.2	100	main ends properly at 11200 levels (11207 of JSON); overflow 11232
+joins to the right	11200	SQLite	query.renderStatement	answer, 414431 bytes of SQL	0.2	111	main ends properly at 11200 levels (11207 of JSON); overflow 11232
+joins to the right	11200	Trino	query.renderStatement	answer, 604841 bytes of SQL	0.2	101	main ends properly at 11200 levels (11207 of JSON); overflow 11232
+joins to the right	12320	DuckDb	query.renderStatement	answer, 455871 bytes of SQL	0.2	147	main ends properly at 12320 levels (12327 of JSON); overflow 12352
+joins to the right	12320	Snowflake	query.renderStatement	answer, 554441 bytes of SQL	0.2	110	main ends properly at 12320 levels (12327 of JSON); overflow 12352
+joins to the right	15392	BigQuery	query.renderStatement	answer, 692681 bytes of SQL	0.2	152	main ends properly at 15392 levels (15399 of JSON); overflow 15424
+joins to the right	17600	Databricks	query.renderStatement	answer, 809641 bytes of SQL	0.2	156	main ends properly at 17600 levels (17607 of JSON); overflow 17664
+joins to the right	17618	H2	query.renderStatement	answer, 722375 bytes of SQL	0.2	156	main ends properly at 17618 levels (17625 of JSON); overflow 12288
+joins to the right	24640	ClickHouse	query.renderStatement	refusal java.lang.IllegalStateException: a nested join has no single alias — resolve per side	0.2	215	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+joins to the right	24640	MongoDb	query.renderStatement	refusal com.legend.sql.DialectCapability: a join on the right side of a join reached MongoDb: a lookup over a joined source has no shape yet	0.2	215	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+lambdas	2864	MySql	query.renderStatement	answer, 1148504 bytes of SQL	1.5	2640	main ends properly at 2864 levels (8599 of JSON); overflow 2872
+lambdas	3160	MariaDb	query.renderStatement	answer, 805840 bytes of SQL	1.9	3208	main ends properly at 3160 levels (9487 of JSON); overflow 3168
+lambdas	3160	SQLite	query.renderStatement	answer, 638350 bytes of SQL	7.5	3227	main ends properly at 3160 levels (9487 of JSON); overflow 3168
+lambdas	3419	Snowflake	query.renderStatement	answer, 99191 bytes of SQL	8.3	38	main ends properly at 3419 levels (10264 of JSON); overflow 2560
+lambdas	3515	ClickHouse	query.renderStatement	answer, 98764 bytes of SQL	0.2	35	main ends properly at 3515 levels (10552 of JSON); overflow 2304
+lambdas	4112	DuckDb	query.renderStatement	answer, 115166 bytes of SQL	0.2	40	main ends properly at 4112 levels (12343 of JSON); overflow 4128
+lambdas	4240	Databricks	query.renderStatement	answer, 123000 bytes of SQL	0.2	41	main ends properly at 4240 levels (12727 of JSON); overflow 4256
+lambdas	4240	Trino	query.renderStatement	answer, 123000 bytes of SQL	0.2	44	main ends properly at 4240 levels (12727 of JSON); overflow 4256
+lambdas	5136	BigQuery	query.renderStatement	STOPPED: resident memory past the bound	16.4	8464	main ends properly at 5136 levels (15415 of JSON); overflow 5152
+lambdas	10272	H2	query.renderStatement	refusal com.legend.sql.DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding	0.2	94	main ends properly at 10272 levels (30823 of JSON); overflow 10304
+lambdas	10272	MongoDb	query.renderStatement	answer, 513715 bytes of SQL	0.2	108	main ends properly at 10272 levels (30823 of JSON); overflow 10304
+lambdas	10272	Postgres	query.renderStatement	refusal com.legend.sql.DialectCapability: LIST_TRANSFORM over Typed[type=BIGINT, nullable=true] reached Postgres: a list of unknown element ty	0.2	94	main ends properly at 10272 levels (30823 of JSON); overflow 10304
+scalar subqueries	4096	MariaDb	query.renderStatement	answer, 135209 bytes of SQL	0.2	69	main ends properly at 4096 levels (16391 of JSON); overflow 3984
+scalar subqueries	4096	MySql	query.renderStatement	answer, 135209 bytes of SQL	0.2	68	main ends properly at 4096 levels (16391 of JSON); overflow 3984
+scalar subqueries	4096	SQLite	query.renderStatement	answer, 110623 bytes of SQL	1.2	65	main ends properly at 4096 levels (16391 of JSON); overflow 2112
+scalar subqueries	4096	Snowflake	query.renderStatement	answer, 135209 bytes of SQL	0.2	56	main ends properly at 4096 levels (16391 of JSON); overflow 3856
+scalar subqueries	4240	BigQuery	query.renderStatement	STOPPED: resident memory past the bound	2.6	9007	main ends properly at 4240 levels (16967 of JSON); overflow 4128
+scalar subqueries	4556	ClickHouse	query.renderStatement	answer, 150693 bytes of SQL	0.2	62	main ends properly at 4556 levels (18231 of JSON); overflow 4352
+scalar subqueries	5865	Databricks	query.renderStatement	answer, 193586 bytes of SQL	0.2	78	main ends properly at 5865 levels (23467 of JSON); overflow 4608
+scalar subqueries	6490	MongoDb	query.renderStatement	STOPPED: resident memory past the bound	2.0	8804	main ends properly at 6490 levels (25967 of JSON); overflow 4128
+scalar subqueries	6493	Postgres	query.renderStatement	answer, 201320 bytes of SQL	0.2	87	main ends properly at 6493 levels (25979 of JSON); overflow 4608
+scalar subqueries	7246	Trino	query.renderStatement	answer, 239159 bytes of SQL	9.4	118	main ends properly at 7246 levels (28991 of JSON); overflow 4608
+scalar subqueries	8224	H2	query.renderStatement	answer, 254981 bytes of SQL	0.2	109	main ends properly at 8224 levels (32903 of JSON); overflow 8256
+scalar subqueries	8810	DuckDb	query.renderStatement	answer, 237901 bytes of SQL	0.2	116	main ends properly at 8810 levels (35247 of JSON); overflow 4608
+selects in FROM	4096	MariaDb	query.renderStatement	answer, 50438185 bytes of SQL	0.4	214	main ends properly at 4096 levels (8199 of JSON); overflow 3424
+selects in FROM	4096	MySql	query.renderStatement	answer, 50438185 bytes of SQL	0.4	212	main ends properly at 4096 levels (8199 of JSON); overflow 3424
+selects in FROM	4736	BigQuery	query.renderStatement	STOPPED: resident memory past the bound	1.7	8893	main ends properly at 4736 levels (9479 of JSON); overflow 4752
+selects in FROM	6160	Databricks	query.renderStatement	answer, 113997001 bytes of SQL	0.6	374	main ends properly at 6160 levels (12327 of JSON); overflow 6176
+selects in FROM	6848	Trino	query.renderStatement	answer, 140863401 bytes of SQL	0.6	477	main ends properly at 6848 levels (13703 of JSON); overflow 6864
+selects in FROM	8800	ClickHouse	query.renderStatement	answer, 345 bytes of SQL	0.2	66	main ends properly at 8800 levels (17607 of JSON); overflow 8832
+selects in FROM	8800	DuckDb	query.renderStatement	answer, 31 bytes of SQL	0.2	66	main ends properly at 8800 levels (17607 of JSON); overflow 8832
+selects in FROM	8800	H2	query.renderStatement	answer, 37 bytes of SQL	0.2	66	main ends properly at 8800 levels (17607 of JSON); overflow 8832
+selects in FROM	9472	Postgres	query.renderStatement	answer, 37 bytes of SQL	0.2	71	main ends properly at 9472 levels (18951 of JSON); overflow 8832
+selects in FROM	9472	SQLite	query.renderStatement	answer, 31 bytes of SQL	0.2	71	main ends properly at 9472 levels (18951 of JSON); overflow 8832
+selects in FROM	9472	Snowflake	query.renderStatement	answer, 41 bytes of SQL	0.2	71	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+selects in FROM	9485	MongoDb	query.renderStatement	answer, 796856 bytes of SQL	0.2	73	main ends properly at 9485 levels (18977 of JSON); overflow 8704
+struct literals	2552	BigQuery	query.renderStatement	answer, 38317 bytes of SQL	0.2	21	main ends properly at 2552 levels (7663 of JSON); overflow none seen
+struct literals	2997	SQLite	query.renderStatement	answer, 71949 bytes of SQL	0.2	24	main ends properly at 2997 levels (8998 of JSON); overflow none seen
+struct literals	6163	ClickHouse	query.renderStatement	refusal com.legend.sql.DialectCapability: a struct field of unknown type reached ClickHouse: a Tuple's fields are typed	0.2	38	main ends properly at 6163 levels (18496 of JSON); overflow 8192
+struct literals	8192	Databricks	query.renderStatement	answer, 155682 bytes of SQL	0.2	50	main ends properly at 8192 levels (24583 of JSON); overflow 8224
+struct literals	8192	Snowflake	query.renderStatement	answer, 270369 bytes of SQL	0.2	52	main ends properly at 8192 levels (24583 of JSON); overflow 8224
+struct literals	8576	Trino	query.renderStatement	refusal com.legend.sql.DialectCapability: a struct field of unknown type reached Trino: a ROW's fields are typed	0.2	54	main ends properly at 8576 levels (25735 of JSON); overflow 8576
+struct literals	12320	Postgres	query.renderStatement	answer, 308031 bytes of SQL	0.2	75	main ends properly at 12320 levels (36967 of JSON); overflow 12352
+struct literals	13696	DuckDb	query.renderStatement	answer, 95899 bytes of SQL	0.2	81	main ends properly at 13696 levels (41095 of JSON); overflow 13728
+struct literals	13696	H2	query.renderStatement	answer, 246559 bytes of SQL	0.2	82	main ends properly at 13696 levels (41095 of JSON); overflow 12352
+struct literals	13696	MariaDb	query.renderStatement	answer, 438291 bytes of SQL	0.2	85	main ends properly at 13696 levels (41095 of JSON); overflow 13728
+struct literals	13696	MySql	query.renderStatement	answer, 438291 bytes of SQL	0.2	85	main ends properly at 13696 levels (41095 of JSON); overflow 13728
+struct literals	17600	MongoDb	query.renderStatement	answer, 123328 bytes of SQL	0.2	110	main ends properly at 17600 levels (52807 of JSON); overflow 17664
+struct reads	8192	MySql	query.renderStatement	answer, 679976 bytes of SQL	0.2	34	main ends properly at 8192 levels (8199 of JSON); overflow 8224
+struct reads	8800	MariaDb	query.renderStatement	answer, 325640 bytes of SQL	0.2	35	main ends properly at 8800 levels (8807 of JSON); overflow 8832
+struct reads	9471	ClickHouse	query.renderStatement	answer, 180293 bytes of SQL	0.2	33	main ends properly at 9471 levels (9478 of JSON); overflow 9216
+struct reads	11200	Postgres	query.renderStatement	answer, 403236 bytes of SQL	0.2	40	main ends properly at 11200 levels (11207 of JSON); overflow 11232
+struct reads	11200	SQLite	query.renderStatement	answer, 112030 bytes of SQL	0.2	46	main ends properly at 11200 levels (11207 of JSON); overflow 11232
+struct reads	11200	Snowflake	query.renderStatement	answer, 291240 bytes of SQL	0.2	42	main ends properly at 11200 levels (11207 of JSON); overflow 11232
+struct reads	15379	Trino	query.renderStatement	answer, 92314 bytes of SQL	0.2	54	main ends properly at 15379 levels (15386 of JSON); overflow 8704
+struct reads	20544	BigQuery	query.renderStatement	answer, 123304 bytes of SQL	0.2	85	main ends properly at 20544 levels (20551 of JSON); overflow 20608
+struct reads	20544	MongoDb	query.renderStatement	answer, 821875 bytes of SQL	0.2	87	main ends properly at 20544 levels (20551 of JSON); overflow 20608
+struct reads	24640	Databricks	query.renderStatement	answer, 147880 bytes of SQL	0.2	81	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+struct reads	24640	DuckDb	query.renderStatement	answer, 517470 bytes of SQL	0.2	81	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+struct reads	24640	H2	query.renderStatement	answer, 147876 bytes of SQL	0.2	81	main ends properly at 24640 levels (24647 of JSON); overflow 24704
+struct types	131072	BigQuery	query.renderStatement	answer, 36 bytes of SQL	0.2	271	main ends properly at 131072 levels (393223 of JSON); overflow none seen
+struct types	131072	ClickHouse	query.renderStatement	answer, 340 bytes of SQL	0.2	261	main ends properly at 131072 levels (393223 of JSON); overflow none seen
+struct types	131072	Databricks	query.renderStatement	answer, 36 bytes of SQL	0.2	260	main ends properly at 131072 levels (393223 of JSON); overflow none seen
+struct types	131072	DuckDb	query.renderStatement	answer, 30 bytes of SQL	0.2	260	main ends properly at 131072 levels (393223 of JSON); overflow none seen
+struct types	131072	H2	query.renderStatement	answer, 34 bytes of SQL	0.2	261	main ends properly at 131072 levels (393223 of JSON); overflow none seen
+struct types	131072	MariaDb	query.renderStatement	answer, 36 bytes of SQL	0.2	261	main ends properly at 131072 levels (393223 of JSON); overflow none seen
+struct types	131072	MongoDb	query.renderStatement	answer, 112 bytes of SQL	0.2	260	main ends properly at 131072 levels (393223 of JSON); overflow none seen
+struct types	131072	MySql	query.renderStatement	answer, 36 bytes of SQL	0.2	261	main ends properly at 131072 levels (393223 of JSON); overflow none seen
+struct types	131072	Postgres	query.renderStatement	answer, 34 bytes of SQL	0.2	260	main ends properly at 131072 levels (393223 of JSON); overflow none seen
+struct types	131072	SQLite	query.renderStatement	answer, 30 bytes of SQL	0.2	271	main ends properly at 131072 levels (393223 of JSON); overflow none seen
+struct types	131072	Snowflake	query.renderStatement	answer, 36 bytes of SQL	0.2	261	main ends properly at 131072 levels (393223 of JSON); overflow none seen
+struct types	131072	Trino	query.renderStatement	answer, 1179714 bytes of SQL	1.9	356	main ends properly at 131072 levels (393223 of JSON); overflow none seen
+unions to the left	10272	Postgres	query.renderStatement	answer, 493093 bytes of SQL	0.2	109	main ends properly at 10272 levels (20551 of JSON); overflow 10304
+unions to the left	10272	SQLite	query.renderStatement	answer, 595791 bytes of SQL	0.2	122	main ends properly at 10272 levels (20551 of JSON); overflow 10304
+unions to the left	10283	Databricks	query.renderStatement	answer, 534757 bytes of SQL	0.2	108	main ends properly at 10283 levels (20573 of JSON); overflow 8192
+unions to the left	11200	DuckDb	query.renderStatement	answer, 470431 bytes of SQL	0.2	118	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+unions to the left	11200	H2	query.renderStatement	answer, 537637 bytes of SQL	0.2	119	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+unions to the left	12320	BigQuery	query.renderStatement	answer, 665319 bytes of SQL	0.2	130	main ends properly at 12320 levels (24647 of JSON); overflow 12352
+unions to the left	12320	Trino	query.renderStatement	answer, 640681 bytes of SQL	0.2	129	main ends properly at 12320 levels (24647 of JSON); overflow 12352
+unions to the left	13696	Snowflake	query.renderStatement	answer, 712233 bytes of SQL	0.2	144	main ends properly at 13696 levels (27399 of JSON); overflow 13248
+unions to the left	14080	ClickHouse	query.renderStatement	answer, 732505 bytes of SQL	0.2	147	main ends properly at 14080 levels (28167 of JSON); overflow 12864
+unions to the left	14496	MariaDb	query.renderStatement	answer, 782823 bytes of SQL	0.2	152	main ends properly at 14496 levels (28999 of JSON); overflow 11232
+unions to the left	15424	MongoDb	query.renderStatement	answer, 1773876 bytes of SQL	0.2	160	main ends properly at 15424 levels (30855 of JSON); overflow 15456
+unions to the left	15424	MySql	query.renderStatement	answer, 832935 bytes of SQL	0.2	161	main ends properly at 15424 levels (30855 of JSON); overflow 11232
+unions to the right	9472	Databricks	query.renderStatement	answer, 454697 bytes of SQL	0.2	100	main ends properly at 9472 levels (18951 of JSON); overflow 9504
+unions to the right	10272	Postgres	query.renderStatement	answer, 452005 bytes of SQL	0.2	109	main ends properly at 10272 levels (20551 of JSON); overflow 10304
+unions to the right	10272	SQLite	query.renderStatement	answer, 554703 bytes of SQL	0.2	122	main ends properly at 10272 levels (20551 of JSON); overflow 8256
+unions to the right	11200	DuckDb	query.renderStatement	answer, 425631 bytes of SQL	0.2	118	main ends properly at 11200 levels (22407 of JSON); overflow 11232
+unions to the right	12320	BigQuery	query.renderStatement	answer, 726919 bytes of SQL	0.2	130	main ends properly at 12320 levels (24647 of JSON); overflow 12352
+unions to the right	12320	H2	query.renderStatement	answer, 542117 bytes of SQL	0.2	131	main ends properly at 12320 levels (24647 of JSON); overflow 11232
+unions to the right	12320	Trino	query.renderStatement	answer, 591401 bytes of SQL	0.2	129	main ends properly at 12320 levels (24647 of JSON); overflow 11232
+unions to the right	12992	ClickHouse	query.renderStatement	answer, 623961 bytes of SQL	0.2	136	main ends properly at 12992 levels (25991 of JSON); overflow 13024
+unions to the right	14496	MariaDb	query.renderStatement	answer, 724839 bytes of SQL	0.2	152	main ends properly at 14496 levels (28999 of JSON); overflow 14368
+unions to the right	14496	MySql	query.renderStatement	answer, 724839 bytes of SQL	0.2	152	main ends properly at 14496 levels (28999 of JSON); overflow 11232
+unions to the right	14944	Snowflake	query.renderStatement	answer, 717353 bytes of SQL	0.2	156	main ends properly at 14944 levels (29895 of JSON); overflow 14752
+unions to the right	15424	MongoDb	query.renderStatement	answer, 2653044 bytes of SQL	0.2	165	main ends properly at 15424 levels (30855 of JSON); overflow 15456

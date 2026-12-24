@@ -6,12 +6,14 @@
 //! hold) mutated under a fixed seed (`tests/support/fuzz.rs`: at the tree level -- nodes swapped, dropped, duplicated,
 //! nested in themselves, grafted from other inputs; tags, enum constants, numbers and types changed; required fields
 //! null; strings with quotes, NUL and non-BMP characters -- and at the text level -- characters, truncation, nesting
-//! past MirJson's 4,096 levels, huge numbers), each asked of the seam (`lite_dialect::dispatch`, SEAM.md) at the
+//! past the seam's limits, huge numbers), each asked of the seam (`lite_dialect::dispatch`, SEAM.md) at the
 //! line's own dialect and op, at another op that takes the same input and at another dialect; calls bent into none
 //! the shim makes (an unknown dialect, op or setting); and a fixed list: every op at every dialect, the deepest
 //! shapes at and past the limit, wide lists, and each function nested in itself.
 //!
-//! Each call runs on a thread of exactly the stack the seam promises (`DIALECT_STACK_BYTES`, 256 MB). The test FAILS
+//! Each call runs on a thread of exactly the stack the seam promises (`DIALECT_STACK_BYTES`, 256 MB), which nobody
+//! declared to the seam: a MIR nested past what a thread of 1 MB holds is answered on the seam's own deep stack
+//! (`lite_dialect::stack`), as it is for any native caller. The test FAILS
 //! on any panic (caught around each call), any abort (a stack overflow) and any hang (a time bound per call); on a
 //! fixed shape at the limit that is refused for its depth, or one past it that is not. It prints the seed, the
 //! inputs, the calls, how many answered and how many refused by class -- a class SEAM.md section 5 does not name is
@@ -25,7 +27,7 @@ mod fuzz;
 use fuzz::{Ask, Case, Out, Rec, fnv};
 use lite_dialect::dispatch;
 use lite_json::parse_with_depth;
-use lite_sql::{MAX_DEPTH, read_ddl, read_dml, read_query, read_source};
+use lite_sql::{MAX_DEPTH, MAX_JSON_DEPTH, read_ddl, read_dml, read_query, read_source};
 
 /// Whether MirJson's reader reads the ask's input, so that the op itself is entered (`None`: the op takes no MIR).
 fn reads(ask: &Ask) -> Option<bool> {
@@ -33,8 +35,7 @@ fn reads(ask: &Ask) -> Option<bool> {
     if key.is_empty() {
         return None;
     }
-    let read = || -> Option<()> {
-        let args = parse_with_depth(&ask.args, MAX_DEPTH + 1).ok()?;
+    let read = |args: &lite_json::Node| -> Option<()> {
         let input = args.as_obj().ok()?.obj(key).ok()?;
         match key {
             "query" => read_query(input).ok().map(|_| ()),
@@ -43,11 +44,22 @@ fn reads(ask: &Ask) -> Option<bool> {
             _ => read_source(input.obj("source").ok()?).ok().map(|_| ()),
         }
     };
-    Some(read().is_some())
+    // as the seam reads it: on this thread to the depth it holds, deeper on a thread of the deep stack, to the limits
+    match parse_with_depth(&ask.args, fuzz::READ_UNTIL_S3 + 1) {
+        Ok(args) => Some(read(&args).is_some()),
+        Err(e) if e.0.starts_with("Nesting depth exceeds limit of ") => Some(
+            lite_dialect::stack::on_deep_stack(|| {
+                parse_with_depth(&ask.args, MAX_JSON_DEPTH + 1)
+                    .ok()
+                    .filter(|args| !lite_sql::nests_past(args, MAX_DEPTH + 1))
+                    .and_then(|args| read(&args))
+                    .is_some()
+            })
+            .expect("the deep stack's thread"),
+        ),
+        Err(_) => Some(false),
+    }
 }
-
-/// The words of `lite_json`'s refusal of a text nested past the depth it is read with.
-const TOO_DEEP: &str = "Nesting depth exceeds limit of ";
 
 fn judge(ask: &Ask) -> Out {
     match dispatch(&ask.spec, &ask.op, &ask.args) {
@@ -59,7 +71,7 @@ fn judge(ask: &Ask) -> Out {
         }
         Err(refusal) => {
             let hash = fnv(refusal.class.bytes().chain([0]).chain(refusal.message.bytes()));
-            if refusal.class == lite_dialect::Refusal::ILLEGAL_ARGUMENT && refusal.message.starts_with(TOO_DEEP) {
+            if refusal.class == lite_dialect::Refusal::STACK_OVERFLOW && refusal.message.starts_with(fuzz::TOO_DEEP) {
                 return Out::Depth(hash);
             }
             let mut class = refusal.class.to_owned();
@@ -117,4 +129,12 @@ fn a_multiplied_answers_growth_is_read_from_its_pilots() {
 #[ignore = "reads the MIR oracles named by LITE_ORACLES; LITE_FUZZ_SIZE=full for the record's run"]
 fn the_seam_answers_or_refuses_every_mutated_input() {
     fuzz::run("dialect-fuzz", "the_seam_answers_or_refuses_every_mutated_input", &ask);
+}
+
+#[test]
+#[ignore = "reads main's deepest answers, named by LITE_DEPTH_ANSWERS"]
+fn the_seam_answers_mains_deepest_answers() {
+    fuzz::depth_answers("dialect-fuzz", &|spec, op, args| {
+        dispatch(spec, op, args).map_err(|refusal| (refusal.class.to_owned(), refusal.message))
+    });
 }
