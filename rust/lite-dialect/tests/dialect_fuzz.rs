@@ -64,7 +64,7 @@ fn judge(ask: &Ask) -> Out {
             }
             let mut class = refusal.class.to_owned();
             if refusal.message.contains('\0') {
-                // the C boundary answers INTERNAL for it (`an answer held a NUL character`): counted apart
+                // the C boundary escapes it (SEAM.md section 5, `NUL_ESCAPED`): counted apart, as the twin counts it
                 class.push_str("[NUL-in-message]");
             }
             Out::Refusal(class, hash)
