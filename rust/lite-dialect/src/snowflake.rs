@@ -29,7 +29,7 @@ use crate::explosion_markers::{self, exploded_read, is_marker, is_marker_select,
 use crate::pieces::{Ex, P, pc};
 use crate::refusal::{Refusal, arg};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
-use crate::rewriter::{Rw, SqlRewriter};
+use crate::rewriter::SqlRewriter;
 use crate::select_levels::{BareLabel, SelectLayers, SelectMerge};
 use crate::statement::RenderedStatement;
 use crate::typing::{self, source_alias, unscaled};
@@ -1086,8 +1086,8 @@ impl SqlRewriter for PivotAsGroupBy {
         "Snowflake.PivotAsGroupBy"
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        shared_passes::pivot_as_group_by(s, &PIVOT_WORDS)
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        crate::rewriter::source_owned(s, |s| shared_passes::pivot_as_group_by(s, &PIVOT_WORDS))
     }
 }
 

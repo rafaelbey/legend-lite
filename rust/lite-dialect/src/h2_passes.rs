@@ -150,62 +150,64 @@ impl SqlRewriter for ConstantLateralsAsRows {
         "ConstantLateralsAsRows"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        if !matches!(s.from, SqlSource::Join { .. }) {
-            return same(s);
-        }
-        let mut explosions = Explosions::default();
-        let from = rewrite_joins(&s.from, &mut explosions)?;
-        if explosions.is_empty() {
-            return same(s);
-        }
-        // every read of an exploded element must be a field read
-        let mut roots: Vec<&SqlExpr> = s.projections.iter().map(|p| &p.expr).collect();
-        roots.extend(s.r#where.iter());
-        roots.extend(s.group_by.iter());
-        roots.extend(s.having.iter());
-        roots.extend(s.order_by.iter().map(|k| &k.expr));
-        if !roots.into_iter().all(|r| reads_fields_only(r, &explosions)) {
-            return same(s);
-        }
-        let mut ps = Vec::with_capacity(s.projections.len());
-        for p in &s.projections {
-            ps.push(match fields_as_columns(&p.expr, &explosions)? {
-                None => p.clone(),
-                Some(x) => build::projection(x, p.alias.clone(), p.out.clone())?,
-            });
-        }
-        let mut ob = Vec::with_capacity(s.order_by.len());
-        for k in &s.order_by {
-            ob.push(match fields_as_columns(&k.expr, &explosions)? {
-                None => k.clone(),
-                Some(x) => build::sort_key(x, k.ascending, k.null_order, k.output_name.clone()),
-            });
-        }
-        let mut g = Vec::with_capacity(s.group_by.len());
-        for x in &s.group_by {
-            g.push(fields_as_columns(x, &explosions)?.unwrap_or_else(|| x.clone()));
-        }
-        let r#where = s
-            .r#where
-            .as_ref()
-            .map(|w| fields_or_itself(w, &explosions))
-            .transpose()?;
-        let having = s
-            .having
-            .as_ref()
-            .map(|h| fields_or_itself(h, &explosions))
-            .transpose()?;
-        let out = SqlSelect {
-            projections: ps,
-            from: from.into_inner(),
-            r#where,
-            group_by: g,
-            having,
-            order_by: ob,
-            ..s
-        };
-        Ok(Rw::New(query(build::select(out)?)))
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_owned(s, |s| {
+            if !matches!(s.from, SqlSource::Join { .. }) {
+                return same(s);
+            }
+            let mut explosions = Explosions::default();
+            let from = rewrite_joins(&s.from, &mut explosions)?;
+            if explosions.is_empty() {
+                return same(s);
+            }
+            // every read of an exploded element must be a field read
+            let mut roots: Vec<&SqlExpr> = s.projections.iter().map(|p| &p.expr).collect();
+            roots.extend(s.r#where.iter());
+            roots.extend(s.group_by.iter());
+            roots.extend(s.having.iter());
+            roots.extend(s.order_by.iter().map(|k| &k.expr));
+            if !roots.into_iter().all(|r| reads_fields_only(r, &explosions)) {
+                return same(s);
+            }
+            let mut ps = Vec::with_capacity(s.projections.len());
+            for p in &s.projections {
+                ps.push(match fields_as_columns(&p.expr, &explosions)? {
+                    None => p.clone(),
+                    Some(x) => build::projection(x, p.alias.clone(), p.out.clone())?,
+                });
+            }
+            let mut ob = Vec::with_capacity(s.order_by.len());
+            for k in &s.order_by {
+                ob.push(match fields_as_columns(&k.expr, &explosions)? {
+                    None => k.clone(),
+                    Some(x) => build::sort_key(x, k.ascending, k.null_order, k.output_name.clone()),
+                });
+            }
+            let mut g = Vec::with_capacity(s.group_by.len());
+            for x in &s.group_by {
+                g.push(fields_as_columns(x, &explosions)?.unwrap_or_else(|| x.clone()));
+            }
+            let r#where = s
+                .r#where
+                .as_ref()
+                .map(|w| fields_or_itself(w, &explosions))
+                .transpose()?;
+            let having = s
+                .having
+                .as_ref()
+                .map(|h| fields_or_itself(h, &explosions))
+                .transpose()?;
+            let out = SqlSelect {
+                projections: ps,
+                from: from.into_inner(),
+                r#where,
+                group_by: g,
+                having,
+                order_by: ob,
+                ..s
+            };
+            Ok(Rw::New(query(build::select(out)?)))
+        })
     }
 }
 
@@ -526,103 +528,105 @@ impl SqlRewriter for LateralExplodeToUnion {
         "LateralExplodeToUnion"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let SqlSource::Join { left, right, kind, .. } = &s.from else {
-            return same(s);
-        };
-        if !matches!(kind, JoinKind::LeftLateral | JoinKind::CrossLateral) {
-            return same(s);
-        }
-        let SqlSource::Subselect {
-            inner,
-            alias: sub_alias,
-            frame_name,
-        } = right.as_ref()
-        else {
-            return same(s);
-        };
-        let SqlQuery::Select(u) = inner.as_ref() else {
-            return same(s);
-        };
-        if u.projections.len() != 1 || u.r#where.is_some() || !u.group_by.is_empty() {
-            return same(s);
-        }
-        let p = &u.projections[0];
-        let SqlExpr::Call {
-            r#fn: SqlFn::Unnest,
-            args,
-            ..
-        } = unwrap(&p.expr)
-        else {
-            return same(s);
-        };
-        if args.len() != 1 {
-            return same(s);
-        }
-        let mut list = unwrap(&args[0]);
-        // the list may be a column of the lateral's own inner select
-        if let SqlExpr::Column(lc) = list
-            && let SqlSource::Subselect { inner: from_inner, .. } = &u.from
-            && let SqlQuery::Select(l) = from_inner.as_ref()
-            && l.projections.len() == 1
-            && l.projections[0].alias.as_deref() == Some(lc.name.as_str())
-        {
-            list = unwrap(&l.projections[0].expr);
-        }
-        let mut elements = Vec::new();
-        if !elements_of(list, &mut elements) || elements.is_empty() {
-            return same(s);
-        }
-        let Some(base) = base_alias(&elements) else {
-            return same(s);
-        };
-        let elem_alias = p.alias.clone().unwrap_or_else(|| "elem".to_owned());
-        // the element's type is the list's element type where the tree states it
-        let elem_out = match &p.out {
-            Some(o) => o.clone(),
-            None => output_col(&elem_alias, element_type_of(list)?, true),
-        };
-        let rid_out = output_col("__rid", SqlType::Scalar(Scalar::Bigint), false);
-        let mut branches = Vec::with_capacity(elements.len());
-        for e in &elements {
-            let projections = vec![
-                build::projection(e.value.clone(), Some(elem_alias.clone()), Some(elem_out.clone()))?,
-                build::projection(
-                    row_order(Some(base.clone())),
-                    Some("__rid".to_owned()),
-                    Some(rid_out.clone()),
-                )?,
-            ];
-            let r#where = e.not_null.then(|| call(SqlFn::IsNotNull, vec![e.value.clone()]));
-            let outputs = vec![elem_out.clone(), rid_out.clone()];
-            branches.push(query(plain_select(
-                projections,
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_owned(s, |s| {
+            let SqlSource::Join { left, right, kind, .. } = &s.from else {
+                return same(s);
+            };
+            if !matches!(kind, JoinKind::LeftLateral | JoinKind::CrossLateral) {
+                return same(s);
+            }
+            let SqlSource::Subselect {
+                inner,
+                alias: sub_alias,
+                frame_name,
+            } = right.as_ref()
+            else {
+                return same(s);
+            };
+            let SqlQuery::Select(u) = inner.as_ref() else {
+                return same(s);
+            };
+            if u.projections.len() != 1 || u.r#where.is_some() || !u.group_by.is_empty() {
+                return same(s);
+            }
+            let p = &u.projections[0];
+            let SqlExpr::Call {
+                r#fn: SqlFn::Unnest,
+                args,
+                ..
+            } = unwrap(&p.expr)
+            else {
+                return same(s);
+            };
+            if args.len() != 1 {
+                return same(s);
+            }
+            let mut list = unwrap(&args[0]);
+            // the list may be a column of the lateral's own inner select
+            if let SqlExpr::Column(lc) = list
+                && let SqlSource::Subselect { inner: from_inner, .. } = &u.from
+                && let SqlQuery::Select(l) = from_inner.as_ref()
+                && l.projections.len() == 1
+                && l.projections[0].alias.as_deref() == Some(lc.name.as_str())
+            {
+                list = unwrap(&l.projections[0].expr);
+            }
+            let mut elements = Vec::new();
+            if !elements_of(list, &mut elements) || elements.is_empty() {
+                return same(s);
+            }
+            let Some(base) = base_alias(&elements) else {
+                return same(s);
+            };
+            let elem_alias = p.alias.clone().unwrap_or_else(|| "elem".to_owned());
+            // the element's type is the list's element type where the tree states it
+            let elem_out = match &p.out {
+                Some(o) => o.clone(),
+                None => output_col(&elem_alias, element_type_of(list)?, true),
+            };
+            let rid_out = output_col("__rid", SqlType::Scalar(Scalar::Bigint), false);
+            let mut branches = Vec::with_capacity(elements.len());
+            for e in &elements {
+                let projections = vec![
+                    build::projection(e.value.clone(), Some(elem_alias.clone()), Some(elem_out.clone()))?,
+                    build::projection(
+                        row_order(Some(base.clone())),
+                        Some("__rid".to_owned()),
+                        Some(rid_out.clone()),
+                    )?,
+                ];
+                let r#where = e.not_null.then(|| call(SqlFn::IsNotNull, vec![e.value.clone()]));
+                let outputs = vec![elem_out.clone(), rid_out.clone()];
+                branches.push(query(plain_select(
+                    projections,
+                    left.as_ref().clone(),
+                    r#where,
+                    outputs,
+                )?));
+            }
+            let body = if branches.len() == 1 {
+                branches.pop().expect("one branch")
+            } else {
+                SqlQuery::Union(build::union(branches, true, vec![elem_out, rid_out])?)
+            };
+            let joined = if *kind == JoinKind::CrossLateral {
+                JoinKind::Inner
+            } else {
+                JoinKind::Left
+            };
+            let on = call(
+                SqlFn::Equal,
+                vec![derived(Some(sub_alias), "__rid"), row_order(Some(base))],
+            );
+            let decorrelated = build::join(
                 left.as_ref().clone(),
-                r#where,
-                outputs,
-            )?));
-        }
-        let body = if branches.len() == 1 {
-            branches.pop().expect("one branch")
-        } else {
-            SqlQuery::Union(build::union(branches, true, vec![elem_out, rid_out])?)
-        };
-        let joined = if *kind == JoinKind::CrossLateral {
-            JoinKind::Inner
-        } else {
-            JoinKind::Left
-        };
-        let on = call(
-            SqlFn::Equal,
-            vec![derived(Some(sub_alias), "__rid"), row_order(Some(base))],
-        );
-        let decorrelated = build::join(
-            left.as_ref().clone(),
-            build::subselect(body, sub_alias, frame_name.clone()),
-            joined,
-            Some(on),
-        )?;
-        Ok(Rw::New(query(build::with_from(s, decorrelated)?)))
+                build::subselect(body, sub_alias, frame_name.clone()),
+                joined,
+                Some(on),
+            )?;
+            Ok(Rw::New(query(build::with_from(s, decorrelated)?)))
+        })
     }
 }
 
@@ -731,11 +735,13 @@ impl SqlRewriter for Scope<'_> {
         "SqlRewriter"
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        if !matches!(s, SqlSource::Join { .. } | SqlSource::Dual) {
-            self.0.insert(source_alias(&s)?.to_owned(), source_outputs(&s).to_vec());
-        }
-        Ok(Rw::Same(s))
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        crate::rewriter::source_owned(s, |s| {
+            if !matches!(s, SqlSource::Join { .. } | SqlSource::Dual) {
+                self.0.insert(source_alias(&s)?.to_owned(), source_outputs(&s).to_vec());
+            }
+            Ok(Rw::Same(s))
+        })
     }
 }
 
@@ -753,19 +759,23 @@ impl SqlRewriter for SourceSpelling {
         })
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        let SqlExpr::Column(c) = &e else {
-            return Ok(Rw::Same(e));
-        };
-        let Some(table) = &c.table else {
-            return Ok(Rw::Same(e));
-        };
-        let Some(outs) = self.scope.get(table) else {
-            return Ok(Rw::Same(e));
-        };
-        match outs.iter().find(|oc| oc.name == c.name) {
-            Some(oc) if c.origin != Some(oc.origin) => Ok(Rw::New(SqlExpr::Column(build::column_of(Some(table), oc)))),
-            _ => Ok(Rw::Same(e)),
-        }
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| {
+            let SqlExpr::Column(c) = &e else {
+                return Ok(Rw::Same(e));
+            };
+            let Some(table) = &c.table else {
+                return Ok(Rw::Same(e));
+            };
+            let Some(outs) = self.scope.get(table) else {
+                return Ok(Rw::Same(e));
+            };
+            match outs.iter().find(|oc| oc.name == c.name) {
+                Some(oc) if c.origin != Some(oc.origin) => {
+                    Ok(Rw::New(SqlExpr::Column(build::column_of(Some(table), oc))))
+                }
+                _ => Ok(Rw::Same(e)),
+            }
+        })
     }
 }

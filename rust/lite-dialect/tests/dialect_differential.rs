@@ -1562,9 +1562,11 @@ fn holds_scalar_subquery(e: &SqlExpr) -> bool {
         fn name(&self) -> &'static str {
             "find"
         }
-        fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-            self.0 |= matches!(e, SqlExpr::ScalarSubquery { .. });
-            Ok(Rw::Same(e))
+        fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+            lite_dialect::rewriter::expr_owned(e, |e| {
+                self.0 |= matches!(e, SqlExpr::ScalarSubquery { .. });
+                Ok(Rw::Same(e))
+            })
         }
     }
     let mut f = Find(false);
@@ -1577,102 +1579,110 @@ impl SqlRewriter for Triggers {
         "triggers"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        if s.group_by.iter().any(|k| matches!(k, SqlExpr::IntLit { .. })) {
-            self.constant_key = true;
-        }
-        if s.qualify.is_some() {
-            self.qualify = true;
-        }
-        Ok(Rw::Same(SqlQuery::Select(Box::new(s))))
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        lite_dialect::rewriter::select_owned(s, |s| {
+            if s.group_by.iter().any(|k| matches!(k, SqlExpr::IntLit { .. })) {
+                self.constant_key = true;
+            }
+            if s.qualify.is_some() {
+                self.qualify = true;
+            }
+            Ok(Rw::Same(SqlQuery::Select(Box::new(s))))
+        })
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        match &s {
-            SqlSource::Pivot { .. } => self.pivot = true,
-            SqlSource::Join {
-                kind: JoinKind::AsofLeft,
-                ..
-            } => self.as_of = true,
-            SqlSource::Join {
-                kind: JoinKind::Left,
-                on: Some(on),
-                ..
-            } if holds_scalar_subquery(on) => {
-                self.outer_join_subquery = true;
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        lite_dialect::rewriter::source_owned(s, |s| {
+            match &s {
+                SqlSource::Pivot { .. } => self.pivot = true,
+                SqlSource::Join {
+                    kind: JoinKind::AsofLeft,
+                    ..
+                } => self.as_of = true,
+                SqlSource::Join {
+                    kind: JoinKind::Left,
+                    on: Some(on),
+                    ..
+                } if holds_scalar_subquery(on) => {
+                    self.outer_join_subquery = true;
+                }
+                SqlSource::Join {
+                    kind: JoinKind::Left,
+                    on: Some(_),
+                    ..
+                } => self.outer_join = true,
+                SqlSource::Join {
+                    kind: JoinKind::LeftLateral | JoinKind::CrossLateral,
+                    ..
+                } => self.lateral = true,
+                SqlSource::Table { stored_types, .. }
+                    if stored_types.iter().any(|(_, t)| {
+                        matches!(
+                            t,
+                            ColumnType::Plain {
+                                kind: ColumnKind::Other | ColumnKind::Distinct
+                            }
+                        )
+                    }) =>
+                {
+                    self.stored_reads = true;
+                }
+                _ => {}
             }
-            SqlSource::Join {
-                kind: JoinKind::Left,
-                on: Some(_),
-                ..
-            } => self.outer_join = true,
-            SqlSource::Join {
-                kind: JoinKind::LeftLateral | JoinKind::CrossLateral,
-                ..
-            } => self.lateral = true,
-            SqlSource::Table { stored_types, .. }
-                if stored_types.iter().any(|(_, t)| {
-                    matches!(
-                        t,
-                        ColumnType::Plain {
-                            kind: ColumnKind::Other | ColumnKind::Distinct
-                        }
-                    )
-                }) =>
-            {
-                self.stored_reads = true;
-            }
-            _ => {}
-        }
-        Ok(Rw::Same(s))
+            Ok(Rw::Same(s))
+        })
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        match &e {
-            // (FLOAT_CANON: gone on main, `8a718b128`, merged 2026-11-30, and FLOAT_SHORTEST_TEXT, `3a77e88968`, merged
-            // 2026-12-02 -- no input holds either)
-            SqlExpr::Call {
-                r#fn: SqlFn::Substring, ..
-            } => self.substring = true,
-            SqlExpr::Membership { .. }
-            | SqlExpr::ReduceCollection { .. }
-            | SqlExpr::CompactList { .. }
-            | SqlExpr::CheckedOne { .. }
-            | SqlExpr::Call {
-                r#fn: SqlFn::Unnest | SqlFn::ListFilter,
-                ..
-            } => self.carrier = true,
-            SqlExpr::Reducer(r) if matches!(r.r#fn, AggFn::QuantileCont | AggFn::QuantileDisc) => self.quantile = true,
-            SqlExpr::Reducer(r) if r.r#fn == AggFn::Avg => self.avg = true,
-            SqlExpr::WindowCall { r#fn, .. }
-                if matches!(r#fn.as_ref(), lite_sql::SqlAgg::Reducer(r)
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        lite_dialect::rewriter::expr_owned(e, |e| {
+            match &e {
+                // (FLOAT_CANON: gone on main, `8a718b128`, merged 2026-11-30, and FLOAT_SHORTEST_TEXT, `3a77e88968`, merged
+                // 2026-12-02 -- no input holds either)
+                SqlExpr::Call {
+                    r#fn: SqlFn::Substring, ..
+                } => self.substring = true,
+                SqlExpr::Membership { .. }
+                | SqlExpr::ReduceCollection { .. }
+                | SqlExpr::CompactList { .. }
+                | SqlExpr::CheckedOne { .. }
+                | SqlExpr::Call {
+                    r#fn: SqlFn::Unnest | SqlFn::ListFilter,
+                    ..
+                } => self.carrier = true,
+                SqlExpr::Reducer(r) if matches!(r.r#fn, AggFn::QuantileCont | AggFn::QuantileDisc) => {
+                    self.quantile = true
+                }
+                SqlExpr::Reducer(r) if r.r#fn == AggFn::Avg => self.avg = true,
+                SqlExpr::WindowCall { r#fn, .. }
+                    if matches!(r#fn.as_ref(), lite_sql::SqlAgg::Reducer(r)
                     if matches!(r.r#fn, AggFn::QuantileCont | AggFn::QuantileDisc)) =>
-            {
-                self.quantile = true;
+                {
+                    self.quantile = true;
+                }
+                SqlExpr::FoldCall { .. } => self.fold = true,
+                SqlExpr::CheckedDefects { .. } | SqlExpr::CheckedChildValue { .. } => self.checked_defects = true,
+                SqlExpr::StarExcept { .. } => self.star_except = true,
+                SqlExpr::Call {
+                    r#fn: SqlFn::Left | SqlFn::Right | SqlFn::RepeatStr | SqlFn::Lpad | SqlFn::Rpad | SqlFn::Chr,
+                    ..
+                } => self.string_count = true,
+                _ => {}
             }
-            SqlExpr::FoldCall { .. } => self.fold = true,
-            SqlExpr::CheckedDefects { .. } | SqlExpr::CheckedChildValue { .. } => self.checked_defects = true,
-            SqlExpr::StarExcept { .. } => self.star_except = true,
-            SqlExpr::Call {
-                r#fn: SqlFn::Left | SqlFn::Right | SqlFn::RepeatStr | SqlFn::Lpad | SqlFn::Rpad | SqlFn::Chr,
-                ..
-            } => self.string_count = true,
-            _ => {}
-        }
-        if let SqlExpr::WindowCall { r#fn, .. } = &e
-            && matches!(r#fn.as_ref(), lite_sql::SqlAgg::Reducer(r)
+            if let SqlExpr::WindowCall { r#fn, .. } = &e
+                && matches!(r#fn.as_ref(), lite_sql::SqlAgg::Reducer(r)
                 if matches!(r.r#fn, AggFn::Median | AggFn::Mode | AggFn::QuantileCont | AggFn::QuantileDisc))
-        {
-            self.ordered_set_window = true;
-        }
-        if let SqlExpr::WindowCall { r#fn, .. } = &e {
-            self.window = true;
-            if matches!(r#fn.as_ref(), lite_sql::SqlAgg::Reducer(r) if r.r#fn == AggFn::StringAgg) {
-                self.window_aggregate = true;
+            {
+                self.ordered_set_window = true;
             }
-        }
-        let _ = TypeFact::Unknown;
-        Ok(Rw::Same(e))
+            if let SqlExpr::WindowCall { r#fn, .. } = &e {
+                self.window = true;
+                if matches!(r#fn.as_ref(), lite_sql::SqlAgg::Reducer(r) if r.r#fn == AggFn::StringAgg) {
+                    self.window_aggregate = true;
+                }
+            }
+            let _ = TypeFact::Unknown;
+            Ok(Rw::Same(e))
+        })
     }
 }
 

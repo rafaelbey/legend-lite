@@ -62,18 +62,24 @@ impl SqlRewriter for DateTimeTextExpansion {
         "DateTimeText.Expansion"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        let SqlExpr::Call {
-            r#fn: SqlFn::DatetimeToText,
-            args,
-            ..
-        } = &e
-        else {
-            return Ok(Rw::Same(e));
-        };
-        // Java's `expr(c.args().get(0))`: this hook over the (already walked) argument
-        let x = self.expr(arg(args, 0)?.clone())?.into_inner();
-        Ok(Rw::New(call(SqlFn::Strftime, vec![x, format_lit(iso_nano_z())])))
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| {
+            let SqlExpr::Call {
+                r#fn: SqlFn::DatetimeToText,
+                args,
+                ..
+            } = &e
+            else {
+                return Ok(Rw::Same(e));
+            };
+            // Java's `expr(c.args().get(0))`: this hook over the (already walked) argument
+            let x = {
+                let mut x = arg(args, 0)?.clone();
+                self.expr(&mut x)?;
+                x
+            };
+            Ok(Rw::New(call(SqlFn::Strftime, vec![x, format_lit(iso_nano_z())])))
+        })
     }
 }
 
@@ -86,17 +92,23 @@ impl SqlRewriter for DateTimeCanonTextExpansion {
         "DateTimeCanonText.Expansion"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        let SqlExpr::Call {
-            r#fn: SqlFn::DatetimeCanonText,
-            args,
-            ..
-        } = &e
-        else {
-            return Ok(Rw::Same(e));
-        };
-        let x = self.expr(arg(args, 0)?.clone())?.into_inner();
-        Ok(Rw::New(canon_of(x)))
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| {
+            let SqlExpr::Call {
+                r#fn: SqlFn::DatetimeCanonText,
+                args,
+                ..
+            } = &e
+            else {
+                return Ok(Rw::Same(e));
+            };
+            let x = {
+                let mut x = arg(args, 0)?.clone();
+                self.expr(&mut x)?;
+                x
+            };
+            Ok(Rw::New(canon_of(x)))
+        })
     }
 }
 
@@ -174,83 +186,85 @@ impl SqlRewriter for CellTextsExpansion {
         "CellTexts.Expansion"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        // the join's COALESCE(.., '') (the lowering's) around a row's join already written below: the join is never
-        // NULL, so the wrapper goes
-        if let SqlExpr::Call {
-            r#fn: SqlFn::Coalesce,
-            args,
-            ..
-        } = &e
-            && args.len() == 2
-            && matches!(&args[1], SqlExpr::StringLit { value, .. } if value.is_empty())
-            && matches!(&args[0], SqlExpr::Call { .. })
-            && let Some(i) = self.joined_row.iter().position(|j| *j == args[0])
-        {
-            self.joined_row.remove(i);
-            return Ok(Rw::New(args[0].clone()));
-        }
-        let SqlExpr::ReduceCollection {
-            reducer: AggFn::StringAgg,
-            collection,
-            extras,
-            ..
-        } = &e
-        else {
-            return Ok(Rw::Same(e));
-        };
-        if extras.len() != 1 {
-            return Ok(Rw::Same(e));
-        }
-        // a list's elements joined (makeString): each element's text, the list's STRING_AGG skipping an empty one
-        if let SqlExpr::Call {
-            r#fn: SqlFn::ListTransform,
-            args,
-            ..
-        } = collection.as_ref()
-            && args.len() == 2
-            && let SqlExpr::Lambda(l) = &args[1]
-            && is_joined(&l.body)
-        {
-            let body = operand(&l.body)?;
-            let transformed = call(
-                SqlFn::ListTransform,
-                vec![
-                    args[0].clone(),
-                    SqlExpr::Lambda(Lambda {
-                        params: l.params.clone(),
-                        body: Box::new(body),
-                        r#type: TypeFact::Unknown,
-                    }),
-                ],
-            );
-            return Ok(Rw::New(crate::build::reduce_collection(
-                AggFn::StringAgg,
-                transformed,
-                extras.clone(),
-            )));
-        }
-        // a row's cells joined (a literal list of CELL_TEXTs): each present cell, an empty one skipped with its
-        // separator -- one CONCAT_WS; one cell its text or empty
-        if let SqlExpr::ArrayLit { elements: cells, .. } = collection.as_ref()
-            && !cells.is_empty()
-            && cells.iter().all(is_joined)
-        {
-            let mut parts = Vec::with_capacity(cells.len() + 1);
-            parts.push(extras[0].clone());
-            for cell in cells {
-                parts.push(operand(cell)?);
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| {
+            // the join's COALESCE(.., '') (the lowering's) around a row's join already written below: the join is never
+            // NULL, so the wrapper goes
+            if let SqlExpr::Call {
+                r#fn: SqlFn::Coalesce,
+                args,
+                ..
+            } = &e
+                && args.len() == 2
+                && matches!(&args[1], SqlExpr::StringLit { value, .. } if value.is_empty())
+                && matches!(&args[0], SqlExpr::Call { .. })
+                && let Some(i) = self.joined_row.iter().position(|j| *j == args[0])
+            {
+                self.joined_row.remove(i);
+                return Ok(Rw::New(args[0].clone()));
             }
-            let join = if parts.len() == 2 {
-                call(SqlFn::Coalesce, vec![parts.swap_remove(1), string_lit("")])
-            } else {
-                // Java's `new SqlExpr.Call(CONCAT_WS, parts)`: the canonical constructor, its fact computed
-                call(SqlFn::ConcatWs, parts)
+            let SqlExpr::ReduceCollection {
+                reducer: AggFn::StringAgg,
+                collection,
+                extras,
+                ..
+            } = &e
+            else {
+                return Ok(Rw::Same(e));
             };
-            self.joined_row.push(join.clone());
-            return Ok(Rw::New(join));
-        }
-        Ok(Rw::Same(e))
+            if extras.len() != 1 {
+                return Ok(Rw::Same(e));
+            }
+            // a list's elements joined (makeString): each element's text, the list's STRING_AGG skipping an empty one
+            if let SqlExpr::Call {
+                r#fn: SqlFn::ListTransform,
+                args,
+                ..
+            } = collection.as_ref()
+                && args.len() == 2
+                && let SqlExpr::Lambda(l) = &args[1]
+                && is_joined(&l.body)
+            {
+                let body = operand(&l.body)?;
+                let transformed = call(
+                    SqlFn::ListTransform,
+                    vec![
+                        args[0].clone(),
+                        SqlExpr::Lambda(Lambda {
+                            params: l.params.clone(),
+                            body: Box::new(body),
+                            r#type: TypeFact::Unknown,
+                        }),
+                    ],
+                );
+                return Ok(Rw::New(crate::build::reduce_collection(
+                    AggFn::StringAgg,
+                    transformed,
+                    extras.clone(),
+                )));
+            }
+            // a row's cells joined (a literal list of CELL_TEXTs): each present cell, an empty one skipped with its
+            // separator -- one CONCAT_WS; one cell its text or empty
+            if let SqlExpr::ArrayLit { elements: cells, .. } = collection.as_ref()
+                && !cells.is_empty()
+                && cells.iter().all(is_joined)
+            {
+                let mut parts = Vec::with_capacity(cells.len() + 1);
+                parts.push(extras[0].clone());
+                for cell in cells {
+                    parts.push(operand(cell)?);
+                }
+                let join = if parts.len() == 2 {
+                    call(SqlFn::Coalesce, vec![parts.swap_remove(1), string_lit("")])
+                } else {
+                    // Java's `new SqlExpr.Call(CONCAT_WS, parts)`: the canonical constructor, its fact computed
+                    call(SqlFn::ConcatWs, parts)
+                };
+                self.joined_row.push(join.clone());
+                return Ok(Rw::New(join));
+            }
+            Ok(Rw::Same(e))
+        })
     }
 }
 
@@ -264,15 +278,15 @@ impl SqlRewriter for CellTextsRest {
         "CellTexts.Rest"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        match &e {
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| match &e {
             SqlExpr::Call {
                 r#fn: SqlFn::CellText,
                 args,
                 ..
             } => Ok(Rw::New(arg(args, 0)?.clone())),
             _ => Ok(Rw::Same(e)),
-        }
+        })
     }
 }
 

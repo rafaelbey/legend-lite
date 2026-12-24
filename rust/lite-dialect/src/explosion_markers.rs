@@ -158,35 +158,37 @@ impl SqlRewriter for StarOverExplosionUnwrapped {
         "ExplosionMarkers.StarOverExplosionUnwrapped"
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        let SqlSource::Subselect {
-            inner: outer_inner,
-            alias,
-            frame_name,
-        } = s
-        else {
-            return Ok(Rw::Same(s));
-        };
-        let unwrap = match outer_inner.as_ref() {
-            SqlQuery::Select(star) if plain_star(star) => {
-                matches!(&star.from, SqlSource::Subselect { inner, .. } if is_marker(inner))
-            }
-            _ => false,
-        };
-        if !unwrap {
-            return Ok(Rw::Same(SqlSource::Subselect {
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        crate::rewriter::source_owned(s, |s| {
+            let SqlSource::Subselect {
                 inner: outer_inner,
                 alias,
                 frame_name,
-            }));
-        }
-        let SqlQuery::Select(star) = *outer_inner else {
-            unreachable!("matched a select above")
-        };
-        let SqlSource::Subselect { inner, .. } = star.from else {
-            unreachable!("matched a subselect above")
-        };
-        Ok(Rw::New(build::subselect(*inner, &alias, frame_name)))
+            } = s
+            else {
+                return Ok(Rw::Same(s));
+            };
+            let unwrap = match outer_inner.as_ref() {
+                SqlQuery::Select(star) if plain_star(star) => {
+                    matches!(&star.from, SqlSource::Subselect { inner, .. } if is_marker(inner))
+                }
+                _ => false,
+            };
+            if !unwrap {
+                return Ok(Rw::Same(SqlSource::Subselect {
+                    inner: outer_inner,
+                    alias,
+                    frame_name,
+                }));
+            }
+            let SqlQuery::Select(star) = *outer_inner else {
+                unreachable!("matched a select above")
+            };
+            let SqlSource::Subselect { inner, .. } = star.from else {
+                unreachable!("matched a subselect above")
+            };
+            Ok(Rw::New(build::subselect(*inner, &alias, frame_name)))
+        })
     }
 }
 
@@ -279,35 +281,37 @@ impl SqlRewriter for LateralUnnestAsMarker {
         "ExplosionMarkers.LateralUnnestAsMarker"
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        let marker = match &s {
-            SqlSource::Join {
-                right,
-                kind: JoinKind::CrossLateral | JoinKind::LeftLateral,
-                ..
-            } => match right.as_ref() {
-                SqlSource::Subselect { inner, .. } => match inner.as_ref() {
-                    SqlQuery::Select(inner) if !is_marker_select(inner) => inlined(inner)?,
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        crate::rewriter::source_owned(s, |s| {
+            let marker = match &s {
+                SqlSource::Join {
+                    right,
+                    kind: JoinKind::CrossLateral | JoinKind::LeftLateral,
+                    ..
+                } => match right.as_ref() {
+                    SqlSource::Subselect { inner, .. } => match inner.as_ref() {
+                        SqlQuery::Select(inner) if !is_marker_select(inner) => inlined(inner)?,
+                        _ => None,
+                    },
                     _ => None,
                 },
                 _ => None,
-            },
-            _ => None,
-        };
-        let Some(marker) = marker else {
-            return Ok(Rw::Same(s));
-        };
-        let SqlSource::Join {
-            left, right, kind, on, ..
-        } = s
-        else {
-            unreachable!("matched a join above")
-        };
-        let SqlSource::Subselect { alias, frame_name, .. } = *right else {
-            unreachable!("matched a subselect above")
-        };
-        let right = build::subselect(build::query(marker), &alias, frame_name);
-        Ok(Rw::New(build::join(*left, right, kind, on.map(|o| *o))?))
+            };
+            let Some(marker) = marker else {
+                return Ok(Rw::Same(s));
+            };
+            let SqlSource::Join {
+                left, right, kind, on, ..
+            } = s
+            else {
+                unreachable!("matched a join above")
+            };
+            let SqlSource::Subselect { alias, frame_name, .. } = *right else {
+                unreachable!("matched a subselect above")
+            };
+            let right = build::subselect(build::query(marker), &alias, frame_name);
+            Ok(Rw::New(build::join(*left, right, kind, on.map(|o| *o))?))
+        })
     }
 }
 
@@ -338,70 +342,72 @@ impl SqlRewriter for SelectListUnnestAsLateral {
         "ExplosionMarkers.SelectListUnnestAsLateral"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        if is_marker_select(&s)
-            || !s.projections.iter().any(|p| is_unnest(&p.expr))
-            || !s.group_by.is_empty()
-            || s.having.is_some()
-            || s.qualify.is_some()
-        {
-            return Ok(Rw::Same(build::query(s)));
-        }
-        for p in &s.projections {
-            if is_unnest(&p.expr) && aggregates(unnest_list(&p.expr)?) {
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_owned(s, |s| {
+            if is_marker_select(&s)
+                || !s.projections.iter().any(|p| is_unnest(&p.expr))
+                || !s.group_by.is_empty()
+                || s.having.is_some()
+                || s.qualify.is_some()
+            {
                 return Ok(Rw::Same(build::query(s)));
             }
-        }
-        let alias = format!("__unnest{}", self.next);
-        self.next += 1;
-        let mut unnests = Vec::new();
-        let mut ps = Vec::with_capacity(s.projections.len());
-        for p in &s.projections {
-            if !is_unnest(&p.expr) {
-                ps.push(p.clone());
-                continue;
+            for p in &s.projections {
+                if is_unnest(&p.expr) && aggregates(unnest_list(&p.expr)?) {
+                    return Ok(Rw::Same(build::query(s)));
+                }
             }
-            let name = marker_column(p)?;
-            unnests.push(build::projection(p.expr.clone(), Some(name), p.out.clone())?);
-            let slot = p.out.as_ref().map(|o| &o.r#type);
-            ps.push(build::projection(
-                exploded_read(&alias, p, slot)?,
-                p.alias.clone(),
-                p.out.clone(),
-            )?);
-        }
-        let marker = build::subselect(build::query(dual_select(unnests)?), &alias, None);
-        let SqlSelect {
-            distinct,
-            from,
-            r#where,
-            group_by,
-            having,
-            qualify,
-            order_by,
-            limit,
-            offset,
-            outputs,
-            ..
-        } = s;
-        let from = match from {
-            SqlSource::Dual => marker,
-            other => build::join(other, marker, JoinKind::CrossLateral, None)?,
-        };
-        let out = build::select(SqlSelect {
-            projections: ps,
-            distinct,
-            from,
-            r#where,
-            group_by,
-            having,
-            qualify,
-            order_by,
-            limit,
-            offset,
-            outputs,
-        })?;
-        Ok(Rw::New(build::query(out)))
+            let alias = format!("__unnest{}", self.next);
+            self.next += 1;
+            let mut unnests = Vec::new();
+            let mut ps = Vec::with_capacity(s.projections.len());
+            for p in &s.projections {
+                if !is_unnest(&p.expr) {
+                    ps.push(p.clone());
+                    continue;
+                }
+                let name = marker_column(p)?;
+                unnests.push(build::projection(p.expr.clone(), Some(name), p.out.clone())?);
+                let slot = p.out.as_ref().map(|o| &o.r#type);
+                ps.push(build::projection(
+                    exploded_read(&alias, p, slot)?,
+                    p.alias.clone(),
+                    p.out.clone(),
+                )?);
+            }
+            let marker = build::subselect(build::query(dual_select(unnests)?), &alias, None);
+            let SqlSelect {
+                distinct,
+                from,
+                r#where,
+                group_by,
+                having,
+                qualify,
+                order_by,
+                limit,
+                offset,
+                outputs,
+                ..
+            } = s;
+            let from = match from {
+                SqlSource::Dual => marker,
+                other => build::join(other, marker, JoinKind::CrossLateral, None)?,
+            };
+            let out = build::select(SqlSelect {
+                projections: ps,
+                distinct,
+                from,
+                r#where,
+                group_by,
+                having,
+                qualify,
+                order_by,
+                limit,
+                offset,
+                outputs,
+            })?;
+            Ok(Rw::New(build::query(out)))
+        })
     }
 }
 

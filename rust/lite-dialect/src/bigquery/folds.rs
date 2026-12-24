@@ -199,36 +199,38 @@ impl SqlRewriter for FoldsAsRecursiveCtes {
         build::prepend(self.ctes.clone(), out, true)
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        if let SqlExpr::FoldCall {
-            source, lambda, init, ..
-        } = &e
-            && lambda.params.len() == 2
-            && self.closed(&e, &[])
-        {
-            if null_list(source) {
-                return Ok(Rw::New(init.as_ref().clone()));
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| {
+            if let SqlExpr::FoldCall {
+                source, lambda, init, ..
+            } = &e
+                && lambda.params.len() == 2
+                && self.closed(&e, &[])
+            {
+                if null_list(source) {
+                    return Ok(Rw::New(init.as_ref().clone()));
+                }
+                let (x, acc) = (lambda.params[0].clone(), lambda.params[1].clone());
+                let read = self.hoist(source, build::int_lit(0), init.as_ref().clone(), &lambda.body, &x, &acc)?;
+                return Ok(Rw::New(read));
             }
-            let (x, acc) = (lambda.params[0].clone(), lambda.params[1].clone());
-            let read = self.hoist(source, build::int_lit(0), init.as_ref().clone(), &lambda.body, &x, &acc)?;
-            return Ok(Rw::New(read));
-        }
-        if let SqlExpr::Call {
-            r#fn: SqlFn::ListReduce,
-            args,
-            ..
-        } = &e
-            && args.len() == 2
-            && let SqlExpr::Lambda(l) = &args[1]
-            && l.params.len() == 2
-            && self.closed(&e, &[])
-        {
-            let xs = &args[0];
-            let first = build::call(SqlFn::ListGet, vec![xs.clone(), build::int_lit(1)]);
-            let (x, acc) = (l.params[1].clone(), l.params[0].clone());
-            let read = self.hoist(xs, build::int_lit(1), first, &l.body, &x, &acc)?;
-            return Ok(Rw::New(read));
-        }
-        Ok(Rw::Same(e))
+            if let SqlExpr::Call {
+                r#fn: SqlFn::ListReduce,
+                args,
+                ..
+            } = &e
+                && args.len() == 2
+                && let SqlExpr::Lambda(l) = &args[1]
+                && l.params.len() == 2
+                && self.closed(&e, &[])
+            {
+                let xs = &args[0];
+                let first = build::call(SqlFn::ListGet, vec![xs.clone(), build::int_lit(1)]);
+                let (x, acc) = (l.params[1].clone(), l.params[0].clone());
+                let read = self.hoist(xs, build::int_lit(1), first, &l.body, &x, &acc)?;
+                return Ok(Rw::New(read));
+            }
+            Ok(Rw::Same(e))
+        })
     }
 }

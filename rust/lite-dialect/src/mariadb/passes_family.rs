@@ -351,102 +351,104 @@ impl SqlRewriter for WindowAggregatesAsCorrelated {
         Ok(rewrite(self, q)?.into_inner())
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let mut calls = Vec::new();
-        for p in &s.projections {
-            self.collect(&p.expr, &mut calls);
-        }
-        if calls.is_empty() || left_alone(&s) || calls.iter().any(|w| !self.rewritable(w)) {
-            return Ok(Rw::Same(build::query(s)));
-        }
-        let alias = source_alias(&s.from)?.to_owned();
-        let stem = format!("__wa{}", self.next);
-        self.next += 1;
-        let from_outputs = source_outputs(&s.from).to_vec();
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_owned(s, |s| {
+            let mut calls = Vec::new();
+            for p in &s.projections {
+                self.collect(&p.expr, &mut calls);
+            }
+            if calls.is_empty() || left_alone(&s) || calls.iter().any(|w| !self.rewritable(w)) {
+                return Ok(Rw::Same(build::query(s)));
+            }
+            let alias = source_alias(&s.from)?.to_owned();
+            let stem = format!("__wa{}", self.next);
+            self.next += 1;
+            let from_outputs = source_outputs(&s.from).to_vec();
 
-        // the FROM numbered: its own columns, then each call's partition values, arguments, position and rank
-        let mut numbered = own_columns(&alias, &from_outputs)?;
-        let tiebreak: Vec<SortKey> = from_outputs
-            .iter()
-            .map(|oc| build::sort_key(SqlExpr::Column(build::column_of(Some(&alias), oc)), true, None, None))
-            .collect();
-        let mut names: Vec<(SqlExpr, String)> = Vec::new();
-        for w in &calls {
-            if names.iter().any(|(k, _)| k == w) {
-                continue;
-            }
-            let c = format!("{stem}c{}", names.len());
-            names.push((w.clone(), c.clone()));
-            let (f, partition_by, order_by, frame) = window_parts(w);
-            for (i, p) in partition_by.iter().enumerate() {
-                numbered.push(helper(p, format!("{c}p{i}"))?);
-            }
-            let SqlAgg::Reducer(r) = f else {
-                unreachable!("a rewritable window is a reducer's")
-            };
-            for (i, a) in r.args.iter().enumerate() {
-                if !matches!(a, SqlExpr::StringLit { .. }) {
-                    numbered.push(helper(a, format!("{c}a{i}"))?);
+            // the FROM numbered: its own columns, then each call's partition values, arguments, position and rank
+            let mut numbered = own_columns(&alias, &from_outputs)?;
+            let tiebreak: Vec<SortKey> = from_outputs
+                .iter()
+                .map(|oc| build::sort_key(SqlExpr::Column(build::column_of(Some(&alias), oc)), true, None, None))
+                .collect();
+            let mut names: Vec<(SqlExpr, String)> = Vec::new();
+            for w in &calls {
+                if names.iter().any(|(k, _)| k == w) {
+                    continue;
                 }
-            }
-            let mut order = order_by.to_vec();
-            order.extend(tiebreak.iter().cloned());
-            let position = build::window_call(
-                SqlAgg::RankingFn {
-                    r#fn: AggFn::RowNumber,
-                    args: Vec::new(),
-                },
-                partition_by.to_vec(),
-                order,
-                None,
-            );
-            let n = format!("{c}n");
-            numbered.push(build::projection(
-                position,
-                Some(n.clone()),
-                Some(build::output_col(&n, SqlType::Scalar(Scalar::Bigint), false)),
-            )?);
-            if frame_of(order_by, frame).is_some_and(|f| f.kind == FrameKind::Range) {
-                let rank = build::window_call(
+                let c = format!("{stem}c{}", names.len());
+                names.push((w.clone(), c.clone()));
+                let (f, partition_by, order_by, frame) = window_parts(w);
+                for (i, p) in partition_by.iter().enumerate() {
+                    numbered.push(helper(p, format!("{c}p{i}"))?);
+                }
+                let SqlAgg::Reducer(r) = f else {
+                    unreachable!("a rewritable window is a reducer's")
+                };
+                for (i, a) in r.args.iter().enumerate() {
+                    if !matches!(a, SqlExpr::StringLit { .. }) {
+                        numbered.push(helper(a, format!("{c}a{i}"))?);
+                    }
+                }
+                let mut order = order_by.to_vec();
+                order.extend(tiebreak.iter().cloned());
+                let position = build::window_call(
                     SqlAgg::RankingFn {
-                        r#fn: AggFn::Rank,
+                        r#fn: AggFn::RowNumber,
                         args: Vec::new(),
                     },
                     partition_by.to_vec(),
-                    order_by.to_vec(),
+                    order,
                     None,
                 );
-                let k = format!("{c}k");
+                let n = format!("{c}n");
                 numbered.push(build::projection(
-                    rank,
-                    Some(k.clone()),
-                    Some(build::output_col(&k, SqlType::Scalar(Scalar::Bigint), false)),
+                    position,
+                    Some(n.clone()),
+                    Some(build::output_col(&n, SqlType::Scalar(Scalar::Bigint), false)),
                 )?);
+                if frame_of(order_by, frame).is_some_and(|f| f.kind == FrameKind::Range) {
+                    let rank = build::window_call(
+                        SqlAgg::RankingFn {
+                            r#fn: AggFn::Rank,
+                            args: Vec::new(),
+                        },
+                        partition_by.to_vec(),
+                        order_by.to_vec(),
+                        None,
+                    );
+                    let k = format!("{c}k");
+                    numbered.push(build::projection(
+                        rank,
+                        Some(k.clone()),
+                        Some(build::output_col(&k, SqlType::Scalar(Scalar::Bigint), false)),
+                    )?);
+                }
             }
-        }
-        let rows = build::select(SqlSelect {
-            projections: numbered,
-            distinct: false,
-            from: s.from.clone(),
-            r#where: s.r#where.clone(),
-            group_by: Vec::new(),
-            having: None,
-            qualify: None,
-            order_by: Vec::new(),
-            limit: None,
-            offset: None,
-            outputs: Vec::new(),
-        })?;
+            let rows = build::select(SqlSelect {
+                projections: numbered,
+                distinct: false,
+                from: s.from.clone(),
+                r#where: s.r#where.clone(),
+                group_by: Vec::new(),
+                having: None,
+                qualify: None,
+                order_by: Vec::new(),
+                limit: None,
+                offset: None,
+                outputs: Vec::new(),
+            })?;
 
-        // the select over the numbered rows, each call the aggregate of its frame's rows
-        let inner = format!("{stem}b");
-        let mut replaced = Vec::with_capacity(names.len());
-        for (w, c) in &names {
-            replaced.push((w.clone(), aggregate_of_frame(w, c, &rows, &alias, &inner)?));
-        }
-        let ps = projections_over(&s, &alias, &from_outputs, &replaced)?;
-        let out = over_rows(ps, rows, &alias, s.order_by.clone(), &s)?;
-        Ok(Rw::New(build::query(out)))
+            // the select over the numbered rows, each call the aggregate of its frame's rows
+            let inner = format!("{stem}b");
+            let mut replaced = Vec::with_capacity(names.len());
+            for (w, c) in &names {
+                replaced.push((w.clone(), aggregate_of_frame(w, c, &rows, &alias, &inner)?));
+            }
+            let ps = projections_over(&s, &alias, &from_outputs, &replaced)?;
+            let out = over_rows(ps, rows, &alias, s.order_by.clone(), &s)?;
+            Ok(Rw::New(build::query(out)))
+        })
     }
 }
 
@@ -485,60 +487,62 @@ impl SqlRewriter for WindowsComputedBelow {
         Ok(rewrite(self, q)?.into_inner())
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let mut calls = Vec::new();
-        for p in &s.projections {
-            if !matches!(p.expr, SqlExpr::WindowCall { .. }) {
-                windows(&p.expr, &mut calls);
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_owned(s, |s| {
+            let mut calls = Vec::new();
+            for p in &s.projections {
+                if !matches!(p.expr, SqlExpr::WindowCall { .. }) {
+                    windows(&p.expr, &mut calls);
+                }
             }
-        }
-        if calls.is_empty() || left_alone(&s) {
-            return Ok(Rw::Same(build::query(s)));
-        }
-        let alias = source_alias(&s.from)?.to_owned();
-        let stem = format!("__wb{}", self.next);
-        self.next += 1;
-        let from_outputs = source_outputs(&s.from).to_vec();
-        let mut below = own_columns(&alias, &from_outputs)?;
-        let mut replaced: Vec<(SqlExpr, SqlExpr)> = Vec::new();
-        for w in &calls {
-            if replaced.iter().any(|(k, _)| k == w) {
-                continue;
+            if calls.is_empty() || left_alone(&s) {
+                return Ok(Rw::Same(build::query(s)));
             }
-            let name = format!("{stem}w{}", replaced.len());
-            let out = match w.r#type() {
-                TypeFact::Typed { r#type, .. } => Some(build::output_col(&name, r#type.clone(), true)),
-                _ => None,
-            };
-            let read = match &out {
-                Some(out) => SqlExpr::Column(build::column_of(Some(&alias), out)),
-                None => build::derived(Some(&alias), &name),
-            };
-            below.push(build::projection(w.clone(), Some(name), out)?);
-            replaced.push((w.clone(), read));
-        }
-        let rows = build::select(SqlSelect {
-            projections: below,
-            distinct: false,
-            from: s.from.clone(),
-            r#where: s.r#where.clone(),
-            group_by: Vec::new(),
-            having: None,
-            qualify: None,
-            order_by: Vec::new(),
-            limit: None,
-            offset: None,
-            outputs: Vec::new(),
-        })?;
-        let ps = projections_over(&s, &alias, &from_outputs, &replaced)?;
-        let mut order = Vec::with_capacity(s.order_by.len());
-        for k in &s.order_by {
-            match substitute(&k.expr, &replaced)? {
-                None => order.push(k.clone()),
-                Some(e) => order.push(build::sort_key(e, k.ascending, k.null_order, k.output_name.clone())),
+            let alias = source_alias(&s.from)?.to_owned();
+            let stem = format!("__wb{}", self.next);
+            self.next += 1;
+            let from_outputs = source_outputs(&s.from).to_vec();
+            let mut below = own_columns(&alias, &from_outputs)?;
+            let mut replaced: Vec<(SqlExpr, SqlExpr)> = Vec::new();
+            for w in &calls {
+                if replaced.iter().any(|(k, _)| k == w) {
+                    continue;
+                }
+                let name = format!("{stem}w{}", replaced.len());
+                let out = match w.r#type() {
+                    TypeFact::Typed { r#type, .. } => Some(build::output_col(&name, r#type.clone(), true)),
+                    _ => None,
+                };
+                let read = match &out {
+                    Some(out) => SqlExpr::Column(build::column_of(Some(&alias), out)),
+                    None => build::derived(Some(&alias), &name),
+                };
+                below.push(build::projection(w.clone(), Some(name), out)?);
+                replaced.push((w.clone(), read));
             }
-        }
-        let out = over_rows(ps, rows, &alias, order, &s)?;
-        Ok(Rw::New(build::query(out)))
+            let rows = build::select(SqlSelect {
+                projections: below,
+                distinct: false,
+                from: s.from.clone(),
+                r#where: s.r#where.clone(),
+                group_by: Vec::new(),
+                having: None,
+                qualify: None,
+                order_by: Vec::new(),
+                limit: None,
+                offset: None,
+                outputs: Vec::new(),
+            })?;
+            let ps = projections_over(&s, &alias, &from_outputs, &replaced)?;
+            let mut order = Vec::with_capacity(s.order_by.len());
+            for k in &s.order_by {
+                match substitute(&k.expr, &replaced)? {
+                    None => order.push(k.clone()),
+                    Some(e) => order.push(build::sort_key(e, k.ascending, k.null_order, k.output_name.clone())),
+                }
+            }
+            let out = over_rows(ps, rows, &alias, order, &s)?;
+            Ok(Rw::New(build::query(out)))
+        })
     }
 }

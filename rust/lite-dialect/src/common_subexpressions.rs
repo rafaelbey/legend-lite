@@ -228,44 +228,46 @@ impl SqlRewriter for CommonSubexpressions {
     }
 
     /// Java's `select`: an equal select met again is handed the first one's rewrite.
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let key = fingerprint(&s);
-        let whole = self.crowded.contains_key(&key).then(|| content(&s));
-        let bucket = match whole {
-            Some(whole) => self.crowded.get(&key).and_then(|by| by.get(&whole)),
-            None => self.rewritten.get(&key),
-        };
-        if let Some(bucket) = bucket
-            && let Some((_, known)) = bucket.iter().find(|(k, _)| *k == s)
-        {
-            return Ok(Rw::New(known.clone()));
-        }
-        let out = match self.select_once(&s)? {
-            Some(rewritten) => Rw::New(build::query(rewritten)),
-            None => Rw::Same(build::query(s.clone())),
-        };
-        // (`select_once` rewrites no select: the buckets are as they were looked up)
-        let entry = (s, out.get().clone());
-        match whole {
-            Some(whole) => self
-                .crowded
-                .entry(key)
-                .or_default()
-                .entry(whole)
-                .or_default()
-                .push(entry),
-            None => {
-                let bucket = self.rewritten.entry(key).or_default();
-                bucket.push(entry);
-                if bucket.len() >= CROWDED {
-                    let by = self.crowded.entry(key).or_default();
-                    for entry in self.rewritten.remove(&key).unwrap_or_default() {
-                        by.entry(content(&entry.0)).or_default().push(entry);
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_owned(s, |s| {
+            let key = fingerprint(&s);
+            let whole = self.crowded.contains_key(&key).then(|| content(&s));
+            let bucket = match whole {
+                Some(whole) => self.crowded.get(&key).and_then(|by| by.get(&whole)),
+                None => self.rewritten.get(&key),
+            };
+            if let Some(bucket) = bucket
+                && let Some((_, known)) = bucket.iter().find(|(k, _)| *k == s)
+            {
+                return Ok(Rw::New(known.clone()));
+            }
+            let out = match self.select_once(&s)? {
+                Some(rewritten) => Rw::New(build::query(rewritten)),
+                None => Rw::Same(build::query(s.clone())),
+            };
+            // (`select_once` rewrites no select: the buckets are as they were looked up)
+            let entry = (s, out.get().clone());
+            match whole {
+                Some(whole) => self
+                    .crowded
+                    .entry(key)
+                    .or_default()
+                    .entry(whole)
+                    .or_default()
+                    .push(entry),
+                None => {
+                    let bucket = self.rewritten.entry(key).or_default();
+                    bucket.push(entry);
+                    if bucket.len() >= CROWDED {
+                        let by = self.crowded.entry(key).or_default();
+                        for entry in self.rewritten.remove(&key).unwrap_or_default() {
+                            by.entry(content(&entry.0)).or_default().push(entry);
+                        }
                     }
                 }
             }
-        }
-        Ok(out)
+            Ok(out)
+        })
     }
 }
 

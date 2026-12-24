@@ -41,128 +41,132 @@ impl SqlRewriter for AliasPrefix {
         "AliasPrefix"
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        let renamed = match s {
-            // no alias of its own; a join's children renamed
-            SqlSource::Dual | SqlSource::Join { .. } => return Ok(Rw::Same(s)),
-            SqlSource::Table {
-                name,
-                alias,
-                outputs,
-                call,
-                stored_types,
-                quoting,
-            } => SqlSource::Table {
-                name,
-                alias: self.p(&alias),
-                outputs,
-                call,
-                stored_types,
-                quoting,
-            },
-            SqlSource::Cte { name, alias, outputs } => SqlSource::Cte {
-                name,
-                alias: self.p(&alias),
-                outputs,
-            },
-            SqlSource::SourceUrl(mut u) => {
-                u.alias = self.p(&u.alias);
-                SqlSource::SourceUrl(u)
-            }
-            SqlSource::RawSql {
-                sql,
-                alias,
-                outputs,
-                written_for,
-            } => SqlSource::RawSql {
-                sql,
-                alias: self.p(&alias),
-                outputs,
-                written_for,
-            },
-            SqlSource::GridReport {
-                grid,
-                part,
-                alias,
-                outputs,
-            } => SqlSource::GridReport {
-                grid,
-                part,
-                alias: self.p(&alias),
-                outputs,
-            },
-            SqlSource::Catalog {
-                grid,
-                schema_pattern,
-                table_pattern,
-                column_pattern,
-                alias,
-                outputs,
-            } => SqlSource::Catalog {
-                grid,
-                schema_pattern,
-                table_pattern,
-                column_pattern,
-                alias: self.p(&alias),
-                outputs,
-            },
-            SqlSource::Subselect {
-                inner,
-                alias,
-                frame_name,
-            } => SqlSource::Subselect {
-                inner,
-                alias: self.p(&alias),
-                frame_name,
-            },
-            SqlSource::Values {
-                rows,
-                columns,
-                alias,
-                outputs,
-                payload,
-            } => SqlSource::Values {
-                rows,
-                columns,
-                alias: self.p(&alias),
-                outputs,
-                payload,
-            },
-            // main's #179 (merged 2026-12-16 at `5947f98e7b`)
-            SqlSource::ListElements(mut le) => {
-                le.alias = self.p(&le.alias);
-                SqlSource::ListElements(le)
-            }
-            SqlSource::Pivot {
-                source,
-                on,
-                r#in,
-                named,
-                usings,
-                alias,
-                outputs,
-            } => SqlSource::Pivot {
-                source,
-                on,
-                r#in,
-                named,
-                usings,
-                alias: self.p(&alias),
-                outputs,
-            },
-        };
-        Ok(Rw::New(renamed))
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        crate::rewriter::source_owned(s, |s| {
+            let renamed = match s {
+                // no alias of its own; a join's children renamed
+                SqlSource::Dual | SqlSource::Join { .. } => return Ok(Rw::Same(s)),
+                SqlSource::Table {
+                    name,
+                    alias,
+                    outputs,
+                    call,
+                    stored_types,
+                    quoting,
+                } => SqlSource::Table {
+                    name,
+                    alias: self.p(&alias),
+                    outputs,
+                    call,
+                    stored_types,
+                    quoting,
+                },
+                SqlSource::Cte { name, alias, outputs } => SqlSource::Cte {
+                    name,
+                    alias: self.p(&alias),
+                    outputs,
+                },
+                SqlSource::SourceUrl(mut u) => {
+                    u.alias = self.p(&u.alias);
+                    SqlSource::SourceUrl(u)
+                }
+                SqlSource::RawSql {
+                    sql,
+                    alias,
+                    outputs,
+                    written_for,
+                } => SqlSource::RawSql {
+                    sql,
+                    alias: self.p(&alias),
+                    outputs,
+                    written_for,
+                },
+                SqlSource::GridReport {
+                    grid,
+                    part,
+                    alias,
+                    outputs,
+                } => SqlSource::GridReport {
+                    grid,
+                    part,
+                    alias: self.p(&alias),
+                    outputs,
+                },
+                SqlSource::Catalog {
+                    grid,
+                    schema_pattern,
+                    table_pattern,
+                    column_pattern,
+                    alias,
+                    outputs,
+                } => SqlSource::Catalog {
+                    grid,
+                    schema_pattern,
+                    table_pattern,
+                    column_pattern,
+                    alias: self.p(&alias),
+                    outputs,
+                },
+                SqlSource::Subselect {
+                    inner,
+                    alias,
+                    frame_name,
+                } => SqlSource::Subselect {
+                    inner,
+                    alias: self.p(&alias),
+                    frame_name,
+                },
+                SqlSource::Values {
+                    rows,
+                    columns,
+                    alias,
+                    outputs,
+                    payload,
+                } => SqlSource::Values {
+                    rows,
+                    columns,
+                    alias: self.p(&alias),
+                    outputs,
+                    payload,
+                },
+                // main's #179 (merged 2026-12-16 at `5947f98e7b`)
+                SqlSource::ListElements(mut le) => {
+                    le.alias = self.p(&le.alias);
+                    SqlSource::ListElements(le)
+                }
+                SqlSource::Pivot {
+                    source,
+                    on,
+                    r#in,
+                    named,
+                    usings,
+                    alias,
+                    outputs,
+                } => SqlSource::Pivot {
+                    source,
+                    on,
+                    r#in,
+                    named,
+                    usings,
+                    alias: self.p(&alias),
+                    outputs,
+                },
+            };
+            Ok(Rw::New(renamed))
+        })
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        Ok(match e {
-            SqlExpr::Column(mut c) if c.table.is_some() => {
-                c.table = c.table.as_deref().map(|t| self.p(t));
-                Rw::New(SqlExpr::Column(c))
-            }
-            SqlExpr::Star { table: Some(t), .. } => Rw::New(build::star(Some(&self.p(&t)))),
-            SqlExpr::RowOrder { table: Some(t), .. } => Rw::New(build::row_order(Some(self.p(&t)))),
-            other => Rw::Same(other),
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| {
+            Ok(match e {
+                SqlExpr::Column(mut c) if c.table.is_some() => {
+                    c.table = c.table.as_deref().map(|t| self.p(t));
+                    Rw::New(SqlExpr::Column(c))
+                }
+                SqlExpr::Star { table: Some(t), .. } => Rw::New(build::star(Some(&self.p(&t)))),
+                SqlExpr::RowOrder { table: Some(t), .. } => Rw::New(build::row_order(Some(self.p(&t)))),
+                other => Rw::Same(other),
+            })
         })
     }
 }
@@ -205,16 +209,18 @@ impl SqlRewriter for Reads<'_> {
         "SqlRewriter"
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        if let SqlSource::Cte { name, alias, .. } = &s
-            && let Some(query) = self.in_place.get(name)
-        {
-            let prefix = format!("s{}_", *self.copies);
-            *self.copies += 1;
-            let copy = AliasPrefix::apply(&prefix, query.clone())?;
-            return Ok(Rw::New(build::subselect(copy, alias, None)));
-        }
-        Ok(Rw::Same(s))
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        crate::rewriter::source_owned(s, |s| {
+            if let SqlSource::Cte { name, alias, .. } = &s
+                && let Some(query) = self.in_place.get(name)
+            {
+                let prefix = format!("s{}_", *self.copies);
+                *self.copies += 1;
+                let copy = AliasPrefix::apply(&prefix, query.clone())?;
+                return Ok(Rw::New(build::subselect(copy, alias, None)));
+            }
+            Ok(Rw::Same(s))
+        })
     }
 }
 
@@ -224,29 +230,31 @@ impl SqlRewriter for SharedRelationsInPlace {
     }
 
     /// Every WITH, at any depth, after its parts are rewritten.
-    fn with(&mut self, w: SqlWith) -> Result<Rw<SqlQuery>, Refusal> {
-        if !w.ctes.iter().any(|c| c.name.starts_with(SqlWith::SHARED_PREFIX)) {
-            return Ok(Rw::Same(SqlQuery::With(w)));
-        }
-        let mut in_place: HashMap<String, SqlQuery> = HashMap::new();
-        let mut kept = Vec::new();
-        for c in w.ctes {
-            let query = self.substituted(c.query, &in_place)?;
-            if c.name.starts_with(SqlWith::SHARED_PREFIX) {
-                in_place.insert(c.name, query);
-            } else {
-                kept.push(Cte {
-                    name: c.name,
-                    query,
-                    materialized: c.materialized,
-                });
+    fn with(&mut self, w: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::with_owned(w, |w| {
+            if !w.ctes.iter().any(|c| c.name.starts_with(SqlWith::SHARED_PREFIX)) {
+                return Ok(Rw::Same(SqlQuery::With(w)));
             }
-        }
-        let body = self.substituted(*w.body, &in_place)?;
-        Ok(Rw::New(if kept.is_empty() {
-            body
-        } else {
-            SqlQuery::With(build::with(kept, body, w.recursive)?)
-        }))
+            let mut in_place: HashMap<String, SqlQuery> = HashMap::new();
+            let mut kept = Vec::new();
+            for c in w.ctes {
+                let query = self.substituted(c.query, &in_place)?;
+                if c.name.starts_with(SqlWith::SHARED_PREFIX) {
+                    in_place.insert(c.name, query);
+                } else {
+                    kept.push(Cte {
+                        name: c.name,
+                        query,
+                        materialized: c.materialized,
+                    });
+                }
+            }
+            let body = self.substituted(*w.body, &in_place)?;
+            Ok(Rw::New(if kept.is_empty() {
+                body
+            } else {
+                SqlQuery::With(build::with(kept, body, w.recursive)?)
+            }))
+        })
     }
 }

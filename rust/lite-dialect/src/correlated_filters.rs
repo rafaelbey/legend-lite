@@ -24,10 +24,12 @@ impl SqlRewriter for CorrelatedFiltersAsJoins {
         "CorrelatedFiltersAsJoins"
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        Ok(match joined(&s)? {
-            Some(j) => Rw::New(j),
-            None => Rw::Same(s),
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        crate::rewriter::source_owned(s, |s| {
+            Ok(match joined(&s)? {
+                Some(j) => Rw::New(j),
+                None => Rw::Same(s),
+            })
         })
     }
 }
@@ -277,40 +279,44 @@ impl SqlRewriter for Reads {
         "CorrelatedFiltersAsJoins.Reads"
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        if !matches!(s, SqlSource::Join { .. } | SqlSource::Dual) {
-            let a = source_alias(&s)?.to_owned();
-            if !self.defined.contains(&a) {
-                self.defined.push(a);
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        crate::rewriter::source_owned(s, |s| {
+            if !matches!(s, SqlSource::Join { .. } | SqlSource::Dual) {
+                let a = source_alias(&s)?.to_owned();
+                if !self.defined.contains(&a) {
+                    self.defined.push(a);
+                }
             }
-        }
-        if matches!(s, SqlSource::RawSql { .. }) {
-            self.unreadable = true;
-        }
-        Ok(Rw::Same(s))
+            if matches!(s, SqlSource::RawSql { .. }) {
+                self.unreadable = true;
+            }
+            Ok(Rw::Same(s))
+        })
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        match &e {
-            SqlExpr::Column(c) => match &c.table {
-                None => self.unqualified = true,
-                Some(t) => self.add_read(t),
-            },
-            SqlExpr::ScalarSubquery { .. }
-            | SqlExpr::Exists { .. }
-            | SqlExpr::InSubquery { .. }
-            | SqlExpr::Quantified { .. } => self.subqueries = true,
-            // a row's position reads its table as a column does
-            SqlExpr::RowOrder { table: Some(t), .. }
-            | SqlExpr::Star { table: Some(t), .. }
-            | SqlExpr::StarExcept { table: Some(t), .. } => {
-                let t = t.clone();
-                self.add_read(&t);
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| {
+            match &e {
+                SqlExpr::Column(c) => match &c.table {
+                    None => self.unqualified = true,
+                    Some(t) => self.add_read(t),
+                },
+                SqlExpr::ScalarSubquery { .. }
+                | SqlExpr::Exists { .. }
+                | SqlExpr::InSubquery { .. }
+                | SqlExpr::Quantified { .. } => self.subqueries = true,
+                // a row's position reads its table as a column does
+                SqlExpr::RowOrder { table: Some(t), .. }
+                | SqlExpr::Star { table: Some(t), .. }
+                | SqlExpr::StarExcept { table: Some(t), .. } => {
+                    let t = t.clone();
+                    self.add_read(&t);
+                }
+                SqlExpr::Call { r#fn, .. } if r#fn.draws_afresh() => self.unreadable = true,
+                _ => {}
             }
-            SqlExpr::Call { r#fn, .. } if r#fn.draws_afresh() => self.unreadable = true,
-            _ => {}
-        }
-        Ok(Rw::Same(e))
+            Ok(Rw::Same(e))
+        })
     }
 }
 
@@ -328,23 +334,25 @@ impl SqlRewriter for Respell<'_> {
         "CorrelatedFiltersAsJoins.Respell"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        if let SqlExpr::Column(c) = &e
-            && let Some(t) = &c.table
-            && self.own.contains(t)
-        {
-            let Some(name) = self.output_of.get(&format!("{t}.{}", c.name)) else {
-                self.missing = true;
-                return Ok(Rw::Same(e));
-            };
-            // stamps the output's type and nullability
-            return Ok(Rw::New(SqlExpr::Column(build::column_in(
-                Some(self.alias),
-                self.outs,
-                name,
-            ))));
-        }
-        Ok(Rw::Same(e))
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| {
+            if let SqlExpr::Column(c) = &e
+                && let Some(t) = &c.table
+                && self.own.contains(t)
+            {
+                let Some(name) = self.output_of.get(&format!("{t}.{}", c.name)) else {
+                    self.missing = true;
+                    return Ok(Rw::Same(e));
+                };
+                // stamps the output's type and nullability
+                return Ok(Rw::New(SqlExpr::Column(build::column_in(
+                    Some(self.alias),
+                    self.outs,
+                    name,
+                ))));
+            }
+            Ok(Rw::Same(e))
+        })
     }
 }
 

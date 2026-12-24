@@ -98,53 +98,55 @@ impl SqlRewriter for ArrayJoinColumnsNamed {
         "ClickHouse.ArrayJoinColumnsNamed"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let mut found = Vec::new();
-        marker_aliases(&s.from, &mut found);
-        if found.is_empty() {
-            return Ok(Rw::Same(build::query(s)));
-        }
-        let mut named: Vec<(String, Vec<Projection>)> = Vec::with_capacity(found.len());
-        for (alias, ps) in found {
-            let mut cols = Vec::with_capacity(ps.len());
-            for p in ps {
-                let name = marker_column(p)?;
-                cols.push(build::projection(
-                    build::derived(Some(&alias), &name),
-                    Some(name),
-                    p.out.clone(),
-                )?);
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_owned(s, |s| {
+            let mut found = Vec::new();
+            marker_aliases(&s.from, &mut found);
+            if found.is_empty() {
+                return Ok(Rw::Same(build::query(s)));
             }
-            named.push((alias, cols));
-        }
-        let mut in_order = Vec::new();
-        in_join_order(&s.from, &named, &mut in_order)?;
-        let mut ps = Vec::new();
-        if s.projections.is_empty() {
-            ps.extend(in_order.iter().cloned());
-        }
-        for p in &s.projections {
-            match &p.expr {
-                SqlExpr::Star { table: Some(t), .. } if named.iter().any(|(a, _)| a == t) => {
-                    let cols = &named.iter().find(|(a, _)| a == t).expect("a marker alias").1;
-                    ps.extend(cols.iter().cloned());
+            let mut named: Vec<(String, Vec<Projection>)> = Vec::with_capacity(found.len());
+            for (alias, ps) in found {
+                let mut cols = Vec::with_capacity(ps.len());
+                for p in ps {
+                    let name = marker_column(p)?;
+                    cols.push(build::projection(
+                        build::derived(Some(&alias), &name),
+                        Some(name),
+                        p.out.clone(),
+                    )?);
                 }
-                SqlExpr::Star { table: None, .. } => {
-                    ps.extend(in_order.iter().cloned());
-                }
-                SqlExpr::StarExcept { table, except, r#type } => {
-                    return Err(Refusal::capability(format!(
-                        "a star exclusion over a lateral explosion reached ClickHouse: {}",
-                        star_except_text(table.as_deref(), except, r#type)
-                    )));
-                }
-                _ => ps.push(p.clone()),
+                named.push((alias, cols));
             }
-        }
-        Ok(Rw::New(build::query(build::select(SqlSelect {
-            projections: ps,
-            ..s
-        })?)))
+            let mut in_order = Vec::new();
+            in_join_order(&s.from, &named, &mut in_order)?;
+            let mut ps = Vec::new();
+            if s.projections.is_empty() {
+                ps.extend(in_order.iter().cloned());
+            }
+            for p in &s.projections {
+                match &p.expr {
+                    SqlExpr::Star { table: Some(t), .. } if named.iter().any(|(a, _)| a == t) => {
+                        let cols = &named.iter().find(|(a, _)| a == t).expect("a marker alias").1;
+                        ps.extend(cols.iter().cloned());
+                    }
+                    SqlExpr::Star { table: None, .. } => {
+                        ps.extend(in_order.iter().cloned());
+                    }
+                    SqlExpr::StarExcept { table, except, r#type } => {
+                        return Err(Refusal::capability(format!(
+                            "a star exclusion over a lateral explosion reached ClickHouse: {}",
+                            star_except_text(table.as_deref(), except, r#type)
+                        )));
+                    }
+                    _ => ps.push(p.clone()),
+                }
+            }
+            Ok(Rw::New(build::query(build::select(SqlSelect {
+                projections: ps,
+                ..s
+            })?)))
+        })
     }
 }
 
@@ -378,29 +380,16 @@ impl SqlRewriter for OuterJoinResidualsAsMatches {
         Ok(rewrite(self, q)?.into_inner())
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        if !matches!(s.from, SqlSource::Join { .. })
-            || s.projections
-                .iter()
-                .any(|p| matches!(p.expr, SqlExpr::Star { .. } | SqlExpr::StarExcept { .. }))
-        {
-            return Ok(Rw::Same(build::query(s)));
-        }
-        let SqlSelect {
-            projections,
-            distinct,
-            from,
-            r#where,
-            group_by,
-            having,
-            qualify,
-            order_by,
-            limit,
-            offset,
-            outputs,
-        } = s;
-        match self.joins(from)? {
-            Rw::Same(from) => Ok(Rw::Same(build::query(SqlSelect {
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_owned(s, |s| {
+            if !matches!(s.from, SqlSource::Join { .. })
+                || s.projections
+                    .iter()
+                    .any(|p| matches!(p.expr, SqlExpr::Star { .. } | SqlExpr::StarExcept { .. }))
+            {
+                return Ok(Rw::Same(build::query(s)));
+            }
+            let SqlSelect {
                 projections,
                 distinct,
                 from,
@@ -412,9 +401,9 @@ impl SqlRewriter for OuterJoinResidualsAsMatches {
                 limit,
                 offset,
                 outputs,
-            }))),
-            Rw::New(from) => {
-                let s = SqlSelect {
+            } = s;
+            match self.joins(from)? {
+                Rw::Same(from) => Ok(Rw::Same(build::query(SqlSelect {
                     projections,
                     distinct,
                     from,
@@ -426,9 +415,24 @@ impl SqlRewriter for OuterJoinResidualsAsMatches {
                     limit,
                     offset,
                     outputs,
-                };
-                Ok(Rw::New(build::query(build::select(s)?)))
+                }))),
+                Rw::New(from) => {
+                    let s = SqlSelect {
+                        projections,
+                        distinct,
+                        from,
+                        r#where,
+                        group_by,
+                        having,
+                        qualify,
+                        order_by,
+                        limit,
+                        offset,
+                        outputs,
+                    };
+                    Ok(Rw::New(build::query(build::select(s)?)))
+                }
             }
-        }
+        })
     }
 }

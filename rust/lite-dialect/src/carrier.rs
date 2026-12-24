@@ -994,83 +994,89 @@ impl SqlRewriter for CarrierStrategies {
         "CarrierStrategies"
     }
 
-    fn select(&mut self, written: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        if self.caps.native_lists {
-            return Ok(Rw::Same(SqlQuery::Select(Box::new(written))));
-        }
-        // a star over an as-of join's matched left side spelled without its match (main's spelledOverAsOf)
-        let spelled = spelled_over_as_of(written)?;
-        let respelled = spelled.is_new();
-        let s = spelled.into_inner();
-        // FULL OUTER emulation: LEFT branch UNION ALL RIGHT branch anti-joined on a copy of the LEFT source
-        if !self.caps.native_full_outer
-            && let SqlSource::Join {
-                left,
-                right,
-                kind: JoinKind::Full,
-                on: Some(on),
-                ..
-            } = &s.from
-            && let Some(left_copy) = copy_with_alias(left, "_full")
-        {
-            return Ok(Rw::New(full_outer(&s, left, right, on, left_copy)?));
-        }
-        // explode placements: a single-projection SELECT unnest(arg) with no other clauses
-        if let [p] = s.projections.as_slice()
-            && s.r#where.is_none()
-            && s.group_by.is_empty()
-            && s.having.is_none()
-            && s.qualify.is_none()
-            && s.order_by.is_empty()
-            && s.limit.is_none()
-            && s.offset.is_none()
-            && !s.distinct
-            && let SqlExpr::Call {
-                r#fn: SqlFn::Unnest,
-                args,
-                ..
-            } = &p.expr
-            && let [a] = args.as_slice()
-            && let Some(ex) = explode(a, &s, p.alias.as_deref())?
-        {
-            return Ok(Rw::New(ex));
-        }
-        let q = SqlQuery::Select(Box::new(s));
-        Ok(if respelled { Rw::New(q) } else { Rw::Same(q) })
+    fn select(&mut self, written: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_owned(written, |written| {
+            if self.caps.native_lists {
+                return Ok(Rw::Same(SqlQuery::Select(Box::new(written))));
+            }
+            // a star over an as-of join's matched left side spelled without its match (main's spelledOverAsOf)
+            let spelled = spelled_over_as_of(written)?;
+            let respelled = spelled.is_new();
+            let s = spelled.into_inner();
+            // FULL OUTER emulation: LEFT branch UNION ALL RIGHT branch anti-joined on a copy of the LEFT source
+            if !self.caps.native_full_outer
+                && let SqlSource::Join {
+                    left,
+                    right,
+                    kind: JoinKind::Full,
+                    on: Some(on),
+                    ..
+                } = &s.from
+                && let Some(left_copy) = copy_with_alias(left, "_full")
+            {
+                return Ok(Rw::New(full_outer(&s, left, right, on, left_copy)?));
+            }
+            // explode placements: a single-projection SELECT unnest(arg) with no other clauses
+            if let [p] = s.projections.as_slice()
+                && s.r#where.is_none()
+                && s.group_by.is_empty()
+                && s.having.is_none()
+                && s.qualify.is_none()
+                && s.order_by.is_empty()
+                && s.limit.is_none()
+                && s.offset.is_none()
+                && !s.distinct
+                && let SqlExpr::Call {
+                    r#fn: SqlFn::Unnest,
+                    args,
+                    ..
+                } = &p.expr
+                && let [a] = args.as_slice()
+                && let Some(ex) = explode(a, &s, p.alias.as_deref())?
+            {
+                return Ok(Rw::New(ex));
+            }
+            let q = SqlQuery::Select(Box::new(s));
+            Ok(if respelled { Rw::New(q) } else { Rw::Same(q) })
+        })
     }
 
-    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
-        if self.caps.native_lists {
-            return Ok(Rw::Same(s));
-        }
-        if let SqlSource::Join {
-            kind: JoinKind::AsofLeft,
-            on: Some(_),
-            ..
-        } = &s
-        {
-            // one window pass where the shape reads so (main's asOfByWindow), else the correlated MAX
-            if let Some(by_window) = as_of_by_window(&s)? {
-                return Ok(Rw::New(by_window));
+    fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
+        crate::rewriter::source_owned(s, |s| {
+            if self.caps.native_lists {
+                return Ok(Rw::Same(s));
             }
-            if let Some(em) = as_of_emulation(&s)? {
-                return Ok(Rw::New(em));
+            if let SqlSource::Join {
+                kind: JoinKind::AsofLeft,
+                on: Some(_),
+                ..
+            } = &s
+            {
+                // one window pass where the shape reads so (main's asOfByWindow), else the correlated MAX
+                if let Some(by_window) = as_of_by_window(&s)? {
+                    return Ok(Rw::New(by_window));
+                }
+                if let Some(em) = as_of_emulation(&s)? {
+                    return Ok(Rw::New(em));
+                }
             }
-        }
-        match pivot_as_group_by(&s)? {
-            Some(sub) => Ok(Rw::New(sub)),
-            None => Ok(Rw::Same(s)),
-        }
+            match pivot_as_group_by(&s)? {
+                Some(sub) => Ok(Rw::New(sub)),
+                None => Ok(Rw::Same(s)),
+            }
+        })
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        if self.caps.native_lists {
-            return Ok(Rw::Same(e));
-        }
-        match self.rewritten(&e)? {
-            Some(n) => Ok(Rw::New(n)),
-            None => Ok(Rw::Same(e)),
-        }
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| {
+            if self.caps.native_lists {
+                return Ok(Rw::Same(e));
+            }
+            match self.rewritten(&e)? {
+                Some(n) => Ok(Rw::New(n)),
+                None => Ok(Rw::Same(e)),
+            }
+        })
     }
 }
 
@@ -2036,8 +2042,16 @@ impl CarrierStrategies {
         }
         let mut whens = Vec::with_capacity(elements.len());
         for (i, el) in elements.iter().enumerate() {
-            let pos = self.expr(position.clone())?.into_inner();
-            let then = self.expr(el.clone())?.into_inner();
+            let pos = {
+                let mut x = position.clone();
+                self.expr(&mut x)?;
+                x
+            };
+            let then = {
+                let mut x = el.clone();
+                self.expr(&mut x)?;
+                x
+            };
             whens.push(when(call(SqlFn::Equal, vec![pos, int_lit(i as i64 + 1)]), then));
         }
         let pick = build::case(whens, None);

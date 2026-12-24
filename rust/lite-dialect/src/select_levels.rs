@@ -105,8 +105,8 @@ impl<F: FnMut(SqlExpr) -> Result<Rw<SqlExpr>, Refusal>> SqlRewriter for ExprHook
         "SqlRewriter"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        (self.0)(e)
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| (self.0)(e))
     }
 }
 
@@ -180,79 +180,81 @@ impl SqlRewriter for ProjectionWrapsFold {
         "ProjectionWrapsFold"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let (SqlSource::Subselect { inner, alias, .. }, true) = (&s.from, wrap_only(&s)) else {
-            return same(s);
-        };
-        let SqlQuery::Select(inner) = inner.as_ref() else {
-            return same(s);
-        };
-        if !foldable(inner) {
-            return same(s);
-        }
-        let mut by_name: HashMap<String, &Projection> = HashMap::new();
-        for p in &inner.projections {
-            let name = output_name(p);
-            let Some(name) = name.filter(|_| !matches!(p.expr, SqlExpr::Star { .. })) else {
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_owned(s, |s| {
+            let (SqlSource::Subselect { inner, alias, .. }, true) = (&s.from, wrap_only(&s)) else {
                 return same(s);
             };
-            if by_name.insert(name, p).is_some() {
-                return same(s);
-            }
-        }
-        let mut folded = Vec::with_capacity(s.projections.len());
-        let mut reads: HashMap<String, usize> = HashMap::new();
-        for p in &s.projections {
-            let name = output_name(p);
-            let (SqlExpr::Column(c), Some(name)) = (&p.expr, name) else {
+            let SqlQuery::Select(inner) = inner.as_ref() else {
                 return same(s);
             };
-            if c.table.as_deref() != Some(alias.as_str()) {
+            if !foldable(inner) {
                 return same(s);
             }
-            let Some(source) = by_name.get(&c.name) else {
-                return same(s);
+            let mut by_name: HashMap<String, &Projection> = HashMap::new();
+            for p in &inner.projections {
+                let name = output_name(p);
+                let Some(name) = name.filter(|_| !matches!(p.expr, SqlExpr::Star { .. })) else {
+                    return same(s);
+                };
+                if by_name.insert(name, p).is_some() {
+                    return same(s);
+                }
+            }
+            let mut folded = Vec::with_capacity(s.projections.len());
+            let mut reads: HashMap<String, usize> = HashMap::new();
+            for p in &s.projections {
+                let name = output_name(p);
+                let (SqlExpr::Column(c), Some(name)) = (&p.expr, name) else {
+                    return same(s);
+                };
+                if c.table.as_deref() != Some(alias.as_str()) {
+                    return same(s);
+                }
+                let Some(source) = by_name.get(&c.name) else {
+                    return same(s);
+                };
+                // a value the subselect computes is computed once: read twice, it would be written twice (SelectMerge's
+                // rule, the final review of PR #81, 2026-11-09)
+                let n = reads.entry(c.name.clone()).or_insert(0);
+                *n += 1;
+                if *n > 1 && !matches!(source.expr, SqlExpr::Column(_)) {
+                    return same(s);
+                }
+                let named = named_as(&source.expr, &name, self.bare);
+                folded.push(build::projection(
+                    source.expr.clone(),
+                    if named { None } else { Some(name) },
+                    p.out.clone(),
+                )?);
+            }
+            // a column the wrap does not read is dropped only where it keeps the rows and raises nothing
+            for (name, p) in &by_name {
+                if !reads.contains_key(name) && !raises_nothing(&p.expr) {
+                    return same(s);
+                }
+            }
+            let SqlSource::Subselect { inner, .. } = s.from else {
+                unreachable!("matched above")
             };
-            // a value the subselect computes is computed once: read twice, it would be written twice (SelectMerge's
-            // rule, the final review of PR #81, 2026-11-09)
-            let n = reads.entry(c.name.clone()).or_insert(0);
-            *n += 1;
-            if *n > 1 && !matches!(source.expr, SqlExpr::Column(_)) {
-                return same(s);
-            }
-            let named = named_as(&source.expr, &name, self.bare);
-            folded.push(build::projection(
-                source.expr.clone(),
-                if named { None } else { Some(name) },
-                p.out.clone(),
-            )?);
-        }
-        // a column the wrap does not read is dropped only where it keeps the rows and raises nothing
-        for (name, p) in &by_name {
-            if !reads.contains_key(name) && !raises_nothing(&p.expr) {
-                return same(s);
-            }
-        }
-        let SqlSource::Subselect { inner, .. } = s.from else {
-            unreachable!("matched above")
-        };
-        let SqlQuery::Select(inner) = *inner else {
-            unreachable!("matched above")
-        };
-        let inner = *inner;
-        Ok(Rw::New(build::query(select_of(
-            folded,
-            false,
-            inner.from,
-            inner.r#where,
-            inner.group_by,
-            inner.having,
-            inner.qualify,
-            inner.order_by,
-            inner.limit,
-            inner.offset,
-            s.outputs,
-        )?)))
+            let SqlQuery::Select(inner) = *inner else {
+                unreachable!("matched above")
+            };
+            let inner = *inner;
+            Ok(Rw::New(build::query(select_of(
+                folded,
+                false,
+                inner.from,
+                inner.r#where,
+                inner.group_by,
+                inner.having,
+                inner.qualify,
+                inner.order_by,
+                inner.limit,
+                inner.offset,
+                s.outputs,
+            )?)))
+        })
     }
 }
 
@@ -357,15 +359,17 @@ impl SqlRewriter for SelectMerge {
         "SelectMerge"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let mut out = s;
-        let mut changed = false;
-        while let Some(next) = merged(&out, self.bare, self.queried)? {
-            out = next;
-            changed = true;
-        }
-        let q = build::query(out);
-        Ok(if changed { Rw::New(q) } else { Rw::Same(q) })
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_owned(s, |s| {
+            let mut out = s;
+            let mut changed = false;
+            while let Some(next) = merged(&out, self.bare, self.queried)? {
+                out = next;
+                changed = true;
+            }
+            let q = build::query(out);
+            Ok(if changed { Rw::New(q) } else { Rw::Same(q) })
+        })
     }
 }
 
@@ -519,23 +523,25 @@ impl SqlRewriter for Reads {
         "SelectMerge.Reads"
     }
 
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        match &e {
-            SqlExpr::Column(c) => match c.table.as_deref() {
-                None => self.refused = true,
-                Some(t) if t == self.alias => *self.count.entry(c.name.clone()).or_insert(0) += 1,
-                Some(_) => {}
-            },
-            SqlExpr::Star { .. }
-            | SqlExpr::StarExcept { .. }
-            | SqlExpr::ScalarSubquery { .. }
-            | SqlExpr::Exists { .. }
-            | SqlExpr::InSubquery { .. }
-            | SqlExpr::Quantified { .. }
-            | SqlExpr::Lambda(_) => self.refused = true,
-            _ => {}
-        }
-        Ok(Rw::Same(e))
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        crate::rewriter::expr_owned(e, |e| {
+            match &e {
+                SqlExpr::Column(c) => match c.table.as_deref() {
+                    None => self.refused = true,
+                    Some(t) if t == self.alias => *self.count.entry(c.name.clone()).or_insert(0) += 1,
+                    Some(_) => {}
+                },
+                SqlExpr::Star { .. }
+                | SqlExpr::StarExcept { .. }
+                | SqlExpr::ScalarSubquery { .. }
+                | SqlExpr::Exists { .. }
+                | SqlExpr::InSubquery { .. }
+                | SqlExpr::Quantified { .. }
+                | SqlExpr::Lambda(_) => self.refused = true,
+                _ => {}
+            }
+            Ok(Rw::Same(e))
+        })
     }
 }
 
@@ -735,15 +741,17 @@ impl SqlRewriter for SelectLayers {
         "SelectLayers"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        let mut out = laid_out(&s, self.bare, false)?;
-        if out.is_none() && s.qualify.is_some() && s.r#where.is_none() {
-            out = checked_where_its_reads_are(&s, self.bare)?;
-        }
-        match out {
-            Some(out) => Ok(Rw::New(build::query(out))),
-            None => same(s),
-        }
+    fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
+        crate::rewriter::select_owned(s, |s| {
+            let mut out = laid_out(&s, self.bare, false)?;
+            if out.is_none() && s.qualify.is_some() && s.r#where.is_none() {
+                out = checked_where_its_reads_are(&s, self.bare)?;
+            }
+            match out {
+                Some(out) => Ok(Rw::New(build::query(out))),
+                None => same(s),
+            }
+        })
     }
 }
 
