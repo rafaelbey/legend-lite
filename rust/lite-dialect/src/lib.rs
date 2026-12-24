@@ -50,6 +50,7 @@ pub mod clickhouse;
 pub mod common_subexpressions;
 pub mod correlated_filters;
 pub mod databricks;
+pub mod ddl_spelling;
 pub mod decode_shapes;
 pub mod dialect;
 pub mod duckdb;
@@ -106,5 +107,7 @@ pub use writer::SqlWriter;
 
 #[cfg(test)]
 mod pass_tests;
+#[cfg(test)]
+mod stored_reads_twin_tests;
 #[cfg(test)]
 mod tests;

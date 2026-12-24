@@ -218,6 +218,15 @@ public final class RustDialect implements SqlDialect {
         return SeamMirJson.readSource((Json.Obj) call("deliver", args("payload", p)));
     }
 
+    /** The seam's {@code inlineRows}: main's interface default, answered by the library as every method is (stage S,
+     *  2026-12-23: main's default method's body is not run on the swapped path). */
+    @Override
+    public com.legend.sql.SqlSource inlineRows(DataPayload payload) {
+        Map<String, Object> p = args("source", SeamMirJson.source(payload.source()), "elements", payload.elements(),
+                "boundBefore", payload.boundBefore(), "runValues", payload.runValues());
+        return SeamMirJson.readSource((Json.Obj) call("inlineRows", args("payload", p)));
+    }
+
     /** SEAM.md §4's STATEMENT, through the records' own constructors. */
     static RenderedStatement statement(Json.Obj o) {
         List<RenderedStatement.Bind> binds = new ArrayList<>();

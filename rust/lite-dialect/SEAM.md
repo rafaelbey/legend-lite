@@ -158,6 +158,14 @@ Each answer is one JSON value. "string" is a JSON string, `[string]` an array of
 | `tableName` | `{"name": string, "quoting": {"schema": boolean, "table": boolean}}` | (every dialect) string: Java's protected `AnsiSqlRenderer.tableName(name, quoting)`, a stored table's name as a query reads it (`quoting` is `NameQuoting`, its components by name): what `new Postgres().tableName(...)` asks in `TempTableAsTest`. DuckDB's is the base's (a schema-qualified name each part delimited, else `delimited` when declared quoted, `ident` otherwise) |
 | `sharedRelationsInPlace` | `{"query": MIR}` | MIR query (every dialect's; the JVM asks DuckDb's): the query with each relation it reads more than once (`WITH __let<n>`, `SqlWith.SHARED_PREFIX`) written back where each read stands, a derived table whose aliases are prefixed `s<n>_` (main's `SharedRelationsInPlace.all()`, `4c3a2cfbe`; `RustDialects.sharedRelationsInPlace`, which testplan's `BodyDriver.planValue` asks for the database judge's side), written as MirJson writes it |
 | `passed` | `{"query": MIR query}` | MIR query: `AnsiSqlRenderer.passed(query)` (main's E-4 of 2026-11-12, the cast-and-case census's reader, `PassedTrees`; stage B's replay, 2026-11-30): the query after the dialect's render passes (`ansi::passed`: the expansions first, the dialect's `passes()`, the stored reads last), before its result's labels and its text, as MirJson writes it. The JVM asks it through `RustDialects.passed(dialect, query)`: a shim's dialect by its class's simple name, or a `RustDialect` itself |
+| `inlineRows` | `{"payload": ...}` (as `deliver`'s) | MIR source (every dialect's, one answer): Java's `SqlDialect.inlineRows(DataPayload)`, the interface's default no dialect overrides -- the payload's elements as the statement's own rows (`dialect::inline_rows`); H2's, Databricks' and MongoDB's `deliver` call it. The JVM's `RustDialect` and every dialect shadow answer the method here, so main's default method's body is not run on the swapped path (stage S, 2026-12-23, the SQL gate's call 1) |
+| `quotedIdentifier` | `{"name": string, "quote": string}` | (every dialect's; the JVM asks DuckDb's) boolean: Java's static `AnsiSqlRenderer.quotedIdentifier(name, quote)` (`ansi::quoted_identifier`); `quote` is one character (a `char` that is half a surrogate pair is not expressible: refused) |
+| `operandsInAQuery` | `{}` | (Postgres and SQLite only) `[string]`: Java's `Postgres.OPERANDS_IN_A_QUERY` / `SQLite.OPERANDS_IN_A_QUERY`, each a `SqlFn` name, in the library's order (`SelectMerge`'s `Queried::By` constant) |
+| `ddlSpelling.engineText` | `{"type": MIR column type}` | (every dialect's; the JVM asks DuckDb's) string: Java's static `DdlSpelling.engineText(ColumnType)` (`ddl_spelling::engine_text`), which `setup.Ddl` writes a store's engine-text DDL with; a plain `DISTINCT`, `ARRAY` or `OBJECT` refused, `IllegalStateException`: `no DDL spelling for declared column type <KIND>`. `DdlSpelling.sized` and `scaled` are this op over a sized / scaled type |
+| `ddlSpelling.unspelled` | `{"kind": string}` | (every dialect's) string: the message of Java's `DdlSpelling.unspelled(kind)` (the JVM makes the `IllegalStateException` it returns) |
+| `h2.settings` | `{"settings": [[name, value], ...]}` | (H2 only) `{"required": [{"name", "value"}], "readBack": string}`: Java's public static `H2.settings(required)` (`h2::database_settings`); an empty list's statement is answered, as Java's method builds it (the record `DatabaseSettings` then refuses it on the JVM, main's own check) |
+| `h2.freedByTheEngine` | `{}` | (H2 only) `[string]`: Java's `H2.FREED_BY_THE_ENGINE`, lower case, sorted |
+| `duckdb.joinCondition` | `{"kind": string, "on": MIR expression}` | (DuckDB only) `{"kept": true}` where Java's protected `DuckDb.joinCondition(kind, on)` returns `on` itself (the JVM returns its argument, the same object), else `{"kept": false, "on": MIR expression}` |
 
 ### `facts`
 
@@ -483,7 +491,13 @@ Beyond MirJson's and `lite_json`'s words (§2), each op refuses as Java's method
   are all reproduced, class and message (`PARITY.md`).
 - `script`, `failingStatement`: `field 'statements' is an array of strings`.
 - `forServer`: `missing field 'version'`, `field 'version' is null, not a string`.
-- `duckdb.tables`, `duckdb.readsStored` asked of another dialect: `'<op>' is DuckDb's op, not <Dialect>'s`.
+- `duckdb.tables`, `duckdb.readsStored`, `duckdb.joinCondition` asked of another dialect: `'<op>' is DuckDb's op, not
+  <Dialect>'s`; `h2.settings`, `h2.freedByTheEngine`: `'<op>' is H2's op, not <Dialect>'s`; `operandsInAQuery`:
+  `'operandsInAQuery' is Postgres's and SQLite's op, not <Dialect>'s`.
+- `inlineRows`: `deliver`'s refusals, naming itself (`inlineRows's payload source is a sourceUrl, not <tag>`).
+  `quotedIdentifier`: `field 'quote' is one character`. `ddlSpelling.unspelled`: `unknown column kind '<name>'`.
+  `duckdb.joinCondition`: `unknown join kind '<name>'`. `h2.settings`: `missing field 'settings'`, and the spec's
+  settings' words for a malformed list.
 - `readsStored`: `missing field 'type'`, and the column type reader's words. `tableName`: `missing field 'name'`,
   `missing field 'quoting'`, `missing field 'schema'` / `'table'`, `field 'schema' is ..., not a boolean`.
 - `catalogType`: `DialectCapability` -- `a DECIMAL column whose catalog gives no precision and scale ('<dataType>')

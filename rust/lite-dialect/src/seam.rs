@@ -89,6 +89,14 @@ pub const OPS: &[&str] = &[
     "tableName",
     "sharedRelationsInPlace",
     "passed",
+    "inlineRows",
+    "quotedIdentifier",
+    "operandsInAQuery",
+    "ddlSpelling.engineText",
+    "ddlSpelling.unspelled",
+    "h2.settings",
+    "h2.freedByTheEngine",
+    "duckdb.joinCondition",
 ];
 
 /// One op of the dialect `spec` names, over `args`: the answer as compact JSON text, or Java's refusal. Refused in
@@ -199,8 +207,86 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
             d.dialect_name()
         )));
     }
+    // H2's own tables, which only the JVM's H2 asks for
+    if op.starts_with("h2.") && d.dialect_name() != "H2" {
+        return Err(Refusal::illegal_argument(format!(
+            "'{op}' is H2's op, not {}'s",
+            d.dialect_name()
+        )));
+    }
     Ok(match op {
         "facts" => facts(d),
+        // Java's `SqlDialect.inlineRows(payload)`, the interface's default no dialect overrides: the payload's
+        // elements as the statement's own rows (stage S, 2026-12-23: the JVM's dialects answer it here, not by main's
+        // default method)
+        "inlineRows" => write_source(&crate::dialect::inline_rows(&payload(a, "inlineRows")?)?),
+        // Java's `AnsiSqlRenderer.quotedIdentifier(name, quote)` (static): whether `name` is already one delimited
+        // identifier in `quote`, which core's same-package test asks the class directly
+        "quotedIdentifier" => {
+            let quote = string(a, "quote")?;
+            let mut chars = quote.chars();
+            let (Some(q), None) = (chars.next(), chars.next()) else {
+                return Err(Refusal::illegal_argument("field 'quote' is one character"));
+            };
+            Node::Bool(crate::ansi::quoted_identifier(string(a, "name")?, q))
+        }
+        // Java's `Postgres.OPERANDS_IN_A_QUERY` and `SQLite.OPERANDS_IN_A_QUERY`: the operations the dialect writes
+        // as a query of their own (`SqlFn` names, in the library's order), which core's same-package test holds to
+        // what the renderer writes
+        "operandsInAQuery" => match d.dialect_name() {
+            "Postgres" => texts(
+                crate::postgres::OPERANDS_IN_A_QUERY
+                    .iter()
+                    .map(|f| (*f).to_owned())
+                    .collect(),
+            ),
+            "SQLite" => texts(
+                crate::sqlite::OPERANDS_IN_A_QUERY
+                    .iter()
+                    .map(|f| (*f).to_owned())
+                    .collect(),
+            ),
+            other => {
+                return Err(Refusal::illegal_argument(format!(
+                    "'operandsInAQuery' is Postgres's and SQLite's op, not {other}'s"
+                )));
+            }
+        },
+        // Java's `DdlSpelling.engineText(ColumnType)` (static, every dialect's; the JVM asks DuckDb's): the engine's
+        // `dataTypeToSqlText` spelling, which `setup.Ddl` writes a store's engine-text DDL with
+        "ddlSpelling.engineText" => {
+            let t = lite_sql::read_column_type(a.obj("type").map_err(json)?).map_err(json)?;
+            text(crate::ddl_spelling::engine_text(&t)?)
+        }
+        // Java's `DdlSpelling.unspelled(kind).getMessage()`: the refusal's words (the JVM makes the exception)
+        "ddlSpelling.unspelled" => {
+            let name = string(a, "kind")?;
+            let Some(kind) = lite_sql::ColumnKind::from_name(name) else {
+                return Err(Refusal::illegal_argument(format!("unknown column kind '{name}'")));
+            };
+            text(crate::ddl_spelling::unspelled_message(kind))
+        }
+        // Java's `H2.settings(required)` (public static): the required settings and the statement answering each
+        // the database does not have
+        "h2.settings" => {
+            let required = settings_of(a)?.ok_or_else(|| Refusal::illegal_argument("missing field 'settings'"))?;
+            database_settings_json(crate::h2::database_settings(&required))
+        }
+        // Java's `H2.FREED_BY_THE_ENGINE`: H2's own keywords the engine's list leaves bare, lower case, sorted
+        "h2.freedByTheEngine" => texts(crate::h2::FREED_BY_THE_ENGINE.clone()),
+        // Java's `DuckDb.joinCondition(kind, on)` (protected): `{"kept": true}` where the ON is returned as it came
+        // (Java returns the same object), else `{"kept": false, "on": MIR expression}`
+        "duckdb.joinCondition" => {
+            let name = string(a, "kind")?;
+            let Some(kind) = lite_sql::JoinKind::from_name(name) else {
+                return Err(Refusal::illegal_argument(format!("unknown join kind '{name}'")));
+            };
+            let on = read_expr(a.obj("on").map_err(json)?).map_err(json)?;
+            match <DuckDb as crate::renderer::AnsiSqlRenderer>::join_condition(&DuckDb::new(), kind, &on) {
+                std::borrow::Cow::Borrowed(_) => object(vec![("kept", Node::Bool(true))]),
+                std::borrow::Cow::Owned(e) => object(vec![("kept", Node::Bool(false)), ("on", write_expr(&e))]),
+            }
+        }
         "duckdb.tables" => duckdb_tables(),
         // every dialect's: each relation the query reads more than once written back where each read stands (Java's
         // `SharedRelationsInPlace.all().rewriteRoot(q)`, main's 4c3a2cfbe), which the database judge's side asks
@@ -253,23 +339,7 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
                 ("sites", sites_json(&l.sites)),
             ])
         }
-        "deliver" => {
-            let p = a.obj("payload").map_err(json)?;
-            let source = p.obj("source").map_err(json)?;
-            let SqlSource::SourceUrl(source) = read_source(source).map_err(json)? else {
-                return Err(Refusal::illegal_argument(format!(
-                    "deliver's payload source is a sourceUrl, not {}",
-                    source.str("_type").map_err(json)?
-                )));
-            };
-            let payload = crate::dialect::DataPayload::new(
-                source,
-                strings(p, "elements")?,
-                p.i64("boundBefore").map_err(json)?,
-                p.bool("runValues").map_err(json)?,
-            )?;
-            write_source(&d.deliver(&payload)?)
-        }
+        "deliver" => write_source(&d.deliver(&payload(a, "deliver")?)?),
         "physicalName" => text(d.physical_name(string(a, "name")?)),
         "storedName" => text(d.stored_name(string(a, "name")?, boolean(a, "declaredQuoted")?)),
         "insertColumnName" => text(d.insert_column_name(string(a, "name")?, boolean(a, "declaredQuoted")?)),
@@ -363,22 +433,7 @@ fn facts(d: &dyn SqlDialect) -> Node {
         ),
         (
             "databaseSettings",
-            d.database_settings().map_or(Node::Null, |s| {
-                object(vec![
-                    (
-                        "required",
-                        Node::Arr(
-                            s.required
-                                .into_iter()
-                                .map(|(name, value)| {
-                                    object(vec![("name", Node::Str(name)), ("value", Node::Str(value))])
-                                })
-                                .collect(),
-                        ),
-                    ),
-                    ("readBack", Node::Str(s.read_back)),
-                ])
-            }),
+            d.database_settings().map_or(Node::Null, database_settings_json),
         ),
         (
             "writesEachReadOfAWithAgain",
@@ -440,6 +495,40 @@ pub fn refused_json(r: &Refusal) -> Node {
             ("message", Node::Str(r.seam_message())),
         ]),
     )])
+}
+
+/// Java's `SqlDialect.DatabaseSettings`: `{"required": [{"name", "value"}], "readBack": string}`.
+fn database_settings_json(s: crate::dialect::DatabaseSettings) -> Node {
+    object(vec![
+        (
+            "required",
+            Node::Arr(
+                s.required
+                    .into_iter()
+                    .map(|(name, value)| object(vec![("name", Node::Str(name)), ("value", Node::Str(value))]))
+                    .collect(),
+            ),
+        ),
+        ("readBack", Node::Str(s.read_back)),
+    ])
+}
+
+/// An op's `payload` (`deliver`'s and `inlineRows`'): Java's `SqlDialect.DataPayload`.
+fn payload(a: &Obj, op: &str) -> Result<crate::dialect::DataPayload, Refusal> {
+    let p = a.obj("payload").map_err(json)?;
+    let source = p.obj("source").map_err(json)?;
+    let SqlSource::SourceUrl(source) = read_source(source).map_err(json)? else {
+        return Err(Refusal::illegal_argument(format!(
+            "{op}'s payload source is a sourceUrl, not {}",
+            source.str("_type").map_err(json)?
+        )));
+    };
+    crate::dialect::DataPayload::new(
+        source,
+        strings(p, "elements")?,
+        p.i64("boundBefore").map_err(json)?,
+        p.bool("runValues").map_err(json)?,
+    )
 }
 
 fn query(a: &Obj) -> Result<SqlQuery, Refusal> {
@@ -780,6 +869,8 @@ mod mariadb_tests;
 mod mongodb_tests;
 #[cfg(test)]
 mod postgres_tests;
+#[cfg(test)]
+mod shadow_ops_tests;
 #[cfg(test)]
 mod snowflake_tests;
 #[cfg(test)]

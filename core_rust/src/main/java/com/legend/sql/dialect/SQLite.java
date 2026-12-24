@@ -22,7 +22,18 @@ public class SQLite extends AnsiSqlRenderer {
 
     private static final String NAME = "SQLite";
 
+    /** The operations SQLite writes as queries of their own, their operands inside them (main's package-private
+     *  constant of the name, which {@code SelectMergeQueriedOperandsTest} holds to what the renderer writes): the
+     *  library's set, the one its {@code SelectMerge} reads (rust/lite-dialect src/sqlite.rs). */
+    static final java.util.Set<com.legend.sql.SqlFn> OPERANDS_IN_A_QUERY = RustDialects.provider()
+            .operandsInAQuery(NAME);
+
     private final SqlDialect rust = RustDialects.provider().dialect(NAME);
+
+    @Override
+    SqlDialect delegate() {
+        return rust;
+    }
 
     @Override
     public String render(SqlQuery query) {

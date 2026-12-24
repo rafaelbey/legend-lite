@@ -2671,3 +2671,5 @@ fn filtered_literal_length(a: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod twin_tests;

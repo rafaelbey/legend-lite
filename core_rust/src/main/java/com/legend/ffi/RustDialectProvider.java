@@ -135,4 +135,85 @@ public final class RustDialectProvider implements RustDialects {
         return (dialect instanceof RustDialect r ? r : new RustDialect(dialect.getClass().getSimpleName()))
                 .passed(query);
     }
+
+    // ---- the layer's classes' other members (stage S, 2026-12-23), each one op of the seam
+
+    /** One op asked of {@code dialect}, its answer parsed; a refusal rethrown as Java's class. */
+    private static Json.Node asked(String dialect, String op, Map<String, Object> args) {
+        String answer;
+        try {
+            answer = Lite.shared().dialect(spec(dialect), op, Json.toCompact(args));
+        } catch (LiteRefusal refusal) {
+            throw RustDialect.rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
+        }
+        return Json.parse(answer, new Json.Config(com.legend.executionplan.PlanJson.MAX_DEPTH));
+    }
+
+    @Override
+    public boolean quotedIdentifier(String name, char quote) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("name", name);
+        args.put("quote", String.valueOf(quote));
+        return ((Json.Bool) asked("DuckDb", "quotedIdentifier", args)).value();
+    }
+
+    @Override
+    public Set<com.legend.sql.SqlFn> operandsInAQuery(String name) {
+        java.util.EnumSet<com.legend.sql.SqlFn> out = java.util.EnumSet.noneOf(com.legend.sql.SqlFn.class);
+        for (Json.Node f : ((Json.Arr) asked(name, "operandsInAQuery", Map.of())).items()) {
+            out.add(com.legend.sql.SqlFn.valueOf(((Json.Str) f).value()));
+        }
+        return Collections.unmodifiableSet(out);
+    }
+
+    @Override
+    public String engineText(SqlDdl.ColumnType type) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("type", MirJson.columnType(type));
+        return ((Json.Str) asked("DuckDb", "ddlSpelling.engineText", args)).value();
+    }
+
+    @Override
+    public String unspelledMessage(SqlDdl.ColumnType.Kind kind) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("kind", kind.name());
+        return ((Json.Str) asked("DuckDb", "ddlSpelling.unspelled", args)).value();
+    }
+
+    @Override
+    public SqlDialect.DatabaseSettings h2Settings(java.util.List<SqlDialect.Setting> required) {
+        java.util.List<Object> settings = new java.util.ArrayList<>();
+        for (SqlDialect.Setting s : required) {
+            settings.add(java.util.List.of(s.name(), s.value()));
+        }
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("settings", settings);
+        Json.Obj o = (Json.Obj) asked("H2", "h2.settings", args);
+        java.util.List<SqlDialect.Setting> answered = new java.util.ArrayList<>();
+        for (Json.Node n : o.getArr("required").items()) {
+            Json.Obj r = (Json.Obj) n;
+            answered.add(new SqlDialect.Setting(r.getString("name"), r.getString("value")));
+        }
+        return new SqlDialect.DatabaseSettings(answered, o.getString("readBack"));
+    }
+
+    @Override
+    public Set<String> h2FreedByTheEngine() {
+        Set<String> words = new LinkedHashSet<>();
+        for (Json.Node w : ((Json.Arr) asked("H2", "h2.freedByTheEngine", Map.of())).items()) {
+            words.add(((Json.Str) w).value());
+        }
+        return Collections.unmodifiableSet(words);
+    }
+
+    @Override
+    public com.legend.sql.SqlExpr duckDbJoinCondition(com.legend.sql.SqlSource.Join.Kind kind,
+            com.legend.sql.SqlExpr on) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("kind", kind.name());
+        args.put("on", SeamMirJson.expr(on));
+        Json.Obj o = (Json.Obj) asked("DuckDb", "duckdb.joinCondition", args);
+        // kept: Java's method returns its argument, the same object
+        return o.getBool("kept") ? on : SeamMirJson.readExpr(o.getObj("on"));
+    }
 }

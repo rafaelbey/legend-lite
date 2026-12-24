@@ -113,7 +113,8 @@ genrule(
     tools = [":seam_mir_json_gen"],
 )
 
-# ... and its SHADOWS: the classes with the names of main's twelve dialects
+# ... and its SHADOWS: the classes with the names of main's renderer base and twelve dialects, and (stage S, the SQL
+# gate) of main's two other classes with logic that main's product code calls: DdlSpelling, SharedRelationsInPlace
 _SQL_DOORS = glob(
     [_MAIN + "sql/dialect/*.java"],
     exclude = _RUST_DIALECT,
@@ -576,6 +577,8 @@ junit_test(
     select = ["--select-class=" + c for c in [
         "com.legend.executionplan.MirJsonSeamFormTest",
         "com.legend.executionplan.MirJsonStatementsTest",
+        # the members main's callers and same-package tests link against beyond SqlDialect's own, answered by Rust
+        "com.legend.sql.dialect.SqlShadowMembersTest",
     ]],
     runtime_deps = [
         ":sql",

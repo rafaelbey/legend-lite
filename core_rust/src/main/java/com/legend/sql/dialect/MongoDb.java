@@ -25,6 +25,11 @@ public class MongoDb extends AnsiSqlRenderer {
     private final SqlDialect rust = RustDialects.provider().dialect(NAME);
 
     @Override
+    SqlDialect delegate() {
+        return rust;
+    }
+
+    @Override
     public String render(SqlQuery query) {
         return rust.render(query);
     }

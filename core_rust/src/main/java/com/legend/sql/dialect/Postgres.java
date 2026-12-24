@@ -25,6 +25,12 @@ public class Postgres extends AnsiSqlRenderer {
 
     private static final String NAME = "Postgres";
 
+    /** The operations Postgres writes as queries of their own, their operands inside them (main's package-private
+     *  constant of the name, which {@code SelectMergeQueriedOperandsTest} holds to what the renderer writes): the
+     *  library's set, the one its {@code SelectMerge} reads (rust/lite-dialect src/postgres.rs). */
+    static final java.util.Set<com.legend.sql.SqlFn> OPERANDS_IN_A_QUERY = RustDialects.provider()
+            .operandsInAQuery(NAME);
+
     private final SqlDialect rust = RustDialects.provider().dialect(NAME);
 
     /** Whether Postgres reads a column stored as {@code t} through its stored read ({@link StoredReads}' question). */
@@ -35,6 +41,11 @@ public class Postgres extends AnsiSqlRenderer {
     /** A table's name as a query reads it: Postgres folds an unquoted one to lower case. */
     protected String tableName(String name, NameQuoting quoting) {
         return RustDialects.provider().tableName(NAME, name, quoting);
+    }
+
+    @Override
+    SqlDialect delegate() {
+        return rust;
     }
 
     @Override
