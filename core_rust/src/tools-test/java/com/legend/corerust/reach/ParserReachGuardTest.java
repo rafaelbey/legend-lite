@@ -124,7 +124,9 @@ class ParserReachGuardTest {
     @Test
     void underTheSwapNoProductPathReachesMainsParserJava() throws IOException {
         String swap = Files.readString(Path.of(System.getProperty("core_rust.guard.swap"))).trim();
-        assertTrue(ReachLog.active(), "the reach agent is not in this JVM (-javaagent): the guard would see nothing");
+        assertTrue(ReachLog.active() && ReachLog.records(ReachLayer.PARSER),
+                "the reach agent is not in this JVM (-javaagent), or does not record this layer: the guard would see"
+                        + " nothing");
         Map<String, String> table = reachTable();
 
         // 1. THE DOORS

@@ -119,7 +119,9 @@ class SqlReachGuardTest {
     void underTheSwapNoProductPathReachesMainsSqlJava() throws IOException {
         String swap = Files.readString(Path.of(System.getProperty("core_rust.guard.swap"))).trim();
         boolean flagSwaps = ReachLayer.SQL.swappedUnder(swap);
-        assertTrue(ReachLog.active(), "the reach agent is not in this JVM (-javaagent): the guard would see nothing");
+        assertTrue(ReachLog.active() && ReachLog.records(ReachLayer.SQL),
+                "the reach agent is not in this JVM (-javaagent), or does not record this layer: the guard would see"
+                        + " nothing");
         Map<String, String> table = reachTable();
         List<DatabaseType> databases = Databases.implemented();
 

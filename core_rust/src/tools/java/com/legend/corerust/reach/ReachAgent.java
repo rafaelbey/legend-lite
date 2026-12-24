@@ -25,16 +25,18 @@ import java.security.ProtectionDomain;
  * MAIN'S OWN JARS ({@code core/libparser.jar}, {@code core/liblexer.jar}; {@code core/libsql_dialect.jar}; never the
  * overlay's shadows of the same names, never a test's class in those packages), records the stack that loaded it, and
  * puts one call at the head of each of its methods and constructors that another class can call so that every entry
- * is recorded with the caller that is not itself the layer ({@link ReachLog}). Every layer is recorded in every JVM,
- * each by itself (a class of one layer is an ordinary caller to another's): a reader takes the layer it asks about.
+ * is recorded with the caller that is not itself the layer ({@link ReachLog}). Every layer is recorded, each by
+ * itself (a class of one layer is an ordinary caller to another's), unless the argument names the layers
+ * ({@code sql:DIRECTORY}: a run over the whole suite, where the other layer's Java answers and every entry costs a
+ * stack walk): a reader takes the layer it asks about.
  *
  * <pre>
- *   -javaagent:reach_agent_deploy.jar[=DIRECTORY]
+ *   -javaagent:reach_agent_deploy.jar[=[LAYERS:]DIRECTORY]
  * </pre>
  * With a directory, the JVM writes {@code reach-<pid>-<nanos>.tsv} there when it ends ({@link ReachLog#dump});
  * without, the record is only read in the process ({@link ReachLog#events}: //core_rust:parser_reach_guard_test,
  * :sql_reach_guard_test). Named twice on a command line (a run's {@code --jvmopt} beside a guard test's own flag), it
- * is installed once and writes to the directory either names.
+ * is installed once, records the layers either asks for and writes to the directory either names.
  * No class is changed in behaviour: the inserted call returns nothing and swallows nothing.
  */
 public final class ReachAgent {
@@ -54,7 +56,7 @@ public final class ReachAgent {
             public byte[] transform(ClassLoader loader, String name, Class<?> redefined, ProtectionDomain domain,
                     byte[] bytes) {
                 ReachLayer layer = name == null || redefined != null ? null : ReachLayer.of(name);
-                if (layer == null) {
+                if (layer == null || !ReachLog.records(layer)) {
                     return null;
                 }
                 String jar = ReachLog.jarOf(domain);

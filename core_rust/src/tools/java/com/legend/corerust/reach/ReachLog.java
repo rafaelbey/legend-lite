@@ -63,6 +63,7 @@ public final class ReachLog {
     private static final ThreadLocal<boolean[]> BUSY = ThreadLocal.withInitial(() -> new boolean[1]);
     private static volatile boolean started;
     private static boolean dumps;
+    private static volatile java.util.Set<ReachLayer> recorded = java.util.EnumSet.noneOf(ReachLayer.class);
 
     private ReachLog() {
     }
@@ -72,15 +73,35 @@ public final class ReachLog {
         return started;
     }
 
-    /** False when the agent was started in this JVM before (its directory, if this call names the first, is taken). */
-    static synchronized boolean start(String directory) {
+    /**
+     * Starts the record, or widens it. {@code arguments} is {@code [LAYERS:][DIRECTORY]}: the layers to record
+     * ({@code sql:}, {@code parser,sql:} -- a run over main's whole suite names the one it measures, since the other's
+     * Java answers there and every entry costs a stack walk) and where to write the report. With no layers named,
+     * every layer is recorded. A JVM that names the agent twice records the union and writes to the first directory
+     * named. False when the agent was started in this JVM before.
+     */
+    static synchronized boolean start(String arguments) {
+        String directory = arguments;
+        java.util.EnumSet<ReachLayer> layers = java.util.EnumSet.allOf(ReachLayer.class);
+        int colon = arguments == null ? -1 : arguments.indexOf(':');
+        if (colon >= 0 && arguments.substring(0, colon).matches("(parser|sql)(,(parser|sql))*")) {
+            layers = java.util.EnumSet.noneOf(ReachLayer.class);
+            for (String name : arguments.substring(0, colon).split(",")) {
+                layers.add(ReachLayer.named(name));
+            }
+            directory = arguments.substring(colon + 1);
+        }
+        String into = directory == null || directory.isBlank() ? null : directory;
+        java.util.EnumSet<ReachLayer> all = java.util.EnumSet.copyOf(layers);
+        all.addAll(recorded);
+        recorded = all;
         boolean first = !started;
         started = true;
-        if (directory != null && !dumps) {
+        if (into != null && !dumps) {
             dumps = true;
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 try {
-                    dump(Path.of(directory));
+                    dump(Path.of(into));
                 } catch (RuntimeException e) {
                     System.err.println("ReachLog: no report written: " + e);
                 }
@@ -100,6 +121,11 @@ public final class ReachLog {
         int last = path.lastIndexOf('/');
         int before = last <= 0 ? -1 : path.lastIndexOf('/', last - 1);
         return path.substring(before + 1);
+    }
+
+    /** True when this JVM records the layer ({@link #start}). */
+    public static boolean records(ReachLayer layer) {
+        return recorded.contains(layer);
     }
 
     static void loaded(ReachLayer layer, String className, String jar) {
@@ -228,6 +254,7 @@ public final class ReachLog {
                         .append('\n');
             }
         }
+        out.append("# layers\t").append(recorded).append('\n');
         out.append("# classes\t").append(LAYER_JAR.size()).append('\n');
         synchronized (ReachLog.class) {
             for (String failure : FAILURES) {
