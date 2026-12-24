@@ -210,7 +210,8 @@ public final class Lite {
     /**
      * A dialect's operation, answered by the Rust library ({@code lite_dialect}; rust/lite-dialect/SEAM.md): the
      * dialect named by {@code spec}, the operation {@code op} over {@code args}, each JSON; the answer's JSON text, or
-     * its refusal thrown as a {@link LiteRefusal}.
+     * its refusal thrown as a {@link LiteRefusal}. A refusal whose message holds a NUL crosses the C boundary escaped
+     * under the phase {@link #NUL_ESCAPED} (SEAM.md section 5); it is thrown here with the message whole and no phase.
      */
     public String dialect(String spec, String op, String args) {
         try (Arena arena = Arena.ofConfined()) {
@@ -218,7 +219,35 @@ public final class Lite {
             MemorySegment o = utf8(arena, op);
             MemorySegment a = utf8(arena, args);
             return answer(take(guarded(() -> (MemorySegment) dialect.invokeExact(s, o, a))));
+        } catch (LiteRefusal refusal) {
+            if (NUL_ESCAPED.equals(refusal.phase())) {
+                throw new LiteRefusal(refusal.kind(), null, 0, 0, nulUnescaped(String.valueOf(refusal.getMessage())));
+            }
+            throw refusal;
         }
+    }
+
+    /** The phase of a dialect's refusal whose message held a NUL: its text is escaped (lite-ffi's
+     *  {@code dialect_refusal}: every {@code \} written {@code \\}, every NUL written {@code \0}). */
+    static final String NUL_ESCAPED = "NUL_ESCAPED";
+
+    /** A {@link #NUL_ESCAPED} message as the dialect wrote it: the escape undone. */
+    static String nulUnescaped(String escaped) {
+        StringBuilder whole = new StringBuilder(escaped.length());
+        for (int i = 0; i < escaped.length(); i++) {
+            char c = escaped.charAt(i);
+            if (c != '\\') {
+                whole.append(c);
+                continue;
+            }
+            char next = i + 1 < escaped.length() ? escaped.charAt(i + 1) : 'x';
+            if (next != '\\' && next != '0') {
+                throw new IllegalStateException("not a NUL_ESCAPED message of the Rust library: " + escaped);
+            }
+            whole.append(next == '0' ? '\0' : '\\');
+            i++;
+        }
+        return whole.toString();
     }
 
     /**

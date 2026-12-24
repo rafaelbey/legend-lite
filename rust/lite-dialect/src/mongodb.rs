@@ -161,7 +161,7 @@ impl std::fmt::Debug for MongoDb {
 /// Java's `ArrayDeque.getFirst()` on an empty deque.
 fn no_scope() -> Refusal {
     Refusal {
-        class: "java.util.NoSuchElementException",
+        class: Refusal::NO_SUCH_ELEMENT,
         message: String::new(),
     }
 }

@@ -65,7 +65,7 @@ fn interval_offset(n: i64, unit: &str, scale: Option<i64>) -> Result<i64, Refusa
     }
     let factor = if scale < 0 { micros / 86_400_000_000 } else { micros };
     n.checked_mul(factor).ok_or_else(|| Refusal {
-        class: "java.lang.ArithmeticException",
+        class: Refusal::ARITHMETIC,
         message: "long overflow".to_owned(),
     })
 }

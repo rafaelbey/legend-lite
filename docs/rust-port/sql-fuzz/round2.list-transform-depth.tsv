@@ -1,0 +1,15 @@
+# 76 files, 916193 lines; depth = nested LIST_TRANSFORM calls on one path
+dialect	lines	lines with a LIST_TRANSFORM	deepest	the deepest line (file:line op)	its bytes	lines by depth
+(constructed)	107	0	0		0	
+BigQuery	44712	162	2	suite-8d6bc27c5.jsonl.zst:269409 op query.renderStatement	13198	1:159 2:3
+ClickHouse	62914	256	2	suite-8d6bc27c5.jsonl.zst:273210 op query.renderStatement	11117	1:253 2:3
+Databricks	44695	161	2	suite-8d6bc27c5.jsonl.zst:271300 op query.renderStatement	10268	1:158 2:3
+DuckDb	190456	16344	19	suite-8d6bc27c5-upstream.jsonl.zst:16863 op query.renderStatement	441907	1:10162 11:5 14:2 19:4 2:4464 3:1423 4:199 5:14 6:16 7:13 8:22 9:20
+H2	185809	15279	19	suite-8d6bc27c5-upstream.jsonl.zst:8784 op query.renderStatement	408749	1:9648 11:2 19:2 2:4054 3:1369 4:176 5:8 6:2 7:8 8:4 9:6
+MariaDb	44673	162	2	suite-8d6bc27c5.jsonl.zst:275137 op query.renderStatement	37581	1:159 2:3
+MongoDb	42096	102	1	crashes.jsonl.zst:3044 op query.render	798	1:102
+MySql	44666	162	2	suite-8d6bc27c5.jsonl.zst:277027 op query.renderStatement	48850	1:159 2:3
+Postgres	81815	669	3	suite-2a35b99442.jsonl.zst:4270 op query.renderStatement	2298308	1:496 2:93 3:80
+SQLite	66650	676	3	suite-8d6bc27c5-upstream.jsonl.zst:1957 op query.renderStatement	55429	1:513 2:146 3:17
+Snowflake	62905	252	2	suite-8d6bc27c5.jsonl.zst:265627 op query.renderStatement	12537	1:249 2:3
+Trino	44695	161	2	suite-8d6bc27c5.jsonl.zst:267518 op query.renderStatement	10446	1:158 2:3

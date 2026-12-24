@@ -656,19 +656,44 @@ matched exactly (a subclass not listed is not its parent's kind):
 | `java.lang.NullPointerException` | `NULL_POINTER` | `new NullPointerException(message)` |
 | `java.lang.ClassCastException` | `CLASS_CAST` | `new ClassCastException(message)` |
 | `java.lang.IndexOutOfBoundsException` | `INDEX_OUT_OF_BOUNDS` | `new IndexOutOfBoundsException(message)` |
-| anything else | `INTERNAL` | the message is `<class>: <Java's message>` |
+| `java.lang.NumberFormatException` | `NUMBER_FORMAT` | `new NumberFormatException(message)` |
+| `java.lang.StackOverflowError` | `STACK_OVERFLOW` | `new StackOverflowError()` (an `Error`; no message, as the JVM's own) |
+| `java.lang.StringIndexOutOfBoundsException` | `STRING_INDEX_OUT_OF_BOUNDS` | `new StringIndexOutOfBoundsException(message)` |
+| `java.lang.ArithmeticException` | `ARITHMETIC` | `new ArithmeticException(message)` |
+| `java.util.NoSuchElementException` | `NO_SUCH_ELEMENT` | `new NoSuchElementException(message)`, or `()` for no message |
+| anything else | `INTERNAL` | `new IllegalStateException("INTERNAL: <class>: <Java's message>")` |
 
-The dialects' code throws three classes not in the table, each `INTERNAL` with the class in the message:
-`java.lang.NumberFormatException` (a NaN or infinite float written as a decimal, `new BigDecimal(double)`'s refusal;
-a malformed JSON number in `CarrierStrategies`; Postgres's `Integer.parseInt` of a printf width or precision past an
-int, `For input string: "<digits>"`), `java.lang.StringIndexOutOfBoundsException` (a JSON literal cut off, in
-`CarrierStrategies`, which DuckDB does not run) and `java.lang.ArithmeticException` (`long overflow`: Postgres's
-`Math.multiplyExact` of a week-long window frame offset past a long).
+The thirteen classes are every class the dialects' code throws (2026-12-23, stage S, S2: until then the last five
+were `INTERNAL` with the class in the message, and the JVM rethrew an `IllegalStateException` where main throws the
+class itself). Where each comes from in main's Java (the sites as this section and `PARITY.md` listed them before
+that day; read again on it: ClickHouse's `inRange` and `raiseGuards`, MongoDB's `scopes.getFirst()`; RUN, main's
+dialect beside the shadow, a `NumberFormatException`, a `StackOverflowError` and three classes with a NUL in the
+message: `core_rust/src/test/java/com/legend/sql/dialect/SeamRefusalClassesTest.java`):
+`NumberFormatException` is the JDK's (a NaN or infinite float written as a decimal, `new BigDecimal(double)`'s
+refusal; a malformed JSON number in `CarrierStrategies`; `Integer.parseInt` of a printf width or precision, a regex
+count or a date's year past an int, `For input string: "<digits>"`); `StackOverflowError` is the JVM's own, of main's
+unbounded recursion (ClickHouse's raise in the condition of a lambda's raising CASE branch, `raiseGuards`; SQLite's
+regex with an unterminated named group, section 6), which Rust refuses before its own stack ends -- its message is
+empty at the seam and `null` on the JVM, as main's; `StringIndexOutOfBoundsException` (a JSON literal cut off, in
+`CarrierStrategies`, which DuckDB does not run); `ArithmeticException` (`long overflow`: `Math.multiplyExact` of a
+week-long window frame offset past a long); `NoSuchElementException` (MongoDB's `ArrayDeque.getFirst` on no scope:
+no message). So an `INTERNAL` answer of `lite_dialect` is a panic of the Rust side and nothing else, and
+`//rust/lite-ffi:ffi_dialect_fuzz_test` fails on one.
+
+**A message that holds a NUL** (a refusal quotes a string of its input, and a string of the MIR may hold U+0000)
+cannot stand in a C string as it is. `lite_dialect` answers it as `ERR\n<kind>\nNUL_ESCAPED\n-\n<escaped>`: the
+phase slot, which a dialect's refusal otherwise leaves `-`, says the message is escaped, every `\` written `\\` and
+every NUL written `\0` (a backslash and the digit). `com.legend.ffi.Lite.dialect` undoes it and throws the refusal
+with its kind, no phase and the message whole, so the JVM rethrows main's class with main's message. A message of
+no NUL crosses as it always did, byte for byte, a backslash or the two characters `\0` in it too; an `OK` answer is
+JSON, which writes a NUL `\u0000`, and is not touched. The escape is `lite_dialect`'s alone (`dialect_refusal`): no
+parser export writes the phase. (Until 2026-12-23 such a refusal was `INTERNAL`, `an answer held a NUL character`,
+its class and message lost.)
 
 `lite-ffi` itself answers `INVALID_ARGUMENT` for an argument that is null (`spec is null`, `op is null`, `args is
-null`) or not UTF-8 (`<name> is not UTF-8: ...`), and `INTERNAL` for a panic, a thread that cannot start (`the
-dialect's thread did not start: ...`) or a refusal whose message holds a NUL (`an answer held a NUL character`; an `OK`
-answer cannot hold one, as JSON writes it `\u0000`).
+null`) or not UTF-8 (`<name> is not UTF-8: ...`) and for an answer of more bytes than its caller takes, and `INTERNAL`
+for a panic or a thread that cannot start (`the dialect's thread did not start: ...`). (`an answer held a NUL
+character` is left for a panic whose own message held one.)
 
 ## 6. What stays on the JVM, and what is not exact
 

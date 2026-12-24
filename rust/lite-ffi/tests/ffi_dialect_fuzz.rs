@@ -12,11 +12,12 @@
 //! bytes that are not UTF-8 in each; the args' bytes flipped or cut. The boundary must refuse a null pointer and
 //! bytes that are not UTF-8 as `INVALID_ARGUMENT`; any other is the seam's to answer or refuse.
 //!
-//! An `ERR INTERNAL` answer is three things at this boundary (SEAM.md section 5), told apart by the message:
-//! a Java class the seam names no kind for (`<class>: <message>`: counted by its class, as natively); a refusal
-//! whose message holds a NUL (`an answer held a NUL character`: counted, marked); and A PANIC THE EXPORT CAUGHT, on
-//! which -- as on an answer that is not UTF-8 or of no documented form, an answer left unfreed, and, as the engine
-//! does for every case, an abort or a hang -- the test FAILS.
+//! AN `ERR INTERNAL` ANSWER IS A PANIC THE EXPORT CAUGHT, and the test FAILS on it (the gate's bar counts it as a
+//! panic; since 2026-12-23 it is nothing else: every Java class the dialects' code throws has a kind of its own, and
+//! a refusal whose message holds a NUL crosses with its kind, its message escaped under the phase `NUL_ESCAPED` --
+//! SEAM.md section 5). It fails as well on a `NUL_ESCAPED` text that is not that escape's or holds no NUL, on an
+//! answer that is not UTF-8 or of no documented form, on an answer left unfreed, and, as the engine does for every
+//! case, on an abort or a hang.
 
 #[allow(dead_code)]
 #[path = "../../lite-dialect/tests/support/fuzz.rs"]
@@ -84,37 +85,20 @@ const KINDS: &[(&str, &str)] = &[
     ("NULL_POINTER", "java.lang.NullPointerException"),
     ("CLASS_CAST", "java.lang.ClassCastException"),
     ("INDEX_OUT_OF_BOUNDS", "java.lang.IndexOutOfBoundsException"),
+    ("NUMBER_FORMAT", "java.lang.NumberFormatException"),
+    ("STACK_OVERFLOW", "java.lang.StackOverflowError"),
+    (
+        "STRING_INDEX_OUT_OF_BOUNDS",
+        "java.lang.StringIndexOutOfBoundsException",
+    ),
+    ("ARITHMETIC", "java.lang.ArithmeticException"),
+    ("NO_SUCH_ELEMENT", "java.util.NoSuchElementException"),
 ];
 
 /// `lite_json`'s refusal of a text nested past the depth it is read with.
 const TOO_DEEP: &str = "Nesting depth exceeds limit of ";
 /// lite-ffi's refusal of an answer of more bytes than its caller takes (`into_c`).
 const TOO_LARGE: &str = ": the call's answer is more than the ";
-/// lite-ffi's `INTERNAL` for a refusal whose message holds a NUL (`into_c`).
-const HELD_A_NUL: &str = "an answer held a NUL character";
-
-/// A Java class's binary name at the head of an `INTERNAL` message (`<class>: <message>`, `Refusal::seam_message`):
-/// dotted lower-case packages, then a class.
-fn class_at_head(message: &str) -> Option<&str> {
-    let (class, _) = message.split_once(": ")?;
-    let mut parts = class.split('.').peekable();
-    let mut packages = 0;
-    while let Some(part) = parts.next() {
-        if part.is_empty() || !part.chars().all(|c| c.is_ascii_alphanumeric()) {
-            return None;
-        }
-        if parts.peek().is_none() {
-            let throwable = part.ends_with("Exception") || part.ends_with("Error");
-            return (packages >= 2 && part.starts_with(|c: char| c.is_ascii_uppercase()) && throwable).then_some(class);
-        }
-        if !part.starts_with(|c: char| c.is_ascii_lowercase()) {
-            return None;
-        }
-        packages += 1;
-    }
-    None
-}
-
 /// What an answer is. `invalid` says the call held a null pointer or bytes that are not UTF-8, which the boundary
 /// must refuse as `INVALID_ARGUMENT` (and may refuse no other call so).
 fn judge(answer: Result<String, String>, invalid: bool) -> Out {
@@ -138,9 +122,23 @@ fn judge(answer: Result<String, String>, invalid: bool) -> Out {
     let Some((kind, rest)) = rest.split_once('\n') else {
         return Out::Fail(format!("a refusal of no documented form: {}", head(&text)));
     };
-    let Some(message) = rest.strip_prefix("-\n-\n") else {
+    // a dialect's refusal whose message held a NUL: the phase says its text is escaped (`dialect_refusal`)
+    let escaped = rest.strip_prefix("NUL_ESCAPED\n-\n");
+    let Some(message) = rest.strip_prefix("-\n-\n").or(escaped) else {
         return Out::Fail(format!("a refusal with a phase or a position: {}", head(&text)));
     };
+    if escaped.is_some() {
+        // the kind and the message arrive whole: the escape undone holds the NUL that made it
+        return match (lite_ffi::nul_unescaped(message), KINDS.iter().find(|(k, _)| *k == kind)) {
+            (Some(whole), Some((_, class))) if whole.contains('\0') && !invalid => {
+                Out::Refusal(format!("{class}[NUL-in-message]"), hash)
+            }
+            _ => Out::Fail(format!(
+                "a NUL_ESCAPED refusal that is not one (kind {kind}): {}",
+                head(message)
+            )),
+        };
+    }
     if kind == "INVALID_ARGUMENT" && !invalid && message.contains(TOO_LARGE) {
         // the net under every export (`into_c`): an answer of more bytes than the JVM's hand-off takes
         return Out::Refusal("INVALID_ARGUMENT[an-answer-the-host-does-not-take]".to_owned(), hash);
@@ -162,16 +160,8 @@ fn judge(answer: Result<String, String>, invalid: bool) -> Out {
         ));
     }
     if kind == "INTERNAL" {
-        if message == HELD_A_NUL {
-            return Out::Refusal("INTERNAL[NUL-in-message]".to_owned(), hash);
-        }
-        return match class_at_head(message) {
-            Some(class) => Out::Refusal(class.to_owned(), hash),
-            None => Out::Fail(format!(
-                "PANIC an INTERNAL answer (a panic the export caught): {}",
-                head(message)
-            )),
-        };
+        // the bar's panic: a panic the export caught, a class of no kind, or a NUL the escape did not carry
+        return Out::Fail(format!("PANIC an INTERNAL answer: {}", head(message)));
     }
     match KINDS.iter().find(|(k, _)| *k == kind) {
         Some((_, class)) if *class == "java.lang.IllegalArgumentException" && message.starts_with(TOO_DEEP) => {
@@ -319,30 +309,41 @@ fn ask(case: &Case, rec: &mut Rec) {
 }
 
 #[test]
-fn an_internal_answers_class_is_read_from_its_message() {
-    assert_eq!(
-        class_at_head("java.lang.NumberFormatException: For input string: \"x\""),
-        Some("java.lang.NumberFormatException")
-    );
-    assert_eq!(
-        class_at_head("java.util.NoSuchElementException: No value present"),
-        Some("java.util.NoSuchElementException")
-    );
-    // an Error of no message, as `Refusal::seam_message` writes it
-    assert_eq!(
-        class_at_head("java.lang.StackOverflowError: "),
-        Some("java.lang.StackOverflowError")
-    );
-    // a panic's message is no class
-    assert_eq!(class_at_head("called `Option::unwrap()` on a `None` value"), None);
-    assert_eq!(
-        class_at_head("index out of bounds: the len is 0 but the index is 0"),
-        None
-    );
-    assert_eq!(class_at_head("internal error: entered unreachable code: a path"), None);
-    assert_eq!(class_at_head("attempt to add with overflow"), None);
-    assert_eq!(class_at_head("the dialect's thread did not start: x"), None);
-    assert_eq!(class_at_head("boom"), None);
+fn an_internal_answer_fails_and_an_escaped_refusal_is_its_class() {
+    let judged = |text: &str| judge(Ok(text.to_owned()), false);
+    // a class of no kind, a panic's message, the NUL the escape did not carry: each the bar's panic
+    for message in [
+        "java.lang.OutOfMemoryError: Java heap space",
+        "called `Option::unwrap()` on a `None` value",
+        "an answer held a NUL character",
+    ] {
+        assert!(
+            matches!(judged(&format!("ERR\nINTERNAL\n-\n-\n{message}")), Out::Fail(why) if why.starts_with("PANIC ")),
+            "{message}"
+        );
+    }
+    assert!(matches!(
+        judged("ERR\nNUMBER_FORMAT\n-\n-\nFor input string: \"x\""),
+        Out::Refusal(class, _) if class == "java.lang.NumberFormatException"
+    ));
+    assert!(matches!(
+        judged("ERR\nSTACK_OVERFLOW\n-\n-\n"),
+        Out::Refusal(class, _) if class == "java.lang.StackOverflowError"
+    ));
+    // the escape: counted by its class, as the native test counts a message with a NUL
+    assert!(matches!(
+        judged("ERR\nILLEGAL_ARGUMENT\nNUL_ESCAPED\n-\nunknown dialect 'a\\0\\\\'"),
+        Out::Refusal(class, _) if class == "java.lang.IllegalArgumentException[NUL-in-message]"
+    ));
+    // escaped with no NUL in it, a text that is not the escape's, an INTERNAL class escaped: failures
+    for text in [
+        "ERR\nILLEGAL_ARGUMENT\nNUL_ESCAPED\n-\nno NUL \\\\ here",
+        "ERR\nILLEGAL_ARGUMENT\nNUL_ESCAPED\n-\na\\0 \\x",
+        "ERR\nINTERNAL\nNUL_ESCAPED\n-\njava.lang.OutOfMemoryError: a\\0",
+        "ERR\nILLEGAL_ARGUMENT\nPARSE\n-\nm",
+    ] {
+        assert!(matches!(judged(text), Out::Fail(_)), "{text}");
+    }
 }
 
 #[test]

@@ -2985,7 +2985,7 @@ impl Rec {
                 self.refusals += 1;
                 self.read += u64::from(read == Some(true));
                 // a class SEAM.md does not name is counted by the dialect it was asked of
-                let class = if NAMED.contains(&class.as_str()) || NAMED_INTERNAL.contains(&class.as_str()) {
+                let class = if NAMED.contains(&class.as_str()) {
                     class
                 } else {
                     let dialect = DIALECTS
@@ -3326,8 +3326,8 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
     }
 }
 
-/// The classes a refusal of the seam may name (SEAM.md section 5): the eight kinds' classes, and the three the
-/// dialects' code throws beside them, answered `INTERNAL` with the class in the message.
+/// The classes a refusal of the seam may name (SEAM.md section 5): the thirteen kinds' classes, which are every class
+/// the dialects' code throws. Any other is `INTERNAL` at the seam with the class in the message, and marked here.
 pub const NAMED: &[&str] = &[
     "com.legend.sql.DialectCapability",
     "java.lang.IllegalStateException",
@@ -3337,11 +3337,11 @@ pub const NAMED: &[&str] = &[
     "java.lang.NullPointerException",
     "java.lang.ClassCastException",
     "java.lang.IndexOutOfBoundsException",
-];
-pub const NAMED_INTERNAL: &[&str] = &[
     "java.lang.NumberFormatException",
+    "java.lang.StackOverflowError",
     "java.lang.StringIndexOutOfBoundsException",
     "java.lang.ArithmeticException",
+    "java.util.NoSuchElementException",
 ];
 
 /// The test: as a child, its share of the cases; with `LITE_FUZZ_ONLY`, one case, traced; else the parent, which runs
@@ -3529,10 +3529,8 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
     for (class, (n, read)) in &classes {
         let note = if NAMED.contains(class) {
             ""
-        } else if NAMED_INTERNAL.contains(class) {
-            "  <- answered INTERNAL at the seam, the class in the message (SEAM.md section 5)"
         } else if class.contains("[NUL-in-message]") {
-            "  <- a refusal whose message holds a NUL: INTERNAL at the C boundary (SEAM.md section 5)"
+            "  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)"
         } else {
             "  <- NOT A NAMED REFUSAL of SEAM.md section 5"
         };

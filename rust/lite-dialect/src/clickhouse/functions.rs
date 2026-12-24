@@ -1483,7 +1483,7 @@ impl ClickHouse {
         if guarded {
             // a guard that holds a raise: that raise carries the guards too, the one being written among them, and
             // writes it again, and its raise again, without end -- Java's stack overflows (a StackOverflowError: an
-            // `Error`, an internal refusal at the seam); this one would too, and no export catches that
+            // `Error`, the seam's kind STACK_OVERFLOW); this one would too, and no export catches that
             if self.in_raise_guards.replace(true) {
                 return Err(Refusal {
                     class: crate::sqlite::regex::STACK_OVERFLOW,

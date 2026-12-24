@@ -62,7 +62,7 @@ fn number_text(n: &Offset) -> String {
 /// `Math.multiplyExact`'s overflow: Java's `ArithmeticException`.
 fn multiply_exact(a: i64, b: i64) -> Result<i64, Refusal> {
     a.checked_mul(b).ok_or_else(|| Refusal {
-        class: "java.lang.ArithmeticException",
+        class: Refusal::ARITHMETIC,
         message: "long overflow".to_owned(),
     })
 }

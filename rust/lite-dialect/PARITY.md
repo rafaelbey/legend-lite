@@ -835,7 +835,7 @@ None of these reaches the oracles but the first, whose oracle answers main gives
   different over the oracles).
 - An unterminated named group (`(?P<n`, `(?<n`): Java reads the name to `indexOf('>') + 1`, the pattern's start, and
   parses the pattern again inside the group until its stack overflows (`StackOverflowError`, an `Error`); Rust refuses
-  it as `java.lang.StackOverflowError` after 64 nested readings, an `INTERNAL` refusal at the seam.
+  it as `java.lang.StackOverflowError` after 64 nested readings, the kind `STACK_OVERFLOW` at the seam.
 - The pattern is read by UTF-16 units, as Java's; a refusal naming a lone surrogate unit (a flag, an escape) writes
   U+FFFD where Java writes the unit.
 - `ddlType`'s `toUpperCase(Locale.ROOT)` is Rust's `to_uppercase`: the same casing, each from its own Unicode version.

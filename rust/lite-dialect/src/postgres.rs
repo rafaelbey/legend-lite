@@ -602,7 +602,7 @@ fn frame_interval(n: i64, unit: &str) -> Result<String, Refusal> {
     let per: i64 = if u == "WEEKS" { 7 } else { 1 };
     let Some(v) = n.checked_mul(per) else {
         return Err(Refusal {
-            class: "java.lang.ArithmeticException",
+            class: Refusal::ARITHMETIC,
             message: "long overflow".to_owned(),
         });
     };
