@@ -115,10 +115,54 @@ pub fn dispatch(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
         return Err(Refusal::illegal_argument(format!("unknown dialect op '{op}'")));
     }
     // the args object holds the MIR one level down
-    match parse_with_depth(args, crate::stack::levels_here() + 1) {
+    let here = crate::stack::levels_here();
+    let plain = crate::stack::levels_undeclared().min(here);
+    match parse_with_depth(args, plain + 1) {
         Ok(args) => answered(dialect.as_ref(), op, args),
+        // nested past what an ordinary thread holds, and this thread (declared: the C boundary's worker) holds it:
+        // answered here, its calls' lists shared as the deep thread's are ([`DEEP_ARGS`]). MEASURED (stage S step
+        // S4, natively on a declared 256 MB thread, a nest of ERROR or PURE_SPLIT_PART through an argument): by
+        // value the copies a level are the square of the nest -- 26, 92, 351, 1,381 MiB at 250, 500, 1,000, 2,000
+        // levels, 1,437 MiB at 2,040 (the last the thread holds), and 22 MiB at 2,045 on the deep thread.
+        Err(e) if nested_past(&e) && here > plain => match parse_with_depth(args, here + 1) {
+            Ok(args) => {
+                let _shared = DeepArgs::here();
+                answered(dialect.as_ref(), op, args)
+            }
+            Err(e) if nested_past(&e) => deep(spec, op, args),
+            Err(e) => Err(json(e)),
+        },
         Err(e) if nested_past(&e) => deep(spec, op, args),
         Err(e) => Err(json(e)),
+    }
+}
+
+/// [`DEEP_ARGS`] set on the calling thread for one call, and put back as it was when the call ends, on every path.
+struct DeepArgs(bool);
+
+impl DeepArgs {
+    fn here() -> DeepArgs {
+        #[cfg(test)]
+        DEEP_HERE.set(DEEP_HERE.get() + 1);
+        DeepArgs(DEEP_ARGS.replace(true))
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The calls this thread answered itself with their lists shared ([`DeepArgs`]), for the unit test.
+    pub(crate) static DEEP_HERE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Whether this thread reads calls' lists shared right now, for the unit test.
+#[cfg(test)]
+pub(crate) fn deep_args_now() -> bool {
+    DEEP_ARGS.get()
+}
+
+impl Drop for DeepArgs {
+    fn drop(&mut self) {
+        DEEP_ARGS.set(self.0);
     }
 }
 
@@ -621,7 +665,8 @@ fn query(a: &Obj) -> Result<SqlQuery, Refusal> {
 }
 
 thread_local! {
-    /// Whether this thread answers args nested past what an ordinary thread holds ([`deep`]'s own thread).
+    /// Whether this thread answers args nested past what an ordinary thread holds ([`deep`]'s own thread, always; a
+    /// declared thread for the one call whose args are: [`DeepArgs`]).
     static DEEP_ARGS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 

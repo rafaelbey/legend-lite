@@ -75,6 +75,13 @@ pub fn levels_here() -> usize {
     (bytes / BYTES_A_LEVEL).min(FAST_LEVELS)
 }
 
+/// The levels of JSON a thread nobody declared answers on itself ([`levels_here`] there): what "an ordinary thread
+/// holds". Args nested past it are deep wherever they are answered -- on the deep thread, or on a declared thread
+/// that holds up to [`FAST_LEVELS`] -- and the seam reads their calls' lists shared (`seam::dispatch`).
+pub fn levels_undeclared() -> usize {
+    (ASSUMED_BYTES / BYTES_A_LEVEL).min(FAST_LEVELS)
+}
+
 /// `body` on a thread of its own with [`DEEP_STACK_BYTES`] of stack, joined before this returns: its answer, or the
 /// reason the thread did not start (the host would not reserve the stack). A panic of `body` is raised again here.
 pub fn on_deep_stack<T: Send>(body: impl FnOnce() -> T + Send) -> Result<T, String> {

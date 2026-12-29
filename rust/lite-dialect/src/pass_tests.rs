@@ -1336,6 +1336,54 @@ fn shared_canon_nests() {
     }
 }
 
+/// ARGS NESTED PAST WHAT AN ORDINARY THREAD HOLDS ARE READ WITH SHARED LISTS WHEREVER THEY ARE ANSWERED (stage S step
+/// S4): a thread that declared the worker's stack answers them itself up to `stack::FAST_LEVELS`, and by value a
+/// writer's copy a level (`ansi::raised`'s `args.to_vec()`, a split part's) was the square of the nest there --
+/// MEASURED 1,381 MiB at 2,000 levels of ERROR, against 21 MiB for the same input on the deep thread. The answer is
+/// the deep thread's and the plain one's, byte for byte; the flag is the one call's.
+#[test]
+fn a_declared_thread_reads_deep_args_with_shared_lists() {
+    let args = |levels: usize| {
+        let mut e = r#"{"_type":"column","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"VARCHAR"},"nullable":true},"table":"t0","name":"s","origin":"PHYSICAL"}"#.to_owned();
+        for _ in 0..levels {
+            e = format!(
+                r#"{{"_type":"call","type":{{"_type":"typed","sqlType":{{"_type":"scalar","name":"VARCHAR"}},"nullable":true}},"fn":"UPPER","args":[{e}]}}"#
+            );
+        }
+        format!(
+            r#"{{"query":{{"_type":"select","projections":[{{"expr":{e},"alias":"v","out":null}}],"distinct":false,"from":{{"_type":"table","name":"t","alias":"t0","outputs":[],"call":false,"storedTypes":{{}},"quoting":{{"schema":false,"table":false}}}},"where":null,"groupBy":[],"orderBy":[],"limit":null,"outputs":[]}}}}"#
+        )
+    };
+    let spec = r#"{"dialect":"DuckDb","server":null}"#;
+    let plain = crate::stack::levels_undeclared();
+    // a nest an ordinary thread holds, and one it does not that the worker's stack does (two levels of JSON a call)
+    let (shallow, deep) = (args(2), args(plain));
+    assert!(plain * 2 + 16 < crate::stack::FAST_LEVELS);
+    let on_the_deep_thread = crate::dispatch(spec, "query.render", &deep).unwrap();
+    assert_eq!(on_the_deep_thread.matches("upper(").count(), plain);
+    let declared = std::thread::Builder::new()
+        .stack_size(crate::stack::FAST_BYTES)
+        .spawn(move || {
+            crate::stack::declare(crate::stack::FAST_BYTES);
+            let first = crate::dispatch(spec, "query.render", &shallow).unwrap();
+            assert_eq!(crate::seam::DEEP_HERE.get(), 0, "a nest an ordinary thread holds is read as it was");
+            let answer = crate::dispatch(spec, "query.render", &deep).unwrap();
+            assert_eq!(crate::seam::DEEP_HERE.get(), 1, "the deep nest was answered here, its lists shared");
+            assert!(!crate::seam::deep_args_now(), "the flag is the one call's");
+            assert_eq!(crate::dispatch(spec, "query.render", &shallow).unwrap(), first);
+            assert_eq!(crate::seam::DEEP_HERE.get(), 1);
+            // a refusal leaves the flag as it was, too
+            let refused = crate::dispatch(r#"{"dialect":"H2","server":null}"#, "query.render", &deep.replace("UPPER", "NO_SUCH_FN"));
+            assert!(refused.is_err());
+            assert!(!crate::seam::deep_args_now());
+            answer
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    assert_eq!(declared, on_the_deep_thread);
+}
+
 /// A deep tree's calls made to hold their arguments as shared lists (`rewriter::CallListsShared`, the seam's for args
 /// nested past an ordinary thread's stack): the tree is the value it was, every call's list is shared, and a copy of
 /// a nested call is a count -- a second holder of the same list, not a second list.
