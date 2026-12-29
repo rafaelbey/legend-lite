@@ -1,4 +1,4 @@
-# LITE_FUZZ_CASES, the lane size: base 5759cc9842 against tip 960adb491b, the cases numbered below 18856 (every case of before the later ops)
+# LITE_FUZZ_CASES, the lane size: base 5759cc9842 against tip 960adb491b (285c8e7f37: every line the same again, earlier and later), the cases numbered below 18856 (every case of before the later ops)
 the_seam: base 18856 lines, sha256 33bca1a17be3f97f5e5c5d1fb8e0f29c4a4434ebed33050106a73e2ae1323d12; tip's earlier cases 18856 lines, sha256 33bca1a17be3f97f5e5c5d1fb8e0f29c4a4434ebed33050106a73e2ae1323d12; lines differing 0; tip's later cases 1396
 the_export: base 18856 lines, sha256 96b9c6971d45f116a1d5b9a86762a4fe4ba31be2155b20d2afff5ffd9bc7334a; tip's earlier cases 18856 lines, sha256 96b9c6971d45f116a1d5b9a86762a4fe4ba31be2155b20d2afff5ffd9bc7334a; lines differing 0; tip's later cases 1396
 # the later cases' lines at the tip, the seam (index, share of the digest, what)

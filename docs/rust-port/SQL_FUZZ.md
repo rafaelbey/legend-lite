@@ -1590,7 +1590,7 @@ commits; the failing depth at the base (struct literals 7,000, 8,000, 9,000 at M
 
 ## Round 10 (2026-12-29; stage S step S4, helper `ops`, branch `stageS-ops`): the 13 ops the test did not ask, and the tests Bazel did not run
 
-Every number here is MEASURED on AC under `heavy.sh` through Bazel unless it says cargo or inferred; the machine was
+Every number here is MEASURED on AC under `heavy.sh` through Bazel unless it says cargo, read or inferred; the machine was
 shared with two other helpers' heavy runs (load 7 to 24), so the times are loaded times. Evidence:
 `sql-fuzz/s4.ops-lane.txt`, `sql-fuzz/s4.ops-cases.txt`.
 
@@ -1641,16 +1641,16 @@ answers, and the digest is the sum of the shares, so no earlier case can move.
 
 `LITE_FUZZ_FROM=later` asks the later cases alone (a look; 3 to 5 s under cargo).
 
-### Measured (the lane size, both targets, at `960adb491b`)
+### Measured (the lane size, both targets, at `960adb491b` and again at `285c8e7f37`)
 
 | | the seam | the C boundary |
 |---|---|---|
 | base `5759cc9842`: inputs, digest | 18,856, `130d11290dccf83b` | 18,856, `96c566906da48780` |
 | tip: inputs | 18,856 + 1,396 = 20,252 | the same |
-| tip: digest, **seven runs equal** (five alone, one with `LITE_FUZZ_CASES`, one in `:all`) | `5c8b5632c302e3d8` | `966d1354b8f650dd` |
+| tip: digest, **seven runs equal at `960adb491b`, six (the seam) and seven (the C boundary) at `285c8e7f37`** | `5c8b5632c302e3d8` | `966d1354b8f650dd` |
 | panics, aborts, hangs, past the memory bound, other failures, INTERNAL | 0, 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0, 0 |
 | the 18,856 earlier cases' per-case lines (`LITE_FUZZ_CASES`), base against tip | **0 moved** (byte-identical) | **0 moved** (byte-identical) |
-| tests of the file run by the target | 5 (3 before) | 24 (3 before) |
+| tests of the file run by the target | 5 (3 before) | 4 (3 before) |
 | the engine's time on 8 jobs: base (one run) / tip (seven runs), loaded | 139 s / 134 to 152 s | 135 s / 126 to 145 s |
 
 The later ops, the seam (the C boundary's answers are within 2 of these; its calls are more by its boundary asks):
@@ -1671,7 +1671,11 @@ The later ops, the seam (the C boundary's answers are within 2 of these; its cal
 | `catalogModel.ident` | 218 | 100 | 49 |
 | `catalogModel.sqlIdent` | 81 | 29 | 4 |
 
-**The later ops showed nothing**: no panic, abort, hang, INTERNAL or unnamed refusal class at the lane size. The
+**The later ops showed nothing AT THE LANE SIZE** (460 of their 18,849 lines, 6 of the 40 fixed variants): no
+panic, abort, hang or INTERNAL, and no refusal class SEAM.md does not name (`NOT A NAMED REFUSAL`: 0 lines, base
+and tip). Against the base's the tip's classes gain three, each of one call: `DialectCapability[NUL-in-message]`
+at BigQuery, H2 and Postgres -- a refusal whose message carries a NUL of the input, the class SEAM.md section 5
+escapes at the C boundary, until now seen with `IllegalArgumentException` alone. The
 ops that take no args or a small closed object (`operandsInAQuery`, `h2.freedByTheEngine`, `h2.settings`) answer
 few of their mutated calls: most mutations of `{}` are refused at the reader, before the op (read from the classes,
 `IllegalArgumentException`); their bodies are entered by main's own lines and by the mutations that keep the shape.
@@ -1695,14 +1699,27 @@ later cases after the earlier ones; the full digests move and are the lead's to 
 of those files held tests no Bazel target ran from that file: `element_differential.rs` 6 (the boot layer's two
 milestones, the slice's cases, three of the report's own), `normalizer_differential.rs` 3, `ffi_fuzz.rs` 20 (the
 crate's unit tests, which `lite_ffi_test` also runs). All were green under cargo and are green in Bazel (10 of 10
-targets pass; element 7 tests, normalizer 4, ffi_fuzz 21). The other seven files hold none today. Left as it was:
-`dialect_text_cap_test` (manual, exclusive; every test of its file is ignored). Main's build files gained no line
-(`gates/` and the shard maps untouched: the targets are the same targets).
+targets pass at `960adb491b`; element 7 tests, normalizer 4). The other seven files hold none today. Left as it
+was: `dialect_text_cap_test` (manual, exclusive; its file's 4 tests are all ignored: `--list`). Main's build files
+gained no line (`gates/` and the shard maps untouched: the targets are the same targets).
+
+**The two lite-ffi fuzz targets skip the crate's unit tests** (`--skip lite_ffi::tests::`, `285c8e7f37`). READ, not seen
+fail: `src/lib.rs` is a module of each of those tests, and some of its unit tests lower the process's answer limits
+(`ANSWER_LIMIT`, `WIDE_ANSWER_LIMIT`: process-wide atomics; `Limits::lowered(1000, 500)`) under a lock of their own,
+which the file's tests that ask through the exports in the same process do not take (main's deepest answers, the
+pick's nests): with `--include-ignored` alone both ran in one process, and an answer of more than 1,000 bytes
+written in that window would have been refused. Seven runs at `960adb491b` did not meet it. The mutation test's
+cases were never exposed (a child runs `--ignored --exact`, one test). The element and normalizer files' tests share
+a panic hook installed once and a thread-local flag, and boot state behind `OnceLock` (read): nothing one test
+writes that another reads.
 
 ### Re-run
 
 ```
 bazel test //rust/lite-dialect:dialect_fuzz_test //rust/lite-ffi:ffi_dialect_fuzz_test --cache_test_results=no
+# NOT RUN by this round. First the later ops' cases alone at the full size (25,089 cases, inferred; minutes): a look
+# that finds what the 13 ops show before the whole run does
+bazel test //rust/lite-dialect:dialect_fuzz_test //rust/lite-ffi:ffi_dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full --test_env=LITE_FUZZ_FROM=later --cache_test_results=no
 bazel test //rust/lite-dialect:dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full --test_timeout=10800 --cache_test_results=no
 bazel test //rust/lite-ffi:ffi_dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full --test_timeout=10800 --cache_test_results=no
 # the earlier cases alone, per case (compare with a base's): --test_env=LITE_FUZZ_CASES=<dir> --sandbox_writable_path=<dir>
