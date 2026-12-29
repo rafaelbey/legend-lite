@@ -839,10 +839,8 @@ with the dialect and the shape (measured with every op: the lane took 741 s at t
 C boundary, against 182 s and 92 s before).
 
 **The record of this round's mutation test: none.** The round's own full-size run was killed before it ended and
-is VOID: no count, time or digest of it is kept. What holds at the lane size at this round's tree is in round 5's
-section (the lane digests, seam `130d11290dccf83b`, C boundary `96c566906da48780`). The first full-size run at
-the new limit that ended is round 5's trial, RED; the record at the new limit is round 6's ("The record", there),
-taken at `8973bd360f`.
+is VOID: no count, time or digest of it is kept. The first full-size run at the new limit that ended is round
+5's trial, RED; the record at the new limit is round 6's ("The record", there), taken at `8973bd360f`.
 
 ## Round 5 (2026-12-28/29; stage S step S3 round 3, helper `pick`, branch `stageS-pick`): the literal pick shares its arms, as main's Java does
 
@@ -1089,7 +1087,9 @@ this section's are its own. Everything measured is in `sql-fuzz/s3r4.close-cases
 | 546259 | a CASE nested 4,098 deep through a condition, DuckDb | past the memory bound (24,585 MiB) | `StackOverflowError` in 10 to 11 ms |
 
 Main fails all six at its default stack, so none is an answer of main's that Rust owes; what Rust owed was an end
-in the test's time and memory. On a 1 GiB thread main answers 114159 after 291.5 s with Rust's text (1,199,668
+in the test's time and memory. Five of them Rust now ANSWERS where main's stack ends: that is the listed row "the
+seam's depth limit" (`rust/oracles/mir/listed-differences.tsv`: between main's own overflow and the limit Rust
+answers), no new row; the sixth, 118959, is the new bound's row. On a 1 GiB thread main answers 114159 after 291.5 s with Rust's text (1,199,668
 bytes, fnv `22d5346d79219ebf`) and 546259 after 8.1 s (752 MiB), and gives no answer in 300 s on 443199 and 118959.
 Within its stack main is itself slow on the first shape: `PARSE_INT` nested 1,000 deep is 4.2 s at main (the same
 text as Rust's, fnv `6aa1e893a7475f2d`), 2,000 is `StackOverflowError`.
@@ -1167,25 +1167,39 @@ lane's ladder cases 3486 and 3488 (`DATETIME_CANON_TEXT` of 2 and 3 arguments, n
 main answers at any depth); the lane digest showed it (`dd41fea31cd53b3f`), the two cases were named by
 `LITE_FUZZ_CASES` before and after, and the form was corrected before the commit.
 
-**What the bound does not close (NOT RULED, listed: a STOP item for the gate's lead).** From 13 to 22 levels main
-answers, or refuses properly, in the nest's memory and minutes to days; Rust needs 14 GB at 14 levels and the
-host's memory from about 16 (at 20 and 21 levels the probe was stopped at 30 GB after 6 s, at four dialects).
-Pre-existing, reached by no saved or suite input; the mutation test's ladders of this call are closed by their
-answers' size at 9 levels (SQLite) and 12 (BigQuery), the only steps its outputs print, and neither size's run met
-a pump of such a depth. Closing it needs shared subtrees in `SqlExpr` (as the
-literal pick's arms have since round 5) through the rewriter, CommonSubexpressions and the writer.
+**What the bound does not close (NOT RULED, listed: a STOP item for the gate's lead).** Two windows under 23
+levels, by the depth at which the dialect's text passes a StringBuilder (inferred from the measured factors: 12
+levels at Databricks, where Rust's writer's cap does refuse; 15 or 16 at the nine dialects of factor three; 20 at
+SQLite; 23 at BigQuery):
+1. **Under that depth main answers and Rust needs the copies' memory**: 14 GB at 14 levels, the host's from about
+   16. The answer is main's where Rust has the memory (DuckDb, 14 levels, above).
+2. **From that depth to 22 levels main ends in `OutOfMemoryError`** after its walk (inferred; no answer in 300 s at
+   20, measured) **and Rust does not refuse**: at 20 and 21 levels the probe was stopped at 30 GB after 6 s, at
+   MongoDb, H2, SQLite and BigQuery. A crash where a proper error is owed. A bound per dialect (its factor and
+   its chars a copy) would close this window; the one bound at 23 is the least that refuses nothing main could
+   answer at any dialect. Which of the two is wanted is a decision.
+
+Both are pre-existing and reached by no saved or suite input; the mutation test's ladders of this call are closed
+by their answers' size at 9 levels (SQLite) and 12 (BigQuery), the only steps its outputs print, and neither
+size's run met a pump of such a depth. Closing window 1 needs shared subtrees in `SqlExpr` (as the literal pick's
+arms have since round 5) through the rewriter, CommonSubexpressions and the writer.
 
 ### Cause 3: the memory bound read a child, not a call (case 546259)
 
 546259 alone is 10 calls and 0 failures at both targets; its DuckDb call is 1.2 s and 50 MiB in a process of its
 own. The supervisor reads the CHILD's resident memory with `ps`, and that child had asked every eighth case since
-case 0: it held what earlier cases left (freed, not given back to the host). Now (`d8c58915df`, the engine only) a
+case 0. That it held what earlier cases left -- freed, not given back to the host -- is INFERRED from those two
+measurements, not observed (no child's memory was followed case by case); a child of 22,488 MiB was already seen
+in round 3's fourth run, before this round's or round 5's changes, and the one thread-local set a walk keeps
+(`kinds::SEEN`) is emptied before and after every walk (read). Now (`d8c58915df`, the engine only) a
 child past the bound at a case that is not its first is ended as before and the case is asked again as the first
 of a new child; that asking is its verdict. Each is printed (`asked again alone`). The record's seam run has
 three: cases 358679, 502659, 671199 (25,289 to 25,344 MiB in their children). Alone (`LITE_FUZZ_ONLY`, the whole
 test process with its oracles read): 12,152, 13,494 and 16,466 MiB at the seam, 8,792 to 11,762 at the C boundary,
-0 failures. So these are large cases in their own right on top of a residue of 9 to 13 GB; the C boundary's run
-had none. The run's "most resident memory" is therefore a process's, cumulative over its cases, not a call's.
+0 failures. So these are large cases in their own right on top of 9 to 13 GB of a child's earlier cases; the C
+boundary's run had none. The run's "most resident memory" is therefore a process's, cumulative over its cases, not
+a call's. **This is a change of the test's rule, made by this helper: under the rule as it was, the seam's record
+below has three calls past the memory bound.** Whether the re-asking stands is the lead's to rule.
 
 ### The six cases after, whole
 
@@ -1212,7 +1226,8 @@ targets one after the other, `--cache_test_results=no` (`sql-fuzz/s3r4.close-lan
 | | full, the seam | full, the C boundary | lane, the seam (x5) | lane, the C boundary (x5) |
 |---|---|---|---|---|
 | verdict | PASSED in 1,369.8 s | PASSED in 1,109.0 s | PASSED x5, 101.3 to 103.5 s | PASSED x5, 89.8 to 90.9 s |
-| panics, aborts, hangs, calls past the memory bound, `INTERNAL`, other failures | 0, 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0, 0 | 0 each run | 0 each run |
+| panics, aborts, hangs, calls past the memory bound, other failures | 0, 0, 0, 0 (3 under the rule before `d8c58915df`: cause 3), 0 | 0, 0, 0, 0, 0 | 0 each run | 0 each run |
+| `INTERNAL` answers | none: the target fails on one (not a printed count) | the same | the same | the same |
 | inputs answered whole | 732,474 | 732,474 | 18,856 | 18,856 |
 | calls | 3,201,328 | 3,522,295 | 274,048 | 282,365 |
 | answers / refusals | 1,716,066 / 1,485,262 | 1,720,347 / 1,552,274 + 249,674 at the boundary | 236,771 / 37,277 | 236,874 / 39,105 + 6,386 at the boundary |
@@ -1241,7 +1256,11 @@ bazel test //rust/lite-dialect:dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full 
 
 ### Not closed / not done
 
-1. `DATETIME_CANON_TEXT` nested 13 to 22 deep: Rust's memory where main answers (above): listed, NOT RULED.
+1. `DATETIME_CANON_TEXT` nested 13 to 22 deep: Rust's memory where main answers, and no proper refusal where main
+   ends in `OutOfMemoryError` (the two windows above): listed, NOT RULED; one bound or a bound per dialect is a
+   decision.
+1a. The re-asking of a case whose child was past the memory bound after other cases (cause 3) is this helper's
+   change of the test's rule: the lead's to rule.
 2. A nest of raises is still the square of its depth in time (`query.render`), and a statement's answer the square
    in bytes (13.7 GB of process at 4,097 levels; main's record). Neither is bounded by anything but the depth
    limit.
@@ -1319,7 +1338,7 @@ bazel test //rust/lite-dialect:dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full 
    *Round 6: two more such works, met by the full-size run at the new limit, are closed or bounded (a raise
    site found by a scan of deep equals: the cube of a nest of raises, now its square; `DATETIME_CANON_TEXT`'s three
    copies a level: refused from 23 levels); the copies' memory from 13 to 22 levels is listed, NOT RULED. Both
-   targets pass at the full size (round 6's section).*
+   targets pass at the full size, the seam with three cases asked again alone (round 6's section).*
 5. **`java.lang.StackOverflowError` is not a class SEAM.md section 5 names** (the ClickHouse guard of `04c51ff4e8`;
    section 6 has it for SQLite). A line there is the lead's.
    *Round 2: closed. The kind `STACK_OVERFLOW`; the JVM rethrows a `StackOverflowError`.*
