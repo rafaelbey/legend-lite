@@ -118,6 +118,13 @@ once a second with `ps` and stops the child past it; the call is a failure of cl
 in a green lane is 10,504 MiB (2,044 nested IN subqueries at SQLite; "Open", 4). Where there is no `ps` (Windows)
 only the time bound holds.
 
+**Between two cases a child may still hold 3,072 MiB** (`LITE_FUZZ_RESIDUE_MIB`; round 8). `ps` reads the process,
+and the allocator gives a freed tree's pages back late or never, so a case was charged what its child's earlier
+cases had held. A child the parent saw past the residue is read again when its case is told; where it still
+holds as much it is ended there, and the next case begins in a new child. Each case is asked once; a case past the
+memory bound fails wherever it stands (the re-ask rule of round 6 is gone). The summary line counts the children
+ended so.
+
 ## Re-run
 
 ```
@@ -128,7 +135,7 @@ cd rust && LITE_ORACLES="..." cargo test --release -p lite-dialect --test dialec
 ```
 
 Knobs, none of which changes what a case asks: `LITE_FUZZ_SIZE` (`lane`, `full`); `LITE_FUZZ_JOBS` (default: the
-machine's parallelism, at most 8); `LITE_FUZZ_BOUND_SECS`; `LITE_FUZZ_MEMORY_MIB`; `LITE_FUZZ_DUMP=<dir>` (a
+machine's parallelism, at most 8); `LITE_FUZZ_BOUND_SECS`; `LITE_FUZZ_MEMORY_MIB`; `LITE_FUZZ_RESIDUE_MIB`; `LITE_FUZZ_DUMP=<dir>` (a
 failing case's calls); `LITE_FUZZ_ONLY=<case>` (one case, each call printed); `LITE_FUZZ_UPTO`; `LITE_FUZZ_LIST`;
 `LITE_FUZZ_SHAPE=<shape>@<levels>,...` with `LITE_FUZZ_DIALECT` and `LITE_FUZZ_OP` (a growth table);
 `LITE_FUZZ_SHAPE_TEXT=<dir>` beside `LITE_FUZZ_SHAPE` (the shapes' texts written as files, nothing asked: what
@@ -1424,6 +1431,58 @@ lists the runs owed, in order, with their commands.
    nested raises, 1.4 GB, inferred. The copy itself (a list made to replace one element) is not removed.
 4. Through the JVM's hand-off the canon nest's large answers were not measured (the hand-off heap row).
 5. Main's `query.renderInline` and `passed` on the three cases were not measured (the kept runner has neither op).
+
+## Round 8 (2026-12-29; stage S step S4, helper `rule`, branch `stageS-rule`): the re-ask rule is gone -- two squares removed, a child ended between cases, and the canon nest's count
+
+**Everything in this round was measured ON BATTERY, in low power mode, beside other work (load 20 to 46): direction
+only, no number here is evidence. The AC re-run is owed** (`port-scratch/stageS/s4/rule/RESUME.md` holds the
+commands). Rust is release, natively; memory is `phys_footprint` (peak) or `ps` rss as said.
+
+**The rule.** Round 6's supervisor asked a case again alone when its child passed the memory bound after other
+cases (`d8c58915df`); three cases of the full size needed it (358679, 502659, 671199). The rule is reverted
+(`cb75febb40`): a case past the bound fails, wherever it stands in its child.
+
+**The nine cases alone** (the three and round 6's six deep ones: 114159, 118959, 443199, 449159, 464799, 546259), a
+process each at the base `3aab2e59de`: 79 to 122 MiB rss at the seam, 105 to 132 MiB at the C boundary, 0 failures.
+None is heavy alone.
+
+**Square 1: the C boundary's worker read deep args by value** (`eb09ad3fb2`). A thread that declares its stack
+(the boundary's 256 MB worker) holds 4,096 JSON levels on the fast path, where call lists are by value and
+`ansi::raised` (and the split-part writer) copy the rest of a nest at each level. A nest of raises, a declared
+thread, peak footprint: 26, 92, 351, 1,381 MiB at 250, 500, 1,000, 2,000 levels; after, 5, 7, 11, 21 MiB
+(SPLIT_PART: 29, 105, 404, 1,585 to 5, 8, 15, 30); 18 of 18 probed answers the same. `seam::dispatch` now reads
+args nested past what an undeclared thread holds with shared lists, on the thread it is on.
+
+**Square 2: DuckDb's `strftime` copied its operand** (`104cff8ee9`). Found by running one child of the full size's
+job 1 from case 0: case 118919 (`pump x5000 through call args` over DATETIME_TO_TEXT, DuckDb `query.render`)
+answered in 13 s with 10,748 MiB of footprint. The same nest natively: 29, 111, 434, 1,722, 6,861 MiB at 250 to
+4,000 levels; after, 3, 5, 8, 15, 29 MiB, the same answers. `DuckDb::strftime` wrote each half of a format split
+after `%n` through a list holding a COPY of the operand.
+
+**The harness charged a case its neighbours' memory.** In that child (base binary), `ps` rss and footprint when a
+case began against the case alone:
+
+| case | the child, rss | the child, footprint | the case alone, rss |
+|---|---|---|---|
+| 114159 | 2,785 MiB | 293 MiB | 79 MiB |
+| 118959 | 13,161 MiB | 4,572 MiB | 80 MiB |
+
+(13,161 MiB is square 2's case 118919, 40 cases earlier.) Neither passed the bound in this run; the three cases
+that did, in round 6's full-size run, were not re-run in their batch (battery). The supervisor now ends a child
+BETWEEN two cases where it still holds more than 3,072 MiB ("The memory bound") -- isolation, not a second
+asking -- and prints the count: the number of cases that would have begun so charged. NOT YET MEASURED at the full
+size: that count, and whether the three pass under it.
+
+**The canon nest's count** (`fed9d962b2`, `16b6c8884c`; the coordinator's call 5). A column of the statement's own
+select that is 16 `DATETIME_CANON_TEXT` calls or more, each directly the first argument of the one above, is
+refused before the walk with the writer's cap's own refusal, at the ten dialects that bind no repeated part: a
+level is three copies of its operand and 98 chars or more (148 the least read off the real text, DuckDb), so n
+levels are 50 * 3^n - 49 chars at the least -- 717,445,301 at 15 (never refused), 2,152,336,001 at 16. The first
+form counted a nest anywhere and was wrong: a subselect's column the outer select never reads is dropped by
+SelectMerge at five dialects, where main answers a short statement; the count is held to the root select's
+columns, and elsewhere the walk and the bound of 23 are as they were. Listed
+(`rust/oracles/mir/listed-differences.tsv`, the row `bound`), with what the count does not know: an operand the
+dialect refuses is refused as the text past the cap from 16 levels, not with main's DialectCapability.
 
 ## Open
 
