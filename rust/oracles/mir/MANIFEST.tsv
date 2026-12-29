@@ -592,7 +592,23 @@ listed-differences.tsv	NOT an oracle (uncompressed; its crash rows are held by /
 # and //rust/lite-ffi:ffi_dialect_fuzz_test (the_c_boundary_answers_mains_deepest_answers): 330 cells the same byte for
 # byte, 0 not asked (the eight whose memory was listed are asked since 7a847b27a3, stage S S3 round 5), 18 refused for their depth
 # where main refuses otherwise (listed), 0 different, the counts asserted. In no file the render differential or the MIR's round trip reads.
-depth-answers.tsv.zst	shape, levels, JSON levels of the args, op, `Dialect=A bytes fnv1a64` or `Dialect=E class: message` joined by `;;`, the shim's args text; depth_answers.py; op query.renderStatement / dml.renderStatement	4075ce2317a13c14f8f77532f19de913bda0d5c00c1c85584b2ab3a0fac4c593
+# SINCE STAGE S STEP S4 (2026-12-29) THE FILE ALSO HOLDS THE TWO LITERAL SHAPES AT MAIN'S OWN DEPTH AND A TYPE HELD TWICE A
+# LEVEL: 17 more texts, 36 more cells, appended (no earlier line changed: the first 699,836,361 bytes are the file above,
+# sha256 ca5642b9...), taken by rust/oracles/mir/DepthLiterals.java -- the tree made by main's constructors, the args the
+# shim hands the library UNDER THE SEAM'S TYPE TABLE (`"types"`, levels `N tabled`: text as long as the nest, 0.56 to
+# 3.9 MB a row), main's dialect classes from core_libsql_dialect.jar by a loader of their own beside the swapped class
+# path, JDK 25.0.4, no -Xmx (16 GiB) and no -Xss, each render on a thread of 2 GiB; AC power, one JVM a row, 10 min 41 s.
+# Struct literals at each dialect's own deepest answer (13,696 DuckDb, H2, MariaDb, MySql; 12,320 Postgres; 8,576 Trino;
+# 8,192 Databricks, Snowflake; 2,997 SQLite; 6,163 ClickHouse; 2,552 BigQuery; 17,600 MongoDb), array literals the same
+# (20,544 DuckDb, H2, Trino, Databricks, MongoDb; 13,696 Postgres, MySql; 12,320 ClickHouse; 11,200 Snowflake; 13,184
+# MariaDb; 4,088 SQLite and BigQuery, the last main's refusal), and `a type held twice a level` (40 levels at DuckDb,
+# Postgres, Databricks, Snowflake, MariaDb, MySql, MongoDb; 17,600 at MongoDb; 16 at Trino, ClickHouse, BigQuery,
+# SQLite). The file is now 179 texts, 384 cells, 735,955,141 bytes plain (sha256
+# 4d9bc2f72a16edfd3cd6e9cd8075dc725ad4311ba3dbba03e7090f01e175cb81), 215,548 compressed; the two tests hold 366 cells the
+# same byte for byte, 18 refused for their depth where main refuses otherwise, 0 different. The 36 new cells alone,
+# natively (LITE_DEPTH_ANSWERS = the 17 rows, 4 jobs, AC, load 8): 36 the same, 94 s wall, 3.8 GB peak resident (the
+# 760 MB answer of 6,163 struct literals at ClickHouse and the 331 MB one of 8,576 at Trino are most of both).
+depth-answers.tsv.zst	shape, levels, JSON levels of the args, op, `Dialect=A bytes fnv1a64` or `Dialect=E class: message` joined by `;;`, the shim's args text; depth_answers.py, and DepthLiterals.java for the rows whose levels say `tabled`; op query.renderStatement / dml.renderStatement	64766cec54d2ff70769b6abcb78b0f3a67efb53bcce505945be5dde7344a7afa
 # ---- MAIN'S ANSWERS AT NESTS OF THE LITERAL PICK (stage S step S3 round 3, 2026-12-28/29; DepthMain.java `hash` on
 # main's jars by cquery, the flag unset, JDK 25.0.4; a fresh JVM a row at the row's -Xmx, each alone under heavy.sh on AC;
 # the inputs pick_inputs.py's, named by their arguments). 36 rows: a pick of 2 (and 3) elements nested 16 to 26 levels
