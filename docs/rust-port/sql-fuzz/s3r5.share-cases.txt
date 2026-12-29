@@ -1,0 +1,199 @@
+# S3 ROUND 5, helper share: the eight cells (A), the three re-asked cases (C), the three lost bench rows (D), measured (2026-12-29; scratch port-scratch/stageS/s3/share/runs).
+# Rust: release, natively, one call a process (PROBE lines: SQL bytes, fnv1a64, the answer's bytes, the call's ms | wall, peak RSS). Main: DepthMain on main's jars, a fresh JVM a
+# call, the default 2 MB platform thread (R A <chars> <fnv> <ms> | R SOE | R E ...). 'base' = c4820345ec, a1 = 7a847b27a3, c1 = c0419c65ac, d1 = ff1be37529, d2 = 2b42f89640, b3 = 2819abe0e0.
+
+## A. cells.base.txt: the eight cells of OVER_MEMORY_AT_MAINS_DEPTH at the base, each alone ('main:' = main's frozen answer: chars and fnv)
+main: A 210473 64fc153f71cbfe1d
+BigQuery query.renderStatement EXISTS_in_a_filter@5132@BigQuery.json: PROBE A sql 210473 utf8-bytes fnv1a64 64fc153f71cbfe1d (answer 210520 bytes) 950.0 ms | wall 1.3 s peak rss 77 MiB
+main: A 1249085 11b7323ca8d7d88e
+MongoDb query.renderStatement EXISTS_in_a_filter@5600@MongoDb.json: PROBE A sql 1249085 utf8-bytes fnv1a64 11b7323ca8d7d88e (answer 1473182 bytes) 4164.5 ms | wall 4.5 s peak rss 15180 MiB
+main: A 267874 60deee5538aa805b
+BigQuery query.renderStatement IN_subqueries@4251@BigQuery.json: PROBE A sql 267874 utf8-bytes fnv1a64 60deee5538aa805b (answer 267921 bytes) 1486.0 ms | wall 1.5 s peak rss 86 MiB
+main: A 2165160 bc3b1c2de45992db
+MongoDb query.renderStatement IN_subqueries@5594@MongoDb.json: PROBE A sql 2165160 utf8-bytes fnv1a64 bc3b1c2de45992db (answer 2579213 bytes) 7168.4 ms | wall 7.3 s peak rss 24085 MiB
+main: A 1006696 6d3806f1d30f6d6d
+BigQuery query.renderStatement lambdas@5136@BigQuery.json: PROBE A sql 1006696 utf8-bytes fnv1a64 6d3806f1d30f6d6d (answer 1006742 bytes) 18220.8 ms | wall 18.3 s peak rss 8460 MiB
+main: A 139961 14b47127d023c06d
+BigQuery query.renderStatement scalar_subqueries@4240@BigQuery.json: PROBE A sql 139961 utf8-bytes fnv1a64 14b47127d023c06d (answer 140007 bytes) 834.9 ms | wall 0.9 s peak rss 74 MiB
+main: A 1395469 332af189b04e8128
+MongoDb query.renderStatement scalar_subqueries@6490@MongoDb.json: PROBE A sql 1395469 utf8-bytes fnv1a64 332af189b04e8128 (answer 1668114 bytes) 9112.3 ms | wall 9.4 s peak rss 27199 MiB
+main: A 67412265 6264235fea19619d
+BigQuery query.renderStatement selects_in_FROM@4736@BigQuery.json: PROBE A sql 67412265 utf8-bytes fnv1a64 6264235fea19619d (answer 67426519 bytes) 509.6 ms | wall 0.9 s peak rss 280 MiB
+
+## A. cells.a1.txt: after 7a847b27a3
+main: A 210473 64fc153f71cbfe1d
+BigQuery query.renderStatement EXISTS_in_a_filter@5132@BigQuery.json: PROBE A sql 210473 utf8-bytes fnv1a64 64fc153f71cbfe1d (answer 210520 bytes) 1003.7 ms | wall 1.5 s peak rss 77 MiB
+main: A 1249085 11b7323ca8d7d88e
+MongoDb query.renderStatement EXISTS_in_a_filter@5600@MongoDb.json: PROBE A sql 1249085 utf8-bytes fnv1a64 11b7323ca8d7d88e (answer 1473182 bytes) 26.5 ms | wall 0.2 s peak rss 60 MiB
+main: A 267874 60deee5538aa805b
+BigQuery query.renderStatement IN_subqueries@4251@BigQuery.json: PROBE A sql 267874 utf8-bytes fnv1a64 60deee5538aa805b (answer 267921 bytes) 1599.2 ms | wall 1.8 s peak rss 87 MiB
+main: A 2165160 bc3b1c2de45992db
+MongoDb query.renderStatement IN_subqueries@5594@MongoDb.json: PROBE A sql 2165160 utf8-bytes fnv1a64 bc3b1c2de45992db (answer 2579213 bytes) 47.1 ms | wall 0.2 s peak rss 94 MiB
+main: A 1006696 6d3806f1d30f6d6d
+BigQuery query.renderStatement lambdas@5136@BigQuery.json: PROBE A sql 1006696 utf8-bytes fnv1a64 6d3806f1d30f6d6d (answer 1006742 bytes) 15831.9 ms | wall 15.9 s peak rss 93 MiB
+main: A 139961 14b47127d023c06d
+BigQuery query.renderStatement scalar_subqueries@4240@BigQuery.json: PROBE A sql 139961 utf8-bytes fnv1a64 14b47127d023c06d (answer 140007 bytes) 850.9 ms | wall 0.9 s peak rss 74 MiB
+main: A 1395469 332af189b04e8128
+MongoDb query.renderStatement scalar_subqueries@6490@MongoDb.json: PROBE A sql 1395469 utf8-bytes fnv1a64 332af189b04e8128 (answer 1668114 bytes) 35.8 ms | wall 0.2 s peak rss 90 MiB
+main: A 67412265 6264235fea19619d
+BigQuery query.renderStatement selects_in_FROM@4736@BigQuery.json: PROBE A sql 67412265 utf8-bytes fnv1a64 6264235fea19619d (answer 67426519 bytes) 542.7 ms | wall 0.9 s peak rss 278 MiB
+
+## A. cells.d1.txt: at ff1be37529 (CommonSubexpressions' DAG allocations: the lambdas cell's time)
+main: A 210473 64fc153f71cbfe1d
+BigQuery query.renderStatement EXISTS_in_a_filter@5132@BigQuery.json: PROBE A sql 210473 utf8-bytes fnv1a64 64fc153f71cbfe1d (answer 210520 bytes) 1370.4 ms | wall 1.8 s peak rss 78 MiB
+main: A 1249085 11b7323ca8d7d88e
+MongoDb query.renderStatement EXISTS_in_a_filter@5600@MongoDb.json: PROBE A sql 1249085 utf8-bytes fnv1a64 11b7323ca8d7d88e (answer 1473182 bytes) 34.4 ms | wall 0.3 s peak rss 59 MiB
+main: A 267874 60deee5538aa805b
+BigQuery query.renderStatement IN_subqueries@4251@BigQuery.json: PROBE A sql 267874 utf8-bytes fnv1a64 60deee5538aa805b (answer 267921 bytes) 2151.8 ms | wall 2.3 s peak rss 86 MiB
+main: A 2165160 bc3b1c2de45992db
+MongoDb query.renderStatement IN_subqueries@5594@MongoDb.json: PROBE A sql 2165160 utf8-bytes fnv1a64 bc3b1c2de45992db (answer 2579213 bytes) 77.0 ms | wall 0.3 s peak rss 94 MiB
+main: A 1006696 6d3806f1d30f6d6d
+BigQuery query.renderStatement lambdas@5136@BigQuery.json: PROBE A sql 1006696 utf8-bytes fnv1a64 6d3806f1d30f6d6d (answer 1006742 bytes) 10237.1 ms | wall 10.4 s peak rss 87 MiB
+main: A 139961 14b47127d023c06d
+BigQuery query.renderStatement scalar_subqueries@4240@BigQuery.json: PROBE A sql 139961 utf8-bytes fnv1a64 14b47127d023c06d (answer 140007 bytes) 956.7 ms | wall 1.2 s peak rss 74 MiB
+main: A 1395469 332af189b04e8128
+MongoDb query.renderStatement scalar_subqueries@6490@MongoDb.json: PROBE A sql 1395469 utf8-bytes fnv1a64 332af189b04e8128 (answer 1668114 bytes) 48.2 ms | wall 0.2 s peak rss 90 MiB
+main: A 67412265 6264235fea19619d
+BigQuery query.renderStatement selects_in_FROM@4736@BigQuery.json: PROBE A sql 67412265 utf8-bytes fnv1a64 6264235fea19619d (answer 67426519 bytes) 624.2 ms | wall 0.9 s peak rss 279 MiB
+
+## C. c.a1.txt: the full calls of cases 358679, 502659, 671199 at 7a847b27a3, Rust then main at three heaps (query.renderInline and passed are not ops of DepthMain)
+# 2026-12-29 09:27:57 probe probe.a1 load 7.77 9.73 9.43
+== case 358679 call 4: Postgres query.renderStatement (1899694 bytes of args)
+Postgres query.renderStatement case-358679.4.args.json: PROBE A sql 820663 utf8-bytes fnv1a64 ab8c85a779e8934e (answer 821518 bytes) 1551.4 ms | wall 1.8 s peak rss 5742 MiB
+main -Xmx512m Postgres query.renderStatement case-358679.4.args.json: R SOE - 17 | wall 0.1 s rss 148 MiB
+main -Xmx4096m Postgres query.renderStatement case-358679.4.args.json: R SOE - 16 | wall 0.1 s rss 147 MiB
+main -Xmx8192m Postgres query.renderStatement case-358679.4.args.json: R SOE - 15 | wall 0.1 s rss 139 MiB
+== case 358679 call 9: DuckDb query.renderStatement (1899694 bytes of args)
+DuckDb query.renderStatement case-358679.9.args.json: PROBE A sql 692300 utf8-bytes fnv1a64 4b3e777342724455 (answer 692457 bytes) 1559.0 ms | wall 1.8 s peak rss 5740 MiB
+main -Xmx512m DuckDb query.renderStatement case-358679.9.args.json: R SOE - 14 | wall 0.1 s rss 139 MiB
+main -Xmx4096m DuckDb query.renderStatement case-358679.9.args.json: R SOE - 13 | wall 0.1 s rss 147 MiB
+main -Xmx8192m DuckDb query.renderStatement case-358679.9.args.json: R SOE - 12 | wall 0.1 s rss 147 MiB
+== case 502659 call 4: H2 query.render (2131818 bytes of args)
+H2 query.render case-502659.4.args.json: PROBE E com.legend.sql.DialectCapability: splitPart on H2 needs a literal, non-empty separator 17.7 ms | wall 0.2 s peak rss 38 MiB
+main -Xmx512m H2 query.render case-502659.4.args.json: R SOE - 16 | wall 0.1 s rss 138 MiB
+main -Xmx4096m H2 query.render case-502659.4.args.json: R SOE - 16 | wall 0.1 s rss 139 MiB
+main -Xmx8192m H2 query.render case-502659.4.args.json: R SOE - 17 | wall 0.1 s rss 139 MiB
+== case 502659 call 9: H2 query.renderInline (2131818 bytes of args)
+H2 query.renderInline case-502659.9.args.json: PROBE E com.legend.sql.DialectCapability: splitPart on H2 needs a literal, non-empty separator 17.2 ms | wall 0.2 s peak rss 38 MiB
+main -Xmx512m H2 query.renderInline case-502659.9.args.json: R E java.lang.IllegalArgumentException: op query.renderInline 4 | wall 0.1 s rss 129 MiB
+main -Xmx4096m H2 query.renderInline case-502659.9.args.json: R E java.lang.IllegalArgumentException: op query.renderInline 4 | wall 0.1 s rss 129 MiB
+main -Xmx8192m H2 query.renderInline case-502659.9.args.json: R E java.lang.IllegalArgumentException: op query.renderInline 4 | wall 0.1 s rss 129 MiB
+== case 502659 call 14: DuckDb query.render (2131818 bytes of args)
+DuckDb query.render case-502659.14.args.json: PROBE A sql 265941 utf8-bytes fnv1a64 a778f99ebb9d7815 (answer 265944 bytes) 1853.0 ms | wall 2.0 s peak rss 6571 MiB
+main -Xmx512m DuckDb query.render case-502659.14.args.json: R SOE - 12 | wall 0.1 s rss 135 MiB
+main -Xmx4096m DuckDb query.render case-502659.14.args.json: R SOE - 13 | wall 0.1 s rss 135 MiB
+main -Xmx8192m DuckDb query.render case-502659.14.args.json: R SOE - 12 | wall 0.1 s rss 135 MiB
+== case 671199 call 4: DuckDb query.renderStatement (2436097 bytes of args)
+DuckDb query.renderStatement case-671199.4.args.json: PROBE A sql 1016833 utf8-bytes fnv1a64 da54e68ea7da5ed8 (answer 1016888 bytes) 2416.1 ms | wall 2.6 s peak rss 8953 MiB
+main -Xmx512m DuckDb query.renderStatement case-671199.4.args.json: R SOE - 12 | wall 0.1 s rss 148 MiB
+main -Xmx4096m DuckDb query.renderStatement case-671199.4.args.json: R SOE - 11 | wall 0.1 s rss 149 MiB
+main -Xmx8192m DuckDb query.renderStatement case-671199.4.args.json: R SOE - 11 | wall 0.1 s rss 148 MiB
+== case 671199 call 9: DuckDb passed (2436097 bytes of args)
+ | wall 0.7 s peak rss 62 MiB
+main -Xmx512m DuckDb passed case-671199.9.args.json: R E java.lang.IllegalArgumentException: op passed 0 | wall 0.1 s rss 142 MiB
+main -Xmx4096m DuckDb passed case-671199.9.args.json: R E java.lang.IllegalArgumentException: op passed 0 | wall 0.1 s rss 140 MiB
+main -Xmx8192m DuckDb passed case-671199.9.args.json: R E java.lang.IllegalArgumentException: op passed 0 | wall 0.1 s rss 141 MiB
+== case 671199 call 14: SQLite query.renderStatement (2436097 bytes of args)
+SQLite query.renderStatement case-671199.14.args.json: PROBE A sql 1212274 utf8-bytes fnv1a64 aa88fcc06377d978 (answer 1212329 bytes) 2395.5 ms | wall 2.6 s peak rss 8965 MiB
+main -Xmx512m SQLite query.renderStatement case-671199.14.args.json: R SOE - 14 | wall 0.1 s rss 148 MiB
+main -Xmx4096m SQLite query.renderStatement case-671199.14.args.json: R SOE - 14 | wall 0.1 s rss 150 MiB
+main -Xmx8192m SQLite query.renderStatement case-671199.14.args.json: R SOE - 14 | wall 0.1 s rss 152 MiB
+# end 2026-12-29 09:28:12 load 7.74 9.62 9.40
+
+## C. c.c1.txt: Rust at c0419c65ac (the last two lines: the passed call under /usr/bin/time at 7a847b27a3 and at 2819abe0e0; the probe reads sql answers alone)
+Postgres query.renderStatement case-358679.4.args.json: PROBE A sql 820663 utf8-bytes fnv1a64 ab8c85a779e8934e (answer 821518 bytes) 364.9 ms | wall 0.9 s peak rss 44 MiB
+DuckDb query.renderStatement case-358679.9.args.json: PROBE A sql 692300 utf8-bytes fnv1a64 4b3e777342724455 (answer 692457 bytes) 360.8 ms | wall 0.4 s peak rss 42 MiB
+H2 query.render case-502659.4.args.json: PROBE E com.legend.sql.DialectCapability: splitPart on H2 needs a literal, non-empty separator 21.9 ms | wall 0.2 s peak rss 38 MiB
+H2 query.renderInline case-502659.9.args.json: PROBE E com.legend.sql.DialectCapability: splitPart on H2 needs a literal, non-empty separator 19.4 ms | wall 0.2 s peak rss 38 MiB
+DuckDb query.render case-502659.14.args.json: PROBE A sql 265941 utf8-bytes fnv1a64 a778f99ebb9d7815 (answer 265944 bytes) 22.8 ms | wall 0.2 s peak rss 63 MiB
+DuckDb query.renderStatement case-671199.4.args.json: PROBE A sql 1016833 utf8-bytes fnv1a64 da54e68ea7da5ed8 (answer 1016888 bytes) 518.2 ms | wall 0.7 s peak rss 50 MiB
+SQLite query.renderStatement case-671199.14.args.json: PROBE A sql 1212274 utf8-bytes fnv1a64 aa88fcc06377d978 (answer 1212329 bytes) 542.0 ms | wall 0.7 s peak rss 54 MiB
+        2.30 real         0.69 user         0.01 sys             65896448  maximum resident set size  <- probe.a1 (passed, case 671199 call 9: the call answered; the probe reads only sql answers)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.06s         2.07 real         0.65 user         0.01 sys             66846720  maximum resident set size  <- probe.b3 (passed, case 671199 call 9: the call answered; the probe reads only sql answers)
+
+## D. sites.bq.d12.txt (head): allocations of large BigQuery/query.renderStatement by site at c0419c65ac (a counting allocator; the nearest 12 lite frames), allocations and bytes a call
+allocs/call 1334.60
+ 105.60 allocs/call    2281.5 B/call  <lite_sql::mir::SqlExpr as core::fmt::Debug>::fmt < lite_dialect::common_subexpressions::shallow < <lite_dialect::common_subexpressions::Dag>::intern < <lite_dialect::common_subexpressions::CommonSubexpressions>::bound < <lite_dialect::common_subexpressions::CommonSubexpressions>::select_once < lite_dialect::rewriter::select_boxed::<<lite_dialect::common_subexpressions::CommonSub
+  61.60 allocs/call    4562.0 B/call  <&lite_sql::mir::TypeFact as core::fmt::Debug>::fmt < lite_dialect::common_subexpressions::shallow < <lite_dialect::common_subexpressions::Dag>::intern < <lite_dialect::common_subexpressions::CommonSubexpressions>::bound < <lite_dialect::common_subexpressions::CommonSubexpressions>::select_once < lite_dialect::rewriter::select_boxed::<<lite_dialect::common_subexpressions::CommonS
+  60.80 allocs/call    1257.7 B/call  lite_dialect::common_subexpressions::shallow < <lite_dialect::common_subexpressions::Dag>::intern < <lite_dialect::common_subexpressions::CommonSubexpressions>::bound < <lite_dialect::common_subexpressions::CommonSubexpressions>::select_once < lite_dialect::rewriter::select_boxed::<<lite_dialect::common_subexpressions::CommonSubexpressions as lite_dialect::rewriter::SqlRewriter>:
+  47.00 allocs/call    5064.0 B/call  <&lite_sql::mir::TypeFact as core::fmt::Debug>::fmt < <lite_sql::mir::SqlExpr as core::fmt::Debug>::fmt < lite_dialect::common_subexpressions::shallow < <lite_dialect::common_subexpressions::Dag>::intern < <lite_dialect::common_subexpressions::CommonSubexpressions>::bound < <lite_dialect::common_subexpressions::CommonSubexpressions>::select_once < lite_dialect::rewriter::select_b
+  44.55 allocs/call    1489.6 B/call  <alloc::raw_vec::RawVec<&lite_sql::mir::SqlSource>>::grow_one < <lite_dialect::common_subexpressions::Dag>::intern < <lite_dialect::common_subexpressions::CommonSubexpressions>::bound < <lite_dialect::common_subexpressions::CommonSubexpressions>::select_once < lite_dialect::rewriter::select_boxed::<<lite_dialect::common_subexpressions::CommonSubexpressions as lite_dialect::rewrit
+  38.25 allocs/call   12972.0 B/call  lite_dialect::typing::children < lite_dialect::common_subexpressions::size < <lite_dialect::common_subexpressions::CommonSubexpressions>::bound < <lite_dialect::common_subexpressions::CommonSubexpressions>::select_once < lite_dialect::rewriter::select_boxed::<<lite_dialect::common_subexpressions::CommonSubexpressions as lite_dialect::rewriter::SqlRewriter>::select::{closure#1}> <
+  37.05 allocs/call   12530.4 B/call  lite_dialect::typing::children < <lite_dialect::common_subexpressions::Dag>::intern < <lite_dialect::common_subexpressions::CommonSubexpressions>::bound < <lite_dialect::common_subexpressions::CommonSubexpressions>::select_once < lite_dialect::rewriter::select_boxed::<<lite_dialect::common_subexpressions::CommonSubexpressions as lite_dialect::rewriter::SqlRewriter>::select::{clos
+  35.40 allocs/call     215.9 B/call  lite_dialect::ansi::delimited::<lite_dialect::bigquery::BigQuery> < <lite_dialect::bigquery::BigQuery>::bq_type < <lite_dialect::bigquery::BigQuery as lite_dialect::renderer::AnsiSqlRenderer>::struct_lit < lite_dialect::ansi::projection::<lite_dialect::bigquery::BigQuery> < <lite_dialect::writer::SqlWriter>::join::<usize, lite_dialect::ansi::projections_with::{closure#1}> < lite_
+  33.30 allocs/call    8057.2 B/call  <lite_dialect::common_subexpressions::Dag>::intern < <lite_dialect::common_subexpressions::CommonSubexpressions>::bound < <lite_dialect::common_subexpressions::CommonSubexpressions>::select_once < lite_dialect::rewriter::select_boxed::<<lite_dialect::common_subexpressions::CommonSubexpressions as lite_dialect::rewriter::SqlRewriter>::select::{closure#1}> < lite_dialect::rewriter:
+  33.30 allocs/call    1243.2 B/call  <&lite_sql::mir::Column as core::fmt::Debug>::fmt < <lite_sql::mir::SqlExpr as core::fmt::Debug>::fmt < lite_dialect::common_subexpressions::shallow < <lite_dialect::common_subexpressions::Dag>::intern < <lite_dialect::common_subexpressions::CommonSubexpressions>::bound < <lite_dialect::common_subexpressions::CommonSubexpressions>::select_once < lite_dialect::rewriter::select_box
+  29.30 allocs/call    2140.8 B/call  <lite_sql::mir::SqlType as core::fmt::Debug>::fmt < <&lite_sql::mir::TypeFact as core::fmt::Debug>::fmt < lite_dialect::common_subexpressions::shallow < <lite_dialect::common_subexpressions::Dag>::intern < <lite_dialect::common_subexpressions::CommonSubexpressions>::bound < <lite_dialect::common_subexpressions::CommonSubexpressions>::select_once < lite_dialect::rewriter::select_b
+  19.20 allocs/call     123.2 B/call  lite_dialect::ansi::delimited::<lite_dialect::bigquery::BigQuery> < <lite_dialect::bigquery::BigQuery>::bq_type < <lite_dialect::bigquery::BigQuery as lite_dialect::renderer::AnsiSqlRenderer>::struct_lit < <lite_dialect::writer::SqlWriter>::join_exprs::<lite_dialect::bigquery::BigQuery> < <lite_dialect::bigquery::BigQuery as lite_dialect::renderer::AnsiSqlRenderer>::expr < <lite_
+  18.70 allocs/call   11084.8 B/call  <&lite_sql::mir::StructField as core::fmt::Debug>::fmt < <&alloc::vec::Vec<lite_sql::mir::StructField> as core::fmt::Debug>::fmt < <lite_sql::mir::SqlType as core::fmt::Debug>::fmt < <lite_sql::mir::TypeFact as core::fmt::Debug>::fmt < <&lite_sql::mir::Column as core::fmt::Debug>::fmt < <lite_sql::mir::SqlExpr as core::fmt::Debug>::fmt < lite_dialect::common_subexpressions::shall
+  17.70 allocs/call      86.5 B/call  lite_dialect::ansi::delimited::<lite_dialect::bigquery::BigQuery> < lite_dialect::ansi::column_ref::<lite_dialect::bigquery::BigQuery> < lite_dialect::ansi::expr::<lite_dialect::bigquery::BigQuery> < <lite_dialect::bigquery::BigQuery as lite_dialect::renderer::AnsiSqlRenderer>::expr < <lite_dialect::bigquery::BigQuery as lite_dialect::renderer::AnsiSqlRenderer>::struct_get < lite
+  16.10 allocs/call    1148.8 B/call  <lite_dialect::bigquery::BigQuery>::bq_type < <lite_dialect::bigquery::BigQuery as lite_dialect::renderer::AnsiSqlRenderer>::struct_lit < lite_dialect::ansi::projection::<lite_dialect::bigquery::BigQuery> < <lite_dialect::writer::SqlWriter>::join::<usize, lite_dialect::ansi::projections_with::{closure#1}> < lite_dialect::ansi::projections_with < lite_dialect::ansi::select::<lite_
+
+## D. exact bytes (sql_bench_alloc mem, the record's inputs, all 72 doors x 2 counters): base c4820345ec -> 2819abe0e0, the rows that moved
+large	BigQuery/query.render	alloc_bytes_per_call	 7956.4 -> 6972.0 
+large	BigQuery/query.render	allocs_per_call	 299.30 -> 296.60 
+large	BigQuery/query.renderStatement	alloc_bytes_per_call	 175134.0 -> 81438.4 
+large	BigQuery/query.renderStatement	allocs_per_call	 1419.70 -> 760.60 
+large	SQLite/query.render	alloc_bytes_per_call	 103923.2 -> 51865.9 
+large	SQLite/query.render	allocs_per_call	 905.70 -> 477.00 
+large	SQLite/query.renderStatement	alloc_bytes_per_call	 875508.6 -> 797813.1 
+large	SQLite/query.renderStatement	allocs_per_call	 5524.45 -> 5036.30 
+medium	BigQuery/query.render	alloc_bytes_per_call	 4628.1 -> 3573.2 
+medium	BigQuery/query.render	allocs_per_call	 76.32 -> 68.14 
+medium	BigQuery/query.renderStatement	alloc_bytes_per_call	 11917.9 -> 10265.7 
+medium	BigQuery/query.renderStatement	allocs_per_call	 148.27 -> 139.65 
+medium	MongoDb/query.renderStatement	alloc_bytes_per_call	 5705.5 -> 5688.1 
+medium	MongoDb/query.renderStatement	allocs_per_call	 47.11 -> 46.91 
+medium	SQLite/query.render	alloc_bytes_per_call	 9368.3 -> 8099.5 
+medium	SQLite/query.render	allocs_per_call	 112.62 -> 103.92 
+medium	SQLite/query.renderStatement	alloc_bytes_per_call	 10367.7 -> 9364.9 
+medium	SQLite/query.renderStatement	allocs_per_call	 115.97 -> 113.40 
+small	BigQuery/query.render	alloc_bytes_per_call	 2201.3 -> 1911.9 
+small	BigQuery/query.render	allocs_per_call	 41.18 -> 40.09 
+small	BigQuery/query.renderStatement	alloc_bytes_per_call	 2771.0 -> 2380.8 
+small	BigQuery/query.renderStatement	allocs_per_call	 38.23 -> 36.81 
+small	MongoDb/query.render	alloc_bytes_per_call	 2556.7 -> 2394.8 
+small	MongoDb/query.render	allocs_per_call	 27.13 -> 26.62 
+small	SQLite/query.render	alloc_bytes_per_call	 2606.6 -> 2142.9 
+small	SQLite/query.render	allocs_per_call	 33.28 -> 32.32 
+small	SQLite/query.renderStatement	alloc_bytes_per_call	 4600.0 -> 4316.6 
+small	SQLite/query.renderStatement	allocs_per_call	 47.43 -> 46.23 
+small	Snowflake/query.render	alloc_bytes_per_call	 3100.2 -> 2551.2 
+small	Snowflake/query.render	allocs_per_call	 32.14 -> 31.24 
+rows 144 moved 30 bytes rows worse 0
+
+## D. per statement, before (d1 = ff1be37529) and after (d2 = 2b42f89640): median, min, p90 ns of 2,001 renders of each statement, 1 thread, mimalloc; taken beside other work
+# perstmt.Snowflake.d1.txt (small.<dialect>.bin, query.render)
+statements 100 samples 200100 p50 750 p95 1042 p99 5000
+stmt 20	median 5292	min 4916	p90 5500	mir 713 bytes	sql 4563 bytes
+stmt 23	median 2625	min 2500	p90 2709	mir 930 bytes	sql 595 bytes
+stmt 49	median 1583	min 1458	p90 1667	mir 569 bytes	sql 118 bytes
+stmt 0	median 1208	min 1084	p90 1291	mir 948 bytes	sql 99 bytes
+stmt 4	median 1041	min 916	p90 1084	mir 732 bytes	sql 115 bytes
+stmt 76	median 1000	min 916	p90 1042	mir 502 bytes	sql 106 bytes
+stmt 66	median 1000	min 916	p90 1042	mir 903 bytes	sql 105 bytes
+stmt 34	median 1000	min 916	p90 1042	mir 957 bytes	sql 99 bytes
+# perstmt.Snowflake.d2.txt (small.<dialect>.bin, query.render)
+statements 100 samples 200100 p50 709 p95 1042 p99 2500
+stmt 23	median 2583	min 2416	p90 2709	mir 930 bytes	sql 595 bytes
+stmt 20	median 2000	min 1875	p90 2125	mir 713 bytes	sql 4563 bytes
+stmt 49	median 1500	min 1375	p90 1625	mir 569 bytes	sql 118 bytes
+stmt 0	median 1208	min 1083	p90 1333	mir 948 bytes	sql 99 bytes
+stmt 4	median 1000	min 916	p90 1084	mir 732 bytes	sql 115 bytes
+# perstmt.MongoDb.d1.txt (small.<dialect>.bin, query.render)
+statements 100 samples 200100 p50 583 p95 1041 p99 1667
+stmt 64	median 1667	min 1583	p90 1750	mir 906 bytes	sql 835 bytes
+stmt 63	median 1667	min 1583	p90 1709	mir 648 bytes	sql 759 bytes
+stmt 58	median 1667	min 1542	p90 1750	mir 650 bytes	sql 2948 bytes
+stmt 89	median 1125	min 1000	p90 1167	mir 897 bytes	sql 471 bytes
+stmt 50	median 1042	min 958	p90 1125	mir 893 bytes	sql 265 bytes
+stmt 90	median 959	min 916	p90 1041	mir 887 bytes	sql 984 bytes
+stmt 0	median 958	min 875	p90 1000	mir 948 bytes	sql 282 bytes
+stmt 51	median 792	min 708	p90 834	mir 839 bytes	sql 739 bytes
+# perstmt.MongoDb.d2.txt (small.<dialect>.bin, query.render)
+statements 100 samples 200100 p50 584 p95 833 p99 1084
+stmt 89	median 1125	min 1041	p90 1208	mir 897 bytes	sql 471 bytes
+stmt 50	median 1083	min 959	p90 1167	mir 893 bytes	sql 265 bytes
+stmt 0	median 1000	min 916	p90 1042	mir 948 bytes	sql 282 bytes
+stmt 51	median 792	min 708	p90 875	mir 839 bytes	sql 739 bytes
+stmt 23	median 792	min 708	p90 875	mir 846 bytes	sql 637 bytes
