@@ -124,11 +124,16 @@ impl SqlRewriter for DateTimeCanonTextExpansion {
     /// its StringBuilder's `OutOfMemoryError`, Databricks to 12 and ends 13 the same way, and at a heap of 512 MB
     /// its heap ends it one to two levels sooner. This side's end is the same one: the composition is shared
     /// (below), so the nest's memory is the nest's, the same bytes are written at every level main answers, and
-    /// the writer's cap refuses the level main's StringBuilder ends at, with its class. From [`canon_nest_max`]
-    /// levels the text is longer than a Java StringBuilder holds at EVERY dialect whatever the operand, main's walk
-    /// to that end is days (or `StackOverflowError` at once where the nest is deeper than its stack), and the nest
-    /// is refused with that class BEFORE it is walked: a crash of main's as a proper error
-    /// (rust/oracles/mir/listed-differences.tsv).
+    /// the writer's cap refuses the level main's StringBuilder ends at, with its class. A NEST WHOSE TEXT IS PROVED
+    /// LONGER THAN A JAVA STRINGBUILDER HOLDS IS REFUSED BEFORE IT IS WALKED, with the cap's own refusal
+    /// ([`canon_text_least`], stage S step S4: 16 calls each directly in the one above, at every dialect whose
+    /// passes bind no repeated part, whatever the operand) -- main walks it three times a level to the same
+    /// `OutOfMemoryError` (491 to 496 s at 16 levels, MEASURED; hours past it), and this side walked it too until
+    /// then. Where no such count is held -- a dialect whose CommonSubexpressions binds the repeated parts, a nest
+    /// through other expressions -- the nest is refused from [`canon_nest_max`] levels, where the text is longer
+    /// than a Java StringBuilder holds at EVERY dialect by the measured growth, main's walk to that end is days
+    /// (or `StackOverflowError` at once where the nest is deeper than its stack): a crash of main's as a proper
+    /// error (rust/oracles/mir/listed-differences.tsv).
     ///
     /// THE NEST'S SHARING: where the tree holds a nest of [`canon_shared_from`] levels or more, every composition
     /// this walk writes holds its root call's arguments as a shared list ([`lite_sql::Args::Shared`]), so the three
@@ -259,6 +264,87 @@ pub(crate) const fn canon_nest_max() -> u32 {
     23
 }
 
+/// The chars a `DATETIME_CANON_TEXT`'s composition is written in BESIDES its operand's copies, at the least, at every
+/// dialect whose passes bind no repeated part: 98. The composition ([`composed`]) is two `STRFTIME`s of the operand
+/// (the ISO local text; the nanoseconds) under an `RTRIM`, an equality, a CASE and three concatenations with the
+/// literals `'0'`, `''`, `'.'` and `'Z'`; the least any dialect spells that in is DuckDb's 148 chars a level (MEASURED,
+/// all ten dialects, 1 to 6 levels, two operands, two positions: the unit test
+/// `the_canon_nests_least_text_is_under_every_dialects_text`, which holds each dialect's own number to this one).
+pub(crate) const CANON_LEVEL_CHARS: u64 = 98;
+
+/// The copies of its operand a composition is written with, at the least, at every dialect whose passes bind no
+/// repeated part: the three the tree holds ([`composed`]: `x` under the ISO text and twice under the fraction's
+/// digits). Databricks writes four (the digits' CASE twice); none writes fewer (the same unit test counts them).
+pub(crate) const CANON_COPIES: u64 = 3;
+
+/// THE LEAST TEXT OF A NEST, A PROOF BEFORE THE WALK (stage S step S4): the chars `levels` calls of
+/// `DATETIME_CANON_TEXT`, each DIRECTLY the first argument of the one above, are written in at the least, counted to
+/// just past `most` (saturating). By induction on the levels: an operand is written in a char or more; a level is its
+/// operand's text [`CANON_COPIES`] times and [`CANON_LEVEL_CHARS`] chars of its own, so
+/// `least(n + 1) = 3 * least(n) + 98`, which is `50 * 3^n - 49`: 717,445,301 chars at 15 levels, under a Java
+/// StringBuilder's 2,147,483,645, and 2,152,336,001 at 16, over it. So a nest of 16 direct levels has no text main's
+/// writer holds, whatever its innermost operand: main ends in `java.lang.OutOfMemoryError` at its StringBuilder
+/// after walking the nest three times a level (MEASURED at DuckDb 16 over a literal: 491 to 496 s), and this side
+/// refuses it with the cap's own refusal before the walk. A level main ANSWERS is never refused: its text is at
+/// least this count, and the count is past the cap. Under the count nothing is refused here: the nest is walked and
+/// the writer's cap ends it where its text is longer (Databricks from 13 levels; a long operand at 15).
+///
+/// Where the dialect's CommonSubexpressions is still to run (SQLite, BigQuery) the repeated parts are bound to names
+/// and the text is twice a level's or less: no count is held there (`rewriter::walks_bound_now`), nor to a nest
+/// through other expressions (what stands between two calls may write its operand in another form, or not at all):
+/// those keep [`canon_nest_max`].
+pub(crate) fn canon_text_least(levels: u32, most: u64) -> u64 {
+    let mut least = 1u64;
+    for _ in 0..levels {
+        if least > most {
+            break;
+        }
+        least = least.saturating_mul(CANON_COPIES).saturating_add(CANON_LEVEL_CHARS);
+    }
+    least
+}
+
+/// The `DATETIME_CANON_TEXT` calls from `e` down, each DIRECTLY the first argument of the one above it (a loop, not a
+/// recursion; counted to 64, past any text).
+fn canon_direct(e: &SqlExpr) -> u32 {
+    let (mut levels, mut at) = (0u32, e);
+    while let SqlExpr::Call {
+        r#fn: SqlFn::DatetimeCanonText,
+        args,
+        ..
+    } = at
+    {
+        levels += 1;
+        match args.first() {
+            Some(x) if levels < 64 => at = x,
+            _ => break,
+        }
+    }
+    levels
+}
+
+thread_local! {
+    /// This thread's cap while [`with_canon_text_cap`] runs (a unit test's: the bound held to texts it can write).
+    static CANON_TEXT_CAP_HERE: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// The chars the least text is held to: a Java StringBuilder's ([`crate::writer::JAVA_TEXT_MAX_LATIN1`], the larger
+/// of its two limits: a text over it is over both).
+fn canon_text_cap() -> u64 {
+    CANON_TEXT_CAP_HERE
+        .get()
+        .unwrap_or(crate::writer::JAVA_TEXT_MAX_LATIN1 as u64)
+}
+
+/// `f` with the least text held to `cap` chars on this thread (a unit test's; `u64::MAX`: to nothing).
+#[cfg(test)]
+pub(crate) fn with_canon_text_cap<T>(cap: u64, f: impl FnOnce() -> T) -> T {
+    let was = CANON_TEXT_CAP_HERE.replace(Some(cap));
+    let out = f();
+    CANON_TEXT_CAP_HERE.set(was);
+    out
+}
+
 /// The most `DATETIME_CANON_TEXT` calls `e` holds one under another, each in the FIRST argument of the one above it
 /// (through any expressions between), counted to `cap`: the argument the composition copies. A call's other
 /// arguments are dropped by the expansion (`arg(args, 0)` alone is read), so a nest through one of them is no nest of
@@ -288,6 +374,13 @@ fn canon_depth(e: &SqlExpr, cap: u32) -> u32 {
     most
 }
 
+/// What [`CanonNest`] refuses `q` with, the tree read and nothing expanded (a unit test's).
+#[cfg(test)]
+pub(crate) fn canon_nest_refused(q: &SqlQuery) -> Option<Refusal> {
+    let mut q = q.clone();
+    crate::rewriter::rewrite_mut(&mut CanonNest { deepest: 0 }, &mut q).err()
+}
+
 /// [`DateTimeCanonTextExpansion`]'s bound: a read of the tree that refuses a `DATETIME_CANON_TEXT` call with
 /// [`canon_nest_max`] such calls nested from it, hands every node back, and keeps the deepest nest it met.
 #[derive(Debug)]
@@ -309,6 +402,17 @@ impl SqlRewriter for CanonNest {
             }
         ) {
             return Ok(false);
+        }
+        // THE LEAST TEXT: a nest whose text is proved longer than a Java StringBuilder holds is refused as the
+        // writer's cap would refuse it, before it is expanded and walked ([`canon_text_least`])
+        if crate::rewriter::walks_bound_now() {
+            let most = canon_text_cap();
+            if canon_text_least(canon_direct(e), most) > most {
+                return Err(crate::writer::text_past_the_cap(
+                    crate::writer::JAVA_TEXT_MAX_LATIN1,
+                    false,
+                ));
+            }
         }
         let max = canon_nest_max();
         let depth = canon_depth(e, max);
