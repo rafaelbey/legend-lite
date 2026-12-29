@@ -25,7 +25,7 @@ class GeneratorsTest {
     private static final String MEMBERS = "    static void tagged() {\n    }\n";
 
     @Test
-    void theSeamWriterIsMainsWithItsThreeDifferences() throws IOException {
+    void theSeamWriterIsMainsWithItsFourDifferences() throws IOException {
         String main = Files.readString(Path.of(System.getProperty("core.mir_json")), StandardCharsets.UTF_8);
         String seam = SeamMirJsonGen.generate(main, MEMBERS);
         assertTrue(seam.contains("public final class SeamMirJson {"));
@@ -40,14 +40,22 @@ class GeneratorsTest {
         assertFalse(seam.contains("is resolved at its query's root before a plan is written"));
         // the reader tries the seam's tags first
         assertTrue(seam.contains("    public static SqlExpr readExpr(Json.Obj o) {\n        SeamTag st = seamTag(o);\n"));
+        // main's writer of a type is the writer of a type in place (the seam's own `type` is a member), and the
+        // reader takes a reference to the open type table's entry first
+        assertTrue(main.contains("    public static Map<String, Object> type(SqlType t) {\n"));
+        assertFalse(seam.contains("    public static Map<String, Object> type(SqlType t) {\n"));
+        assertTrue(seam.contains("    private static Map<String, Object> typeInPlace(SqlType t) {\n"));
+        assertTrue(seam.contains("    public static SqlType readType(Json.Obj o) {\n"
+                + "        SqlType referred = typeReferred(o);\n"));
         // the members sit before the class's last brace, and nothing else of main's text moved: taking the three
         // differences back gives main's line count
         assertTrue(seam.endsWith(MEMBERS.stripTrailing() + "\n}\n"));
         long mainLines = main.lines().count();
         long seamLines = seam.lines().count();
         long refusals = lines(main, "case SqlExpr.Tagged t -> throw") + lines(main, "case SqlExpr.TaggedList tl -> throw");
-        // + 2 header lines, + 1 import, + 4 reader lines, + a blank and the members; the refusals shrink to 2 lines
-        assertEquals(mainLines + 2 + 1 + 4 + 1 + MEMBERS.lines().count() - refusals + 2, seamLines);
+        // + 2 header lines, + 1 import, + 4 reader lines, + 4 type reader lines, + a blank and the members; the
+        // refusals shrink to 2 lines
+        assertEquals(mainLines + 2 + 1 + 4 + 4 + 1 + MEMBERS.lines().count() - refusals + 2, seamLines);
     }
 
     /** The lines of the statement that starts with {@code start} (to its {@code ;}). */

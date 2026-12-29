@@ -350,3 +350,135 @@
         }
         return out;
     }
+
+    // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+    // THE TYPE TABLE OF A HAND-OFF (stage S, step S4; rust/lite-sql/src/table.rs is the other side). A struct
+    // literal's type is its fields' types and an array literal's its elements' (SqlTyping.structLitType,
+    // arrayLitType): main's records hold them by reference, n type objects for n nested literals. Written in place
+    // (main's MirJson, a plan's form) each literal's type is written in full, and the nest's text is the SQUARE of
+    // its depth: MEASURED 25,182,408 chars at 1,000 nested struct literals and 100,364,408 at 2,000; the swapped
+    // product's JVM ended in OutOfMemoryError in this writer where main answers (17,600 nested at MongoDb). So,
+    // while a hand-off's table is open on the thread, a type that holds a type that holds types is written ONCE, as
+    // an entry of the table (its own nested types references to earlier entries), and {"_type":"ref","n":k} where
+    // it stands -- by the IDENTITY of main's object: what main's heap shares, the text shares. Every other type is
+    // written in place, so a statement with no such type crosses in main's text exactly. With no table open
+    // (a plan's writer, the round-trip tests, the oracles' tools) everything here is main's.
+    // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+    private static final ThreadLocal<TypeTable> TYPE_TABLE = new ThreadLocal<>();
+
+    /** One hand-off's type table, open on its thread from {@link #typeTable()} to its {@link #close()}. */
+    public static final class TypeTable implements AutoCloseable {
+        private final @com.legend.base.Nullable TypeTable outer;
+        private final java.util.IdentityHashMap<SqlType, Integer> entries = new java.util.IdentityHashMap<>();
+        private final List<Object> written = new ArrayList<>();
+        private List<SqlType> read = List.of();
+
+        private TypeTable(@com.legend.base.Nullable TypeTable outer) {
+            this.outer = outer;
+        }
+
+        /** The entries written so far, in order: the args' {@code types}. */
+        public List<Object> written() {
+            return written;
+        }
+
+        /** The answer's {@code types}: each entry read with the entries before it, so what the answer shares the
+         *  records share. A reference the answer holds after this is one of them. */
+        public void read(Json.Arr entries) {
+            List<SqlType> types = new ArrayList<>();
+            read = types;
+            for (Json.Node n : entries.items()) {
+                types.add(readType((Json.Obj) n));
+            }
+        }
+
+        @Override
+        public void close() {
+            if (outer == null) {
+                TYPE_TABLE.remove();
+            } else {
+                TYPE_TABLE.set(outer);
+            }
+        }
+    }
+
+    /** Opens a hand-off's type table on this thread (a hand-off inside one has its own; closing gives the outer
+     *  one back). */
+    public static TypeTable typeTable() {
+        TypeTable t = new TypeTable(TYPE_TABLE.get());
+        TYPE_TABLE.set(t);
+        return t;
+    }
+
+    /** The table open on this thread, or null. */
+    public static @com.legend.base.Nullable TypeTable typeTableOpen() {
+        return TYPE_TABLE.get();
+    }
+
+    /** A type as the seam writes one: main's text in place ({@code typeInPlace}, main's {@code type}), or -- a type
+     *  that holds a type that holds types, while a table is open -- a reference to its entry, written the first time
+     *  this very object is met. */
+    public static Map<String, Object> type(SqlType t) {
+        TypeTable table = TYPE_TABLE.get();
+        if (table == null || !holdsATypeThatHoldsTypes(t)) {
+            return typeInPlace(t);
+        }
+        Integer n = table.entries.get(t);
+        if (n == null) {
+            // its own nested types first: each is an earlier entry
+            Map<String, Object> entry = typeInPlace(t);
+            n = table.written.size();
+            table.written.add(entry);
+            table.entries.put(t, n);
+        }
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("_type", TYPE_REF);
+        o.put("n", n);
+        return o;
+    }
+
+    /** The seam's own type tag, none of main's TypeTag: a reference to an entry of the hand-off's type table. */
+    private static final String TYPE_REF = "ref";
+
+    private static boolean holdsTypes(SqlType t) {
+        return !(t instanceof SqlType.Scalar || t instanceof SqlType.Decimal);
+    }
+
+    private static boolean holdsATypeThatHoldsTypes(SqlType t) {
+        return switch (t) {
+            case SqlType.Scalar s -> false;
+            case SqlType.Decimal d -> false;
+            case SqlType.Array a -> holdsTypes(a.element());
+            case SqlType.Map m -> holdsTypes(m.key()) || holdsTypes(m.value());
+            case SqlType.Struct s -> {
+                boolean any = false;
+                for (SqlType.Struct.Field f : s.fields()) {
+                    any = any || holdsTypes(f.type());
+                }
+                yield any;
+            }
+            case SqlType.Tagged tg -> {
+                boolean any = false;
+                for (SqlType.Tagged.Slot sl : tg.slots()) {
+                    any = any || holdsTypes(sl.type());
+                }
+                yield any;
+            }
+        };
+    }
+
+    /** The entry {@code o} refers to, where a table is open and {@code o} is a reference; null where it is not one or
+     *  no table is open (main's reader then refuses the tag by its name, as it always did). */
+    private static @com.legend.base.Nullable SqlType typeReferred(Json.Obj o) {
+        TypeTable table = TYPE_TABLE.get();
+        if (table == null || !TYPE_REF.equals(o.getStringOr("_type", null))) {
+            return null;
+        }
+        int n = o.getInt("n");
+        if (n < 0 || n >= table.read.size()) {
+            throw new IllegalArgumentException("a type reference to entry " + n + " of a type table of "
+                    + table.read.size() + " entries read");
+        }
+        return table.read.get(n);
+    }

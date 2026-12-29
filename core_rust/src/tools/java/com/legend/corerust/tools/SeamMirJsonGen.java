@@ -14,14 +14,17 @@ import java.util.regex.Pattern;
  * THE DIALECT SEAM'S WRITER, GENERATED FROM MAIN'S (the Rust port's stage O, 2026-12-20; the owner's decision: a
  * generated overlay writer, no copy of main's file and no hook in it). {@code com.legend.executionplan.SeamMirJson} is
  * main's {@code MirJson} -- its text read at build time, so every node main adds or re-spells is the seam's the same
- * day -- with three differences, each made at an anchor that must be found exactly once:
+ * day -- with four differences, each made at an anchor that must be found exactly once:
  *
  * <ol>
  * <li>the class's name;
  * <li>the writer's two arms that refuse a tagged value and a tagged list (a plan never holds one) write the seam's
  *     form instead, and the reader tries the seam's two tags before main's;
- * <li>the seam's own members (the tagged forms, the DDL and DML codec) are spliced in before the class's last brace,
- *     from {@code SeamMirJson.members.java.txt}.
+ * <li>the seam's own members (the tagged forms, the DDL and DML codec, the type table) are spliced in before the
+ *     class's last brace, from {@code SeamMirJson.members.java.txt};
+ * <li>main's {@code type(SqlType)} is {@code typeInPlace}, and the seam's {@code type} (a member) writes a type that
+ *     holds a type that holds types ONCE, into the hand-off's open type table, and a reference where it stands; the
+ *     reader's {@code readType} takes such a reference first. With no table open both are main's, byte for byte.
  * </ol>
  *
  * An anchor that is missing or found twice fails the build by name: main's writer moved, and the anchor is re-cut
@@ -52,6 +55,16 @@ public final class SeamMirJsonGen {
                 "(    public static SqlExpr readExpr\\(Json\\.Obj o\\) \\{\n)",
                 "$1        SeamTag st = seamTag(o);\n        if (st != null) {\n            return readSeamForm(o, st);\n"
                         + "        }\n");
+        // 2c. the type table (stage S, step S4; the members say what it is): main's writer of a type is the writer of
+        // a type IN PLACE, and the seam's own `type` (a member) decides between it and a reference; the reader takes
+        // a reference to an entry of the open table before main's tags
+        s = once(s, "the writer's type(SqlType)",
+                "    public static Map<String, Object> type\\(SqlType t\\) \\{\n",
+                "    private static Map<String, Object> typeInPlace(SqlType t) {\n");
+        s = once(s, "the reader's readType",
+                "(    public static SqlType readType\\(Json\\.Obj o\\) \\{\n)",
+                "$1        SqlType referred = typeReferred(o);\n        if (referred != null) {\n"
+                        + "            return referred;\n        }\n");
         // the statements' record, beside main's imports
         s = once(s, "the import of SqlDdl", "(import com\\.legend\\.sql\\.SqlDdl;\n)",
                 "$1import com.legend.sql.SqlDml;\n");
