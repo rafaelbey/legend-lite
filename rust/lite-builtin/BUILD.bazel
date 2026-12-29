@@ -59,7 +59,7 @@ rust_test(
         "tests/model_differential.rs",
         "tests/support/listed.rs",
     ],
-    args = ["--ignored"],
+    args = ["--include-ignored"],
     crate_root = "tests/model_differential.rs",
     data = [
         "//rust/oracles:front_questions",

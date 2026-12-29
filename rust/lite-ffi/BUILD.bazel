@@ -77,7 +77,7 @@ rust_test(
         "//rust/lite-front:tests/support/fuzz.rs",
     ],
     args = [
-        "--ignored",
+        "--include-ignored",
         "--nocapture",
     ],
     crate_root = "tests/ffi_fuzz.rs",

@@ -37,7 +37,7 @@ rust_test(
 rust_test(
     name = "mir_round_trip_test",
     srcs = ["tests/mir_round_trip.rs"],
-    args = ["--ignored"],
+    args = ["--include-ignored"],
     data = [
         "//rust/oracles:dialect_arms",
         "//rust/oracles:merge_arms",
