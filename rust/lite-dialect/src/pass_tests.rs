@@ -144,7 +144,7 @@ fn a_parent_is_rebuilt_only_where_a_child_changed_and_its_fact_recomputed() {
     // two stale facts Java's constructors would never store: the walk recomputes the changed branch's parent alone
     let stale = |f: SqlFn, args: Vec<SqlExpr>| SqlExpr::Call {
         r#fn: f,
-        args,
+        args: args.into(),
         r#type: TypeFact::Unknown,
     };
     let clamped = stale(SqlFn::Substring, vec![string_lit("abc"), int_lit(0), int_lit(2)]);

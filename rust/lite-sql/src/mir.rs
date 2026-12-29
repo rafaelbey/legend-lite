@@ -401,7 +401,7 @@ pub enum SqlExpr {
     },
     Call {
         r#fn: SqlFn,
-        args: Vec<SqlExpr>,
+        args: Args,
         r#type: TypeFact,
     },
     /// `reason` (main's E-4, merged 2026-11-30): why it is in the SQL.
@@ -789,6 +789,144 @@ impl std::hash::Hash for Whens {
 
 /// The slice's text: what `Vec<When>` printed.
 impl std::fmt::Debug for Whens {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        (**self).fmt(f)
+    }
+}
+
+/// A call's arguments: Java's `List<SqlExpr>`, and under it the argument OBJECTS, which several parents may hold
+/// (main's `DateTimeCanonText.of` writes its operand `x` under three parents: a nest of such calls is a graph there,
+/// linear in the nesting, where a tree by value is 3^d). `Own` is the list by value, what every reader and builder
+/// makes; `Shared` is one list held by several calls (stage S, S3 round 5: the composition of a nested
+/// `DATETIME_CANON_TEXT`, whose root call's list is the shared unit -- a copy of the composition is then a header and
+/// a count). The two are ONE VALUE to everything that reads, exactly as [`Whens`]: the arguments as a slice
+/// (`Deref`), equal, hashed and printed as the slice is. Writing through a shared list copies it first (`DerefMut`),
+/// so a change never reaches another holder.
+#[derive(Clone)]
+pub enum Args {
+    Own(Vec<SqlExpr>),
+    Shared(std::sync::Arc<Vec<SqlExpr>>),
+}
+
+impl Args {
+    /// Whether another call holds this very list (writing through would copy it).
+    pub fn is_shared(&self) -> bool {
+        match self {
+            Args::Own(_) => false,
+            Args::Shared(a) => std::sync::Arc::strong_count(a) > 1,
+        }
+    }
+
+    /// The arguments by value: the list itself where no other holds it, a copy where one does.
+    pub fn into_vec(self) -> Vec<SqlExpr> {
+        match self {
+            Args::Own(v) => v,
+            Args::Shared(a) => std::sync::Arc::unwrap_or_clone(a),
+        }
+    }
+
+    /// The arguments as a list other calls may hold too (a clone of it is a count).
+    pub fn shared(self) -> Args {
+        match self {
+            Args::Own(v) => Args::Shared(std::sync::Arc::new(v)),
+            shared => shared,
+        }
+    }
+
+    /// The arguments as a slice.
+    pub fn as_slice(&self) -> &[SqlExpr] {
+        self
+    }
+}
+
+impl std::ops::Deref for Args {
+    type Target = [SqlExpr];
+
+    fn deref(&self) -> &[SqlExpr] {
+        match self {
+            Args::Own(v) => v,
+            Args::Shared(a) => a,
+        }
+    }
+}
+
+/// The arguments as a slice, for a reader generic over what holds them (as `Vec<SqlExpr>` answered).
+impl AsRef<[SqlExpr]> for Args {
+    fn as_ref(&self) -> &[SqlExpr] {
+        self
+    }
+}
+
+impl std::ops::DerefMut for Args {
+    fn deref_mut(&mut self) -> &mut [SqlExpr] {
+        match self {
+            Args::Own(v) => v,
+            Args::Shared(a) => std::sync::Arc::make_mut(a).as_mut_slice(),
+        }
+    }
+}
+
+impl From<Vec<SqlExpr>> for Args {
+    fn from(v: Vec<SqlExpr>) -> Args {
+        Args::Own(v)
+    }
+}
+
+impl FromIterator<SqlExpr> for Args {
+    fn from_iter<I: IntoIterator<Item = SqlExpr>>(i: I) -> Args {
+        Args::Own(i.into_iter().collect())
+    }
+}
+
+impl IntoIterator for Args {
+    type Item = SqlExpr;
+    type IntoIter = std::vec::IntoIter<SqlExpr>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.into_vec().into_iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a Args {
+    type Item = &'a SqlExpr;
+    type IntoIter = std::slice::Iter<'a, SqlExpr>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a mut Args {
+    type Item = &'a mut SqlExpr;
+    type IntoIter = std::slice::IterMut<'a, SqlExpr>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter_mut()
+    }
+}
+
+/// The slice's equality (as `Vec<SqlExpr>`'s was); one list is equal to itself (every component's equality is
+/// reflexive: a double compares by its text).
+impl PartialEq for Args {
+    fn eq(&self, other: &Args) -> bool {
+        if let (Args::Shared(a), Args::Shared(b)) = (self, other)
+            && lite_base::identity::same(a, b)
+        {
+            return true;
+        }
+        **self == **other
+    }
+}
+
+/// The slice's hash: what `Vec<SqlExpr>` fed a hasher (its length, then each arm).
+impl std::hash::Hash for Args {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        (**self).hash(state);
+    }
+}
+
+/// The slice's text: what `Vec<SqlExpr>` printed.
+impl std::fmt::Debug for Args {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         (**self).fmt(f)
     }

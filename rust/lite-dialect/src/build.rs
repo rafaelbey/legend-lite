@@ -146,7 +146,11 @@ pub fn stored_read(column: Column, stored: lite_sql::ColumnType) -> SqlExpr {
 /// `SqlExpr.Call.of(fn, args...)` / `new SqlExpr.Call(fn, args)`.
 pub fn call(f: SqlFn, args: Vec<SqlExpr>) -> SqlExpr {
     let r#type = typing::call_type(f, &args);
-    SqlExpr::Call { r#fn: f, args, r#type }
+    SqlExpr::Call {
+        r#fn: f,
+        args: args.into(),
+        r#type,
+    }
 }
 
 /// A dialect's own CASE: `new SqlExpr.Case(whens, otherwise, Reason.DIALECT)`, the reason main's dialects give the

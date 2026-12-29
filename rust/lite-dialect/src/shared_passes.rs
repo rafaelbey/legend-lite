@@ -429,7 +429,7 @@ impl SqlRewriter for StringCountsAsInt {
                 }
             }
             if changed {
-                return Ok(Rw::New(call(r#fn, args)));
+                return Ok(Rw::New(call(r#fn, args.into_vec())));
             }
             Ok(Rw::Same(SqlExpr::Call { r#fn, args, r#type }))
         })

@@ -224,7 +224,7 @@ fn unqualify(e: SqlExpr) -> SqlExpr {
             build::stored_read(lite_sql::Column { table: None, ..column }, stored)
         }
         SqlExpr::RowOrder { .. } => build::row_order(None),
-        SqlExpr::Call { r#fn, args, .. } => call(r#fn, all(args)),
+        SqlExpr::Call { r#fn, args, .. } => call(r#fn, all(args.into_vec())),
         SqlExpr::Cast {
             value, target, reason, ..
         } => build::cast_reason(unqualify(*value), target, reason),
@@ -442,7 +442,7 @@ fn unwrap_elem_refs(e: SqlExpr, elem: &str) -> SqlExpr {
         SqlExpr::Column(c) if c.table.is_none() && c.name == elem => {
             call(SqlFn::ListGet, vec![build::derived(None, elem), int_lit(1)])
         }
-        SqlExpr::Call { r#fn, args, .. } => call(r#fn, all(args)),
+        SqlExpr::Call { r#fn, args, .. } => call(r#fn, all(args.into_vec())),
         // its reason kept (main's FoldToListReduce, merged 2026-11-30)
         SqlExpr::Cast {
             value, target, reason, ..
@@ -703,7 +703,7 @@ impl SqlRewriter for SubstringClamp {
                     r#type,
                 }));
             }
-            let mut a2 = args;
+            let mut a2 = args.into_vec();
             let st = std::mem::replace(&mut a2[1], build::null_lit());
             a2[1] = match st {
                 SqlExpr::IntLit { .. } => int_lit(1),

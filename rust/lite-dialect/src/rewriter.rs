@@ -917,7 +917,7 @@ fn rebuilt_expr(e: &mut SqlExpr) -> Result<(), Refusal> {
         SqlExpr::StructLit { fields, .. } => build::struct_lit(fields),
         // the two-argument constructor: the given type is gone
         SqlExpr::StructGet { source, field, .. } => build::struct_get_given(*source, field, TypeFact::Unknown),
-        SqlExpr::Call { r#fn, args, .. } => build::call(r#fn, args),
+        SqlExpr::Call { r#fn, args, .. } => build::call(r#fn, args.into_vec()),
         SqlExpr::Case {
             whens,
             otherwise,

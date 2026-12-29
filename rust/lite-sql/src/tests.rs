@@ -1910,3 +1910,57 @@ fn a_shared_list_of_arms_is_the_value_an_owned_one_is_and_a_write_through_it_cop
         assert!(at == lite_base::identity::addr_of_list(&taken));
     }
 }
+
+// ---------------------------------------------------------------- a call's arguments, owned or shared (stage S, step S3)
+
+/// `Args::Shared` is the same value as `Args::Own` -- equal, hashed and printed alike, written alike -- a write
+/// through one holder of a shared list never reaches another (copy on write), and the type costs a call nothing:
+/// `Args` is as large as the `Vec` it replaced (the list's capacity holds the tag), so `SqlExpr` is.
+#[test]
+fn a_shared_list_of_arguments_is_the_value_an_owned_one_is_and_a_write_through_it_copies_it() {
+    use std::hash::{Hash, Hasher};
+    assert_eq!(std::mem::size_of::<Args>(), std::mem::size_of::<Vec<SqlExpr>>());
+    assert_eq!(std::mem::size_of::<Args>(), std::mem::size_of::<Whens>());
+    const INT: &str = r#"{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false}"#;
+    let lit = |v: i64| e("intLit", INT, &[("value", &v.to_string())]);
+    let text = e("call", INT, &[("fn", &s("PLUS")), ("args", &a(&[&lit(1), &lit(2)]))]);
+    let own = read_expr(parse_with_depth(&text, MAX_DEPTH).unwrap().as_obj().unwrap()).unwrap();
+    let shared = |e: &SqlExpr| {
+        let mut e = e.clone();
+        if let SqlExpr::Call { args, .. } = &mut e {
+            *args = std::mem::replace(args, Vec::new().into()).shared();
+        }
+        e
+    };
+    let hash = |e: &SqlExpr| {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        e.hash(&mut h);
+        h.finish()
+    };
+    let (a1, a2) = (shared(&own), shared(&own));
+    let twin = a1.clone();
+    let (SqlExpr::Call { args: l1, .. }, SqlExpr::Call { args: lt, .. }) = (&a1, &twin) else {
+        panic!("a call")
+    };
+    assert!(matches!(l1, Args::Shared(_)) && l1.is_shared() && lt.is_shared(), "a clone is a count of the list");
+    assert!(lite_base::identity::same(&l1.as_slice(), &lt.as_slice()), "the very list");
+    for x in [&a1, &a2, &twin] {
+        assert_eq!(x, &own);
+        assert_eq!(&own, x);
+        assert_eq!(hash(x), hash(&own));
+        assert_eq!(format!("{x:?}"), format!("{own:?}"));
+        assert_eq!(to_compact(&write_expr(x)), text);
+    }
+    // a write through one holder: that holder's list is its own from then on, the other's is untouched
+    let mut written = twin.clone();
+    if let SqlExpr::Call { args, .. } = &mut written {
+        args[0] = args[1].clone();
+    }
+    assert_ne!(written, own);
+    assert_eq!(twin, own);
+    assert_eq!(a1, own);
+    // by value: the list itself where no other holds it, a copy where one does
+    let SqlExpr::Call { args, .. } = twin else { panic!("a call") };
+    assert_eq!(args.into_vec().len(), 2);
+    assert_eq!(a1, own);
+}
