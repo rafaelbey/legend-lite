@@ -596,7 +596,17 @@ struct Dag {
     /// identity: the map holds each list, as Java's `IdentityHashMap` its keys, so a list a child made for the
     /// call holds cannot lend its address to another while this lives.)
     lists: IdMap<SharedArms, Vec<usize>>,
+    /// The nodes of the arguments of each list of arguments several calls hold (`lite_sql::Args::Shared`: a nest of
+    /// DATETIME_CANON_TEXT, whose composition holds its operand three times), by the list's address, as `lists` for
+    /// arms: the nest is interned in the time of its distinct lists, where it has three holders a level to read --
+    /// 3^levels nodes, each its own text made and hashed (MEASURED at SQLite, where this pass binds the nest: Rust
+    /// 12.1 s at 12 levels and 28.3 s at 13 against main's Java 5.1 s and 16.2 s, a sample of it this text and its
+    /// hash).
+    args: IdMap<SharedArgs, Vec<usize>>,
 }
+
+/// A list of arguments several calls hold, as [`lite_sql::Args::Shared`] holds it.
+type SharedArgs = std::sync::Arc<Vec<SqlExpr>>;
 
 /// A list of arms several CASEs hold, as [`lite_sql::Whens::Shared`] holds it.
 type SharedArms = std::sync::Arc<Vec<lite_sql::When>>;
@@ -640,6 +650,22 @@ impl Dag {
             if let Some(o) = otherwise {
                 let id = self.intern(o)?;
                 self.kids.push(id);
+            }
+        } else if let SqlExpr::Call {
+            args: lite_sql::Args::Shared(list),
+            ..
+        } = e
+        {
+            // `children`'s order: the arguments
+            match self.args.get(list) {
+                Some(nodes) => self.kids.extend_from_slice(nodes),
+                None => {
+                    for a in list.iter() {
+                        let id = self.intern(a)?;
+                        self.kids.push(id);
+                    }
+                    self.args.insert(SharedArgs::clone(list), self.kids[base..].to_vec());
+                }
             }
         } else {
             let mut refused = None;
@@ -732,6 +758,7 @@ impl Dag {
             target: usize,
             found: &mut Option<SqlExpr>,
             read: &mut IdSet<SharedArms>,
+            read_args: &mut IdSet<SharedArgs>,
         ) -> Option<usize> {
             let mut kids = Vec::new();
             if let SqlExpr::Case {
@@ -745,7 +772,7 @@ impl Dag {
                     _ => {
                         for w in list.iter() {
                             for k in [&w.condition, &w.then] {
-                                kids.push(find(dag, k, target, found, read)?);
+                                kids.push(find(dag, k, target, found, read, read_args)?);
                                 if found.is_some() {
                                     return None;
                                 }
@@ -755,14 +782,31 @@ impl Dag {
                     }
                 }
                 if let Some(o) = otherwise {
-                    kids.push(find(dag, o, target, found, read)?);
+                    kids.push(find(dag, o, target, found, read, read_args)?);
                     if found.is_some() {
                         return None;
                     }
                 }
+            } else if let SqlExpr::Call {
+                args: lite_sql::Args::Shared(list),
+                ..
+            } = e
+            {
+                match dag.args.get(list) {
+                    Some(nodes) if read_args.contains(list) => kids.extend_from_slice(nodes),
+                    _ => {
+                        for a in list.iter() {
+                            kids.push(find(dag, a, target, found, read, read_args)?);
+                            if found.is_some() {
+                                return None;
+                            }
+                        }
+                        read_args.insert(SharedArgs::clone(list));
+                    }
+                }
             } else {
                 for k in children(e) {
-                    kids.push(find(dag, &k, target, found, read)?);
+                    kids.push(find(dag, &k, target, found, read, read_args)?);
                     if found.is_some() {
                         return None;
                     }
@@ -781,7 +825,7 @@ impl Dag {
             Some(id)
         }
         let mut found = None;
-        find(self, e, target, &mut found, &mut IdSet::new());
+        find(self, e, target, &mut found, &mut IdSet::new(), &mut IdSet::new());
         found.ok_or_else(|| Refusal::illegal_state("a bound node is no subtree of its expression"))
     }
 
