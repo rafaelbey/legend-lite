@@ -1470,8 +1470,24 @@ case began against the case alone:
 (13,161 MiB is square 2's case 118919, 40 cases earlier.) Neither passed the bound in this run; the three cases
 that did, in round 6's full-size run, were not re-run in their batch (battery). The supervisor now ends a child
 BETWEEN two cases where it still holds more than 3,072 MiB ("The memory bound") -- isolation, not a second
-asking -- and prints the count: the number of cases that would have begun so charged. NOT YET MEASURED at the full
-size: that count, and whether the three pass under it.
+asking -- and prints the count: the number of cases that would have begun so charged.
+
+The rule, shown at the lane's first 2,500 cases (4 jobs, the tip's Bazel binary; battery):
+
+| run | children ended between cases | the most a child was seen with | past the bound | digest |
+|---|---|---|---|---|
+| default (residue 3,072 MiB) | 0 | 2,586 MiB (case 2410) | 0 | `0b68db6bcf41de6f` |
+| residue 300 MiB, bound 2,100 MiB | 39 | 1,814 MiB (case 2302) | 0 | `0b68db6bcf41de6f` |
+| residue 300 MiB, bound 1,000 MiB, to case 2,304 | 5 | 1,149 MiB | 2 (cases 2302, 2303: `MEMORY`) | -- |
+
+The same 2,500 cases answer the same (0 of 2,500 per-case hashes differ, `LITE_FUZZ_CASES`); a child that is not
+ended between cases was seen 772 MiB higher than any case needs (2,586 against 1,814: with the bound at 2,100 the
+first run's child is past it at case 2410 and the second's never is); and a case whose own memory is past the
+bound fails, asked once. At the lane's own size and the default residue no child is ended (0, both targets), and
+the lane digests are `130d11290dccf83b` and `96c566906da48780`. NOT YET MEASURED at the full size: the count
+there, and the three cases in their batch.
+
+The nine cases and case 118919 alone at the tip (`94fd987d88`), the seam: 66 to 105 MiB rss, 0 failures.
 
 **The canon nest's count** (`fed9d962b2`, `16b6c8884c`; the coordinator's call 5). A column of the statement's own
 select that is 16 `DATETIME_CANON_TEXT` calls or more, each directly the first argument of the one above, is
