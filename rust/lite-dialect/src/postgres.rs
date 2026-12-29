@@ -991,7 +991,7 @@ impl Postgres {
             SqlType::Map { .. } => self.decode(
                 json,
                 &SqlType::Array {
-                    element: Box::new(json_type()),
+                    element: std::sync::Arc::new(json_type()),
                 },
                 depth,
             ),
@@ -2897,7 +2897,7 @@ impl AnsiSqlRenderer for Postgres {
         if t.is_none()
             && let Some(SqlType::Struct { fields }) = type_of(source)
         {
-            for f in fields {
+            for f in fields.iter() {
                 if f.name == field {
                     t = Some(f.r#type.clone());
                 }
@@ -3454,7 +3454,7 @@ impl AnsiSqlRenderer for Postgres {
                 self.decode(
                     self.ex(x, 0),
                     &SqlType::Array {
-                        element: Box::new(json_type()),
+                        element: std::sync::Arc::new(json_type()),
                     },
                     0,
                 )(w)

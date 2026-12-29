@@ -171,7 +171,7 @@ fn a_rebuilt_lambda_loses_its_fact_and_an_array_literal_its_given_one() {
     });
     let given = TypeFact::Typed {
         r#type: SqlType::Array {
-            element: Box::new(t(Scalar::Varchar)),
+            element: std::sync::Arc::new(t(Scalar::Varchar)),
         },
         nullable: false,
     };
@@ -657,7 +657,7 @@ fn fold(body: SqlExpr, acc_is_list: bool, homogeneous: bool) -> SqlExpr {
         name: "L".to_owned(),
         r#type: TypeFact::Typed {
             r#type: SqlType::Array {
-                element: Box::new(t(Scalar::Bigint)),
+                element: std::sync::Arc::new(t(Scalar::Bigint)),
             },
             nullable: true,
         },

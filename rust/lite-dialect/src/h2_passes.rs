@@ -391,7 +391,7 @@ fn rows(
     } else if elements.is_empty()
         && let Some(SqlType::Struct { fields: declared }) = p.out.as_ref().map(|o| &o.r#type)
     {
-        fields = Some(declared.clone());
+        fields = Some(declared.to_vec());
     } else if elements.iter().any(|e| matches!(e, SqlExpr::StructLit { .. })) {
         return Ok(None);
     }

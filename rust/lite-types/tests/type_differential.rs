@@ -289,13 +289,13 @@ fn sql_type(spec: &str) -> SqlType {
             }
         }
         "array" => SqlType::Array {
-            element: Box::new(scalar(rest)),
+            element: std::sync::Arc::new(scalar(rest)),
         },
         "map" => {
             let (k, v) = rest.split_once(',').expect("k,v");
             SqlType::Map {
-                key: Box::new(scalar(k)),
-                value: Box::new(scalar(v)),
+                key: std::sync::Arc::new(scalar(k)),
+                value: std::sync::Arc::new(scalar(v)),
             }
         }
         "struct" => {
@@ -304,7 +304,7 @@ fn sql_type(spec: &str) -> SqlType {
                 fields: vec![StructField {
                     name: name.to_owned(),
                     r#type: scalar(t),
-                }],
+                }].into(),
             }
         }
         "tagged" => {
@@ -313,7 +313,7 @@ fn sql_type(spec: &str) -> SqlType {
                 slots: vec![TaggedSlot {
                     kind: k.to_owned(),
                     r#type: scalar(t),
-                }],
+                }].into(),
             }
         }
         other => panic!("no SQL type kind {other}"),

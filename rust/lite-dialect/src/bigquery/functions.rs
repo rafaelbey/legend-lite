@@ -705,8 +705,8 @@ impl BigQuery {
     /// A map cast to another map's key and value types, entry by entry (Java's `mapAs`).
     fn map_as<'a>(&'a self, m: &'a SqlExpr, to_key: &'a SqlType, to_value: &'a SqlType) -> Result<P<'a>, Refusal> {
         let to = SqlType::Map {
-            key: Box::new(to_key.clone()),
-            value: Box::new(to_value.clone()),
+            key: std::sync::Arc::new(to_key.clone()),
+            value: std::sync::Arc::new(to_value.clone()),
         };
         if matches!(
             m,

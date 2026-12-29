@@ -783,11 +783,11 @@ pub fn read_type(o: &Obj) -> Result<SqlType, Error> {
             scale: int(o, "scale")?,
         },
         "array" => SqlType::Array {
-            element: Box::new(read_type(o.obj("element")?)?),
+            element: std::sync::Arc::new(read_type(o.obj("element")?)?),
         },
         "map" => SqlType::Map {
-            key: Box::new(read_type(o.obj("key")?)?),
-            value: Box::new(read_type(o.obj("value")?)?),
+            key: std::sync::Arc::new(read_type(o.obj("key")?)?),
+            value: std::sync::Arc::new(read_type(o.obj("value")?)?),
         },
         "struct" => SqlType::Struct {
             fields: objs(o.arr("fields")?)

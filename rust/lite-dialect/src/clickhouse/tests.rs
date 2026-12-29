@@ -36,7 +36,7 @@ fn list(name: &str, s: Scalar) -> SqlExpr {
         name,
         TypeFact::Typed {
             r#type: SqlType::Array {
-                element: Box::new(SqlType::Scalar(s)),
+                element: std::sync::Arc::new(SqlType::Scalar(s)),
             },
             nullable: true,
         },
@@ -315,7 +315,7 @@ fn identifiers_and_types_answer_as_java() {
                 fields: vec![lite_sql::StructField {
                     name: "c".into(),
                     r#type: SqlType::Scalar(Scalar::Varchar),
-                }],
+                }].into(),
             },
         },
     ];
@@ -487,8 +487,8 @@ fn a_from_less_subquery_has_no_alias_to_check_its_correlation() {
 fn an_unused_slot_of_a_never_null_type_holds_its_default() {
     // main's ClickHouseDialectTest.anUnusedSlotOfANeverNullTypeHoldsItsDefault (round 53, merged 2026-11-30)
     let map = SqlType::Map {
-        key: Box::new(SqlType::Scalar(Scalar::Varchar)),
-        value: Box::new(SqlType::Scalar(Scalar::Bigint)),
+        key: std::sync::Arc::new(SqlType::Scalar(Scalar::Varchar)),
+        value: std::sync::Arc::new(SqlType::Scalar(Scalar::Bigint)),
     };
     let slot = |t: SqlType, reason| build::cast_reason(null_lit(), t, reason);
     assert_eq!(

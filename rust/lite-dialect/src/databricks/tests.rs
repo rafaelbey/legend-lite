@@ -35,7 +35,7 @@ fn list(name: &str, s: Scalar) -> SqlExpr {
         name,
         TypeFact::Typed {
             r#type: SqlType::Array {
-                element: Box::new(SqlType::Scalar(s)),
+                element: std::sync::Arc::new(SqlType::Scalar(s)),
             },
             nullable: true,
         },

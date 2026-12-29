@@ -587,7 +587,7 @@ impl BigQuery {
                 let t = cast_type_name(
                     self,
                     &SqlType::Array {
-                        element: Box::new(element.clone()),
+                        element: std::sync::Arc::new(element.clone()),
                     },
                 )?;
                 w.append(&format!("CAST(NULL AS {t})"));
@@ -1914,7 +1914,7 @@ impl AnsiSqlRenderer for BigQuery {
         };
         w.append("STRUCT(");
         let mut first = true;
-        for f in fields {
+        for f in fields.iter() {
             if f.name == *name {
                 continue;
             }

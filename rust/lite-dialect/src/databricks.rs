@@ -1180,7 +1180,7 @@ impl AnsiSqlRenderer for Databricks {
         };
         w.append("named_struct(");
         let mut first = true;
-        for f in fields {
+        for f in fields.iter() {
             if f.name == *name {
                 continue;
             }

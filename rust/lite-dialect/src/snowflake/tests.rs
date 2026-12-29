@@ -36,7 +36,7 @@ fn list(name: &str, s: Scalar) -> SqlExpr {
         name,
         TypeFact::Typed {
             r#type: SqlType::Array {
-                element: Box::new(SqlType::Scalar(s)),
+                element: std::sync::Arc::new(SqlType::Scalar(s)),
             },
             nullable: true,
         },
@@ -509,12 +509,12 @@ fn a_raise_takes_its_slots_type() {
     );
     assert_eq!(
         raised(Some(&SqlType::Array {
-            element: Box::new(SqlType::Scalar(Scalar::Bigint))
+            element: std::sync::Arc::new(SqlType::Scalar(Scalar::Bigint))
         }))
         .unwrap(),
         "TO_ARRAY(CAST(CHR(31) || ('boom') || CHR(31) AS INTEGER))"
     );
-    let r = raised(Some(&SqlType::Tagged { slots: Vec::new() })).unwrap_err();
+    let r = raised(Some(&SqlType::Tagged { slots: (Vec::new()).into() })).unwrap_err();
     assert_eq!(
         (r.class, r.message.as_str()),
         (
@@ -539,7 +539,7 @@ fn the_wire_and_the_facts_answer_as_java() {
         Some(crate::wire_names::fold(Some("TIMESTAMP_NTZ")))
     );
     assert_eq!(d.wire_type_name(None), crate::wire_names::fold(None));
-    let st = SqlType::Struct { fields: Vec::new() };
+    let st = SqlType::Struct { fields: (Vec::new()).into() };
     assert!(d.delivers_own(&SqlType::Scalar(Scalar::Bigint), "DECIMAL(38,0)"));
     assert!(d.delivers_own(&SqlType::Scalar(Scalar::Integer), "DECIMAL(2,0)"));
     assert!(!d.delivers_own(&SqlType::Scalar(Scalar::Integer), "DECIMAL(10,2)"));

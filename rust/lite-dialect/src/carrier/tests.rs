@@ -83,7 +83,7 @@ fn collect(keys: Vec<SortKey>) -> SqlExpr {
     let o = build::output_col(
         "l",
         SqlType::Array {
-            element: Box::new(ty(Scalar::Integer)),
+            element: std::sync::Arc::new(ty(Scalar::Integer)),
         },
         true,
     );
@@ -157,7 +157,7 @@ fn duckdb_caps_leave_every_tree_as_it_came() {
                     build::output_col(
                         "c",
                         SqlType::Array {
-                            element: Box::new(ty(Scalar::Bigint)),
+                            element: std::sync::Arc::new(ty(Scalar::Bigint)),
                         },
                         false,
                     ),
@@ -191,7 +191,7 @@ fn a_concatenation_of_literal_lists_folds_to_one_literal() {
         *r.r#type(),
         TypeFact::Typed {
             r#type: SqlType::Array {
-                element: Box::new(ty(Scalar::Bigint))
+                element: std::sync::Arc::new(ty(Scalar::Bigint))
             },
             nullable: false
         }
@@ -416,7 +416,7 @@ fn a_literal_read_at_a_computed_position_is_a_case_typed_by_the_channel() {
     let channel = cast(
         array_lit(vec![s_lit("x"), s_lit("y")]),
         SqlType::Array {
-            element: Box::new(ty(Scalar::Varchar)),
+            element: std::sync::Arc::new(ty(Scalar::Varchar)),
         },
     );
     let r = on(H2, call(SqlFn::ListGet, vec![channel, c("t", "i", Scalar::Bigint)])).into_inner();
@@ -542,7 +542,7 @@ fn a_row_major_cell_collect_joins_per_row_or_sorts_globally() {
     let o = build::output_col(
         "l",
         SqlType::Array {
-            element: Box::new(ty(Scalar::Varchar)),
+            element: std::sync::Arc::new(ty(Scalar::Varchar)),
         },
         true,
     );
@@ -571,7 +571,7 @@ fn a_through_subselect_cell_collect_joins_in_the_inner_scope() {
             build::output_col(
                 "cs",
                 SqlType::Array {
-                    element: Box::new(ty(Scalar::Varchar)),
+                    element: std::sync::Arc::new(ty(Scalar::Varchar)),
                 },
                 false,
             ),
@@ -582,7 +582,7 @@ fn a_through_subselect_cell_collect_joins_in_the_inner_scope() {
         Some("i"),
         "cs",
         SqlType::Array {
-            element: Box::new(ty(Scalar::Varchar)),
+            element: std::sync::Arc::new(ty(Scalar::Varchar)),
         },
         false,
         Origin::Derived,
@@ -591,8 +591,8 @@ fn a_through_subselect_cell_collect_joins_in_the_inner_scope() {
     let o = build::output_col(
         "l",
         SqlType::Array {
-            element: Box::new(SqlType::Array {
-                element: Box::new(ty(Scalar::Varchar)),
+            element: std::sync::Arc::new(SqlType::Array {
+                element: std::sync::Arc::new(ty(Scalar::Varchar)),
             }),
         },
         true,
@@ -621,7 +621,7 @@ fn a_singleton_flatten_unwraps_to_a_collect_of_the_elements() {
             build::output_col(
                 "ds",
                 SqlType::Array {
-                    element: Box::new(ty(Scalar::Date)),
+                    element: std::sync::Arc::new(ty(Scalar::Date)),
                 },
                 false,
             ),
@@ -632,7 +632,7 @@ fn a_singleton_flatten_unwraps_to_a_collect_of_the_elements() {
         Some("i"),
         "ds",
         SqlType::Array {
-            element: Box::new(ty(Scalar::Date)),
+            element: std::sync::Arc::new(ty(Scalar::Date)),
         },
         false,
         Origin::Derived,
@@ -641,7 +641,7 @@ fn a_singleton_flatten_unwraps_to_a_collect_of_the_elements() {
     let o = build::output_col(
         "l",
         SqlType::Array {
-            element: Box::new(ty(Scalar::Date)),
+            element: std::sync::Arc::new(ty(Scalar::Date)),
         },
         true,
     );
@@ -686,7 +686,7 @@ fn an_explode_of_a_literal_is_a_union_of_rows() {
     let json = cast(
         cast(s_lit("[3, 4]"), ty(Scalar::Json)),
         SqlType::Array {
-            element: Box::new(ty(Scalar::Bigint)),
+            element: std::sync::Arc::new(ty(Scalar::Bigint)),
         },
     );
     assert_eq!(
@@ -733,7 +733,7 @@ fn an_explode_through_a_subselect_reads_its_cells() {
             build::output_col(
                 "cs",
                 SqlType::Array {
-                    element: Box::new(ty(Scalar::Bigint)),
+                    element: std::sync::Arc::new(ty(Scalar::Bigint)),
                 },
                 false,
             ),
@@ -744,7 +744,7 @@ fn an_explode_through_a_subselect_reads_its_cells() {
         Some("i"),
         "cs",
         SqlType::Array {
-            element: Box::new(ty(Scalar::Bigint)),
+            element: std::sync::Arc::new(ty(Scalar::Bigint)),
         },
         false,
         Origin::Derived,
@@ -1071,7 +1071,7 @@ fn a_helper_that_changes_nothing_hands_the_node_back_and_a_rebuild_keeps_withchi
     // withChildren keeps an array literal's given fact and a lambda's own (SqlRewriter's constructors do not)
     let given = TypeFact::Typed {
         r#type: SqlType::Array {
-            element: Box::new(ty(Scalar::Varchar)),
+            element: std::sync::Arc::new(ty(Scalar::Varchar)),
         },
         nullable: false,
     };
@@ -1231,7 +1231,7 @@ fn pick_nest(k: usize, d: usize) -> SqlExpr {
         let channel = cast(
             array_lit((0..k).map(|_| int_lit(7)).collect()),
             SqlType::Array {
-                element: Box::new(ty(Scalar::Bigint)),
+                element: std::sync::Arc::new(ty(Scalar::Bigint)),
             },
         );
         e = call(SqlFn::ListGet, vec![channel, e]);

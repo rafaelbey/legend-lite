@@ -308,7 +308,7 @@ fn a_lambdas_struct_parameter_is_read_as_json() {
         fields: vec![lite_sql::StructField {
             name: "a".into(),
             r#type: SqlType::Scalar(Scalar::Bigint),
-        }],
+        }].into(),
     };
     let read = SqlExpr::Column(Column {
         table: Some("x".into()),

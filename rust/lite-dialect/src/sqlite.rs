@@ -2395,7 +2395,7 @@ impl AnsiSqlRenderer for Sqlite {
         if t.is_none()
             && let Some(SqlType::Struct { fields }) = type_of(source)
         {
-            for f in fields {
+            for f in fields.iter() {
                 if f.name == field {
                     t = Some(&f.r#type);
                 }

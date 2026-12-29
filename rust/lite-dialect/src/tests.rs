@@ -362,7 +362,7 @@ fn the_base_refuses_what_duckdb_does_not_spell() {
             "fold reached a dialect without a fold encoding"
         )
     );
-    let tagged = SqlType::Tagged { slots: Vec::new() };
+    let tagged = SqlType::Tagged { slots: (Vec::new()).into() };
     assert!(
         ansi::cast_type_name(&d, &tagged)
             .unwrap_err()
@@ -693,7 +693,7 @@ fn a_list_parameter_is_bound_whole_and_refused_as_one_value() {
     let d = DuckDb::new();
     let list = TypeFact::Typed {
         r#type: SqlType::Array {
-            element: Box::new(SqlType::Scalar(Scalar::Bigint)),
+            element: std::sync::Arc::new(SqlType::Scalar(Scalar::Bigint)),
         },
         nullable: false,
     };

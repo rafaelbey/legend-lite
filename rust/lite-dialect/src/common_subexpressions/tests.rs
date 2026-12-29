@@ -88,7 +88,7 @@ fn a_lambdas_body_is_bound_within_itself_and_never_above_it() {
         Some("t0"),
         "xs",
         SqlType::Array {
-            element: Box::new(SqlType::Scalar(Scalar::Bigint)),
+            element: std::sync::Arc::new(SqlType::Scalar(Scalar::Bigint)),
         },
         true,
         Origin::Physical,

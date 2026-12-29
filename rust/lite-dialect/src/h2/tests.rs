@@ -660,7 +660,7 @@ fn h2_counts_a_json_arrays_elements() {
     let as_array = cast(
         l.clone(),
         SqlType::Array {
-            element: Box::new(SqlType::Scalar(Scalar::Bigint)),
+            element: std::sync::Arc::new(SqlType::Scalar(Scalar::Bigint)),
         },
     );
     assert_eq!(
@@ -791,7 +791,7 @@ fn h2s_aggregates() {
         "L",
         TypeFact::Typed {
             r#type: SqlType::Array {
-                element: Box::new(SqlType::Scalar(Scalar::Bigint)),
+                element: std::sync::Arc::new(SqlType::Scalar(Scalar::Bigint)),
             },
             nullable: true,
         },
@@ -910,7 +910,7 @@ fn a_cast_to_json_parses_and_a_boolean_cast_to_text_spells_the_references_words(
         fields: vec![StructField {
             name: "a".into(),
             r#type: SqlType::Scalar(Scalar::Bigint),
-        }],
+        }].into(),
     };
     assert_eq!(
         refusal(&cast(col("A"), st)),

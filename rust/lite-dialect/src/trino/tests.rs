@@ -32,7 +32,7 @@ fn list(name: &str, s: Scalar) -> SqlExpr {
         name,
         TypeFact::Typed {
             r#type: SqlType::Array {
-                element: Box::new(SqlType::Scalar(s)),
+                element: std::sync::Arc::new(SqlType::Scalar(s)),
             },
             nullable: true,
         },
@@ -227,10 +227,10 @@ fn identifiers_types_and_names_are_trinos() {
             StructField {
                 name: "b".into(),
                 r#type: SqlType::Array {
-                    element: Box::new(SqlType::Scalar(Scalar::Date)),
+                    element: std::sync::Arc::new(SqlType::Scalar(Scalar::Date)),
                 },
             },
-        ],
+        ].into(),
     };
     assert_eq!(
         cast_type_name(&d, &row).unwrap(),
