@@ -1,0 +1,355 @@
+# RUST AT THE SEAM'S DEPTH LIMITS, per shape and dialect (stage S step S3 round 2, 2026-12-24): lite_dialect::dispatch natively, a release build (cargo),
+# one call a process on a thread of 256 MB nobody declared, 4 at once. The text is the fuzz engine's shape one level of the shape under the most the
+# seam reads (65,536 levels of JSON outside a type, 1,048,576 in all: the two type shapes). Bounds: 120 s and 8,000 MiB of resident memory; the first nine
+# shapes (AND chain .. PLUS chain to the right) were taken with 300 s and 40,000 MiB, beside two Bazel builds of this helper (their times are upper bounds).
+# The cells over 20 s or 2,000 MiB, stopped, or refused for the answer's size are the mutation test's HEAVY_AT_THE_LIMIT (tests/support/fuzz.rs):
+# not asked at the limit; docs/rust-port/SQL_FUZZ.md round 4.
+shape	levels	dialect	op	Rust	wall s	peak resident MiB
+AND chain in a filter	32764	BigQuery	query.renderStatement	answer, 589813 bytes of SQL	0.4	360
+AND chain in a filter	32764	ClickHouse	query.renderStatement	answer, 885002 bytes of SQL	0.4	333
+AND chain in a filter	32764	Databricks	query.renderStatement	answer, 622578 bytes of SQL	0.4	308
+AND chain in a filter	32764	DuckDb	query.renderStatement	answer, 458743 bytes of SQL	0.4	308
+AND chain in a filter	32764	H2	query.renderStatement	answer, 524279 bytes of SQL	0.4	309
+AND chain in a filter	32764	MariaDb	query.renderStatement	answer, 589813 bytes of SQL	0.4	308
+AND chain in a filter	32764	MongoDb	query.renderStatement	answer, 6258242 bytes of SQL	0.4	345
+AND chain in a filter	32764	MySql	query.renderStatement	answer, 589813 bytes of SQL	0.4	308
+AND chain in a filter	32764	Postgres	query.renderStatement	answer, 524279 bytes of SQL	0.4	308
+AND chain in a filter	32764	SQLite	query.renderStatement	answer, 458743 bytes of SQL	0.4	360
+AND chain in a filter	32764	Snowflake	query.renderStatement	answer, 589813 bytes of SQL	0.4	309
+AND chain in a filter	32764	Trino	query.renderStatement	answer, 884698 bytes of SQL	0.4	309
+CONCAT chain	32764	BigQuery	query.renderStatement	answer, 557043 bytes of SQL	0.4	238
+CONCAT chain	32764	ClickHouse	query.renderStatement	answer, 950527 bytes of SQL	0.4	199
+CONCAT chain	32764	Databricks	query.renderStatement	answer, 163870 bytes of SQL	0.2	198
+CONCAT chain	32764	DuckDb	query.renderStatement	answer, 163857 bytes of SQL	0.4	198
+CONCAT chain	32764	H2	query.renderStatement	answer, 163861 bytes of SQL	0.4	199
+CONCAT chain	32764	MariaDb	query.renderStatement	answer, 163870 bytes of SQL	0.4	211
+CONCAT chain	32764	MongoDb	query.renderStatement	answer, 1245191 bytes of SQL	0.4	224
+CONCAT chain	32764	MySql	query.renderStatement	answer, 163870 bytes of SQL	0.4	211
+CONCAT chain	32764	Postgres	query.renderStatement	answer, 230389 bytes of SQL	0.4	198
+CONCAT chain	32764	SQLite	query.renderStatement	answer, 163857 bytes of SQL	0.4	239
+CONCAT chain	32764	Snowflake	query.renderStatement	answer, 229385 bytes of SQL	0.4	211
+CONCAT chain	32764	Trino	query.renderStatement	answer, 163870 bytes of SQL	0.4	212
+CTEs in a definition	21843	BigQuery	query.renderStatement	answer, 955412861 bytes of SQL	4.4	3427
+CTEs in a definition	21843	ClickHouse	query.renderStatement	answer, 955413165 bytes of SQL	4.4	2971
+CTEs in a definition	21843	Databricks	query.renderStatement	answer, 955412861 bytes of SQL	4.2	2971
+CTEs in a definition	21843	DuckDb	query.renderStatement	answer, 955194421 bytes of SQL	4.2	2972
+CTEs in a definition	21843	H2	query.renderStatement	answer, 955325485 bytes of SQL	4.2	2975
+CTEs in a definition	21843	MariaDb	query.renderStatement	answer, 955412861 bytes of SQL	4.4	2971
+CTEs in a definition	21843	MongoDb	query.renderStatement	refusal com.legend.sql.DialectCapability: a WITH (common table expressions) reached MongoDb, which has no shape for one yet	0.2	235
+CTEs in a definition	21843	MySql	query.renderStatement	answer, 955412861 bytes of SQL	4.4	3427
+CTEs in a definition	21843	Postgres	query.renderStatement	answer, 955325485 bytes of SQL	4.2	3427
+CTEs in a definition	21843	SQLite	query.renderStatement	answer, 955194421 bytes of SQL	4.4	2971
+CTEs in a definition	21843	Snowflake	query.renderStatement	answer, 955456547 bytes of SQL	46.8	2978
+CTEs in a definition	21843	Trino	query.renderStatement	answer, 955412861 bytes of SQL	4.4	2973
+CTEs in the body	65527	BigQuery	query.renderStatement	answer, 3669553 bytes of SQL	1.5	663
+CTEs in the body	65527	ClickHouse	query.renderStatement	answer, 3407753 bytes of SQL	4.5	1000
+CTEs in the body	65527	Databricks	query.renderStatement	answer, 3407449 bytes of SQL	5.3	994
+CTEs in the body	65527	DuckDb	query.renderStatement	answer, 2752169 bytes of SQL	4.0	1007
+CTEs in the body	65527	H2	query.renderStatement	answer, 3407441 bytes of SQL	0.8	663
+CTEs in the body	65527	MariaDb	query.renderStatement	answer, 3669553 bytes of SQL	1.1	661
+CTEs in the body	65527	MongoDb	query.renderStatement	refusal com.legend.sql.DialectCapability: a WITH (common table expressions) reached MongoDb, which has no shape for one yet	0.6	649
+CTEs in the body	65527	MySql	query.renderStatement	answer, 3669553 bytes of SQL	0.9	663
+CTEs in the body	65527	Postgres	query.renderStatement	answer, 3145337 bytes of SQL	4.2	997
+CTEs in the body	65527	SQLite	query.renderStatement	answer, 3014273 bytes of SQL	0.8	662
+CTEs in the body	65527	Snowflake	query.renderStatement	STOPPED: no answer inside the time bound	300.1	645
+CTEs in the body	65527	Trino	query.renderStatement	answer, 3407449 bytes of SQL	5.5	996
+EXISTS in a filter	32764	BigQuery	query.renderStatement	STOPPED: resident memory past the bound	103.4	40298
+EXISTS in a filter	32764	ClickHouse	query.renderStatement	STOPPED: no answer inside the time bound	300.1	326
+EXISTS in a filter	32764	Databricks	query.renderStatement	answer, 1343386 bytes of SQL	0.4	283
+EXISTS in a filter	32764	DuckDb	query.renderStatement	answer, 1212315 bytes of SQL	0.4	283
+EXISTS in a filter	32764	H2	query.renderStatement	answer, 1277851 bytes of SQL	0.4	283
+EXISTS in a filter	32764	MariaDb	query.renderStatement	answer, 1343385 bytes of SQL	0.4	445
+EXISTS in a filter	32764	MongoDb	query.renderStatement	STOPPED: resident memory past the bound	13.1	40358
+EXISTS in a filter	32764	MySql	query.renderStatement	answer, 1343385 bytes of SQL	0.4	447
+EXISTS in a filter	32764	Postgres	query.renderStatement	answer, 1277851 bytes of SQL	0.4	283
+EXISTS in a filter	32764	SQLite	query.renderStatement	answer, 1212315 bytes of SQL	105.8	401
+EXISTS in a filter	32764	Snowflake	query.renderStatement	answer, 1343385 bytes of SQL	0.4	292
+EXISTS in a filter	32764	Trino	query.renderStatement	answer, 1343394 bytes of SQL	0.4	396
+IN subqueries	32764	BigQuery	query.renderStatement	STOPPED: no answer inside the time bound	304.1	38412
+IN subqueries	32764	ClickHouse	query.renderStatement	STOPPED: no answer inside the time bound	300.2	484
+IN subqueries	32764	Databricks	query.renderStatement	answer, 2064194 bytes of SQL	0.4	442
+IN subqueries	32764	DuckDb	query.renderStatement	answer, 1605483 bytes of SQL	0.4	441
+IN subqueries	32764	H2	query.renderStatement	answer, 1867603 bytes of SQL	0.6	443
+IN subqueries	32764	MariaDb	query.renderStatement	answer, 2064193 bytes of SQL	0.9	606
+IN subqueries	32764	MongoDb	query.renderStatement	STOPPED: resident memory past the bound	13.4	40238
+IN subqueries	32764	MySql	query.renderStatement	answer, 2064193 bytes of SQL	0.9	607
+IN subqueries	32764	Postgres	query.renderStatement	answer, 1867603 bytes of SQL	0.5	443
+IN subqueries	32764	SQLite	query.renderStatement	answer, 1605483 bytes of SQL	266.1	577
+IN subqueries	32764	Snowflake	query.renderStatement	answer, 2064193 bytes of SQL	0.9	454
+IN subqueries	32764	Trino	query.renderStatement	answer, 2064202 bytes of SQL	0.4	557
+NOT calls in a filter	32764	BigQuery	query.renderStatement	answer, 131117 bytes of SQL	0.2	191
+NOT calls in a filter	32764	ClickHouse	query.renderStatement	answer, 196958 bytes of SQL	0.2	169
+NOT calls in a filter	32764	Databricks	query.renderStatement	answer, 131118 bytes of SQL	0.2	162
+NOT calls in a filter	32764	DuckDb	query.renderStatement	answer, 131103 bytes of SQL	0.2	162
+NOT calls in a filter	32764	H2	query.renderStatement	answer, 131111 bytes of SQL	0.3	163
+NOT calls in a filter	32764	MariaDb	query.renderStatement	answer, 131117 bytes of SQL	0.2	163
+NOT calls in a filter	32764	MongoDb	query.renderStatement	answer, 3145662 bytes of SQL	0.2	185
+NOT calls in a filter	32764	MySql	query.renderStatement	answer, 131117 bytes of SQL	0.3	162
+NOT calls in a filter	32764	Postgres	query.renderStatement	answer, 131111 bytes of SQL	0.2	162
+NOT calls in a filter	32764	SQLite	query.renderStatement	answer, 131103 bytes of SQL	0.2	191
+NOT calls in a filter	32764	Snowflake	query.renderStatement	answer, 131117 bytes of SQL	0.2	163
+NOT calls in a filter	32764	Trino	query.renderStatement	answer, 131126 bytes of SQL	0.2	162
+PLUS chain to the left	32764	BigQuery	query.renderStatement	answer, 131097 bytes of SQL	0.2	236
+PLUS chain to the left	32764	ClickHouse	query.renderStatement	answer, 426277 bytes of SQL	0.2	197
+PLUS chain to the left	32764	Databricks	query.renderStatement	answer, 163861 bytes of SQL	0.2	197
+PLUS chain to the left	32764	DuckDb	query.renderStatement	answer, 131087 bytes of SQL	0.2	197
+PLUS chain to the left	32764	H2	query.renderStatement	answer, 131093 bytes of SQL	0.2	197
+PLUS chain to the left	32764	MariaDb	query.renderStatement	answer, 131097 bytes of SQL	0.2	210
+PLUS chain to the left	32764	MongoDb	query.renderStatement	answer, 1114092 bytes of SQL	0.4	225
+PLUS chain to the left	32764	MySql	query.renderStatement	answer, 131097 bytes of SQL	0.4	209
+PLUS chain to the left	32764	Postgres	query.renderStatement	answer, 131093 bytes of SQL	0.2	197
+PLUS chain to the left	32764	SQLite	query.renderStatement	answer, 131087 bytes of SQL	0.2	236
+PLUS chain to the left	32764	Snowflake	query.renderStatement	answer, 131097 bytes of SQL	0.2	209
+PLUS chain to the left	32764	Trino	query.renderStatement	answer, 425973 bytes of SQL	0.2	209
+PLUS chain to the right	32764	BigQuery	query.renderStatement	answer, 196623 bytes of SQL	0.4	236
+PLUS chain to the right	32764	ClickHouse	query.renderStatement	answer, 491803 bytes of SQL	0.2	197
+PLUS chain to the right	32764	Databricks	query.renderStatement	answer, 229387 bytes of SQL	0.3	197
+PLUS chain to the right	32764	DuckDb	query.renderStatement	answer, 196613 bytes of SQL	0.2	197
+PLUS chain to the right	32764	H2	query.renderStatement	answer, 196619 bytes of SQL	0.2	198
+PLUS chain to the right	32764	MariaDb	query.renderStatement	answer, 196623 bytes of SQL	0.2	210
+PLUS chain to the right	32764	MongoDb	query.renderStatement	answer, 1114092 bytes of SQL	0.2	224
+PLUS chain to the right	32764	MySql	query.renderStatement	answer, 196623 bytes of SQL	0.2	210
+PLUS chain to the right	32764	Postgres	query.renderStatement	answer, 196619 bytes of SQL	0.2	198
+PLUS chain to the right	32764	SQLite	query.renderStatement	answer, 196613 bytes of SQL	0.2	236
+PLUS chain to the right	32764	Snowflake	query.renderStatement	answer, 196623 bytes of SQL	0.2	210
+PLUS chain to the right	32764	Trino	query.renderStatement	answer, 491499 bytes of SQL	0.2	210
+a delete's filter	65529	BigQuery	dml.renderStatement	refusal com.legend.sql.DialectCapability: a DELETE ... WHERE on BigQuery: no spelling measured on its database (the store writes run on DuckDB	0.2	202
+a delete's filter	65529	ClickHouse	dml.renderStatement	refusal com.legend.sql.DialectCapability: a DELETE ... WHERE on ClickHouse: no spelling measured on its database (the store writes run on Duck	0.2	202
+a delete's filter	65529	Databricks	dml.renderStatement	refusal com.legend.sql.DialectCapability: a DELETE ... WHERE on Databricks: no spelling measured on its database (the store writes run on Duck	0.2	202
+a delete's filter	65529	DuckDb	dml.renderStatement	answer, 131094 bytes of SQL	0.2	215
+a delete's filter	65529	H2	dml.renderStatement	answer, 131098 bytes of SQL	0.2	215
+a delete's filter	65529	MariaDb	dml.renderStatement	refusal com.legend.sql.DialectCapability: a DELETE ... WHERE on MariaDb: no spelling measured on its database (the store writes run on DuckDB,	0.2	202
+a delete's filter	65529	MongoDb	dml.renderStatement	refusal com.legend.sql.DialectCapability: a DELETE ... WHERE on MongoDb: no spelling measured on its database (the store writes run on DuckDB,	0.2	202
+a delete's filter	65529	MySql	dml.renderStatement	refusal com.legend.sql.DialectCapability: a DELETE ... WHERE on MySql: no spelling measured on its database (the store writes run on DuckDB, H	0.2	202
+a delete's filter	65529	Postgres	dml.renderStatement	answer, 131098 bytes of SQL	0.2	214
+a delete's filter	65529	SQLite	dml.renderStatement	refusal com.legend.sql.DialectCapability: a DELETE ... WHERE on SQLite: no spelling measured on its database (the store writes run on DuckDB, 	0.2	202
+a delete's filter	65529	Snowflake	dml.renderStatement	refusal com.legend.sql.DialectCapability: a DELETE ... WHERE on Snowflake: no spelling measured on its database (the store writes run on DuckD	0.2	202
+a delete's filter	65529	Trino	dml.renderStatement	refusal com.legend.sql.DialectCapability: a DELETE ... WHERE on Trino: no spelling measured on its database (the store writes run on DuckDB, H	0.2	202
+an insert's query	32764	BigQuery	dml.renderStatement	refusal com.legend.sql.DialectCapability: an INSERT of a query's rows on BigQuery: no spelling measured on its database (the store writes run 	0.2	231
+an insert's query	32764	ClickHouse	dml.renderStatement	refusal com.legend.sql.DialectCapability: an INSERT of a query's rows on ClickHouse: no spelling measured on its database (the store writes ru	0.2	232
+an insert's query	32764	Databricks	dml.renderStatement	refusal com.legend.sql.DialectCapability: an INSERT of a query's rows on Databricks: no spelling measured on its database (the store writes ru	0.2	231
+an insert's query	32764	DuckDb	dml.renderStatement	answer, 51 bytes of SQL	0.2	264
+an insert's query	32764	H2	dml.renderStatement	answer, 57 bytes of SQL	0.2	264
+an insert's query	32764	MariaDb	dml.renderStatement	refusal com.legend.sql.DialectCapability: an INSERT of a query's rows on MariaDb: no spelling measured on its database (the store writes run o	0.2	231
+an insert's query	32764	MongoDb	dml.renderStatement	refusal com.legend.sql.DialectCapability: an INSERT of a query's rows on MongoDb: no spelling measured on its database (the store writes run o	0.2	231
+an insert's query	32764	MySql	dml.renderStatement	refusal com.legend.sql.DialectCapability: an INSERT of a query's rows on MySql: no spelling measured on its database (the store writes run on 	0.2	231
+an insert's query	32764	Postgres	dml.renderStatement	answer, 57 bytes of SQL	0.2	264
+an insert's query	32764	SQLite	dml.renderStatement	refusal com.legend.sql.DialectCapability: an INSERT of a query's rows on SQLite: no spelling measured on its database (the store writes run on	0.2	231
+an insert's query	32764	Snowflake	dml.renderStatement	refusal com.legend.sql.DialectCapability: an INSERT of a query's rows on Snowflake: no spelling measured on its database (the store writes run	0.2	231
+an insert's query	32764	Trino	dml.renderStatement	refusal com.legend.sql.DialectCapability: an INSERT of a query's rows on Trino: no spelling measured on its database (the store writes run on 	0.2	231
+array literals	32764	BigQuery	query.renderStatement	refusal com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "nested arrays are not suppo	0.2	172
+array literals	32764	ClickHouse	query.renderStatement	answer, 65874 bytes of SQL	0.2	147
+array literals	32764	Databricks	query.renderStatement	answer, 229382 bytes of SQL	0.2	147
+array literals	32764	DuckDb	query.renderStatement	answer, 65555 bytes of SQL	0.2	147
+array literals	32764	H2	query.renderStatement	answer, 819131 bytes of SQL	0.2	148
+array literals	32764	MariaDb	query.renderStatement	answer, 851883 bytes of SQL	0.2	156
+array literals	32764	MongoDb	query.renderStatement	answer, 65656 bytes of SQL	0.2	159
+array literals	32764	MySql	query.renderStatement	answer, 851883 bytes of SQL	0.2	156
+array literals	32764	Postgres	query.renderStatement	refusal com.legend.sql.DialectCapability: a list literal of Unknown[] reached Postgres: a list of unknown element type	0.2	146
+array literals	32764	SQLite	query.renderStatement	answer, 589773 bytes of SQL	0.2	178
+array literals	32764	Snowflake	query.renderStatement	answer, 557021 bytes of SQL	0.2	154
+array literals	32764	Trino	query.renderStatement	answer, 229390 bytes of SQL	0.2	153
+array types	1048569	BigQuery	query.renderStatement	answer, 41 bytes of SQL	0.4	737
+array types	1048569	ClickHouse	query.renderStatement	answer, 345 bytes of SQL	0.4	705
+array types	1048569	Databricks	query.renderStatement	answer, 41 bytes of SQL	0.4	705
+array types	1048569	DuckDb	query.renderStatement	answer, 31 bytes of SQL	0.4	705
+array types	1048569	H2	query.renderStatement	answer, 37 bytes of SQL	0.4	705
+array types	1048569	MariaDb	query.renderStatement	answer, 41 bytes of SQL	0.4	705
+array types	1048569	MongoDb	query.renderStatement	answer, 116 bytes of SQL	0.4	705
+array types	1048569	MySql	query.renderStatement	answer, 41 bytes of SQL	0.4	705
+array types	1048569	Postgres	query.renderStatement	answer, 37 bytes of SQL	0.4	705
+array types	1048569	SQLite	query.renderStatement	answer, 31 bytes of SQL	0.4	737
+array types	1048569	Snowflake	query.renderStatement	answer, 41 bytes of SQL	0.4	705
+array types	1048569	Trino	query.renderStatement	answer, 41 bytes of SQL	0.4	737
+calls of one argument	32764	BigQuery	query.renderStatement	answer, 163861 bytes of SQL	0.2	192
+calls of one argument	32764	ClickHouse	query.renderStatement	answer, 917737 bytes of SQL	0.2	164
+calls of one argument	32764	Databricks	query.renderStatement	answer, 163861 bytes of SQL	0.2	162
+calls of one argument	32764	DuckDb	query.renderStatement	answer, 163851 bytes of SQL	0.2	162
+calls of one argument	32764	H2	query.renderStatement	answer, 163857 bytes of SQL	0.2	163
+calls of one argument	32764	MariaDb	query.renderStatement	answer, 163861 bytes of SQL	0.2	168
+calls of one argument	32764	MongoDb	query.renderStatement	answer, 327756 bytes of SQL	0.2	174
+calls of one argument	32764	MySql	query.renderStatement	answer, 163861 bytes of SQL	0.2	168
+calls of one argument	32764	Postgres	query.renderStatement	answer, 163857 bytes of SQL	0.2	162
+calls of one argument	32764	SQLite	query.renderStatement	answer, 163851 bytes of SQL	0.2	191
+calls of one argument	32764	Snowflake	query.renderStatement	answer, 163861 bytes of SQL	0.2	169
+calls of one argument	32764	Trino	query.renderStatement	answer, 163861 bytes of SQL	0.2	168
+case chain in condition	21842	BigQuery	query.renderStatement	answer, 720831 bytes of SQL	0.4	303
+case chain in condition	21842	ClickHouse	query.renderStatement	answer, 917722 bytes of SQL	84.4	285
+case chain in condition	21842	Databricks	query.renderStatement	answer, 742674 bytes of SQL	0.2	268
+case chain in condition	21842	DuckDb	query.renderStatement	answer, 633453 bytes of SQL	0.2	268
+case chain in condition	21842	H2	query.renderStatement	answer, 677143 bytes of SQL	0.2	267
+case chain in condition	21842	MariaDb	query.renderStatement	answer, 720831 bytes of SQL	0.2	277
+case chain in condition	21842	MongoDb	query.renderStatement	answer, 5307891 bytes of SQL	0.2	296
+case chain in condition	21842	MySql	query.renderStatement	answer, 720831 bytes of SQL	0.2	276
+case chain in condition	21842	Postgres	query.renderStatement	answer, 677143 bytes of SQL	0.2	268
+case chain in condition	21842	SQLite	query.renderStatement	answer, 633453 bytes of SQL	0.4	303
+case chain in condition	21842	Snowflake	query.renderStatement	answer, 720831 bytes of SQL	0.2	276
+case chain in condition	21842	Trino	query.renderStatement	answer, 917418 bytes of SQL	0.2	285
+case chain in otherwise	65525	BigQuery	query.renderStatement	answer, 2621033 bytes of SQL	0.8	855
+case chain in otherwise	65525	ClickHouse	query.renderStatement	answer, 3800796 bytes of SQL	0.6	845
+case chain in otherwise	65525	Databricks	query.renderStatement	answer, 2752084 bytes of SQL	0.6	730
+case chain in otherwise	65525	DuckDb	query.renderStatement	answer, 2358927 bytes of SQL	0.6	728
+case chain in otherwise	65525	H2	query.renderStatement	answer, 2489981 bytes of SQL	0.6	728
+case chain in otherwise	65525	MariaDb	query.renderStatement	answer, 2621033 bytes of SQL	0.6	770
+case chain in otherwise	65525	MongoDb	query.renderStatement	answer, 16971103 bytes of SQL	0.8	900
+case chain in otherwise	65525	MySql	query.renderStatement	answer, 2621033 bytes of SQL	0.6	770
+case chain in otherwise	65525	Postgres	query.renderStatement	answer, 2489981 bytes of SQL	0.6	732
+case chain in otherwise	65525	SQLite	query.renderStatement	answer, 2358927 bytes of SQL	0.8	853
+case chain in otherwise	65525	Snowflake	query.renderStatement	answer, 2621033 bytes of SQL	0.6	772
+case chain in otherwise	65525	Trino	query.renderStatement	answer, 3800492 bytes of SQL	0.6	795
+case chain in then	21842	BigQuery	query.renderStatement	answer, 873713 bytes of SQL	0.4	339
+case chain in then	21842	ClickHouse	query.renderStatement	answer, 1267182 bytes of SQL	0.4	298
+case chain in then	21842	Databricks	query.renderStatement	answer, 917398 bytes of SQL	0.2	296
+case chain in then	21842	DuckDb	query.renderStatement	answer, 786339 bytes of SQL	0.2	295
+case chain in then	21842	H2	query.renderStatement	answer, 830027 bytes of SQL	0.2	295
+case chain in then	21842	MariaDb	query.renderStatement	answer, 873713 bytes of SQL	0.2	311
+case chain in then	21842	MongoDb	query.renderStatement	answer, 5657206 bytes of SQL	0.4	334
+case chain in then	21842	MySql	query.renderStatement	answer, 873713 bytes of SQL	0.4	311
+case chain in then	21842	Postgres	query.renderStatement	answer, 830027 bytes of SQL	0.2	296
+case chain in then	21842	SQLite	query.renderStatement	answer, 786339 bytes of SQL	0.4	339
+case chain in then	21842	Snowflake	query.renderStatement	answer, 873713 bytes of SQL	0.4	310
+case chain in then	21842	Trino	query.renderStatement	answer, 1266878 bytes of SQL	0.4	319
+casts	65529	BigQuery	query.renderStatement	answer, 982976 bytes of SQL	0.4	317
+casts	65529	ClickHouse	query.renderStatement	answer, 1638570 bytes of SQL	0.2	265
+casts	65529	Databricks	query.renderStatement	answer, 1048505 bytes of SQL	0.2	264
+casts	65529	DuckDb	query.renderStatement	answer, 1048495 bytes of SQL	0.2	264
+casts	65529	H2	query.renderStatement	answer, 1048501 bytes of SQL	0.2	264
+casts	65529	MariaDb	query.renderStatement	answer, 1048505 bytes of SQL	0.2	282
+casts	65529	MongoDb	query.renderStatement	answer, 2555747 bytes of SQL	0.2	327
+casts	65529	MySql	query.renderStatement	answer, 1048505 bytes of SQL	0.2	282
+casts	65529	Postgres	query.renderStatement	answer, 1048501 bytes of SQL	0.2	265
+casts	65529	SQLite	query.renderStatement	answer, 1114024 bytes of SQL	0.4	318
+casts	65529	Snowflake	query.renderStatement	answer, 1048505 bytes of SQL	0.2	275
+casts	65529	Trino	query.renderStatement	answer, 1048505 bytes of SQL	0.2	275
+groups	65529	BigQuery	query.renderStatement	answer, 131091 bytes of SQL	0.2	246
+groups	65529	ClickHouse	query.renderStatement	answer, 131404 bytes of SQL	0.2	203
+groups	65529	Databricks	query.renderStatement	answer, 131092 bytes of SQL	0.2	202
+groups	65529	DuckDb	query.renderStatement	answer, 131085 bytes of SQL	0.2	202
+groups	65529	H2	query.renderStatement	answer, 131089 bytes of SQL	0.2	202
+groups	65529	MariaDb	query.renderStatement	answer, 131091 bytes of SQL	0.2	214
+groups	65529	MongoDb	query.renderStatement	answer, 128 bytes of SQL	0.2	261
+groups	65529	MySql	query.renderStatement	answer, 131091 bytes of SQL	0.2	214
+groups	65529	Postgres	query.renderStatement	answer, 131089 bytes of SQL	0.2	202
+groups	65529	SQLite	query.renderStatement	answer, 131085 bytes of SQL	0.2	251
+groups	65529	Snowflake	query.renderStatement	answer, 131091 bytes of SQL	0.2	214
+groups	65529	Trino	query.renderStatement	answer, 131100 bytes of SQL	0.2	214
+joins to the left	65529	BigQuery	query.renderStatement	answer, 2228027 bytes of SQL	0.6	633
+joins to the left	65529	ClickHouse	query.renderStatement	answer, 2818092 bytes of SQL	0.6	581
+joins to the left	65529	Databricks	query.renderStatement	answer, 2293556 bytes of SQL	0.6	569
+joins to the left	65529	DuckDb	query.renderStatement	answer, 1703785 bytes of SQL	0.6	765
+joins to the left	65529	H2	query.renderStatement	answer, 1965907 bytes of SQL	0.6	568
+joins to the left	65529	MariaDb	query.renderStatement	answer, 2228027 bytes of SQL	0.6	568
+joins to the left	65529	MongoDb	query.renderStatement	refusal java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone	56.7	2614
+joins to the left	65529	MySql	query.renderStatement	answer, 2228027 bytes of SQL	0.6	568
+joins to the left	65529	Postgres	query.renderStatement	answer, 1965907 bytes of SQL	0.6	567
+joins to the left	65529	SQLite	query.renderStatement	answer, 1703785 bytes of SQL	0.6	630
+joins to the left	65529	Snowflake	query.renderStatement	answer, 2228027 bytes of SQL	0.6	569
+joins to the left	65529	Trino	query.renderStatement	answer, 2817788 bytes of SQL	0.6	570
+joins to the right	65529	BigQuery	query.renderStatement	answer, 2948846 bytes of SQL	0.6	636
+joins to the right	65529	ClickHouse	query.renderStatement	refusal java.lang.IllegalStateException: a nested join has no single alias — resolve per side	0.4	566
+joins to the right	65529	Databricks	query.renderStatement	answer, 3014375 bytes of SQL	0.6	571
+joins to the right	65529	DuckDb	query.renderStatement	answer, 2424604 bytes of SQL	0.6	772
+joins to the right	65529	H2	query.renderStatement	answer, 2686726 bytes of SQL	0.6	572
+joins to the right	65529	MariaDb	query.renderStatement	answer, 2948846 bytes of SQL	0.6	571
+joins to the right	65529	MongoDb	query.renderStatement	refusal com.legend.sql.DialectCapability: a join on the right side of a join reached MongoDb: a lookup over a joined source has no shape yet	0.4	566
+joins to the right	65529	MySql	query.renderStatement	answer, 2948846 bytes of SQL	0.6	571
+joins to the right	65529	Postgres	query.renderStatement	answer, 2686726 bytes of SQL	0.6	571
+joins to the right	65529	SQLite	query.renderStatement	answer, 2424604 bytes of SQL	0.6	637
+joins to the right	65529	Snowflake	query.renderStatement	answer, 2948846 bytes of SQL	0.6	571
+joins to the right	65529	Trino	query.renderStatement	answer, 3538607 bytes of SQL	0.6	572
+lambdas	21843	BigQuery	query.renderStatement	STOPPED: no answer inside the time bound	120.0	361
+lambdas	21843	ClickHouse	query.renderStatement	answer, 611948 bytes of SQL	0.2	197
+lambdas	21843	Databricks	query.renderStatement	answer, 633487 bytes of SQL	0.2	198
+lambdas	21843	DuckDb	query.renderStatement	answer, 611634 bytes of SQL	7.4	197
+lambdas	21843	H2	query.renderStatement	refusal com.legend.sql.DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding	0.2	197
+lambdas	21843	MariaDb	query.renderStatement	STOPPED: resident memory past the bound	4.4	8345
+lambdas	21843	MongoDb	query.renderStatement	answer, 1092265 bytes of SQL	0.2	226
+lambdas	21843	MySql	query.renderStatement	STOPPED: resident memory past the bound	4.4	8274
+lambdas	21843	Postgres	query.renderStatement	refusal com.legend.sql.DialectCapability: LIST_TRANSFORM over Typed[type=BIGINT, nullable=true] reached Postgres: a list of unknown element ty	0.2	197
+lambdas	21843	SQLite	query.renderStatement	STOPPED: no answer inside the time bound	120.1	361
+lambdas	21843	Snowflake	query.renderStatement	STOPPED: no answer inside the time bound	120.2	213
+lambdas	21843	Trino	query.renderStatement	answer, 633487 bytes of SQL	0.2	212
+scalar subqueries	16382	BigQuery	query.renderStatement	STOPPED: resident memory past the bound	24.6	8671
+scalar subqueries	16382	ClickHouse	query.renderStatement	answer, 540951 bytes of SQL	0.2	212
+scalar subqueries	16382	Databricks	query.renderStatement	answer, 540647 bytes of SQL	0.2	212
+scalar subqueries	16382	DuckDb	query.renderStatement	answer, 442345 bytes of SQL	0.2	212
+scalar subqueries	16382	H2	query.renderStatement	answer, 507879 bytes of SQL	0.2	212
+scalar subqueries	16382	MariaDb	query.renderStatement	answer, 540647 bytes of SQL	0.2	263
+scalar subqueries	16382	MongoDb	query.renderStatement	STOPPED: resident memory past the bound	2.1	8517
+scalar subqueries	16382	MySql	query.renderStatement	answer, 540647 bytes of SQL	0.2	263
+scalar subqueries	16382	Postgres	query.renderStatement	answer, 507879 bytes of SQL	0.2	212
+scalar subqueries	16382	SQLite	query.renderStatement	answer, 442345 bytes of SQL	24.5	245
+scalar subqueries	16382	Snowflake	query.renderStatement	answer, 540647 bytes of SQL	0.2	212
+scalar subqueries	16382	Trino	query.renderStatement	answer, 540647 bytes of SQL	73.5	258
+selects in FROM	32764	BigQuery	query.renderStatement	STOPPED: resident memory past the bound	49.3	8398
+selects in FROM	32764	ClickHouse	query.renderStatement	answer, 345 bytes of SQL	0.2	232
+selects in FROM	32764	Databricks	query.renderStatement	refusal java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone	1.4	2281
+selects in FROM	32764	DuckDb	query.renderStatement	answer, 31 bytes of SQL	0.2	232
+selects in FROM	32764	H2	query.renderStatement	answer, 37 bytes of SQL	0.2	232
+selects in FROM	32764	MariaDb	query.renderStatement	refusal java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone	1.5	2421
+selects in FROM	32764	MongoDb	query.renderStatement	answer, 2752292 bytes of SQL	0.2	241
+selects in FROM	32764	MySql	query.renderStatement	refusal java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone	1.5	2421
+selects in FROM	32764	Postgres	query.renderStatement	answer, 37 bytes of SQL	0.2	232
+selects in FROM	32764	SQLite	query.renderStatement	answer, 31 bytes of SQL	0.2	232
+selects in FROM	32764	Snowflake	query.renderStatement	answer, 41 bytes of SQL	0.2	232
+selects in FROM	32764	Trino	query.renderStatement	refusal java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone	1.5	2374
+struct literals	21843	BigQuery	query.renderStatement	answer, 327682 bytes of SQL	0.2	147
+struct literals	21843	ClickHouse	query.renderStatement	refusal com.legend.sql.DialectCapability: a struct field of unknown type reached ClickHouse: a Tuple's fields are typed	0.2	128
+struct literals	21843	Databricks	query.renderStatement	answer, 415051 bytes of SQL	0.2	129
+struct literals	21843	DuckDb	query.renderStatement	answer, 152928 bytes of SQL	0.2	129
+struct literals	21843	H2	query.renderStatement	answer, 393205 bytes of SQL	0.2	129
+struct literals	21843	MariaDb	query.renderStatement	answer, 698995 bytes of SQL	0.2	134
+struct literals	21843	MongoDb	query.renderStatement	answer, 153029 bytes of SQL	0.2	136
+struct literals	21843	MySql	query.renderStatement	answer, 698995 bytes of SQL	0.2	135
+struct literals	21843	Postgres	query.renderStatement	answer, 546106 bytes of SQL	0.2	129
+struct literals	21843	SQLite	query.renderStatement	answer, 524253 bytes of SQL	0.2	152
+struct literals	21843	Snowflake	query.renderStatement	answer, 720852 bytes of SQL	0.2	133
+struct literals	21843	Trino	query.renderStatement	refusal com.legend.sql.DialectCapability: a struct field of unknown type reached Trino: a ROW's fields are typed	0.2	134
+struct reads	65529	BigQuery	query.renderStatement	answer, 393214 bytes of SQL	0.4	258
+struct reads	65529	ClickHouse	query.renderStatement	answer, 1245395 bytes of SQL	0.4	211
+struct reads	65529	Databricks	query.renderStatement	answer, 393214 bytes of SQL	0.2	208
+struct reads	65529	DuckDb	query.renderStatement	answer, 1376139 bytes of SQL	0.2	210
+struct reads	65529	H2	query.renderStatement	answer, 393210 bytes of SQL	0.2	208
+struct reads	65529	MariaDb	query.renderStatement	answer, 2424613 bytes of SQL	0.2	238
+struct reads	65529	MongoDb	query.renderStatement	answer, 2621275 bytes of SQL	0.2	272
+struct reads	65529	MySql	query.renderStatement	answer, 5438947 bytes of SQL	0.4	252
+struct reads	65529	Postgres	query.renderStatement	answer, 2359080 bytes of SQL	0.2	219
+struct reads	65529	SQLite	query.renderStatement	answer, 655320 bytes of SQL	0.6	247
+struct reads	65529	Snowflake	query.renderStatement	answer, 1703794 bytes of SQL	0.4	227
+struct reads	65529	Trino	query.renderStatement	answer, 393214 bytes of SQL	0.2	220
+struct types	349523	BigQuery	query.renderStatement	answer, 36 bytes of SQL	0.4	716
+struct types	349523	ClickHouse	query.renderStatement	answer, 340 bytes of SQL	0.4	689
+struct types	349523	Databricks	query.renderStatement	answer, 36 bytes of SQL	0.4	689
+struct types	349523	DuckDb	query.renderStatement	answer, 30 bytes of SQL	0.4	689
+struct types	349523	H2	query.renderStatement	answer, 34 bytes of SQL	0.4	689
+struct types	349523	MariaDb	query.renderStatement	answer, 36 bytes of SQL	0.4	689
+struct types	349523	MongoDb	query.renderStatement	answer, 112 bytes of SQL	0.4	688
+struct types	349523	MySql	query.renderStatement	answer, 36 bytes of SQL	0.4	689
+struct types	349523	Postgres	query.renderStatement	answer, 34 bytes of SQL	0.4	689
+struct types	349523	SQLite	query.renderStatement	answer, 30 bytes of SQL	0.4	716
+struct types	349523	Snowflake	query.renderStatement	answer, 36 bytes of SQL	0.4	689
+struct types	349523	Trino	query.renderStatement	answer, 3145773 bytes of SQL	38.0	1022
+unions to the left	32764	BigQuery	query.renderStatement	answer, 1769295 bytes of SQL	0.4	338
+unions to the left	32764	ClickHouse	query.renderStatement	answer, 1704073 bytes of SQL	0.4	341
+unions to the left	32764	Databricks	query.renderStatement	answer, 1703769 bytes of SQL	0.4	339
+unions to the left	32764	DuckDb	query.renderStatement	answer, 1376119 bytes of SQL	0.4	339
+unions to the left	32764	H2	query.renderStatement	answer, 1572709 bytes of SQL	0.4	342
+unions to the left	32764	MariaDb	query.renderStatement	answer, 1769295 bytes of SQL	0.4	340
+unions to the left	32764	MongoDb	query.renderStatement	answer, 3767976 bytes of SQL	0.4	334
+unions to the left	32764	MySql	query.renderStatement	answer, 1769295 bytes of SQL	0.4	341
+unions to the left	32764	Postgres	query.renderStatement	answer, 1572709 bytes of SQL	0.4	340
+unions to the left	32764	SQLite	query.renderStatement	answer, 1900327 bytes of SQL	0.4	382
+unions to the left	32764	Snowflake	query.renderStatement	answer, 1703769 bytes of SQL	0.4	342
+unions to the left	32764	Trino	query.renderStatement	answer, 1703769 bytes of SQL	0.4	340
+unions to the right	32764	BigQuery	query.renderStatement	answer, 1933115 bytes of SQL	0.4	339
+unions to the right	32764	ClickHouse	query.renderStatement	answer, 1573017 bytes of SQL	0.4	339
+unions to the right	32764	Databricks	query.renderStatement	answer, 1572713 bytes of SQL	0.4	340
+unions to the right	32764	DuckDb	query.renderStatement	answer, 1245063 bytes of SQL	0.4	338
+unions to the right	32764	H2	query.renderStatement	answer, 1441653 bytes of SQL	0.4	342
+unions to the right	32764	MariaDb	query.renderStatement	answer, 1638239 bytes of SQL	0.4	340
+unions to the right	32764	MongoDb	query.renderStatement	answer, 5635524 bytes of SQL	0.4	339
+unions to the right	32764	MySql	query.renderStatement	answer, 1638239 bytes of SQL	0.4	340
+unions to the right	32764	Postgres	query.renderStatement	answer, 1441653 bytes of SQL	0.4	340
+unions to the right	32764	SQLite	query.renderStatement	answer, 1769271 bytes of SQL	0.4	379
+unions to the right	32764	Snowflake	query.renderStatement	answer, 1572713 bytes of SQL	0.4	339
+unions to the right	32764	Trino	query.renderStatement	answer, 1572713 bytes of SQL	0.4	339

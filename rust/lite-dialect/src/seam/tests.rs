@@ -665,18 +665,87 @@ fn a_mir_nests_as_deep_as_mirjson_reads_it() {
             .join()
             .unwrap()
     };
-    // the MIR exactly MAX_DEPTH deep: read and rendered
+    // the MIR exactly MAX_DEPTH deep: read and rendered -- on a thread of its own (the caller's holds no such depth)
     let nots = (MAX_DEPTH + 1 - 7) / 2;
     assert_eq!(7 + 2 * nots, MAX_DEPTH + 1);
     let deep = run(nested(nots)).unwrap_or_else(|r| panic!("{r}"));
     assert_eq!(deep.matches("NOT").count(), nots, "{}", &deep[..200]);
-    // two levels more: refused by the parser
+    // two levels more: refused by the count, as main's own stack ends such a tree (its class; the limit named)
     let too_deep = run(nested(nots + 1)).unwrap_err();
-    assert_eq!(too_deep.class, Refusal::ILLEGAL_ARGUMENT);
-    assert!(
-        too_deep.message.starts_with("Nesting depth exceeds limit of 4097"),
-        "{}",
-        too_deep.message
+    assert_eq!(too_deep.class, Refusal::STACK_OVERFLOW);
+    assert_eq!(
+        too_deep.message,
+        format!("a MIR nests more than {MAX_DEPTH} levels of JSON outside its types")
+    );
+    // the same answers on a thread nobody declared, of a small stack: the count decides, never the caller's stack
+    let small = |args: String| {
+        std::thread::Builder::new()
+            .stack_size(512 << 10)
+            .spawn(move || dispatch(DUCKDB, "query.render", &args))
+            .unwrap()
+            .join()
+            .unwrap()
+    };
+    assert_eq!(small(nested(nots)).unwrap_or_else(|r| panic!("{r}")), deep);
+    assert_eq!(small(nested(nots + 1)).unwrap_err().class, Refusal::STACK_OVERFLOW);
+    // and on a thread declared as lite-ffi's worker declares itself: what the calling thread answers itself (the
+    // limit until stage S step S3) and one level past it are one answer's two ways
+    let declared = |nots: usize| {
+        let args = nested(nots);
+        std::thread::Builder::new()
+            .stack_size(crate::stack::FAST_BYTES)
+            .spawn(move || {
+                crate::stack::declare(crate::stack::FAST_BYTES);
+                dispatch(DUCKDB, "query.render", &args)
+            })
+            .unwrap()
+            .join()
+            .unwrap()
+            .unwrap_or_else(|r| panic!("{r}"))
+    };
+    let here = (crate::stack::FAST_LEVELS + 1 - 7) / 2;
+    assert_eq!(declared(here).matches("NOT").count(), here);
+    assert_eq!(declared(here + 1).matches("NOT").count(), here + 1);
+}
+
+/// A TYPE'S OWN NESTING IS COUNTED APART: main's Java answers array and struct types nested far past any expression
+/// (131,079 and 393,223 levels of JSON measured, no limit found on struct types), so a type nests to
+/// `MAX_JSON_DEPTH` in all, and a MIR is refused past that as past the other limit.
+#[test]
+fn a_types_nesting_is_read_to_the_limit_in_all() {
+    use lite_sql::MAX_JSON_DEPTH;
+    let typed_in = |arrays: usize| {
+        let t = format!(
+            r#"{}{{"_type":"scalar","name":"BOOLEAN"}}{}"#,
+            r#"{"_type":"array","element":"#.repeat(arrays),
+            "}".repeat(arrays)
+        );
+        let e = format!(
+            r#"{{"_type":"column","type":{{"_type":"typed","sqlType":{t},"nullable":true}},"table":null,"name":"xs","origin":"DERIVED"}}"#
+        );
+        let select = format!(
+            r#"{{"_type":"select","projections":[{{"expr":{e},"alias":"x","out":null}}],"distinct":false,"from":{{"_type":"dual"}},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]}}"#
+        );
+        wrap("query", &select)
+    };
+    let run = |args: String| {
+        std::thread::Builder::new()
+            .stack_size(512 << 10)
+            .spawn(move || dispatch(DUCKDB, "query.render", &args))
+            .unwrap()
+            .join()
+            .unwrap()
+    };
+    // the args object is level 1, the select 2, its projection list 3, the projection 4, the column 5, its type
+    // fact 6, each array one more and the scalar one past them: 7 + arrays levels in all, 6 of them outside the type
+    let most = MAX_JSON_DEPTH + 1 - 7;
+    let sql = run(typed_in(most)).unwrap_or_else(|r| panic!("{r}"));
+    assert_eq!(sql, r#""SELECT xs AS x""#);
+    let past = run(typed_in(most + 1)).unwrap_err();
+    assert_eq!(past.class, Refusal::STACK_OVERFLOW);
+    assert_eq!(
+        past.message,
+        format!("a MIR nests more than {MAX_JSON_DEPTH} levels of JSON in all")
     );
 }
 

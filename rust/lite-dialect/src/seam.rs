@@ -7,7 +7,7 @@
 //!
 //! A dialect is made fresh for each call from its spec (DuckDB, the H2 family, Postgres, Trino and Databricks carry no
 //! state from one render to the next; SQLite's, ClickHouse's, BigQuery's, Snowflake's, MariaDB's, MySQL's and
-//! MongoDB's is a statement's own). A MIR is read with `lite_sql`, nested at most [`MAX_DEPTH`] deep; every other record has the JSON form `SEAM.md` gives it: an object of
+//! MongoDB's is a statement's own). A MIR is read with `lite_sql`, nested at most [`MAX_DEPTH`] deep outside its types ([`dispatch`]); every other record has the JSON form `SEAM.md` gives it: an object of
 //! the Java record's components by name, in declaration order, a nested record the same way, a Java enum by its
 //! `name()`. Every refusal is a [`Refusal`]: Java's class and message.
 
@@ -29,7 +29,7 @@ use crate::statement::{AsText, Bind, Binding, RaiseSite, Region, RenderedStateme
 use crate::trino::Trino;
 use lite_json::{Node, Num, Obj, parse, parse_with_depth, to_compact};
 use lite_sql::{
-    MAX_DEPTH, RaiseKind, SqlQuery, SqlSource, read_ddl, read_dml, read_expr, read_query, read_source, read_type,
+    MAX_DEPTH, MAX_JSON_DEPTH, RaiseKind, SqlQuery, SqlSource, read_ddl, read_dml, read_expr, read_query, read_source, read_type,
     write_expr, write_query, write_source,
 };
 
@@ -101,19 +101,74 @@ pub const OPS: &[&str] = &[
 
 /// One op of the dialect `spec` names, over `args`: the answer as compact JSON text, or Java's refusal. Refused in
 /// this order: the spec, the op, the args' JSON, then whatever the op itself refuses.
+///
+/// **Depth** (stage S step S3; [`crate::stack`]). Args nested at most [`crate::stack::levels_here`] levels are
+/// answered on the calling thread. Deeper ones are answered on a thread of their own whose stack holds the seam's
+/// limits, the same answer whatever the calling thread's stack: a MIR of at most [`MAX_DEPTH`] levels of JSON outside
+/// its types' own nesting and [`MAX_JSON_DEPTH`] in all (the args object holds it one level down) is read; a deeper
+/// one is refused as `java.lang.StackOverflowError` (the seam's kind `STACK_OVERFLOW`), the class main's Java ends
+/// such a tree with -- at or above the depth main's own stack ends at, on every shape measured (the constants'
+/// notes).
 pub fn dispatch(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
     let dialect = open(spec)?;
     if !OPS.contains(&op) {
         return Err(Refusal::illegal_argument(format!("unknown dialect op '{op}'")));
     }
-    // the args object holds the MIR one level down: the MIR itself nests MAX_DEPTH deep, as MirJson reads it
-    let args = parse_with_depth(args, MAX_DEPTH + 1).map_err(json)?;
+    // the args object holds the MIR one level down
+    match parse_with_depth(args, crate::stack::levels_here() + 1) {
+        Ok(args) => answered(dialect.as_ref(), op, args),
+        Err(e) if nested_past(&e) => deep(spec, op, args),
+        Err(e) => Err(json(e)),
+    }
+}
+
+/// The op's answer over its parsed args.
+fn answered(dialect: &dyn SqlDialect, op: &str, args: Node) -> Result<String, Refusal> {
     let Node::Obj(args) = args else {
         return Err(Refusal::illegal_argument(format!(
             "the args of '{op}' are a JSON object"
         )));
     };
-    Ok(to_compact(&answer(dialect.as_ref(), op, &args)?))
+    Ok(to_compact(&answer(dialect, op, &args)?))
+}
+
+/// Whether a parse ended at its depth limit (`lite_json`'s words, Java's `Json`'s).
+fn nested_past(e: &lite_json::Error) -> bool {
+    e.0.starts_with("Nesting depth exceeds limit of ")
+}
+
+/// [`dispatch`] for args nested past what the calling thread holds: on a thread of the deep stack, the dialect
+/// opened there, the args parsed to the seam's limits, and the tree, the answer and their drops all on that thread.
+fn deep(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
+    let on_its_thread = crate::stack::on_deep_stack(|| {
+        let dialect = open(spec)?;
+        let args = match parse_with_depth(args, MAX_JSON_DEPTH + 1) {
+            Ok(args) => args,
+            Err(e) if nested_past(&e) => return Err(too_deep(MAX_JSON_DEPTH, "in all")),
+            Err(e) => return Err(json(e)),
+        };
+        if lite_sql::nests_past(&args, MAX_DEPTH + 1) {
+            return Err(too_deep(MAX_DEPTH, "outside its types"));
+        }
+        answered(dialect.as_ref(), op, args)
+    });
+    match on_its_thread {
+        Ok(answer) => answer,
+        // the host reserves no stack of that size: the call has no stack to run on
+        Err(why) => Err(Refusal {
+            class: Refusal::STACK_OVERFLOW,
+            message: why,
+        }),
+    }
+}
+
+/// The refusal of a MIR nested past a limit: main's class (the JVM's own `StackOverflowError` has no message; this
+/// one says which limit, and the JVM's shim throws the class with these words).
+fn too_deep(limit: usize, counted: &str) -> Refusal {
+    Refusal {
+        class: Refusal::STACK_OVERFLOW,
+        message: format!("a MIR nests more than {limit} levels of JSON {counted}"),
+    }
 }
 
 /// The dialect a spec names (`{"dialect": name, "server": null, "settings": [[name, value], ...] or missing}`), made

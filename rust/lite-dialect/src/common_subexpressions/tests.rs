@@ -274,21 +274,18 @@ fn nest_of_selects(k: usize) -> SqlSelect {
 #[test]
 fn the_levels_of_a_nest_of_selects_are_told_apart_by_their_content() {
     on_a_big_stack(|| {
-        // equal selects, one content; every level of a nest has the clauses of every other (one fingerprint), and
-        // only what it holds tells them apart
-        assert_eq!(content(&nest_of_selects(40)), content(&nest_of_selects(40)));
-        assert_eq!(fingerprint(&nest_of_selects(40)), fingerprint(&nest_of_selects(41)));
-        let contents: HashSet<u64> = (1..=200).map(|k| content(&nest_of_selects(k))).collect();
-        assert_eq!(contents.len(), 200);
-        // a nest's levels crowd one fingerprint's bucket, and from CROWDED on they are looked up by content: a
-        // lookup compares a level with its equals alone (compared with every level before it, each to the depth of
-        // the shallower, the pass is cubic in the nest's depth)
+        // equal selects, one identity; every level of a nest has the clauses of every other, and only what it holds
+        // tells them apart
+        assert_eq!(identity(&nest_of_selects(40)), identity(&nest_of_selects(40)));
+        let identities: HashSet<u128> = (1..=200).map(|k| identity(&nest_of_selects(k))).collect();
+        assert_eq!(identities.len(), 200);
+        // the memo holds an identity a level and no select (once it kept each level whole: a copy of the levels
+        // below it at every level, quadratic in the nest's depth); `verified` has held every identity to equality
         let mut pass = CommonSubexpressions::new();
         assert!(!rewrite(&mut pass, build::query(nest_of_selects(200))).unwrap().is_new());
-        assert!(pass.rewritten.values().all(|bucket| bucket.len() < CROWDED));
-        let crowded: Vec<usize> = pass.crowded.values().flat_map(|by| by.values().map(Vec::len)).collect();
-        assert_eq!((crowded.len(), crowded.iter().max()), (200, Some(&1)));
-        // an equal select met again is still handed the first one's rewrite, crowded or not
+        assert_eq!(pass.rewritten.len(), 200);
+        assert!(pass.rewritten.values().all(Option::is_none));
+        // an equal select met again is still handed the first one's rewrite
         for levels in [3, 200] {
             let x = chain(n(), 20);
             let level = |from: SqlSource| {
@@ -311,6 +308,47 @@ fn the_levels_of_a_nest_of_selects_are_told_apart_by_their_content() {
             assert_eq!((again.get(), pass.fresh), (first.get(), fresh));
         }
     });
+}
+
+#[test]
+fn a_repeated_node_holding_a_nan_is_bound_as_any_other() {
+    // Java's record equality holds a NaN equal to itself (`Double.compare`), and so does the tree's since stage S step
+    // S3. Before, a select holding a NaN was unequal to itself: `replace` never found the node `bound` had just taken
+    // from the expression, `bound` asked itself again of the same expression, and the call overflowed its stack
+    let statement = |x: SqlExpr| {
+        let big = chain(build::call(SqlFn::Plus, vec![n(), x]), 20);
+        let branch = || {
+            build::query(
+                build::select_of(
+                    vec![build::projection(times(big.clone(), big.clone()), Some("x".into()), None).unwrap()],
+                    SqlSource::Dual,
+                    Vec::new(),
+                )
+                .unwrap(),
+            )
+        };
+        build::union(vec![branch(), branch()], true, Vec::new())
+            .map(SqlQuery::Union)
+            .unwrap()
+    };
+    let shape = |x: f64| {
+        let mut pass = CommonSubexpressions::new();
+        let out = format!(
+            "{:?}",
+            rewrite(&mut pass, statement(build::float_lit(x))).unwrap().get()
+        );
+        // two equal selects are rewritten once, the second handed the first's rewrite: one name, twice
+        (
+            pass.fresh,
+            pass.rewritten.len(),
+            out.matches("__cse0").count() > 1,
+            out.contains("__cse1"),
+        )
+    };
+    assert_eq!(shape(1.5), (1, 1, true, false));
+    assert_eq!(shape(f64::NAN), shape(1.5));
+    assert!(build::float_lit(f64::NAN) == build::float_lit(f64::NAN));
+    assert!(build::float_lit(0.0) != build::float_lit(-0.0));
 }
 
 #[test]

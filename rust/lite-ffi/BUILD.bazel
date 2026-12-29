@@ -136,9 +136,11 @@ rust_test(
         "//rust/oracles:suite_5947f98e7b_settings",
         "//rust/oracles:stagee_arms",
         "//rust/oracles:crashes",
+        "//rust/oracles:depth_answers",
     ],
     edition = "2024",
     env = {
+        "LITE_DEPTH_ANSWERS": "$(rootpath //rust/oracles:depth_answers)",
         "LITE_ORACLES": " ".join([
             "$(rootpath //rust/oracles:mir_dump)",
             "$(rootpath //rust/oracles:h2_dump)",

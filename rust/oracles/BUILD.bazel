@@ -253,6 +253,20 @@ zstd_decompress(
     visibility = ["//rust:__subpackages__"],
 )
 
+# MAIN'S DEEPEST ANSWERS (stage S, step S3 round 2; mir/MANIFEST.tsv): for each deep shape of the mutation test's
+# engine and each dialect, the args the JVM's shim hands the library at the deepest nesting main's Java was measured
+# to end properly on (docs/rust-port/sql-fuzz/depth-main.tsv), with main's answer's bytes and hash or its refusal
+# (mir/depth_answers.py over mir/DepthMain.java, main's jars by cquery, the flag //core_rust:swap unset). Read by
+# //rust/lite-dialect:dialect_fuzz_test and //rust/lite-ffi:ffi_dialect_fuzz_test by its own name
+# (LITE_DEPTH_ANSWERS): a text nests tens of thousands of levels, so it is in no list another test reads.
+zstd_decompress(
+    name = "depth_answers",
+    testonly = True,
+    src = "mir/depth-answers.tsv.zst",
+    out = "mir/depth-answers.tsv",
+    visibility = ["//rust:__subpackages__"],
+)
+
 # The arms of stage B's replay (the merge of main at 8d6bc27c5, 2026-11-30; mir/MANIFEST.tsv): inputs main's
 # constructors make that no dumped input reaches, one file per helper and theme, each answered by main's dialects
 # (mir/ArmsA.java, ArmsB.java, ArmsStyle.java, TaggedArms.java): for every dialect's differential, as :stageb_arms, and

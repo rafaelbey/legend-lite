@@ -55,10 +55,18 @@ The phase and position fields are always `-`; the message is the rest of the tex
   thread of its own with at least 256 MB of stack reserved (`DIALECT_STACK_BYTES`; reserved, not committed; the
   worker's is the parser's 512 MB, since the parser doors share it), made on the calling thread's first call and kept
   for its next ones, ended when the calling thread ends (2026-11-05: a thread per call cost about 35 µs). The calling
-  thread's stack (a JVM thread's 1 MB) is never used for the tree. Measured: a MIR at the depth limit (2,045 nested
-  calls, 4,096 levels) needs between 32 and 64 MB in a debug build and more than 1 MB in release. A stack overflow
-  aborts the process (it is not a panic); the depth limit (§2) and that headroom are what keep it out of reach. What a
-  deep call commits of the worker's stack stays committed while the worker lives.
+  thread's stack (a JVM thread's 1 MB) is never used for the tree. The worker answers a MIR nested at most 4,096
+  levels itself (`lite_dialect::stack::FAST_LEVELS`; measured: 2,045 nested calls need between 32 and 64 MB in a
+  debug build and more than 1 MB in release). **A deeper MIR is answered on a thread made for that call**
+  (`lite_dialect::stack::on_deep_stack`, since stage S step S3, 2026-12-24): its stack holds the seam's two depth
+  limits (§2) at 3 times the most a level was measured to take (4,930 bytes a level outside a type, 336 inside one;
+  2.1 GB reserved in a release build, committed only as deep as the call goes, given back when the call ends), so
+  the answer never depends on the calling thread's stack: `lite_dialect::dispatch` gives the same answer natively on
+  a thread of 512 KB, on an 8 MB main thread and on the worker (a thread that is not the worker is taken for 1 MB
+  and answers 128 levels itself). Which thread answers is decided by a COUNT of the args' nesting, never by the
+  stack's state. A stack overflow aborts the process (it is not a panic); the depth limits and that headroom are
+  what keep it out of reach. What a call commits of the worker's stack stays committed while the worker lives. If
+  the host reserves no stack for a deep call, the call is refused `STACK_OVERFLOW` with the reason.
 - **Panics.** A panic on the worker, or a worker that cannot start, is answered `ERR\nINTERNAL\n-\n-\n<the panic's
   message>`; the panic is caught on the worker, so the worker outlives it, and nothing unwinds into the caller.
 - **Fresh per call.** The dialect is made from `spec` for each call and dropped after it: DuckDB, the H2 family,
@@ -97,9 +105,26 @@ since 2026-12-08 (ruling 54).
 
 ### `op` and `args`
 
-`op` is one of the ops of §3. `args` is a JSON object (for `facts`, `{}`; its fields are ignored). It is parsed with a
-nesting limit of 4,097: the args object, and a MIR in it nested at most 4,096 deep (MirJson's own limit, `lite_sql::
-MAX_DEPTH`).
+`op` is one of the ops of §3. `args` is a JSON object (for `facts`, `{}`; its fields are ignored).
+
+**Depth** (stage S step S3, 2026-12-24; until then 4,096 levels, refused past it as an `IllegalArgumentException`,
+which main's Java does not give: main holds the tree and answers while its thread's stack lasts). The args object
+holds a MIR nested at most **65,536 levels of JSON outside a type's own nesting** (`lite_sql::MAX_DEPTH`) and
+**1,048,576 levels in all** (`lite_sql::MAX_JSON_DEPTH`; an object tagged `array`, `map` or `struct` and everything
+under it is a type's nesting). A deeper one is refused as **`java.lang.StackOverflowError`** (kind `STACK_OVERFLOW`),
+the class main's own Java ends such a tree with, its message `a MIR nests more than <limit> levels of JSON outside
+its types` (or `in all`). Both limits are above what main's Java was MEASURED to answer on every shape of the
+mutation test's 29 (`docs/rust-port/sql-fuzz/depth-main.tsv`, JDK 25.0.4, a default 2 MB thread, warmed): the
+deepest answer of a shape whose rendering recurses is 52,807 levels (struct literals, MongoDb; then 41,095 and
+37,895), every such shape overflows main's stack at some dialect below 61,703 levels; array types are answered to
+131,079 levels and struct types to the measurement's cap, 393,223, with no overflow seen -- so a type's nesting has a
+limit of its own, 2.67 times that cap. Main's deepest answers themselves are frozen and held byte for byte
+(`rust/oracles/mir/depth-answers.tsv.zst`, 348 cells: 322 held; NOT held are 8 cells at BigQuery and MongoDb that
+need more than 8,000 MiB at main's depth, 18 cells of a DML statement past the limit that main refuses for another
+reason, and nests of typed struct and array literals, frozen at 1,000 nested and not at main's 17,600 and 20,544,
+whose hand-off text is the square of the nesting: `rust/oracles/mir/listed-differences.tsv`). The limit bounds the STACK, not the work: on some shapes a pass's work
+grows as the square of the nesting (docs/rust-port/SQL_FUZZ.md, round 4, lists the cells and their cost at the
+limit).
 
 A **MIR** is MirJson exactly as `com.legend.executionplan.MirJson` writes it at the seam: a query is
 `MirJson.seamQuery(q)`, a DDL statement `MirJson.ddl(d)`, a DML statement `MirJson.seamDml(d)`, a source
@@ -657,7 +682,7 @@ matched exactly (a subclass not listed is not its parent's kind):
 | `java.lang.ClassCastException` | `CLASS_CAST` | `new ClassCastException(message)` |
 | `java.lang.IndexOutOfBoundsException` | `INDEX_OUT_OF_BOUNDS` | `new IndexOutOfBoundsException(message)` |
 | `java.lang.NumberFormatException` | `NUMBER_FORMAT` | `new NumberFormatException(message)` |
-| `java.lang.StackOverflowError` | `STACK_OVERFLOW` | `new StackOverflowError()` (an `Error`; no message, as the JVM's own) |
+| `java.lang.StackOverflowError` | `STACK_OVERFLOW` | `new StackOverflowError()` (an `Error`; no message, as the JVM's own), or `new StackOverflowError(message)` where the seam names the depth limit a MIR is past (§2) |
 | `java.lang.StringIndexOutOfBoundsException` | `STRING_INDEX_OUT_OF_BOUNDS` | `new StringIndexOutOfBoundsException(message)` |
 | `java.lang.ArithmeticException` | `ARITHMETIC` | `new ArithmeticException(message)` |
 | `java.util.NoSuchElementException` | `NO_SUCH_ELEMENT` | `new NoSuchElementException(message)`, or `()` for no message |

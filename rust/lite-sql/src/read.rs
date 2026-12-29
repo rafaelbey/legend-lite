@@ -269,13 +269,29 @@ pub fn read_source(o: &Obj) -> Result<SqlSource, Error> {
             alias: alias()?,
             outputs: outputs()?,
         },
-        "join" => SqlSource::Join {
-            left: Box::new(read_source(o.obj("left")?)?),
-            right: Box::new(read_source(o.obj("right")?)?),
-            kind: named(JoinKind::from_name, o.str("kind")?, "join kind")?,
-            on: expr_or_null(o, "on")?.map(Box::new),
-            outputs: outputs()?,
-        },
+        "join" => {
+            let left = Box::new(read_source(o.obj("left")?)?);
+            let right = Box::new(read_source(o.obj("right")?)?);
+            let kind = named(JoinKind::from_name, o.str("kind")?, "join kind")?;
+            let on = expr_or_null(o, "on")?.map(Box::new);
+            let outputs = outputs()?;
+            // Java's `new SqlSource.Join(...)`, which MirJson's reader calls with what it read: the ON clause is
+            // kind-coupled, refused at construction (IllegalArgumentException, as every refusal of this reader's)
+            let onless = matches!(kind, JoinKind::Cross | JoinKind::CrossLateral);
+            if onless && on.is_some() {
+                return Err(Error(format!("{kind} takes no ON clause")));
+            }
+            if !onless && on.is_none() {
+                return Err(Error(format!("{kind} requires an ON condition")));
+            }
+            SqlSource::Join {
+                left,
+                right,
+                kind,
+                on,
+                outputs,
+            }
+        }
         "pivot" => SqlSource::Pivot {
             source: Box::new(read_source(o.obj("source")?)?),
             on: exprs(o.arr("on")?)?,

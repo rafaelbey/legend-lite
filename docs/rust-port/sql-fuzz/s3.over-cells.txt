@@ -1,0 +1,19 @@
+# THE EIGHT OVER-MEMORY CELLS, each alone with memory to spare (stage S step S3 round 2, 2026-12-24): the frozen hand-off args of
+# rust/oracles/mir/depth-answers.tsv.zst at main's deepest answer, lite_dialect::dispatch natively (release), bounds 900 s and 36,000 MiB,
+# beside another session's builds. 'main:' is the frozen line's answer (UTF-8 bytes, fnv1a64); the PROBE line is Rust's. All eight: main's bytes.
+main: A 210473 64fc153f71cbfe1d
+BigQuery query.renderStatement EXISTS_in_a_filter@5132@BigQuery.json: PROBE A sql 210473 utf8-bytes fnv1a64 64fc153f71cbfe1d (answer 210520 bytes) 4985.6 ms | wall 5.6 s peak rss 12768 MiB
+main: A 1249085 11b7323ca8d7d88e
+MongoDb query.renderStatement EXISTS_in_a_filter@5600@MongoDb.json: PROBE A sql 1249085 utf8-bytes fnv1a64 11b7323ca8d7d88e (answer 1473182 bytes) 4912.8 ms | wall 5.2 s peak rss 15180 MiB
+main: A 267874 60deee5538aa805b
+BigQuery query.renderStatement IN_subqueries@4251@BigQuery.json: PROBE A sql 267874 utf8-bytes fnv1a64 60deee5538aa805b (answer 267921 bytes) 7936.9 ms | wall 8.3 s peak rss 13937 MiB
+main: A 2165160 bc3b1c2de45992db
+MongoDb query.renderStatement IN_subqueries@5594@MongoDb.json: PROBE A sql 2165160 utf8-bytes fnv1a64 bc3b1c2de45992db (answer 2579213 bytes) 9157.2 ms | wall 9.6 s peak rss 24087 MiB
+main: A 1006696 6d3806f1d30f6d6d
+BigQuery query.renderStatement lambdas@5136@BigQuery.json: PROBE A sql 1006696 utf8-bytes fnv1a64 6d3806f1d30f6d6d (answer 1006742 bytes) 22416.5 ms | wall 22.6 s peak rss 8473 MiB
+main: A 139961 14b47127d023c06d
+BigQuery query.renderStatement scalar_subqueries@4240@BigQuery.json: PROBE A sql 139961 utf8-bytes fnv1a64 14b47127d023c06d (answer 140007 bytes) 5642.1 ms | wall 6.0 s peak rss 11641 MiB
+main: A 1395469 332af189b04e8128
+MongoDb query.renderStatement scalar_subqueries@6490@MongoDb.json: PROBE A sql 1395469 utf8-bytes fnv1a64 332af189b04e8128 (answer 1668114 bytes) 12302.1 ms | wall 12.6 s peak rss 27199 MiB
+main: A 67412265 6264235fea19619d
+BigQuery query.renderStatement selects_in_FROM@4736@BigQuery.json: PROBE A sql 67412265 utf8-bytes fnv1a64 6264235fea19619d (answer 67426519 bytes) 4608.7 ms | wall 4.9 s peak rss 10921 MiB

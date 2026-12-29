@@ -61,6 +61,91 @@ public final class RustDialect implements SqlDialect {
         this.fields = fields;
     }
 
+    // ---- the hand-off of a deep tree (stage S, step S3: the swapped product answers wherever main answers)
+
+    /** The levels of JSON an answer is parsed to: the seam's own limit in all ({@code lite_sql::MAX_JSON_DEPTH},
+     *  2^20: the library refuses a deeper tree before it answers), with room for the answer's own wrapping. (Until
+     *  stage S step S3: {@code PlanJson.MAX_DEPTH}, 4,096, when the seam read no deeper tree.) */
+    static final int ANSWER_DEPTH = (1 << 20) + 64;
+
+    /** The stack of the thread a deep hand-off is made on again ({@link #handed}): 2 GiB of address space, touched
+     *  only as deep as the tree is. MEASURED (docs/rust-port/sql-fuzz/depth-main.tsv, JDK 25.0.4, aarch64): on the
+     *  default 2 MB thread the writer's recursion ends between 12,361 and 61,831 levels of JSON warmed and from 2,947
+     *  in the interpreter alone -- at most 712 bytes a level; the seam's limits are 65,536 levels outside types and
+     *  2^20 in all, 0.8 GiB at that worst rate. */
+    static final long DEEP_STACK_BYTES = 2L << 30;
+
+    /** Whether the {@link StackOverflowError} just thrown on this thread is the library's own refusal (a tree nested
+     *  past the seam's limit: SEAM.md §5's {@code STACK_OVERFLOW}), not the hand-off's own recursion. */
+    private static final ThreadLocal<Boolean> LIBRARY_OVERFLOW = ThreadLocal.withInitial(() -> false);
+
+    private static final java.util.concurrent.atomic.AtomicLong DEEP_HAND_OFFS =
+            new java.util.concurrent.atomic.AtomicLong();
+
+    /** The hand-offs made again on a deep stack since the class was loaded (a test reads it: a shallow tree's
+     *  hand-off is never made again). */
+    public static long deepHandOffs() {
+        return DEEP_HAND_OFFS.get();
+    }
+
+    /**
+     * {@code body} -- one hand-off: the tree written as JSON ({@link SeamMirJson}, {@link Json#toCompact}), the
+     * library's call, the answer parsed and read -- on the calling thread; and where the hand-off's OWN recursion
+     * overflows that thread's stack, once more on a thread of {@link #DEEP_STACK_BYTES}, its answer or its exception
+     * the caller's. Main's Java holds the tree and never writes it: its renderers answer trees the writer's recursion
+     * cannot cross on the same thread (MEASURED: groups nested 24,647 levels answered by main, the writer overflowing
+     * from 15,431; in a cold JVM from 3,743), so without this the swapped product would end in
+     * {@code StackOverflowError} where main answers. The body is a pure function of its tree (the Rust dialect is
+     * made fresh for each call), so asking twice gives the first answer. A {@code StackOverflowError} that is the
+     * library's refusal is not asked again: it is the answer.
+     */
+    static <T> T handed(java.util.function.Supplier<T> body) {
+        LIBRARY_OVERFLOW.set(false);
+        try {
+            return body.get();
+        } catch (StackOverflowError overflow) {
+            if (LIBRARY_OVERFLOW.get()) {
+                LIBRARY_OVERFLOW.set(false);
+                throw overflow;
+            }
+        }
+        Object[] out = new Object[2];
+        Thread deep = new Thread(null, () -> {
+            try {
+                out[0] = body.get();
+            } catch (Throwable t) {
+                out[1] = t;
+            }
+        }, "lite-deep-hand-off", DEEP_STACK_BYTES);
+        deep.setDaemon(true);
+        DEEP_HAND_OFFS.incrementAndGet();
+        deep.start();
+        boolean interrupted = false;
+        while (true) {
+            try {
+                deep.join();
+                break;
+            } catch (InterruptedException e) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        if (out[1] instanceof RuntimeException e) {
+            throw e;
+        }
+        if (out[1] instanceof Error e) {
+            throw e;
+        }
+        if (out[1] != null) {
+            throw new IllegalStateException((Throwable) out[1]);
+        }
+        @SuppressWarnings("unchecked")
+        T answer = (T) out[0];
+        return answer;
+    }
+
     // ---- the call
 
     private String spec() {
@@ -73,15 +158,21 @@ public final class RustDialect implements SqlDialect {
 
     /** The op's answer, parsed; a refusal rethrown as the dialect threw it. */
     private Json.Node call(String op, Map<String, Object> args) {
+        return call(spec(), op, args);
+    }
+
+    /** The same of the spec {@code spec}: a deep hand-off ({@link #handed}) reads the spec's fields on the caller's
+     *  thread (a supplier of H2's settings is the caller's, and may be bound to its thread), not on the deep one. */
+    private static Json.Node call(String spec, String op, Map<String, Object> args) {
         String answer;
         try {
-            answer = Lite.shared().dialect(spec(), op, Json.toCompact(args));
+            answer = Lite.shared().dialect(spec, op, Json.toCompact(args));
         } catch (LiteRefusal refusal) {
             throw rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
         }
         // an answer is as deep as the query it answers (a statement's raise sites carry their operands as MIR, a
-        // wide sum's nesting: //core:iq_parity_test, stage B, 2026-12-01): read at the plan reader's depth
-        return Json.parse(answer, new Json.Config(com.legend.executionplan.PlanJson.MAX_DEPTH));
+        // wide sum's nesting: //core:iq_parity_test, stage B, 2026-12-01): read at the seam's own depth
+        return Json.parse(answer, new Json.Config(ANSWER_DEPTH));
     }
 
     private Json.Node call(String op) {
@@ -104,8 +195,11 @@ public final class RustDialect implements SqlDialect {
             case "CLASS_CAST" -> new ClassCastException(message);
             case "INDEX_OUT_OF_BOUNDS" -> new IndexOutOfBoundsException(message);
             case "NUMBER_FORMAT" -> new NumberFormatException(message);
-            case "STACK_OVERFLOW" ->
+            case "STACK_OVERFLOW" -> {
+                // the library's answer, not the hand-off's own recursion: never asked again (handed)
+                LIBRARY_OVERFLOW.set(true);
                 throw message.isEmpty() ? new StackOverflowError() : new StackOverflowError(message);
+            }
             case "STRING_INDEX_OUT_OF_BOUNDS" -> new StringIndexOutOfBoundsException(message);
             case "ARITHMETIC" -> new ArithmeticException(message);
             case "NO_SUCH_ELEMENT" -> message.isEmpty()
@@ -168,76 +262,96 @@ public final class RustDialect implements SqlDialect {
     @Override
     public String render(SqlQuery query) {
         com.legend.base.RunScope.planning("render a query");
-        return string(call("query.render", args("query", SeamMirJson.query(query))));
+        String spec = spec();
+        return handed(() -> string(call(spec, "query.render", args("query", SeamMirJson.query(query)))));
     }
 
     @Override
     public String renderInline(SqlQuery query) {
         com.legend.base.RunScope.planning("render a query");
-        return string(call("query.renderInline", args("query", SeamMirJson.query(query))));
+        String spec = spec();
+        return handed(() -> string(call(spec, "query.renderInline", args("query", SeamMirJson.query(query)))));
     }
 
     /** The seam's {@code passed} (main's {@code AnsiSqlRenderer.passed}): {@code query} after this dialect's render
      *  passes, read back as the library writes it, nested as deep as a plan's MirJson is read. */
     public SqlQuery passed(SqlQuery query) {
-        String answer;
-        try {
-            answer = Lite.shared().dialect(spec(), "passed", Json.toCompact(args("query", SeamMirJson.query(query))));
-        } catch (LiteRefusal refusal) {
-            throw rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
-        }
-        return SeamMirJson.readQuery((Json.Obj) Json.parse(answer, new Json.Config(
-                com.legend.executionplan.PlanJson.MAX_DEPTH)));
+        String spec = spec();
+        return handed(() -> {
+            String answer;
+            try {
+                answer = Lite.shared().dialect(spec, "passed",
+                        Json.toCompact(args("query", SeamMirJson.query(query))));
+            } catch (LiteRefusal refusal) {
+                throw rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
+            }
+            return SeamMirJson.readQuery((Json.Obj) Json.parse(answer, new Json.Config(ANSWER_DEPTH)));
+        });
     }
 
     @Override
     public RenderedStatement renderStatement(SqlQuery query) {
         com.legend.base.RunScope.planning("render a query");
-        return statement((Json.Obj) call("query.renderStatement", args("query", SeamMirJson.query(query))));
+        String spec = spec();
+        return handed(() -> statement(
+                (Json.Obj) call(spec, "query.renderStatement", args("query", SeamMirJson.query(query)))));
     }
 
     @Override
     public String render(SqlDdl ddl) {
         com.legend.base.RunScope.planning("render a statement");
-        return string(call("ddl.render", args("ddl", SeamMirJson.ddl(ddl))));
+        String spec = spec();
+        return handed(() -> string(call(spec, "ddl.render", args("ddl", SeamMirJson.ddl(ddl)))));
     }
 
     @Override
     public String render(SqlDml dml) {
         com.legend.base.RunScope.planning("render a statement");
-        return string(call("dml.render", args("dml", SeamMirJson.dml(dml))));
+        String spec = spec();
+        return handed(() -> string(call(spec, "dml.render", args("dml", SeamMirJson.dml(dml)))));
     }
 
     @Override
     public RenderedStatement renderStatement(SqlDml dml) {
         com.legend.base.RunScope.planning("render a statement");
-        return statement((Json.Obj) call("dml.renderStatement", args("dml", SeamMirJson.dml(dml))));
+        String spec = spec();
+        return handed(() -> statement(
+                (Json.Obj) call(spec, "dml.renderStatement", args("dml", SeamMirJson.dml(dml)))));
     }
 
     @Override
     public CsvLoad csvLoad(SqlDml.LoadCsv load) {
         // main's CsvLoad (merged 2026-11-23, 4dfbb5b76): the database's reader, its statements and those that undo it
-        Json.Obj o = (Json.Obj) call("csvLoad", args("load", SeamMirJson.dml(load)));
-        // its raise sites (main's raises as sites at 8d6bc27c5, merged 2026-11-30): its statements' one site table
-        return new CsvLoad(strings(o.getArr("statements")), strings(o.getArr("after")), sites(o.getArr("sites")));
+        String spec = spec();
+        return handed(() -> {
+            Json.Obj o = (Json.Obj) call(spec, "csvLoad", args("load", SeamMirJson.dml(load)));
+            // its raise sites (main's raises as sites at 8d6bc27c5, merged 2026-11-30): its statements' one site table
+            return new CsvLoad(strings(o.getArr("statements")), strings(o.getArr("after")), sites(o.getArr("sites")));
+        });
     }
 
     @Override
     public com.legend.sql.SqlSource deliver(DataPayload payload) {
         // main's deliver (merged 2026-11-23, 4dfbb5b76): the source a statement reads a data: payload from
         com.legend.base.RunScope.planning("render a statement");
-        Map<String, Object> p = args("source", SeamMirJson.source(payload.source()), "elements", payload.elements(),
-                "boundBefore", payload.boundBefore(), "runValues", payload.runValues());
-        return SeamMirJson.readSource((Json.Obj) call("deliver", args("payload", p)));
+        String spec = spec();
+        return handed(() -> {
+            Map<String, Object> p = args("source", SeamMirJson.source(payload.source()), "elements",
+                    payload.elements(), "boundBefore", payload.boundBefore(), "runValues", payload.runValues());
+            return SeamMirJson.readSource((Json.Obj) call(spec, "deliver", args("payload", p)));
+        });
     }
 
     /** The seam's {@code inlineRows}: main's interface default, answered by the library as every method is (stage S,
      *  2026-12-23: main's default method's body is not run on the swapped path). */
     @Override
     public com.legend.sql.SqlSource inlineRows(DataPayload payload) {
-        Map<String, Object> p = args("source", SeamMirJson.source(payload.source()), "elements", payload.elements(),
-                "boundBefore", payload.boundBefore(), "runValues", payload.runValues());
-        return SeamMirJson.readSource((Json.Obj) call("inlineRows", args("payload", p)));
+        String spec = spec();
+        return handed(() -> {
+            Map<String, Object> p = args("source", SeamMirJson.source(payload.source()), "elements",
+                    payload.elements(), "boundBefore", payload.boundBefore(), "runValues", payload.runValues());
+            return SeamMirJson.readSource((Json.Obj) call(spec, "inlineRows", args("payload", p)));
+        });
     }
 
     /** SEAM.md §4's STATEMENT, through the records' own constructors. */

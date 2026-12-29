@@ -31,7 +31,7 @@ mod lite_ffi;
 
 use fuzz::{Ask, Case, Out, Rec, Rng, SEED, fnv};
 use lite_json::parse_with_depth;
-use lite_sql::{MAX_DEPTH, read_ddl, read_dml, read_query, read_source};
+use lite_sql::{MAX_DEPTH, MAX_JSON_DEPTH, read_ddl, read_dml, read_query, read_source};
 use std::ffi::{CStr, c_char};
 
 /// A C string argument: `None` is a null pointer.
@@ -97,7 +97,7 @@ const KINDS: &[(&str, &str)] = &[
 ];
 
 /// `lite_json`'s refusal of a text nested past the depth it is read with.
-const TOO_DEEP: &str = "Nesting depth exceeds limit of ";
+const TOO_DEEP: &str = fuzz::TOO_DEEP;
 /// lite-ffi's refusal of an answer of more bytes than its caller takes (`into_c`).
 const TOO_LARGE: &str = ": the call's answer is more than the ";
 /// What an answer is. `invalid` says the call held a null pointer or bytes that are not UTF-8, which the boundary
@@ -165,7 +165,7 @@ fn judge(answer: Result<String, String>, invalid: bool) -> Out {
         return Out::Fail(format!("PANIC an INTERNAL answer: {}", head(message)));
     }
     match KINDS.iter().find(|(k, _)| *k == kind) {
-        Some((_, class)) if *class == "java.lang.IllegalArgumentException" && message.starts_with(TOO_DEEP) => {
+        Some((_, class)) if *class == "java.lang.StackOverflowError" && message.starts_with(TOO_DEEP) => {
             Out::Depth(hash)
         }
         Some((_, class)) => Out::Refusal((*class).to_owned(), hash),
@@ -188,8 +188,7 @@ fn reads(ask: &Ask) -> Option<bool> {
     }
     // C reads a string to its first NUL
     let args = ask.args.split('\0').next().unwrap_or("");
-    let read = || -> Option<()> {
-        let args = parse_with_depth(args, MAX_DEPTH + 1).ok()?;
+    let read = |args: &lite_json::Node| -> Option<()> {
         let input = args.as_obj().ok()?.obj(key).ok()?;
         match key {
             "query" => read_query(input).ok().map(|_| ()),
@@ -198,7 +197,21 @@ fn reads(ask: &Ask) -> Option<bool> {
             _ => read_source(input.obj("source").ok()?).ok().map(|_| ()),
         }
     };
-    Some(read().is_some())
+    // as the seam reads it: on this thread to the depth it holds, deeper on a thread of the deep stack, to the limits
+    match parse_with_depth(args, fuzz::READ_UNTIL_S3 + 1) {
+        Ok(args) => Some(read(&args).is_some()),
+        Err(e) if e.0.starts_with("Nesting depth exceeds limit of ") => Some(
+            lite_dialect::stack::on_deep_stack(|| {
+                parse_with_depth(args, MAX_JSON_DEPTH + 1)
+                    .ok()
+                    .filter(|args| !lite_sql::nests_past(args, MAX_DEPTH + 1))
+                    .and_then(|args| read(&args))
+                    .is_some()
+            })
+            .expect("the deep stack's thread"),
+        ),
+        Err(_) => Some(false),
+    }
 }
 
 /// The ask made again as no call the shim makes: what was bent, the three arguments, and whether the boundary must
@@ -331,6 +344,11 @@ fn an_internal_answer_fails_and_an_escaped_refusal_is_its_class() {
         judged("ERR\nSTACK_OVERFLOW\n-\n-\n"),
         Out::Refusal(class, _) if class == "java.lang.StackOverflowError"
     ));
+    // the seam's refusal of a MIR nested past its limits: main's class, counted as the depth refusal
+    assert!(matches!(
+        judged("ERR\nSTACK_OVERFLOW\n-\n-\na MIR nests more than 65536 levels of JSON outside its types"),
+        Out::Depth(_)
+    ));
     // the escape: counted by its class, as the native test counts a message with a NUL
     assert!(matches!(
         judged("ERR\nILLEGAL_ARGUMENT\nNUL_ESCAPED\n-\nunknown dialect 'a\\0\\\\'"),
@@ -355,4 +373,39 @@ fn the_export_answers_or_refuses_every_mutated_input() {
         "the_export_answers_or_refuses_every_mutated_input",
         &ask,
     );
+}
+
+#[test]
+#[ignore = "reads main's deepest answers, named by LITE_DEPTH_ANSWERS"]
+fn the_c_boundary_answers_mains_deepest_answers() {
+    // one call at a time: `call` holds the export's count of unfreed answers still before and after, and the count
+    // is the process's (MEASURED: asked from four threads at once it failed with "lite_unfreed went from 0 to 1")
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fuzz::depth_answers("ffi-dialect-fuzz", &|spec, op, args| {
+        let text = {
+            let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+            call(
+                &Some(spec.as_bytes().to_vec()),
+                &Some(op.as_bytes().to_vec()),
+                &Some(args.as_bytes().to_vec()),
+            )
+        }
+        .unwrap_or_else(|why| panic!("{why}"));
+        if let Some(json) = text.strip_prefix("OK\n") {
+            return Ok(json.to_owned());
+        }
+        let (kind, rest) = text
+            .strip_prefix("ERR\n")
+            .and_then(|rest| rest.split_once('\n'))
+            .unwrap_or_else(|| panic!("an answer of no documented form: {}", head(&text)));
+        let message = rest
+            .strip_prefix("-\n-\n")
+            .unwrap_or_else(|| panic!("a refusal with a phase or a position: {}", head(&text)));
+        let class = KINDS
+            .iter()
+            .find(|(k, _)| *k == kind)
+            .unwrap_or_else(|| panic!("a refusal of no kind the seam names: {kind}"))
+            .1;
+        Err((class.to_owned(), message.to_owned()))
+    });
 }

@@ -33,13 +33,15 @@
 //! (default [`BOUND_SECS`]); `LITE_FUZZ_DUMP`, a directory a failing case's calls are written to; `LITE_FUZZ_ONLY`,
 //! one case's index, asked in this process with each call printed; `LITE_FUZZ_UPTO`, a number of cases to stop at (a
 //! look at the first ones, not a run of the size); `LITE_FUZZ_LIST`, to print the fixed cases' names and ask nothing;
+//! `LITE_FUZZ_CASES`, a directory each case's share of the digest is written to (a file a job: the case's index, its
+//! hash, what it is; the file named by the test), by which two runs name the cases their digests differ by;
 //! `LITE_FUZZ_MEMORY_MIB`, the resident memory a child may hold (default [`MEMORY_MIB`]); `LITE_FUZZ_SHAPE` = `<a deep or wide shape's name>@<levels>,<levels>,...` (with `LITE_FUZZ_DIALECT`, `LITE_FUZZ_OP`),
 //! to ask one shape at those levels with each call's time printed (a growth table) and nothing else; with
 //! `LITE_FUZZ_SHAPE_TEXT=<dir>` beside it the shape's args are written there as `<shape>@<levels>.json` and nothing
 //! is asked.
 
 use lite_json::{Node, parse_with_depth};
-use lite_sql::MAX_DEPTH;
+use lite_sql::{MAX_DEPTH, MAX_JSON_DEPTH};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -71,6 +73,10 @@ pub const BOUND_SECS: u64 = 120;
 pub const MEMORY_MIB: u64 = 24_576;
 /// The mutation kinds ([`mutate`]).
 pub const KINDS: usize = 20;
+/// The words the seam's refusal of a MIR nested past a limit begins with (class `java.lang.StackOverflowError`, the
+/// kind `STACK_OVERFLOW`).
+pub const TOO_DEEP: &str = "a MIR nests more than ";
+
 /// The stack a call is given natively: the seam's promise (`lite_ffi::DIALECT_STACK_BYTES`, SEAM.md section 1).
 pub const DIALECT_STACK_BYTES: usize = 256 << 20;
 /// An operand ladder stops at the first answer longer than this.
@@ -205,7 +211,7 @@ impl J {
     }
 
     pub fn parse(text: &str) -> J {
-        J::of(&parse_with_depth(text, MAX_DEPTH + 8).unwrap_or_else(|e| panic!("{e}: {}", head(text, 200))))
+        J::of(&parse_with_depth(text, READ_UNTIL_S3 + 8).unwrap_or_else(|e| panic!("{e}: {}", head(text, 200))))
     }
 
     pub fn write(&self, out: &mut String) {
@@ -1615,7 +1621,7 @@ struct Line {
 }
 
 fn read_line(line: &str) -> Line {
-    let doc = parse_with_depth(line, MAX_DEPTH + 8).unwrap_or_else(|e| panic!("{e}: {}", head(line, 200)));
+    let doc = parse_with_depth(line, READ_UNTIL_S3 + 8).unwrap_or_else(|e| panic!("{e}: {}", head(line, 200)));
     let doc = doc.as_obj().expect("an oracle line is an object");
     Line {
         dialect: doc.str("dialect").expect("a line's dialect").to_owned(),
@@ -1906,7 +1912,7 @@ const SHAPES: &[Shape] = &[
         build: |n| {
             select(&nest(
                 &format!(
-                    r#"{{"_type":"caseExpr","type":{T_INT},"whens":[{{"condition":{},"then":{}}}],"reason":"USER","otherwise":"#,
+                    r#"{{"_type":"caseExpr","type":{T_INT},"whens":[{{"condition":{},"then":{}}}],"reason":"user","otherwise":"#,
                     truth(),
                     lit(1)
                 ),
@@ -1926,7 +1932,7 @@ const SHAPES: &[Shape] = &[
                     truth()
                 ),
                 &lit(2),
-                &format!(r#"}}],"otherwise":{},"reason":"USER"}}"#, lit(3)),
+                &format!(r#"}}],"otherwise":{},"reason":"user"}}"#, lit(3)),
                 n,
             ))
         },
@@ -1938,7 +1944,7 @@ const SHAPES: &[Shape] = &[
             select(&nest(
                 &format!(r#"{{"_type":"caseExpr","type":{T_BOOL},"whens":[{{"condition":"#),
                 &truth(),
-                &format!(r#","then":{}}}],"otherwise":null,"reason":"USER"}}"#, truth()),
+                &format!(r#","then":{}}}],"otherwise":null,"reason":"user"}}"#, truth()),
                 n,
             ))
         },
@@ -1949,7 +1955,7 @@ const SHAPES: &[Shape] = &[
         build: |n| {
             select(&nest(
                 &format!(
-                    r#"{{"_type":"cast","type":{T_INT},"target":{{"_type":"scalar","name":"BIGINT"}},"reason":"USER","value":"#
+                    r#"{{"_type":"cast","type":{T_INT},"target":{{"_type":"scalar","name":"BIGINT"}},"reason":"user","value":"#
                 ),
                 &column("ID"),
                 "}",
@@ -2090,7 +2096,10 @@ const SHAPES: &[Shape] = &[
         key: "query",
         build: |n| {
             let deep = nest(
-                &format!(r#"{{"_type":"join","kind":"LEFT","outputs":[],"on":null,"left":{TABLE},"right":"#),
+                &format!(
+                    r#"{{"_type":"join","kind":"LEFT","outputs":[],"on":{},"left":{TABLE},"right":"#,
+                    truth()
+                ),
                 TABLE,
                 "}",
                 n,
@@ -2245,13 +2254,217 @@ fn depth_of(text: &str) -> usize {
     deepest
 }
 
-/// The most levels of the shape whose input MirJson's reader takes: its JSON nests [`MAX_DEPTH`] deep.
-fn deepest(shape: &Shape) -> usize {
+/// The levels of JSON the seam read until stage S step S3 (`lite_sql::MAX_DEPTH` then): the oracles' lines nest no
+/// deeper, and the fixed shapes are still asked at and around it (the calling thread's own depth on lite-ffi's
+/// worker, `lite_dialect::stack::FAST_LEVELS`: the deepest call answered without a thread of its own).
+pub const READ_UNTIL_S3: usize = 4_096;
+
+/// The levels of JSON the seam reads of the shape: [`MAX_JSON_DEPTH`] where the nesting is a type's own,
+/// [`MAX_DEPTH`] otherwise (the seam counts a type's nesting apart: main's Java was measured to answer array types
+/// to 131,079 levels and struct types to 393,223 with no limit found).
+fn limit_of(shape: &Shape) -> usize {
+    if matches!(shape.name, "array types" | "struct types") {
+        MAX_JSON_DEPTH
+    } else {
+        MAX_DEPTH
+    }
+}
+
+/// The most levels of the shape whose JSON nests `limit` deep.
+fn deepest(shape: &Shape, limit: usize) -> usize {
     // measured where the nesting is the deepest part of the text
     let (one, two) = (depth_of(&(shape.build)(100)), depth_of(&(shape.build)(101)));
     let per = two - one;
     let base = one - 100 * per;
-    (MAX_DEPTH - base) / per
+    (limit - base) / per
+}
+
+/// THE CELLS NOT ASKED AT THE SEAM'S LIMIT: a shape at the limit is 4 to 16 times deeper than main's Java was
+/// measured to answer it, and on these dialects a pass's work grows as the square of the nesting, so the call at the
+/// limit is over this test's bounds (MEASURED natively, release, 2026-12-24,
+/// `docs/rust-port/sql-fuzz/s3.limit-cells.tsv`: over 20 s, over 2 GiB, or a refusal for the answer's size). Each is
+/// asked at the depth the seam read until S3 (the levels around [`READ_UNTIL_S3`]) and held at main's own deepest
+/// answer by the frozen file of them (`the_seam_answers_mains_deepest_answers`); the cost at the limit is listed
+/// open (docs/rust-port/SQL_FUZZ.md, round 4).
+const HEAVY_AT_THE_LIMIT: &[(&str, &[&str])] = &[
+    // the answer itself is 911 MB (each definition written under the next); 3 GiB
+    (
+        "CTEs in a definition",
+        &[
+            "DuckDb", "H2", "Postgres", "SQLite", "Trino", "Databricks", "ClickHouse", "BigQuery", "Snowflake", "MariaDb",
+            "MySql",
+        ],
+    ),
+    ("CTEs in the body", &["Snowflake"]),
+    ("EXISTS in a filter", &["SQLite", "MongoDb", "BigQuery", "ClickHouse"]),
+    ("IN subqueries", &["SQLite", "MongoDb", "BigQuery", "ClickHouse"]),
+    ("case chain in condition", &["ClickHouse"]),
+    ("joins to the left", &["MongoDb"]),
+    ("lambdas", &["MariaDb", "MySql", "SQLite", "BigQuery", "Snowflake"]),
+    ("scalar subqueries", &["SQLite", "MongoDb", "BigQuery", "Trino"]),
+    ("selects in FROM", &["Trino", "Databricks", "MariaDb", "MySql", "BigQuery"]),
+    ("struct types", &["Trino"]),
+];
+
+fn heavy_at_the_limit(shape: &str, dialect: &str) -> bool {
+    HEAVY_AT_THE_LIMIT
+        .iter()
+        .any(|(s, dialects)| *s == shape && dialects.contains(&dialect))
+}
+
+/// What a call gave, for [`depth_answers`]: the answer's JSON, or the refusal's class and message.
+pub type Called = Result<String, (String, String)>;
+
+/// THE CELLS OF MAIN'S DEEPEST ANSWERS THIS LIBRARY DOES NOT ANSWER IN THE TEST'S MEMORY: main's Java answers each
+/// (it holds one tree, by reference); here a pass or a renderer holds a COPY of each nested select while the selects
+/// under it are worked, so the memory grows as the square of the nesting -- more than 8 GiB at main's depth
+/// (MEASURED natively, release, 2026-12-24, `docs/rust-port/sql-fuzz/s3.main-cells.tsv`; BigQuery's `select` over
+/// `modes_counted`'s copy, MongoDb's `Subqueries::marker`). A behaviour difference in the memory an answer costs,
+/// listed open (`rust/oracles/mir/listed-differences.tsv`, docs/rust-port/SQL_FUZZ.md round 4). The test counts
+/// them: a cell here that the file does not hold fails it.
+pub const OVER_MEMORY_AT_MAINS_DEPTH: &[(&str, &str)] = &[
+    ("selects in FROM", "BigQuery"),
+    ("scalar subqueries", "BigQuery"),
+    ("scalar subqueries", "MongoDb"),
+    ("EXISTS in a filter", "BigQuery"),
+    ("EXISTS in a filter", "MongoDb"),
+    ("IN subqueries", "BigQuery"),
+    ("IN subqueries", "MongoDb"),
+    ("lambdas", "BigQuery"),
+];
+
+/// MAIN'S DEEPEST ANSWERS ARE THE SEAM'S (stage S step S3, round 2): `rust/oracles/mir/depth-answers.tsv.zst`
+/// (`LITE_DEPTH_ANSWERS` names it decompressed) holds, for each deep shape and each dialect, the args the JVM's shim
+/// hands the library for the shape at the deepest nesting main's Java was measured to end properly on, and what
+/// main's own dialect gave there: its SQL's bytes and their hash, or its refusal's class and message
+/// (`rust/oracles/mir/depth_answers.py`, `DepthMain.java`). Each is asked of `call` (the seam, or the C boundary)
+/// on a thread of an ordinary stack and must be main's, byte for byte.
+pub fn depth_answers(name: &str, call: &(dyn Fn(&str, &str, &str) -> Called + Sync)) {
+    let Ok(path) = std::env::var("LITE_DEPTH_ANSWERS") else {
+        println!("[{name}] LITE_DEPTH_ANSWERS is not set: main's deepest answers are not asked");
+        return;
+    };
+    let jobs: usize = std::env::var("LITE_FUZZ_JOBS")
+        .ok()
+        .map(|j| j.parse().expect("LITE_FUZZ_JOBS is a number"))
+        .unwrap_or(4);
+    let file = BufReader::new(std::fs::File::open(&path).unwrap_or_else(|e| panic!("{path}: {e}")));
+    let (send, receive) = mpsc::sync_channel::<String>(1);
+    let receive = std::sync::Mutex::new(receive);
+    // texts, cells, same, skipped for memory, refused for depth where main refuses otherwise; the different
+    let totals = std::sync::Mutex::new(([0usize; 5], Vec::<String>::new(), BTreeSet::<(String, String)>::new()));
+    std::thread::scope(|scope| {
+        for _ in 0..jobs {
+            std::thread::Builder::new()
+                // an answer is as deep as its query (a statement's raise sites carry MIR): parsed on this stack
+                .stack_size(1 << 30)
+                .spawn_scoped(scope, || {
+                    loop {
+                        let line = match receive.lock().unwrap().recv() {
+                            Ok(line) => line,
+                            Err(_) => return,
+                        };
+                        let f: Vec<&str> = line.splitn(6, '\t').collect();
+                        assert_eq!(f.len(), 6, "{path}: a line of {} fields", f.len());
+                        let (shape, levels, op, answers, args) = (f[0], f[1], f[3], f[4], f[5]);
+                        assert_eq!(depth_of(args).to_string(), f[2], "{shape} x{levels}: the args' levels of JSON");
+                        // a text past the seam's limit: main ended it properly by REFUSING the statement whatever its
+                        // depth (a DML statement at a dialect with no spelling of it: asked to the measurement's
+                        // cap, 131,072 levels); the seam refuses it for its depth first -- error-only, listed
+                        let past_the_limit = f[2].parse::<usize>().expect("levels") > MAX_DEPTH + 1
+                            && !matches!(shape, "array types" | "struct types");
+                        let (mut cells, mut same, mut skipped, mut refused) = (0, 0, Vec::new(), 0);
+                        let mut different = Vec::new();
+                        for answer in answers.split(";;") {
+                            let (dialect, mains) = answer.split_once('=').expect("Dialect=answer");
+                            cells += 1;
+                            if OVER_MEMORY_AT_MAINS_DEPTH.contains(&(shape, dialect)) {
+                                skipped.push((shape.to_owned(), dialect.to_owned()));
+                                continue;
+                            }
+                            let got = match call(&spec_of(dialect, None), op, args) {
+                                Ok(json) => {
+                                    let node = parse_with_depth(&json, MAX_JSON_DEPTH + 64)
+                                        .unwrap_or_else(|e| panic!("{shape} x{levels} {dialect}: the answer: {e}"));
+                                    let sql = match &node {
+                                        Node::Str(sql) => sql.clone(),
+                                        other => other
+                                            .as_obj()
+                                            .and_then(|o| o.str("sql"))
+                                            .unwrap_or_else(|e| panic!("{shape} x{levels} {dialect}: {e}"))
+                                            .to_owned(),
+                                    };
+                                    format!("A {} {:016x}", sql.len(), fnv(sql.bytes()))
+                                }
+                                Err((class, message)) => {
+                                    // as DepthMain writes main's: one line, cut at 160 chars
+                                    let message = message.replace('\n', "\\n").replace('\t', " ");
+                                    let cut = if message.chars().count() > 160 {
+                                        format!("{}...", message.chars().take(160).collect::<String>())
+                                    } else {
+                                        message
+                                    };
+                                    format!("E {class}: {cut}")
+                                }
+                            };
+                            if got == mains {
+                                same += 1;
+                            } else if past_the_limit
+                                && mains.starts_with("E ")
+                                && got.starts_with(&format!("E java.lang.StackOverflowError: {TOO_DEEP}"))
+                            {
+                                refused += 1;
+                            } else {
+                                different.push(format!(
+                                    "{shape} x{levels} at {dialect} {op}: main {mains} / here {}",
+                                    head(&got, 300)
+                                ));
+                            }
+                        }
+                        let mut t = totals.lock().unwrap();
+                        t.0[0] += 1;
+                        t.0[1] += cells;
+                        t.0[2] += same;
+                        t.0[3] += skipped.len();
+                        t.0[4] += refused;
+                        t.1.extend(different);
+                        t.2.extend(skipped);
+                    }
+                })
+                .expect("a worker's thread");
+        }
+        for line in file.lines() {
+            let line = line.unwrap_or_else(|e| panic!("{path}: {e}"));
+            if !line.starts_with('#') && !line.is_empty() {
+                send.send(line).expect("a worker takes the line");
+            }
+        }
+        drop(send);
+    });
+    let (n, different, skipped) = totals.into_inner().unwrap();
+    println!(
+        "[{name}] main's deepest answers: {} texts, {} cells: {} the same, {} not asked (their memory at main's depth, \
+         listed), {} refused for their depth where main refuses the statement at any depth (error-only, listed), {} \
+         different",
+        n[0],
+        n[1],
+        n[2],
+        n[3],
+        n[4],
+        different.len()
+    );
+    for d in &different {
+        println!("[{name}] DIFFERENT {d}");
+    }
+    assert!(different.is_empty(), "{} of main's deepest answers are not the seam's", different.len());
+    let listed: BTreeSet<(String, String)> = OVER_MEMORY_AT_MAINS_DEPTH
+        .iter()
+        .map(|(s, d)| ((*s).to_owned(), (*d).to_owned()))
+        .collect();
+    assert_eq!(skipped, listed, "the cells listed for their memory are the file's");
+    assert!(n[1] >= 300, "the file holds main's cells: {}", n[1]);
+    // the two DML shapes at the nine dialects that spell no such statement
+    assert_eq!(n[4], 18, "the cells refused for their depth where main refuses otherwise");
 }
 
 /// A list shape: its name and its query with `n` members.
@@ -2316,7 +2529,7 @@ const WIDES: &[Wide] = &[
                 .map(|i| format!(r#"{{"condition":{},"then":{}}}"#, truth(), lit(i)))
                 .collect();
             select(&format!(
-                r#"{{"_type":"caseExpr","type":{T_INT},"whens":[{}],"otherwise":null,"reason":"USER"}}"#,
+                r#"{{"_type":"caseExpr","type":{T_INT},"whens":[{}],"otherwise":null,"reason":"user"}}"#,
                 whens.join(",")
             ))
         },
@@ -2589,17 +2802,23 @@ impl Plan {
             }
         }
         for (i, shape) in SHAPES.iter().enumerate() {
-            let most = deepest(shape);
-            for levels in [1, 16, 256, most / 2] {
+            // NINE cases a shape at the lane size and TEN at the full size, as before S3: a case's number seeds its
+            // mutation and its digest, so the count is kept and every later case stays the case it was.
+            // At and around the depth the seam read until S3 (the same five cases as before up to `was`; `was + 1`
+            // was refused then and is read now) ...
+            let was = deepest(shape, READ_UNTIL_S3);
+            for levels in [1, 16, 256, was / 2] {
                 fixed.push(Fixed::Deep(i, levels, None));
             }
-            fixed.push(Fixed::Deep(i, most - 1, Some(true)));
+            for levels in [was - 1, was, was + 1] {
+                fixed.push(Fixed::Deep(i, levels, Some(true)));
+            }
+            // ... at the seam's limit and past it (the limit's own cells: `HEAVY_AT_THE_LIMIT` are not asked at it)
+            let most = deepest(shape, limit_of(shape));
             fixed.push(Fixed::Deep(i, most, Some(true)));
             fixed.push(Fixed::Deep(i, most + 1, Some(false)));
-            fixed.push(Fixed::Deep(i, most + 2, Some(false)));
-            fixed.push(Fixed::Deep(i, 10_000, Some(false)));
             if full {
-                fixed.push(Fixed::Deep(i, 100_000, Some(false)));
+                fixed.push(Fixed::Deep(i, most + 10_000, Some(false)));
             }
         }
         for i in 0..WIDES.len() {
@@ -2698,15 +2917,30 @@ impl Plan {
                 asks.push(ask(format!("{dialect} {op}"), spec_of(dialect, None), op, args));
                 format!("fixed: {op} at {dialect}, variant {variant}: {did}")
             }
-            Fixed::Deep(shape, levels, fits) => {
-                let shape = &SHAPES[*shape];
+            Fixed::Deep(shape_index, levels, fits) => {
+                let shape = &SHAPES[*shape_index];
                 let args = format!("{{\"{}\":{}}}", shape.key, (shape.build)(*levels));
                 let ops: &[&str] = if shape.key == "query" {
                     QUERY_OPS
                 } else {
                     &["dml.render", "dml.renderStatement"]
                 };
-                for dialect in DIALECTS {
+                // the cases at the seam's limit and past it (texts of megabytes): every op at the full size; at
+                // the lane size ONE op a dialect, turning with the dialect and the shape (so every op is asked at
+                // the limit of some shape at every dialect) -- MEASURED with every op: the lane took 741 s (seam)
+                // and more than 900 s (C boundary, its target's timeout) against 182 s and 92 s before
+                let near_the_limit = *levels > 2 * deepest(shape, READ_UNTIL_S3);
+                let at_the_limit = *fits == Some(true) && near_the_limit;
+                for (d, dialect) in DIALECTS.iter().enumerate() {
+                    if at_the_limit && heavy_at_the_limit(shape.name, dialect) {
+                        continue;
+                    }
+                    let ops = if near_the_limit && !self.full {
+                        let one = (d + *shape_index) % ops.len();
+                        &ops[one..one + 1]
+                    } else {
+                        ops
+                    };
                     for op in ops {
                         let mut a = ask(format!("{dialect} {op}"), spec_of(dialect, None), op, args.clone());
                         a.fits = *fits;
@@ -2832,7 +3066,8 @@ pub enum Out {
     Answer(u64, usize),
     /// The op's refusal: the class (or the seam's kind) it names, its hash.
     Refusal(String, u64),
-    /// The refusal of an input nested past the reader's limit (`Nesting depth exceeds limit of`): its hash.
+    /// The refusal of an input nested past the seam's limits (`java.lang.StackOverflowError`, `a MIR nests more than
+    /// ...`: [`TOO_DEEP`]): its hash.
     Depth(u64),
     /// The boundary's refusal of a call that is no call (a null pointer, bytes that are not UTF-8): its hash.
     Boundary(u64),
@@ -2939,13 +3174,13 @@ impl Rec {
                 .unwrap_or_else(|| "a panic with no message".to_owned());
             Out::Fail(format!("PANIC {message}"))
         });
-        // a fixed shape at the reader's limit is read, and one past it is refused for its depth
+        // a fixed shape at the seam's limit is read, and one past it is refused for its depth
         match (ask.fits, &out) {
             (Some(true), Out::Depth(_)) => {
-                out = Out::Fail("LIMIT a shape MirJson's reader takes was refused for its depth".to_owned());
+                out = Out::Fail("LIMIT a shape within the seam's limits was refused for its depth".to_owned());
             }
             (Some(false), Out::Answer(..) | Out::Refusal(..)) => {
-                out = Out::Fail("LIMIT a shape past MirJson's limit was not refused for its depth".to_owned());
+                out = Out::Fail("LIMIT a shape past the seam's limits was not refused for its depth".to_owned());
             }
             _ => {}
         }
@@ -3260,6 +3495,17 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
                             totals.depth += num(5);
                             totals.boundary += num(6);
                             totals.hash = totals.hash.wrapping_add(u64::from_str_radix(n[8], 16).unwrap());
+                            if let Ok(dir) = std::env::var("LITE_FUZZ_CASES") {
+                                // a case's own share of the digest, by its index: two runs' files, sorted and
+                                // compared, name the cases a digest moved by
+                                use std::io::Write;
+                                let mut file = std::fs::OpenOptions::new()
+                                    .create(true)
+                                    .append(true)
+                                    .open(format!("{dir}/{test}.job-{job}.tsv"))
+                                    .expect("LITE_FUZZ_CASES names a directory");
+                                writeln!(file, "{}\t{}\t{}", n[1], n[8], head(what, 200)).expect("a case's line");
+                            }
                             totals.bytes += num(9);
                             totals.read += num(11);
                             totals.read_answered += num(12);

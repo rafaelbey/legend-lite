@@ -75,6 +75,7 @@ pub mod renderer;
 pub mod rewriter;
 pub mod same_values;
 pub mod seam;
+pub mod stack;
 pub mod select_levels;
 pub mod shared_passes;
 pub mod shared_relations;

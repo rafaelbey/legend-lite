@@ -72,6 +72,33 @@ fn a_float_literal_is_a_real_and_nan_has_none() {
     assert_eq!(d.float_literal(1.0e20).unwrap(), "1.0E20");
 }
 
+/// SQLite takes 100 arguments to one call: a concat of more parts is a concat of concats of 100 (Java's
+/// `concatParts`; main's text of a chain of 100 CONCAT calls, 101 parts, measured 2026-12-24 with `DepthMain.java`:
+/// `concat(concat('a', 'b' x 99), concat('b'))`).
+#[test]
+fn a_concat_of_more_than_a_hundred_parts_is_written_in_calls_of_a_hundred() {
+    let d = Sqlite::new();
+    let chain = |calls: usize| {
+        let mut e = build::string_lit("a");
+        for _ in 0..calls {
+            e = build::call(SqlFn::Concat, vec![e, build::string_lit("b")]);
+        }
+        SqlDialect::render(&d, select_of(e)).unwrap()
+    };
+    let flat = format!("SELECT concat('a'{}) AS v\nFROM t AS t0", ", 'b'".repeat(99));
+    assert_eq!(chain(99), flat);
+    let nested = format!(
+        "SELECT concat(concat('a'{}), concat('b')) AS v\nFROM t AS t0",
+        ", 'b'".repeat(99)
+    );
+    assert_eq!(chain(100), nested);
+    // a join's parts likewise: 201 parts are three calls under one
+    let parts = (0..201).map(|_| build::string_lit("p")).collect();
+    let sql = SqlDialect::render(&d, select_of(build::call(SqlFn::ConcatJoin, parts))).unwrap();
+    assert_eq!(sql.matches("concat(").count(), 4, "{sql}");
+    assert!(sql.ends_with("'p'), concat('p')) AS v\nFROM t AS t0"), "{sql}");
+}
+
 /// A range with no argument (a malformed tree, MaySkipCensusTest's kind) is refused as Java's `a.get(1)` refuses it, its
 /// bound read first: never a panic (stage B: the crash inputs' pass, 2026-11-30).
 #[test]

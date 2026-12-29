@@ -65,16 +65,15 @@ const SUBQUERIES: &[SqlFn] = &[
 pub struct CommonSubexpressions {
     /// the fresh names' counter (`__cse<n>`)
     fresh: usize,
-    /// the selects already rewritten, by content, bucketed by a cheap fingerprint: each with its rewrite, `None`
-    /// where it is the select itself (kept once, not twice)
-    rewritten: HashMap<u64, Met>,
-    /// the buckets grown to [`CROWDED`] selects, bucketed again by their whole content ([`content`]): the levels of a
-    /// nest of selects have one fingerprint, and a lookup among them compares each pair of levels to the depth of the
-    /// shallower -- cubic in the nest's depth
-    crowded: HashMap<u64, HashMap<u64, Met>>,
+    /// the selects already rewritten, by content ([`identity`]: no select is kept as a key), each with its rewrite,
+    /// `None` where it is the select itself
+    rewritten: HashMap<u128, Option<SqlQuery>>,
     /// whether the statement under way holds one select only (`rewrite_root` counts them): its hook is called once, so
     /// no equal select is met again and none is remembered
     lone: bool,
+    /// the selects met, kept whole beside their identities, when the identities are being held to equality
+    /// ([`verifying`]): what the memo held as its keys until stage S step S3
+    met: Vec<(SqlSelect, u128)>,
 }
 
 /// The selects of a statement, counted by the walk itself (every hook the identity but this count).
@@ -91,11 +90,89 @@ impl SqlRewriter for Selects {
     }
 }
 
-/// The selects met under one key, each with its rewrite (none where it was left as it was).
-type Met = Vec<(SqlSelect, Option<SqlQuery>)>;
+/// A select's identity in the memo: 128 bits of its whole content, read through the tree's derived `Hash` (which
+/// reads the fields the tree's equality compares).
+///
+/// Java's `rewritten` is a `HashMap` by `equals`, and its key is a reference to the select. This tree holds its
+/// children by value, so a key kept whole is a copy of every select under it, at each level of a nest of selects a
+/// copy of the levels below: quadratic memory (docs/rust-port/SQL_FUZZ.md, round 4). The identity stands for the
+/// content instead; equal selects have one identity, and two unequal selects have one with a chance of about 2^-128 a
+/// pair (two lanes of 64 bits mixed apart), which is not checked against the content: the content is not kept. With
+/// `LITE_CSE_VERIFY` set in the environment (and in every unit test) the pass keeps it and asserts, select by select,
+/// that the identities part the selects exactly as equality does ([`verifying`]).
+fn identity(s: &SqlSelect) -> u128 {
+    use std::hash::Hash;
+    let mut h = Identity {
+        a: 0x243f_6a88_85a3_08d3,
+        b: 0x1319_8a2e_0370_7344,
+        n: 0,
+    };
+    s.hash(&mut h);
+    let a = mum(h.a ^ h.n, 0x9e37_79b9_7f4a_7c15);
+    let b = mum(h.b ^ h.n.rotate_left(32), 0xc2b2_ae3d_27d4_eb4f);
+    (u128::from(a) << 64) | u128::from(b)
+}
 
-/// The selects of one fingerprint from which they are told apart by their content's hash before they are compared.
-const CROWDED: usize = 8;
+/// The two lanes of [`identity`], each word of the content folded into both.
+struct Identity {
+    a: u64,
+    b: u64,
+    /// the words folded so far
+    n: u64,
+}
+
+/// A 64 by 64 bit product, its halves folded.
+#[inline]
+fn mum(x: u64, y: u64) -> u64 {
+    let p = u128::from(x) * u128::from(y);
+    (p as u64) ^ ((p >> 64) as u64)
+}
+
+impl Identity {
+    #[inline]
+    fn word(&mut self, x: u64) {
+        self.n = self.n.wrapping_add(1);
+        self.a = mum(self.a ^ x, 0xa076_1d64_78bd_642f ^ self.n);
+        self.b = mum(
+            self.b ^ x.rotate_left(29),
+            0xe703_7ed1_a0b4_28db ^ self.n.rotate_left(17),
+        );
+    }
+}
+
+impl std::hash::Hasher for Identity {
+    fn finish(&self) -> u64 {
+        self.a
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        let (words, rest) = bytes.as_chunks::<8>();
+        for w in words {
+            self.word(u64::from_le_bytes(*w));
+        }
+        let mut last = [0u8; 8];
+        last[..rest.len()].copy_from_slice(rest);
+        // the bytes left, and how many the whole slice was: two slices of one prefix differ here
+        self.word(u64::from_le_bytes(last));
+        self.word(bytes.len() as u64);
+    }
+
+    fn write_u8(&mut self, i: u8) {
+        self.word(u64::from(i));
+    }
+
+    fn write_u32(&mut self, i: u32) {
+        self.word(u64::from(i));
+    }
+
+    fn write_u64(&mut self, i: u64) {
+        self.word(i);
+    }
+
+    fn write_usize(&mut self, i: usize) {
+        self.word(i as u64);
+    }
+}
 
 impl CommonSubexpressions {
     pub fn new() -> CommonSubexpressions {
@@ -264,15 +341,11 @@ impl SqlRewriter for CommonSubexpressions {
             return crate::rewriter::select_replaced(s, |s| Ok(self.select_once(s)?.map(build::query)));
         }
         crate::rewriter::select_boxed(s, |s| {
-            let key = fingerprint(&s);
-            let whole = self.crowded.contains_key(&key).then(|| content(&s));
-            let bucket = match whole {
-                Some(whole) => self.crowded.get(&key).and_then(|by| by.get(&whole)),
-                None => self.rewritten.get(&key),
-            };
-            if let Some(bucket) = bucket
-                && let Some((_, known)) = bucket.iter().find(|(k, _)| *k == *s)
-            {
+            let key = identity(&s);
+            if verifying() {
+                self.verified(&s, key);
+            }
+            if let Some(known) = self.rewritten.get(&key) {
                 // a node Java's `==` tells apart from its input, also where the first was left as it was
                 return Ok(Rw::New(match known {
                     Some(known) => known.clone(),
@@ -280,73 +353,46 @@ impl SqlRewriter for CommonSubexpressions {
                 }));
             }
             let rewritten = self.select_once(&s)?.map(build::query);
-            // (`select_once` rewrites no select: the buckets are as they were looked up)
-            let entry = ((*s).clone(), rewritten.clone());
-            let out = match rewritten {
+            // (`select_once` rewrites no select: the memo is as it was looked up)
+            self.rewritten.insert(key, rewritten.clone());
+            Ok(match rewritten {
                 Some(rewritten) => Rw::New(rewritten),
                 None => Rw::Same(build::query(s)),
-            };
-            match whole {
-                Some(whole) => self
-                    .crowded
-                    .entry(key)
-                    .or_default()
-                    .entry(whole)
-                    .or_default()
-                    .push(entry),
-                None => {
-                    let bucket = self.rewritten.entry(key).or_default();
-                    bucket.push(entry);
-                    if bucket.len() >= CROWDED {
-                        let by = self.crowded.entry(key).or_default();
-                        for entry in self.rewritten.remove(&key).unwrap_or_default() {
-                            by.entry(content(&entry.0)).or_default().push(entry);
-                        }
-                    }
-                }
-            }
-            Ok(out)
+            })
         })
     }
 }
 
-/// A cheap fingerprint of a select's own shape, equal for equal selects: the bucket its content is looked up in.
-fn fingerprint(s: &SqlSelect) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    s.projections.len().hash(&mut h);
-    for p in &s.projections {
-        p.alias.hash(&mut h);
-        p.out.as_ref().map(|o| &o.name).hash(&mut h);
-    }
-    s.distinct.hash(&mut h);
-    s.limit.hash(&mut h);
-    s.offset.hash(&mut h);
-    s.group_by.len().hash(&mut h);
-    s.order_by.len().hash(&mut h);
-    s.r#where.is_some().hash(&mut h);
-    for o in &s.outputs {
-        o.name.hash(&mut h);
-    }
-    h.finish()
+/// The selects of a statement whose identities are held to equality.
+const VERIFIED: usize = 256;
+
+/// Whether the pass holds its memo's identities to equality as it goes: in a unit test, and where the environment
+/// names `LITE_CSE_VERIFY` (read once; the differential and the mutation test are run with it: PARITY.md).
+fn verifying() -> bool {
+    static SET: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    cfg!(test) || *SET.get_or_init(|| std::env::var_os("LITE_CSE_VERIFY").is_some())
 }
 
-/// A fingerprint of a select's whole content, equal for equal selects (Java's `hashCode` of the record, which its
-/// `HashMap` asks before `equals`): the derived Debug's text of a type whose derived equality reads the same fields
-/// (no map, and a double is its text), hashed as it is written.
-fn content(s: &SqlSelect) -> u64 {
-    use std::fmt::Write;
-    use std::hash::Hasher;
-    struct Hashed(std::collections::hash_map::DefaultHasher);
-    impl Write for Hashed {
-        fn write_str(&mut self, text: &str) -> std::fmt::Result {
-            self.0.write(text.as_bytes());
-            Ok(())
+impl CommonSubexpressions {
+    /// [`identity`] held to equality: `s` has the identity of an earlier select exactly when it equals it.
+    fn verified(&mut self, s: &SqlSelect, key: u128) {
+        // (the first selects of a statement: each is compared with every one before it, so a nest of thousands
+        // would be cubic)
+        if self.met.len() >= VERIFIED {
+            return;
         }
+        for (earlier, its) in &self.met {
+            let equal = earlier == s;
+            let same = key == *its;
+            assert!(
+                equal == same,
+                "CommonSubexpressions: two selects are {} and their identities {}: {earlier:?} / {s:?}",
+                if equal { "equal" } else { "not equal" },
+                if same { "are one" } else { "differ" },
+            );
+        }
+        self.met.push((s.clone(), key));
     }
-    let mut h = Hashed(std::collections::hash_map::DefaultHasher::new());
-    let _ = write!(h, "{s:?}");
-    h.0.finish()
 }
 
 /// Java's `column(e)`: `v`'s output, typed as `e` is, when it is typed.

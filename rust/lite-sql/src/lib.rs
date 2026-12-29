@@ -18,7 +18,8 @@
 //!   `tagged` and `taggedList` ([`SEAM_EXPR_TAGS`]) -- a plan never holds one, but a dialect is handed one, so this
 //!   codec, the seam's alone, reads and writes it.
 //!
-//! A MirJson tree nests deep: parse it with `lite_json::parse_with_depth(text, MAX_DEPTH)`.
+//! A MirJson tree nests deep: parse it with `lite_json::parse_with_depth(text, MAX_JSON_DEPTH)` and hold it to
+//! [`MAX_DEPTH`] with [`nests_past`], on a thread whose stack holds that depth (lite-dialect's `stack`).
 
 // 2026-11-11 (docs/rust-port/PHASE3_CRATES.md §3): no unsafe code but lite-base's arena and lite-ffi's boundary
 #![forbid(unsafe_code)]
@@ -53,8 +54,64 @@ pub use write::{
     write_type,
 };
 
-/// The nesting a MirJson document is parsed to (Java's `PlanJson` reads a plan with the same limit).
-pub const MAX_DEPTH: usize = 4096;
+/// THE MOST LEVELS OF JSON A MIR NESTS, its types' own nesting aside ([`nests_past`] counts them): the depth limit of
+/// the dialect seam (lite-dialect's `dispatch`, which refuses a deeper MIR as `java.lang.StackOverflowError`, the
+/// class main's Java ends such a tree with).
+///
+/// Set from MAIN'S MEASURED DEPTH (stage S step S3, `docs/rust-port/sql-fuzz/depth-main.tsv`, SQL_FUZZ.md rounds 3
+/// and 4; one Mac, JDK 25.0.4, the suite's default 2 MB thread, a warmed JVM): the deepest tree main's renderers were
+/// seen to ANSWER on a shape whose rendering recurses is 52,807 levels of JSON (struct literals, MongoDb; then 41,095:
+/// array literals and CTEs in a definition, Trino), and every one of the 29 shapes overflows main's stack at some
+/// dialect below 61,703. The limit is the next power of two above the deepest answer, 1.24 times it: Rust answers
+/// wherever main answered, and refuses with main's class where main's own stack has ended at every shape measured.
+/// (Until this step the limit was 4,096, the depth Java's `PlanJson` reads a plan to, which main's renderers answer
+/// far past.)
+pub const MAX_DEPTH: usize = 65_536;
+
+/// THE MOST LEVELS OF JSON A MIR NESTS IN ALL, a type's own nesting included (a struct of a struct ..., an array of
+/// an array ...): the depth the seam parses a MIR to.
+///
+/// Main's Java showed NO limit on nested struct types up to the measurement's cap (131,072 nested, 393,223 levels of
+/// JSON, answered at every dialect) and answered array types to 131,079 levels: a type is written and compared
+/// without the renderer's recursion. The limit is 2^20, 2.67 times the deepest type nest main was asked; a level of a
+/// type costs this port 332 to 336 bytes of stack where a level of an expression costs 1,444 to 4,930 (measured,
+/// `docs/rust-port/sql-fuzz/s3.rust-stack.tsv`), which is why the two are counted apart.
+pub const MAX_JSON_DEPTH: usize = 1 << 20;
+
+/// The tags of the types that hold types (`SqlType`'s array, map and struct): under an object so tagged MirJson's
+/// reader reads types alone (or refuses the object where no type stands), so its levels are a type's.
+const NESTING_TYPE_TAGS: [&str; 3] = ["array", "map", "struct"];
+
+/// Whether `node` nests more than `most` levels of JSON, the levels under a type that holds types not counted
+/// ([`MAX_DEPTH`]'s count; an object or an array is a level, as `lite_json`'s parser counts them). The walk keeps its
+/// own list of nodes: it uses no stack of the thread's, whatever the depth.
+pub fn nests_past(node: &lite_json::Node, most: usize) -> bool {
+    use lite_json::Node;
+    let mut left: Vec<(&Node, usize)> = vec![(node, 0)];
+    while let Some((at, above)) = left.pop() {
+        match at {
+            Node::Obj(o) => {
+                if above + 1 > most {
+                    return true;
+                }
+                if let Some(Node::Str(tag)) = o.get("_type")
+                    && NESTING_TYPE_TAGS.contains(&tag.as_str())
+                {
+                    continue;
+                }
+                left.extend(o.iter().map(|(_, v)| (v, above + 1)));
+            }
+            Node::Arr(items) => {
+                if above + 1 > most {
+                    return true;
+                }
+                left.extend(items.iter().map(|v| (v, above + 1)));
+            }
+            _ => {}
+        }
+    }
+    false
+}
 
 #[cfg(test)]
 mod tests;

@@ -1971,7 +1971,18 @@ before Postgres's two, 54 s before SQLite's and before Trino's and Databricks' f
 ClickHouse's and BigQuery's four, 57 s before Snowflake's two, before MariaDB's and MySQL's four and before MongoDB's
 two) and 15 s in release; `//rust/lite-sql:mir_round_trip_test` in 70 s (cached: its inputs unchanged). A MIR at MirJson's depth limit (2,045 nested calls) needs between 32 and
 64 MB in a debug build and more than 1 MB in release; the seam's C export runs each call on a 256 MB thread (`SEAM.md`
-§1).
+§1). Since stage S step S3 (2026-12-24) the seam reads 65,536 levels outside a type's nesting and 1,048,576 in all,
+and answers a MIR past 4,096 levels (128 on a thread that is not the export's worker) on a thread of its own whose
+stack holds both limits (`src/stack.rs`; `SEAM.md` §1, §2).
+
+**CommonSubexpressions' memo** (stage S step S3). Java's `rewritten` is a `HashMap` by `equals` whose key is a
+reference to the select; this tree holds its children by value, so a key kept whole was a copy of every select under
+it -- on a nest of selects, memory as the square of the nesting. The memo is keyed by a 128-bit identity of the
+select's content, read through the tree's derived `Hash` (`Double` hashes and compares its text, Java's record
+equality of a `double`: `NaN` equals itself, `0.0` is not `-0.0`). With `LITE_CSE_VERIFY` set in the environment
+(and in every unit test) the pass keeps the first 256 selects of a statement and asserts that identity and equality
+part them the same way; the differential, the crash test and both mutation tests were run with it set at the
+change (`port-scratch/stageS/s3/depth/runs/c2.summary`).
 
 # The merge of main at 4dfbb5b76 (stage A, ruling 46): the dialect replay, part 1 (2026-11-23)
 
@@ -2228,7 +2239,8 @@ differs and a moved ops answer each turn the differential red (three tests of th
 differences THROUGH THE HAND-OFF are measured and listed (`listed-differences.tsv`; the answer-size one is the class
 of ruling 66, the depth one has no ruling for this layer and the helper stopped on it): main renders a query
 nested past the seam's 4,096 levels while its thread's stack lasts (4,097 levels: 11 of 12 dialects answer on a 2 MB
-stack), and main's DuckDb returns a statement of 1,073,741,849 UTF-8 bytes, past the seam's wide-answer limit; no
+stack; since stage S step S3 the seam reads 65,536 levels, above main's deepest measured answer, and the row is
+closed but for the cells the list names), and main's DuckDb returns a statement of 1,073,741,849 UTF-8 bytes, past the seam's wide-answer limit; no
 frozen or suite input reaches either. What of main's suite ran this layer outside the probe is in
 `rust/oracles/mir/suite-uncovered-targets.tsv` (120 targets over a TeaVM module, which no probe and no swap reaches; 137
 not run, the cloud lanes among them).
