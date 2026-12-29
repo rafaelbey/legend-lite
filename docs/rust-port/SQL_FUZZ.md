@@ -838,7 +838,11 @@ and past the new limit are asked with every op at the full size and with ONE op 
 with the dialect and the shape (measured with every op: the lane took 741 s at the seam and more than 900 s at the
 C boundary, against 182 s and 92 s before).
 
-@@RECORD@@
+**The record of this round's mutation test: none.** The round's own full-size run was killed before it ended and
+is VOID: no count, time or digest of it is kept. What holds at the lane size at this round's tree is in round 5's
+section (the lane digests, seam `130d11290dccf83b`, C boundary `96c566906da48780`). The first full-size run at
+the new limit that ended is round 5's trial, RED; the record at the new limit is round 6's ("The record", there),
+taken at `8973bd360f`.
 
 ## Round 5 (2026-12-28/29; stage S step S3 round 3, helper `pick`, branch `stageS-pick`): the literal pick shares its arms, as main's Java does
 
@@ -1066,6 +1070,189 @@ taken. Digest of the red run: `4b2142d0345a4916` (no green full run exists at th
 5. `arms_written`'s 14 chars an arm is a floor (H2 writes 24.5); a nest between 87,000,000 arms (the cap at 24.5
    chars) and 153,391,688 is refused by the cap after it was walked and written, not before.
 
+## Round 6 (2026-12-29; stage S step S3 round 4, helper `close`, branch `stageS-close`): the full size green at the new limit, and the record
+
+Round 5's trial left the full-size mutation test RED on six cases that are not picks. This round measures why,
+closes them without moving an answer, and takes the record. Earlier sections' numbers are as they were written;
+this section's are its own. Everything measured is in `sql-fuzz/s3r4.close-cases.txt` unless another file is named;
+"inferred" is said where it is.
+
+### The six cases, and what main's Java does on them
+
+| case | input (the pump is through a call's first argument unless said) | failed in round 5's trial as | main's Java, default 2 MB stack (`-Xmx512m` and `-Xmx4096m`) |
+|---|---|---|---|
+| 114159 | `PARSE_INT` nested 4,097 deep, MongoDb | no answer in 120 s (`query.render`) | `StackOverflowError` in 10 ms |
+| 443199 | `PARSE_INT` nested 5,001 deep, MongoDb | no answer in 120 s (`query.render`) | `StackOverflowError` in 9 ms |
+| 449159 | `PARSE_INT` nested 4,091 deep, MongoDb | no answer in 120 s (`query.render`) | `StackOverflowError` in 9 to 11 ms |
+| 464799 | `PARSE_INT` nested 4,097 deep, MongoDb | no answer in 120 s (`query.render`) | `StackOverflowError` in 9 to 10 ms |
+| 118959 | `DATETIME_CANON_TEXT` nested 5,001 deep, MongoDb | past the memory bound (`query.renderStatement`, 29,200 MiB) | `StackOverflowError` in 10 ms |
+| 546259 | a CASE nested 4,098 deep through a condition, DuckDb | past the memory bound (24,585 MiB) | `StackOverflowError` in 10 to 11 ms |
+
+Main fails all six at its default stack, so none is an answer of main's that Rust owes; what Rust owed was an end
+in the test's time and memory. On a 1 GiB thread main answers 114159 after 291.5 s with Rust's text (1,199,668
+bytes, fnv `22d5346d79219ebf`) and 546259 after 8.1 s (752 MiB), and gives no answer in 300 s on 443199 and 118959.
+Within its stack main is itself slow on the first shape: `PARSE_INT` nested 1,000 deep is 4.2 s at main (the same
+text as Rust's, fnv `6aa1e893a7475f2d`), 2,000 is `StackOverflowError`.
+
+**Which commit.** None of `b4a0d473df`, `7977b3002e` (stageS-depth), `f52f64489d` (stageS-tune2) or the merged tip
+`4cb68e4132` differs on shorter nests of the two shapes (release, natively, the same times and memory within
+noise: `which.txt` in the cases file). The cases are pumps of x4,090, x4,096 and x5,000: round 3's depth limit
+(4,096) refused them at once, round 4's (65,536) lets them through to passes whose work was never bounded. That
+is round 4's "What is NOT closed", item 3, met by a drawn case.
+
+### Cause 1: a raise site was found by a scan of deep equals (cases 114159, 443199, 449159, 464799)
+
+A profile of the 2,000 nest (macOS `sample`, scratch `runs/sample.pi2000.tip.txt`): `ansi::site()` is Java's
+`raiseSites` scan. Each new raise is compared with every site so far by `operands ==`, a deep comparison of a nest
+against a nest: the cube of the nesting. Each site kept a copy of its operands whether or not the render hands
+sites out (`query.render` does not): the square in memory. MongoDb's `guarded_parse` made its raise call, one more
+copy of the operand, at every level before the level under it was written: the square again. It is main's
+algorithm (main's 4.2 s at 1,000 levels).
+
+The fix (`aa1badfa75`): `ansi::Sites` finds a site by its kind and the 128-bit identity of its operands' content
+(`common_subexpressions::content_identity`, the pass's own hash). A statement's sites keep their operands and a hit
+is confirmed by `==`; a text's render keeps none. Under `cfg(test)` and `LITE_CSE_VERIFY` both are checked against
+the scan over the first 64 sites. The numbers are the scan's (the first site of an equal raise, else the next
+number), the sites are handed to the statement instead of copied, and MongoDb's raise is made when it is written.
+
+MongoDb, release, natively, one call a process, alone (ms of the call, peak resident MiB; the texts equal before
+and after by fnv at every row):
+
+| `PARSE_INT` nested | `query.render` before | after | `query.renderStatement` before | after | the statement's answer |
+|---|---|---|---|---|---|
+| 250 | 32 ms, 17 MiB | 9.6 ms, 5 MiB | 52 ms, 65 MiB | 29 ms, 59 MiB | 4.2 MB |
+| 500 | 194 ms, 53 MiB | 16 ms, 7 MiB | 270 ms, 241 MiB | 100 ms, 212 MiB | 16.5 MB |
+| 1,000 | 1,603 ms, 194 MiB | 49 ms, 10 MiB | 1,924 ms, 940 MiB | 409 ms, 825 MiB | 65.5 MB |
+| 2,000 | 15,121 ms, 755 MiB | 193 ms, 17 MiB | 15,922 ms, 3,733 MiB | 1,598 ms, 3,270 MiB | 261 MB |
+| 4,097 (case 114159) | 133 s, 3,128 MiB | 798 ms, 30 MiB | 157 s, 15.6 GB | 6.6 s, 13.7 GB | 1,093 MB |
+| 5,001 (case 443199) | no answer in 200 s | 1,187 ms, 35 MiB | not taken | 19.7 GB, see below | 1.6 GB (inferred) |
+
+- `query.render`: time was the cube (x9.4 from 1,000 to 2,000), is the SQUARE (x3.95 from 1,000 to 2,000, x4.1 from
+  2,000 to 4,097); memory was the square, is LINEAR (about 6.5 KB a level). **Not linear in time**: one hash of
+  the operand a level remains; at this rate the 120 s bound is reached near 50,000 levels (inferred).
+- `query.renderStatement`: the answer holds every site's operands, so its bytes are the square of the nest: main's
+  record (`RenderedStatement.sites`), not this side's choice. Time and memory are that answer's. At 5,001 levels
+  the probe's own thread overflowed its stack reading the 1.6 GB answer back (the probe, not the seam), so that
+  cell has a memory and no time. The mutation test does not ask this call at the full nest (its pilots' growth
+  leaves it out); nothing bounds it. OPEN.
+
+### Cause 2: `DATETIME_CANON_TEXT` writes its operand three times (case 118959)
+
+`texts::composed()` (Java's `DateTimeCanonText.of`) writes the operand three times. Main holds one object under
+three parents, so its memory is the nest's and its time 3^d; `SqlExpr` holds children by value, so Rust makes 3^d
+nodes before any pass or the writer's cap can end it. Measured at MongoDb over a literal no dialect of BSON holds
+(both sides refuse `DialectCapability` at the end), the same at all four commits:
+
+| nested | Rust (tip) | main (`-Xmx4096m`) |
+|---|---|---|
+| 10 | 80 ms, 180 MiB | 0.1 s |
+| 12 | 0.73 s, 1,594 MiB | 0.54 s |
+| 14 | 6.5 s, 14,319 MiB | 4.1 s |
+| 16 | stopped at 20.6 GB | 47.9 s |
+| 20 | (the host's memory) | no answer in 300 s (MongoDb, H2, SQLite, DuckDb) |
+
+Where both answer the text is the same: DuckDb at 14 levels, 564,390,293 bytes, fnv `e72458dd886a42e3`: main 47.4 s
+at 1,940 MiB resident, Rust 9.6 s at 16,476 MiB.
+
+**The bound** (`8973bd360f`, `texts::CanonNest`): a nest of 23 such calls, each in the first argument of the one
+above it, is refused `OutOfMemoryError` before the expansion runs (0.1 to 7 ms). Why 23: the text grows by a
+constant factor a level at every dialect (all twelve, 6 to 12 levels, over a literal and over a column): three
+times at nine dialects, four times at Databricks, TWICE at SQLite and BigQuery, where CommonSubexpressions binds
+the repeated parts. The least is BigQuery over a column: 2,064,790 chars at 12 levels, 504 a copy. That is 2,115
+million chars at 22 levels, under a Java StringBuilder's 2,147,483,645 -- a nest main could answer, given days --
+and 4,230 million at 23 (inferred from the measured factor). So 23 is the first nest no dialect of main's can
+answer. Main's end there was NOT measured (about a day by its factor of three a level, inferred). The nest is
+counted through argument 0 alone, the one the expansion reads: a first form counted any argument and refused the
+lane's ladder cases 3486 and 3488 (`DATETIME_CANON_TEXT` of 2 and 3 arguments, nested through a later one, which
+main answers at any depth); the lane digest showed it (`dd41fea31cd53b3f`), the two cases were named by
+`LITE_FUZZ_CASES` before and after, and the form was corrected before the commit.
+
+**What the bound does not close (NOT RULED, listed: a STOP item for the gate's lead).** From 13 to 22 levels main
+answers, or refuses properly, in the nest's memory and minutes to days; Rust needs 14 GB at 14 levels and the
+host's memory from about 16 (at 20 and 21 levels the probe was stopped at 30 GB after 6 s, at four dialects).
+Pre-existing, reached by no saved or suite input; the mutation test's ladders of this call are closed by their
+answers' size at 9 levels (SQLite) and 12 (BigQuery), the only steps its outputs print, and neither size's run met
+a pump of such a depth. Closing it needs shared subtrees in `SqlExpr` (as the
+literal pick's arms have since round 5) through the rewriter, CommonSubexpressions and the writer.
+
+### Cause 3: the memory bound read a child, not a call (case 546259)
+
+546259 alone is 10 calls and 0 failures at both targets; its DuckDb call is 1.2 s and 50 MiB in a process of its
+own. The supervisor reads the CHILD's resident memory with `ps`, and that child had asked every eighth case since
+case 0: it held what earlier cases left (freed, not given back to the host). Now (`d8c58915df`, the engine only) a
+child past the bound at a case that is not its first is ended as before and the case is asked again as the first
+of a new child; that asking is its verdict. Each is printed (`asked again alone`). The record's seam run has
+three: cases 358679, 502659, 671199 (25,289 to 25,344 MiB in their children). Alone (`LITE_FUZZ_ONLY`, the whole
+test process with its oracles read): 12,152, 13,494 and 16,466 MiB at the seam, 8,792 to 11,762 at the C boundary,
+0 failures. So these are large cases in their own right on top of a residue of 9 to 13 GB; the C boundary's run
+had none. The run's "most resident memory" is therefore a process's, cumulative over its cases, not a call's.
+
+### The six cases after, whole
+
+Each asked whole at the full size (`LITE_FUZZ_ONLY`), at the seam and at the C boundary, before the commits were
+split (the tree of `8973bd360f`): 0 failures, 10 to 19 calls, 27 to 45 s at the seam and 64 to 69 s at the C
+boundary (the oracles' read included), 6.0 to 8.9 GB and 4.3 to 4.6 GB of process (`o1.log` in the cases file).
+
+### No answer moved
+
+After each of the two commits that touch `rust/lite-dialect/src` (`aa1badfa75`, `8973bd360f`; Bazel,
+`//rust/lite-dialect:all //rust/lite-ffi:all //rust/lite-sql:all //core_rust:seam_tests` and the guard targets
+`//rust/lite-guards:all //tools/guards:all //tools/ci:all //core_rust:all //rust/lite-base:all`: 43 of 43 pass each
+time): the differential 699,041 = 699,035 identical + 6 listed, 0 unlisted; the ops counts exact (the printed table
+byte-equal to the base's); the crash test passes; the lane digests UNCHANGED, seam `130d11290dccf83b`, C boundary
+`96c566906da48780`. No lane case moved. Listed (`rust/oracles/mir/listed-differences.tsv`): the bound (error-only)
+and the memory from 13 to 22 levels (behaviour, not ruled).
+
+### The record (at `8973bd360f`, Bazel, alone under `heavy.sh` on AC, 2026-12-29 06:04 to 07:01)
+
+Full size, `--test_env=LITE_FUZZ_SIZE=full --cache_test_results=no`, the seam then the C boundary
+(`sql-fuzz/s3r4.close-full.seam.txt`, `sql-fuzz/s3r4.close-full.c-boundary.txt`); lane size five times, both
+targets one after the other, `--cache_test_results=no` (`sql-fuzz/s3r4.close-lane.txt`):
+
+| | full, the seam | full, the C boundary | lane, the seam (x5) | lane, the C boundary (x5) |
+|---|---|---|---|---|
+| verdict | PASSED in 1,369.8 s | PASSED in 1,109.0 s | PASSED x5, 101.3 to 103.5 s | PASSED x5, 89.8 to 90.9 s |
+| panics, aborts, hangs, calls past the memory bound, `INTERNAL`, other failures | 0, 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0, 0 | 0 each run | 0 each run |
+| inputs answered whole | 732,474 | 732,474 | 18,856 | 18,856 |
+| calls | 3,201,328 | 3,522,295 | 274,048 | 282,365 |
+| answers / refusals | 1,716,066 / 1,485,262 | 1,720,347 / 1,552,274 + 249,674 at the boundary | 236,771 / 37,277 | 236,874 / 39,105 + 6,386 at the boundary |
+| refusal classes (with the NUL-marked ones) | 10 (29) | 10 (29) | 8 (20) | 8 (20) |
+| digest | `9afabffe8d7db0ec` | `8269f20fe778dd6e` | `130d11290dccf83b`, five times | `96c566906da48780`, five times |
+| engine time, 8 jobs | 1,367.4 s | 1,107.1 s | 99.0 to 101.2 s | 87.9 to 88.9 s |
+| a child's most resident memory | 25,344 MiB (case 671199, asked again alone: see cause 3) | 10,903 MiB (case 632276) | 7,184 to 7,259 MiB (case 3484) | 3,297 to 3,298 MiB (case 3484) |
+| cases asked again alone | 3 | 0 | 0 | 0 |
+
+Both lane targets are under 5 minutes (104 s and 92 s of wall for the whole Bazel call at most). The full digests
+are the first of a green run at the 65,536 limit: there is none to compare them with (round 3's fourth run,
+`c4b6707a8a5636b6` and `8b8c85db84d8f30f`, was at the 4,096 limit; round 5's red trial was `4b2142d0345a4916`).
+Against that red trial the seam's counts differ by the six cases alone: 6 more inputs answered whole, 84 more
+calls, 74 more answers, 10 more refusals (`DialectCapability` +4, `IllegalArgumentException` +5,
+`OutOfMemoryError` +1, the bound at case 118959's full nest); every other class's count is the same. The full size
+was run once at each target, not repeated.
+
+### Re-run
+
+```
+bazel test //rust/lite-dialect:dialect_fuzz_test //rust/lite-ffi:ffi_dialect_fuzz_test --cache_test_results=no
+bazel test //rust/lite-dialect:dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full --test_timeout=10800 --cache_test_results=no
+bazel test //rust/lite-ffi:ffi_dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full --test_timeout=10800 --cache_test_results=no
+bazel test //rust/lite-dialect:dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full --test_env=LITE_FUZZ_ONLY=114159 --cache_test_results=no
+```
+
+### Not closed / not done
+
+1. `DATETIME_CANON_TEXT` nested 13 to 22 deep: Rust's memory where main answers (above): listed, NOT RULED.
+2. A nest of raises is still the square of its depth in time (`query.render`), and a statement's answer the square
+   in bytes (13.7 GB of process at 4,097 levels; main's record). Neither is bounded by anything but the depth
+   limit.
+3. Main's end at 23 levels of `DATETIME_CANON_TEXT` is inferred, not measured (no answer in 300 s at 20).
+4. A raise site's identity in a text's render is the 128-bit hash alone (no operands are kept to compare); the
+   statement's is confirmed by `==`. The same trust as CommonSubexpressions' identity, with the same verification
+   knob.
+5. Three seam cases of the full size are 12 to 16.5 GB of process alone (358679, 502659, 671199: CASE and call
+   pumps of x4,096 and more): under the bound alone, not profiled.
+6. The cause of the residue (which earlier cases leave 9 to 13 GB resident in a child) was not looked for.
+
 ## Open
 
 1. **No bound on the text (the owner's decision).** The oracle line
@@ -1129,6 +1316,10 @@ taken. Digest of the red run: `4b2142d0345a4916` (no green full run exists at th
    before, 0.46 s after; at main's deepest SQLite answer, 4,096 nested, 2.1 s and 76 MiB), but eight cells at
    BigQuery and MongoDb need more than 8,000 MiB at main's own depth, and 37 cells are over 20 s or 2,000 MiB at
    the limit: listed, STOP items (round 4's section).*
+   *Round 6: two more such works, met by the full-size run at the new limit, are closed or bounded (a raise
+   site found by a scan of deep equals: the cube of a nest of raises, now its square; `DATETIME_CANON_TEXT`'s three
+   copies a level: refused from 23 levels); the copies' memory from 13 to 22 levels is listed, NOT RULED. Both
+   targets pass at the full size (round 6's section).*
 5. **`java.lang.StackOverflowError` is not a class SEAM.md section 5 names** (the ClickHouse guard of `04c51ff4e8`;
    section 6 has it for SQLite). A line there is the lead's.
    *Round 2: closed. The kind `STACK_OVERFLOW`; the JVM rethrows a `StackOverflowError`.*
