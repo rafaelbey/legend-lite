@@ -86,6 +86,21 @@ public interface RustDialects {
     com.legend.sql.SqlExpr duckDbJoinCondition(com.legend.sql.SqlSource.Join.Kind kind, com.legend.sql.SqlExpr on);
 
     /** The provider, found once. */
+    // ---- CatalogModel's statics (stage S step S4, 2026-12-29: the coordinator's call 4), each one op of the seam,
+    // asked of the library's dialect {@code dialect} (a shadow's delegate); any other SqlDialect is refused by name
+
+    CatalogModel.Database catalogDatabase(SqlDialect dialect, String path, @com.legend.base.Nullable String schema,
+            String table, java.util.List<CatalogModel.Column> columns, boolean convertible);
+
+    CatalogModel.Several catalogSeveral(SqlDialect dialect, String path, java.util.List<CatalogModel.Table> tables);
+
+    java.util.List<CatalogModel.Conversion> catalogCopyConversions(SqlDialect dialect,
+            java.util.List<CatalogModel.Column> columns);
+
+    String catalogIdent(SqlDialect dialect, String name);
+
+    String catalogSqlIdent(String name);
+
     static RustDialects provider() {
         return Found.PROVIDER;
     }

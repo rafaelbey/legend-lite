@@ -16,6 +16,7 @@ import com.legend.model.RelationalDataType;
 import com.legend.setup.Ddl;
 import com.legend.sql.SqlDdl;
 import com.legend.sql.SqlQuery;
+import com.legend.sql.dialect.CatalogModel;
 import com.legend.sql.dialect.DdlSpelling;
 import com.legend.sql.dialect.SharedRelationsInPlace;
 import com.legend.sql.dialect.SqlDialect;
@@ -50,7 +51,8 @@ import org.junit.jupiter.api.Test;
  *     {@code MirJson}) rendered by every database's dialect as {@code database.Databases} gives it ({@code render} and
  *     {@code renderStatement}); every no-argument method of {@code SqlDialect} asked of each of those dialects;
  *     {@code SharedRelationsInPlace.all().rewriteRoot} (test-runner's {@code testplan.BodyDriver}'s call) over the
- *     same queries; {@code setup.Ddl.dataTypeToSqlText} and {@code DdlSpelling.engineText}; and a model compiled and
+ *     same queries; {@code setup.Ddl.dataTypeToSqlText} and {@code DdlSpelling.engineText}; {@code CatalogModel}'s
+ *     Database writer and {@code copyConversions} over every database's dialect; and a model compiled and
  *     a query planned ({@code Compiler.query(...).executionPlan}). After it, every class of the layer this JVM holds
  *     must be one of the table's {@code shared} classes ({@code SQL_REACH.tsv}: the exact list) -- the classes with
  *     the shadows' names never appear, being the overlay's -- and NO method of main's {@code SqlDialect} itself (its
@@ -171,6 +173,18 @@ class SqlReachGuardTest {
                     }
                 }
             }
+        }
+        // CatalogModel's Database writer (stage S step S4, the coordinator's call 4): what planner.Boundary's three
+        // catalog entry points call, asked of every database's dialect (main's class wrote dialect-dependent text
+        // here; under the swap the overlay's shadow answers by the seam)
+        List<CatalogModel.Column> catalogRows = List.of(
+                new CatalogModel.Column("id", "BIGINT", "BIGINT", null, null, true),
+                new CatalogModel.Column("Name", "VARCHAR", "VARCHAR", null, null, false));
+        for (DatabaseType database : databases) {
+            quietly(() -> CatalogModel.database("t::DB", "s", "T", catalogRows, Databases.dialect(database), true));
+            quietly(() -> CatalogModel.database("t::DB", List.of(new CatalogModel.Table(null, "T", catalogRows,
+                    false)), Databases.dialect(database)));
+            quietly(() -> CatalogModel.copyConversions(catalogRows, Databases.dialect(database)));
         }
         String bigint = Ddl.dataTypeToSqlText(new RelationalDataType.BigInt());
         String sized = DdlSpelling.engineText(new SqlDdl.ColumnType.Sized("VARCHAR", 20));

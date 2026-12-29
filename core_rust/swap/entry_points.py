@@ -83,7 +83,8 @@ SHARED_WHY = {
     'HostOperations': "the interface over a dialect's host operations: com.legend.ffi.RustDialect answers it over the seam",
     'RenderedStatement': "the rendered statement's carrier (text, binds, regions): com.legend.ffi.RustDialect builds it from the seam's answer",
     'RaiseSite': "a raise's place in a statement (a record): built from the seam's answer",
-    'CatalogModel': "the catalog's model, built from a caller's catalog rows by main's own Java: records (Column, the parameter of SqlDialect.catalogType that RustDialectJson writes to the seam; Conversion; Table; Database; Several) and the builder `database` / `copyConversions`, which asks the dialect (catalogType, bareNameReaches: the shadows, so Rust) and writes the Pure `###Relational Database` text, the accessor and each conversion's SQL fragment (the dialect's template with the column's name double-quoted by CatalogModel.sqlIdent). No SqlQuery is rendered there; that fragment IS SQL text put together by main's Java. Rust has copyConversions and sqlIdent (rust/lite-dialect src/catalog_model.rs); the Database writer `database` stays on the JVM, with no Rust twin",
+    # (CatalogModel: SHADOWED since stage S step S4, 2026-12-29 -- its Database writer puts dialect-dependent text
+    # together, so it is the layer's: the overlay's shadow answers by the seam's catalogModel.* ops)
     'CatalogType': "a catalog type's reading (a record, its four factories, the enum Read): no text is written; the constructor checks that read / declared / conversion / reason agree. Under the swap RustDialect / RustDialectProvider build it from the seam's answer and main's CatalogModel reads it",
     'Lexicon': "a dialect's quote character and reserved words (a record): its constructor copies the set unmodifiable and nothing else; no text is written. Under the swap DuckDb.LEXICON is built by RustDialectProvider from the seam's answer",
 }
@@ -94,7 +95,6 @@ SHARED_CALL = {
     'HostOperations': "the coordinator, S2 answer 1",
     'RenderedStatement': "the coordinator, S2 answer 1",
     'RaiseSite': "the coordinator, S2 answer 1",
-    'CatalogModel': "the coordinator, S3 call 4 (2026-12-24): LISTED SHARED; flagged for the owner's ruling",
     'CatalogType': "the coordinator, S3 call 4 (2026-12-24): LISTED SHARED; flagged for the owner's ruling",
     'Lexicon': "the coordinator, S3 call 4 (2026-12-24): LISTED SHARED; flagged for the owner's ruling",
 }

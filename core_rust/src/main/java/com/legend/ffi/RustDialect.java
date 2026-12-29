@@ -618,11 +618,76 @@ public final class RustDialect implements SqlDialect {
 
     // ---- the catalog
 
-    @Override
-    public CatalogType catalogType(CatalogModel.Column column) {
-        Map<String, Object> c = args("name", column.name(), "dataType", column.dataType(), "logicalType",
+    private static Map<String, Object> column(CatalogModel.Column column) {
+        return args("name", column.name(), "dataType", column.dataType(), "logicalType",
                 column.logicalType(), "precision", column.precision(), "scale", column.scale(), "notNull",
                 column.notNull());
+    }
+
+    private static List<Object> columns(List<CatalogModel.Column> columns) {
+        List<Object> out = new ArrayList<>();
+        for (CatalogModel.Column c : columns) {
+            out.add(column(c));
+        }
+        return out;
+    }
+
+    private static List<CatalogModel.Conversion> conversions(Json.Node answered) {
+        List<CatalogModel.Conversion> out = new ArrayList<>();
+        for (Json.Node n : ((Json.Arr) answered).items()) {
+            Json.Obj c = (Json.Obj) n;
+            out.add(new CatalogModel.Conversion(c.getString("column"), c.getString("sql")));
+        }
+        return List.copyOf(out);
+    }
+
+    /** One table's reading of the seam's ({@code accessor}, {@code conversions}, {@code excluded}) under the
+     *  Database's {@code text}. */
+    private static CatalogModel.Database database(String text, Json.Obj t) {
+        return new CatalogModel.Database(text, t.getString("accessor"), conversions(t.getArr("conversions")),
+                List.copyOf(strings(t.getArr("excluded"))));
+    }
+
+    // ---- CatalogModel's statics, which the overlay's shadow of the class asks (stage S step S4, 2026-12-29)
+
+    /** The seam's {@code catalogModel.database}: main's {@code CatalogModel.database} of one table. */
+    CatalogModel.Database catalogDatabase(String path, @Nullable String schema, String table,
+            List<CatalogModel.Column> columns, boolean convertible) {
+        Json.Obj db = (Json.Obj) call("catalogModel.database", args("path", path, "schema", schema, "table", table,
+                "columns", columns(columns), "convertible", convertible));
+        return database(db.getString("text"), db);
+    }
+
+    /** The seam's {@code catalogModel.several}: main's {@code CatalogModel.database} of several tables, each table's
+     *  text the whole Database's. */
+    CatalogModel.Several catalogSeveral(String path, List<CatalogModel.Table> tables) {
+        List<Object> ts = new ArrayList<>();
+        for (CatalogModel.Table t : tables) {
+            ts.add(args("schema", t.schema(), "table", t.name(), "columns", columns(t.columns()), "convertible",
+                    t.convertible()));
+        }
+        Json.Obj answered = (Json.Obj) call("catalogModel.several", args("path", path, "tables", ts));
+        String text = answered.getString("text");
+        List<CatalogModel.Database> each = new ArrayList<>();
+        for (Json.Node n : answered.getArr("tables").items()) {
+            each.add(database(text, (Json.Obj) n));
+        }
+        return new CatalogModel.Several(text, List.copyOf(each));
+    }
+
+    /** The seam's {@code catalogModel.copyConversions}. */
+    List<CatalogModel.Conversion> catalogCopyConversions(List<CatalogModel.Column> columns) {
+        return conversions(call("catalogModel.copyConversions", args("columns", columns(columns))));
+    }
+
+    /** The seam's {@code catalogModel.ident}. */
+    String catalogIdent(String name) {
+        return string(call("catalogModel.ident", args("name", name)));
+    }
+
+    @Override
+    public CatalogType catalogType(CatalogModel.Column column) {
+        Map<String, Object> c = column(column);
         Json.Obj t = (Json.Obj) call("catalogType", args("column", c));
         return new CatalogType(CatalogType.Read.valueOf(t.getString("read")), t.getStringOr("declared", null),
                 t.getStringOr("conversion", null), t.getStringOr("reason", null));

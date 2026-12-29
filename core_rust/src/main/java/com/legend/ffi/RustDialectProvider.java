@@ -7,6 +7,7 @@ import com.legend.executionplan.MirJson;
 import com.legend.executionplan.SeamMirJson;
 import com.legend.json.Json;
 import com.legend.sql.SqlDdl;
+import com.legend.sql.dialect.CatalogModel;
 import com.legend.sql.dialect.CatalogType;
 import com.legend.sql.dialect.Lexicon;
 import com.legend.sql.dialect.RustDialects;
@@ -149,6 +150,49 @@ public final class RustDialectProvider implements RustDialects {
             throw RustDialect.rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
         }
         return Json.parse(answer, new Json.Config(RustDialect.ANSWER_DEPTH));
+    }
+
+    // ---- CatalogModel's statics (stage S step S4, 2026-12-29), each one op of the seam asked of the dialect's own
+    // spec (H2's settings with it)
+
+    /** The library's dialect a shadow of {@code CatalogModel} was handed; another {@link SqlDialect} is none. */
+    private static RustDialect library(SqlDialect dialect) {
+        if (dialect instanceof RustDialect r) {
+            return r;
+        }
+        throw new IllegalStateException("CatalogModel's Database writer is the Rust library's, asked of the library's"
+                + " dialects: " + dialect.getClass().getName() + " is not one");
+    }
+
+    @Override
+    public CatalogModel.Database catalogDatabase(SqlDialect dialect, String path,
+            @com.legend.base.Nullable String schema, String table,
+            java.util.List<CatalogModel.Column> columns, boolean convertible) {
+        return library(dialect).catalogDatabase(path, schema, table, columns, convertible);
+    }
+
+    @Override
+    public CatalogModel.Several catalogSeveral(SqlDialect dialect, String path,
+            java.util.List<CatalogModel.Table> tables) {
+        return library(dialect).catalogSeveral(path, tables);
+    }
+
+    @Override
+    public java.util.List<CatalogModel.Conversion> catalogCopyConversions(SqlDialect dialect,
+            java.util.List<CatalogModel.Column> columns) {
+        return library(dialect).catalogCopyConversions(columns);
+    }
+
+    @Override
+    public String catalogIdent(SqlDialect dialect, String name) {
+        return library(dialect).catalogIdent(name);
+    }
+
+    @Override
+    public String catalogSqlIdent(String name) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("name", name);
+        return ((Json.Str) asked("DuckDb", "catalogModel.sqlIdent", args)).value();
     }
 
     @Override

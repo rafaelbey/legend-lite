@@ -1,6 +1,5 @@
 # THE SHARED TYPES ON THE SWAPPED PATH: every method of a shared class of main's SQL layer entered directly under the swap from an origin that is not a test (the reach run), with what its body is (class files)
 # THE LIST (bar item 5, met with list): the shared types -- the classes of main's layer the overlay's jars name and do not shadow -- each with who called it shared and the reason (docs/rust-port/SQL_ENTRY_POINTS.md, table C)
-# shared	com.legend.sql.dialect.CatalogModel	the coordinator, S3 call 4 (2026-12-24): LISTED SHARED; flagged for the owner's ruling	the catalog's model, built from a caller's catalog rows by main's own Java: records (Column, the parameter of SqlDialect.catalogType that RustDialectJson writes to the seam; Conversion; Table; Database; Several) and the builder `database` / `copyConversions`, which asks the dialect (catalogType, bareNameReaches: the shadows, so Rust) and writes the Pure `###Relational Database` text, the accessor and each conversion's SQL fragment (the dialect's template with the column's name double-quoted by CatalogModel.sqlIdent). No SqlQuery is rendered there; that fragment IS SQL text put together by main's Java. Rust has copyConversions and sqlIdent (rust/lite-dialect src/catalog_model.rs); the Database writer `database` stays on the JVM, with no Rust twin
 # shared	com.legend.sql.dialect.CatalogType	the coordinator, S3 call 4 (2026-12-24): LISTED SHARED; flagged for the owner's ruling	a catalog type's reading (a record, its four factories, the enum Read): no text is written; the constructor checks that read / declared / conversion / reason agree. Under the swap RustDialect / RustDialectProvider build it from the seam's answer and main's CatalogModel reads it
 # shared	com.legend.sql.dialect.HostOperation	the coordinator, S2 answer 1	the host-side operations main's planner builds (records, a sealed family): RustDialectJson writes them to the seam
 # shared	com.legend.sql.dialect.HostOperations	the coordinator, S2 answer 1	the interface over a dialect's host operations: com.legend.ffi.RustDialect answers it over the seam
@@ -8,26 +7,8 @@
 # shared	com.legend.sql.dialect.RaiseSite	the coordinator, S2 answer 1	a raise's place in a statement (a record): built from the seam's answer
 # shared	com.legend.sql.dialect.RenderedStatement	the coordinator, S2 answer 1	the rendered statement's carrier (text, binds, regions): com.legend.ffi.RustDialect builds it from the seam's answer
 # shared	com.legend.sql.dialect.SqlDialect	the coordinator, S2 answer 1	the interface every shadow implements and main's product code calls through; its nested records and enum are the values the calls carry
-# LOGIC ENTERED FROM PRODUCT CODE (the last column's `logic-from-product`): a method of more than 8 instructions entered directly from main's product code: 32 (CatalogModel 4, HostOperation 26, SqlDialect 2). Columns four and five are of the method's own body and its own nest: its calls of other shared types (SqlDialect's methods, which the shadows answer) are not listed
+# LOGIC ENTERED FROM PRODUCT CODE (the last column's `logic-from-product`): a method of more than 8 instructions entered directly from main's product code: 28 (HostOperation 26, SqlDialect 2). Columns four and five are of the method's own body and its own nest: its calls of other shared types (SqlDialect's methods, which the shadows answer) are not listed
 # class	member	descriptor	instructions	calls of the layer outside its own class (main's unshadowed | the shadowed)	entered from	logic entered from product code
-com.legend.sql.dialect.CatalogModel	database	(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/legend/sql/dialect/SqlDialect;Z)Lcom/legend/sql/dialect/CatalogModel$Database;	23	- | -	product: Boundary	logic-from-product
-com.legend.sql.dialect.CatalogModel	database	(Ljava/lang/String;Ljava/util/List;Lcom/legend/sql/dialect/SqlDialect;)Lcom/legend/sql/dialect/CatalogModel$Several;	110	- | -	product: Boundary	logic-from-product
-com.legend.sql.dialect.CatalogModel$Column	<init>	(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Z)V	21	- | -	product: Boundary HostOperationsJson	logic-from-product
-com.legend.sql.dialect.CatalogModel$Column	dataType	()Ljava/lang/String;	3	- | -	overlay: RustDialect RustDialectJson	-
-com.legend.sql.dialect.CatalogModel$Column	logicalType	()Ljava/lang/String;	3	- | -	overlay: RustDialect RustDialectJson	-
-com.legend.sql.dialect.CatalogModel$Column	name	()Ljava/lang/String;	3	- | -	overlay: RustDialect RustDialectJson	-
-com.legend.sql.dialect.CatalogModel$Column	notNull	()Z	3	- | -	overlay: RustDialect RustDialectJson	-
-com.legend.sql.dialect.CatalogModel$Column	precision	()Ljava/lang/Integer;	3	- | -	overlay: RustDialect RustDialectJson	-
-com.legend.sql.dialect.CatalogModel$Column	scale	()Ljava/lang/Integer;	3	- | -	overlay: RustDialect RustDialectJson	-
-com.legend.sql.dialect.CatalogModel$Conversion	column	()Ljava/lang/String;	3	- | -	product: Boundary; overlay: RustDialect	-
-com.legend.sql.dialect.CatalogModel$Conversion	sql	()Ljava/lang/String;	3	- | -	product: Boundary; overlay: RustDialect	-
-com.legend.sql.dialect.CatalogModel$Database	accessor	()Ljava/lang/String;	3	- | -	product: Boundary	-
-com.legend.sql.dialect.CatalogModel$Database	conversions	()Ljava/util/List;	3	- | -	product: Boundary	-
-com.legend.sql.dialect.CatalogModel$Database	excluded	()Ljava/util/List;	3	- | -	product: Boundary	-
-com.legend.sql.dialect.CatalogModel$Database	text	()Ljava/lang/String;	3	- | -	product: Boundary	-
-com.legend.sql.dialect.CatalogModel$Several	tables	()Ljava/util/List;	3	- | -	product: Boundary	-
-com.legend.sql.dialect.CatalogModel$Several	text	()Ljava/lang/String;	3	- | -	product: Boundary	-
-com.legend.sql.dialect.CatalogModel$Table	<init>	(Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Z)V	15	- | -	product: Boundary	logic-from-product
 com.legend.sql.dialect.CatalogType	<init>	(Lcom/legend/sql/dialect/CatalogType$Read;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V	84	- | -	overlay: RustDialect RustDialectProvider	-
 com.legend.sql.dialect.CatalogType$Read	valueOf	(Ljava/lang/String;)Lcom/legend/sql/dialect/CatalogType$Read;	5	- | -	overlay: RustDialect RustDialectProvider	-
 com.legend.sql.dialect.HostOperation$Column	<init>	(Ljava/lang/String;Ljava/lang/String;)V	9	- | -	product: LoadPlanner	logic-from-product

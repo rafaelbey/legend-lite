@@ -2620,6 +2620,12 @@ fn ops_seam(dialect: &str, op: &str, mir: &Node) -> Option<(&'static str, String
         "h2.settings" => ("h2.settings", m, None),
         "h2.freedByTheEngine" => ("h2.freedByTheEngine", "{}".to_owned(), None),
         "duckdb.joinCondition" => ("duckdb.joinCondition", m, None),
+        // CatalogModel's statics, which the overlay's shadow of the class asks (stage S step S4)
+        "catalogModel.database" => ("catalogModel.database", m, None),
+        "catalogModel.several" => ("catalogModel.several", m, None),
+        "catalogModel.copyConversions" => ("catalogModel.copyConversions", m, None),
+        "catalogModel.ident" => ("catalogModel.ident", under("name"), None),
+        "catalogModel.sqlIdent" => ("catalogModel.sqlIdent", under("name"), None),
         other => panic!("the ops oracle's op {other} is not known to the differential"),
     })
 }
@@ -2706,6 +2712,57 @@ fn ops_direct(
                     .collect::<Result<Vec<_>, Refusal>>()?;
                 Node::Str(d.copy_select_list(&conversions)?)
             }
+            "catalogModel.database" => {
+                let columns = lite_dialect::seam::read_catalog_columns(o(), "columns")?;
+                lite_dialect::seam::catalog_database_json(
+                    &lite_dialect::catalog_model::database(
+                        o().str("path").unwrap(),
+                        o().str_or_null("schema").unwrap(),
+                        o().str("table").unwrap(),
+                        &columns,
+                        d,
+                        o().bool("convertible").unwrap(),
+                    )?,
+                    true,
+                )
+            }
+            "catalogModel.several" => {
+                let tables = o()
+                    .arr("tables")
+                    .unwrap()
+                    .iter()
+                    .map(|n| {
+                        let t = n.as_obj().unwrap();
+                        Ok(lite_dialect::catalog_model::CatalogTable {
+                            schema: t.str_or_null("schema").unwrap().map(str::to_owned),
+                            name: t.str("table").unwrap().to_owned(),
+                            columns: lite_dialect::seam::read_catalog_columns(t, "columns")?,
+                            convertible: t.bool("convertible").unwrap(),
+                        })
+                    })
+                    .collect::<Result<Vec<_>, Refusal>>()?;
+                let (whole, each) =
+                    lite_dialect::catalog_model::database_several(o().str("path").unwrap(), &tables, d)?;
+                let mut out = Obj::new();
+                out.insert("text", Node::Str(whole));
+                out.insert(
+                    "tables",
+                    Node::Arr(
+                        each.iter()
+                            .map(|t| lite_dialect::seam::catalog_database_json(t, false))
+                            .collect(),
+                    ),
+                );
+                Node::Obj(out)
+            }
+            "catalogModel.copyConversions" => lite_dialect::seam::conversions_json(
+                &lite_dialect::catalog_model::copy_conversions(
+                    &lite_dialect::seam::read_catalog_columns(o(), "columns")?,
+                    d,
+                )?,
+            ),
+            "catalogModel.ident" => Node::Str(lite_dialect::catalog_model::ident(s(), d)?),
+            "catalogModel.sqlIdent" => Node::Str(lite_dialect::catalog_model::sql_ident(s())),
             "readsStored" => Node::Bool(d.reads_stored(&lite_sql::read_column_type(o()).map_err(bad)?)),
             "host.openDatabase" => texts(d.host_operations().open_database(s())?),
             "host.useDatabase" => texts(d.host_operations().use_database(s())?),

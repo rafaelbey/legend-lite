@@ -540,6 +540,21 @@ suite-5947f98e7b-settings.jsonl.zst	h2-dump.jsonl's line format, config {"settin
 # ops-derived: from the 71 files' own inputs: inlineRows over every distinct frozen deliver payload (671; the answer is
 #   the source's MirJson), DuckDB's protected joinCondition over every distinct (kind, ON) of every join of every frozen
 #   query (1,754; 46 answer a changed ON).
+# ops-catalog (stage S step S4, 2026-12-29, the coordinator's call 4): main's CatalogModel statics, which the overlay's
+#   shadow of the class asks the seam for (catalogModel.database / several / copyConversions / ident / sqlIdent),
+#   answered by MAIN'S class on main's jars (the flag unset; `OpsArms.java catalog OUT SUITE`): 15,839 lines = 14,179
+#   CONSTRUCTED (per configuration -- the 12 dialects and H2 with the engine's settings -- main's own catalogType
+#   answers over ops-arms' 6,497 catalog columns pick one column per distinct reading and the first 6 refused: each
+#   alone on both sources and NOT NULL, all together in both orders, every name shape as a column's / table's /
+#   schema's name, every refusal of the writer in each order two can meet, Databases of several tables; sqlIdent under
+#   DuckDb's name) + 1,660 of THE SUITE'S OWN CALLS that no constructed line is (1,661 distinct of 3,111 calls,
+#   captured under main's Java, the flag unset, in //core:core_tests_sql and //core:core_edge_tests over
+#   CatalogModelTest, PostgresCatalogTest, HostOperationsTest, BoundaryRequestsAreClosedTest, DuckDbOutputPlanTest,
+#   BoundaryRequestFieldsFuzzTest: 11 dialect classes through planner.Boundary's three catalog entry points, DuckDb's
+#   2,346 of them; a fresh dialect of the class answers each: H2's settings are not in a call). Main ANSWERS 4,577
+#   (DuckDb and Postgres alone answer `database` / `several`: the others have no catalog and refuse the column) and
+#   refuses 11,262 (DialectCapability 8,557, IllegalArgumentException 2,705). NOT captured: TsReplayTest and
+#   TsGsquantParityTest (size large, live backends; their one call is the several-tables form over a backend's dialect).
 # inline-answers.tsv: renderInline over EVERY distinct (dialect, configuration, input) of the 71 files' query.render /
 #   renderStatement lines, 248,443 rows `dialect, config, fnv1a64(MirJson text), text|throws, fnv1a64(answer), class`
 #   (hashes: the answers are 1.2 GB as text); 3,927 inputs in the seam's tagged form have no row (main's own MirJson
@@ -559,6 +574,7 @@ ops-arms.jsonl.zst	the dumps' line format, `mir` the op's argument; OpsArms.java
 ops-suite-side.jsonl.zst	the same; main's suite's side calls at 5947f98e7b, OpsArms.java answer	a3a70696413d45b1cda3942a17d0a439bf515271cfcac60fa79f70061abdd8fc
 ops-suite-hostops.jsonl.zst	the same; main's suite's host operations at 5947f98e7b, OpsArms.java hostops; op host.statements (all 25 record kinds)	90103f2dab9a9362d1b492da797048308db6f67fd600d51cbad72cd4695f55d6
 ops-derived.jsonl.zst	the same; OpsArms.java derive over the 71 files above; ops inlineRows, duckdb.joinCondition	02aa13f125cfe955743fc851738350f60c61245f534296b0c7fc2d5b9a493f43
+ops-catalog.jsonl.zst	the same; OpsArms.java catalog (constructed inputs, then the suite's captured calls); ops catalogModel.database, .several, .copyConversions, .ident, .sqlIdent	9b95860c3707958dbf1005a830a79fc34d64f975ff2938492038fb740feaaff7
 inline-answers.tsv.zst	dialect, config, fnv1a64 of the MirJson text, text|throws, fnv1a64 of the answer, class; OpsArms.java derive; op query.renderInline	83b0c7e49a4bb6154a98639724518baf37fc3fc3fbbfa929e36c05605fc0fa84
 suite-uncovered-targets.tsv	NOT an oracle (uncompressed, read by no test): the coverage statement of "every suite input" for this layer -- the targets of main's suite outside the suite-5947f98e7b probe, a reason each	-
 listed-differences.tsv	NOT an oracle (uncompressed; its crash rows are held by //rust/lite-dialect:dialect_crash_test): the gate's item 2 list, error-only and behaviour apart	-

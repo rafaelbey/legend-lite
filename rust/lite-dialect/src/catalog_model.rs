@@ -3,8 +3,10 @@
 
 //! What a dialect reads its database's own CATALOG into (`SqlDialect.catalogType`): Java's `CatalogModel.Column` and
 //! `CatalogModel.Conversion` records with `CatalogModel.sqlIdent`, `CatalogType` with its `Read`, and `CatalogRules`,
-//! the one algorithm over a database's catalog decisions. `CatalogModel`'s Database writer (`database`, which calls a
-//! dialect's `catalogType` and `bareNameReaches`) stays on the JVM, over any dialect.
+//! the one algorithm over a database's catalog decisions, and `CatalogModel`'s Database writer ([`database`],
+//! [`database_several`], [`ident`]: stage S step S4, the coordinator's call 4 -- the writer asks a dialect's
+//! `catalogType` and `bareNameReaches` and puts each conversion's SQL fragment together, so under the SQL layer's swap
+//! it is this library's, behind the overlay's shadow of `CatalogModel`).
 
 use crate::java;
 use crate::refusal::Refusal;
@@ -71,6 +73,234 @@ pub fn copy_conversions(
         }
     }
     Ok(conversions)
+}
+
+/// One table of a Database of several (Java's `CatalogModel.Table`): its schema (none: the default one), its name, its
+/// catalog rows, and whether its source can convert.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogTable {
+    pub schema: Option<String>,
+    pub name: String,
+    pub columns: Vec<CatalogColumn>,
+    pub convertible: bool,
+}
+
+/// What reading one table takes (Java's `CatalogModel.Database`): the Database element's text, the relation accessor
+/// (`#>{db.schema.table}#`), the conversions a copy of the table applies, and the columns left out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogDatabase {
+    pub text: String,
+    pub accessor: String,
+    pub conversions: Vec<Conversion>,
+    pub excluded: Vec<String>,
+}
+
+/// One table's part of a Database (Java's private `CatalogModel.Part`).
+struct Part {
+    schema: Option<String>,
+    table: String,
+    lines: Vec<String>,
+    accessor: String,
+    conversions: Vec<Conversion>,
+    excluded: Vec<String>,
+}
+
+impl Part {
+    /// The table's declaration, written at `indent` as it is built (Java's `Part.block`).
+    fn block(&self, indent: &str) -> String {
+        format!(
+            "Table {}\n{indent}(\n{indent}    {}\n{indent})",
+            self.table,
+            self.lines.join(&format!(",\n{indent}    "))
+        )
+    }
+}
+
+/// Java's `name.matches("[A-Za-z_][A-Za-z0-9_]*")`.
+fn plain(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    matches!(bytes.next(), Some(b) if b.is_ascii_alphabetic() || b == b'_')
+        && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+/// A catalog name as a Pure Database identifier (Java's `CatalogModel.ident`): bare when it is a plain identifier and a
+/// bare declaration reaches it on `dialect`'s database (asked only of a plain name), else quoted with the lexer's
+/// backslash escapes.
+pub fn ident(name: &str, dialect: &dyn crate::dialect::SqlDialect) -> Result<String, Refusal> {
+    if plain(name) && dialect.bare_name_reaches(name)? {
+        return Ok(name.to_owned());
+    }
+    Ok(format!("\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\"")))
+}
+
+/// Java's `CatalogModel.accessorName`: a schema or table name the accessor cannot carry is refused.
+fn accessor_name(what: &str, name: Option<&str>) -> Result<(), Refusal> {
+    match name {
+        Some(name) if name.chars().any(|ch| ".(){}|;=\n".contains(ch)) => Err(Refusal::illegal_argument(format!(
+            "the {what} name '{name}' cannot be read through #>{{db.{what}}}#: a '.', '(', ')', '{{', '}}', '|', ';', \
+             '=' or line break cannot be carried there"
+        ))),
+        _ => Ok(()),
+    }
+}
+
+/// Java's private `CatalogModel.part`, its refusals in Java's order: no columns; the schema's then the table's name
+/// through the accessor; per column a name given twice (by its lower case) before the dialect is asked, the dialect's
+/// capability refusal under the column's name; no column left to read.
+fn part(
+    path: &str,
+    schema: Option<&str>,
+    table: &str,
+    columns: &[CatalogColumn],
+    dialect: &dyn crate::dialect::SqlDialect,
+    convertible: bool,
+) -> Result<Part, Refusal> {
+    if columns.is_empty() {
+        return Err(Refusal::illegal_argument(format!("the table '{table}' has no columns")));
+    }
+    accessor_name("schema", schema)?;
+    accessor_name("table", Some(table))?;
+    let (mut lines, mut conversions, mut excluded) = (Vec::new(), Vec::new(), Vec::new());
+    let mut seen = std::collections::HashSet::new();
+    for c in columns {
+        if !seen.insert(c.name.to_lowercase()) {
+            return Err(Refusal::illegal_argument(format!(
+                "the table '{table}' has two columns named '{}'",
+                c.name
+            )));
+        }
+        let t = match dialect.catalog_type(c) {
+            Ok(t) => t,
+            Err(e) if e.class == Refusal::DIALECT_CAPABILITY => {
+                return Err(Refusal::capability(format!("column '{}': {}", c.name, e.message)));
+            }
+            Err(e) => return Err(e),
+        };
+        let read = match t.read {
+            // a COPY_CONVERTED column (a zoned timestamp) reads as stored in place: the UTC session
+            Read::AsStored | Read::CopyConverted => true,
+            Read::Converted => convertible,
+            Read::LeftOut => false,
+        };
+        if !read {
+            excluded.push(c.name.clone());
+            continue;
+        }
+        lines.push(format!(
+            "{} {}{}",
+            ident(&c.name, dialect)?,
+            // Java's string concatenation of a null `declared` (no read column has one: CatalogType's constructor)
+            t.declared.as_deref().unwrap_or("null"),
+            if c.not_null { " NOT NULL" } else { "" }
+        ));
+        if let Some(conversion) = &t.conversion {
+            conversions.push(Conversion {
+                column: c.name.clone(),
+                sql: conversion.replace("%s", &sql_ident(&c.name)),
+            });
+        }
+    }
+    if lines.is_empty() {
+        return Err(Refusal::illegal_argument(format!(
+            "no column of '{table}' can be read from its source: {}",
+            excluded.join(", ")
+        )));
+    }
+    let schema_part = match schema {
+        Some(s) => format!("{}.", ident(s, dialect)?),
+        None => String::new(),
+    };
+    let table_ident = ident(table, dialect)?;
+    Ok(Part {
+        schema: schema.map(str::to_owned),
+        accessor: format!("#>{{{path}.{schema_part}{table_ident}}}#"),
+        table: table_ident,
+        lines,
+        conversions,
+        excluded,
+    })
+}
+
+/// `###Relational Database <path> ( ... )` (Java's private `CatalogModel.text`): the default schema's tables, then each
+/// schema's, in the order their first table came.
+fn text(path: &str, parts: &[Part], dialect: &dyn crate::dialect::SqlDialect) -> Result<String, Refusal> {
+    let mut blocks: Vec<String> = parts
+        .iter()
+        .filter(|p| p.schema.is_none())
+        .map(|p| format!("    {}", p.block("    ")))
+        .collect();
+    let mut by_schema: Vec<(&str, Vec<String>)> = Vec::new();
+    for p in parts {
+        if let Some(schema) = p.schema.as_deref() {
+            let block = p.block("        ");
+            match by_schema.iter_mut().find(|(s, _)| *s == schema) {
+                Some((_, of)) => of.push(block),
+                None => by_schema.push((schema, vec![block])),
+            }
+        }
+    }
+    for (schema, of) in by_schema {
+        blocks.push(format!(
+            "    Schema {}\n    (\n        {}\n    )",
+            ident(schema, dialect)?,
+            of.join("\n        ")
+        ));
+    }
+    Ok(format!("###Relational\nDatabase {path}\n(\n{}\n)\n", blocks.join("\n")))
+}
+
+/// A Pure Database of one table, from its catalog rows (Java's `CatalogModel.database(path, schema, table, columns,
+/// dialect, convertible)`).
+pub fn database(
+    path: &str,
+    schema: Option<&str>,
+    table: &str,
+    columns: &[CatalogColumn],
+    dialect: &dyn crate::dialect::SqlDialect,
+    convertible: bool,
+) -> Result<CatalogDatabase, Refusal> {
+    let p = part(path, schema, table, columns, dialect, convertible)?;
+    Ok(CatalogDatabase {
+        text: text(path, std::slice::from_ref(&p), dialect)?,
+        accessor: p.accessor,
+        conversions: p.conversions,
+        excluded: p.excluded,
+    })
+}
+
+/// A Database of several tables (Java's `CatalogModel.database(path, tables, dialect)`): the whole text, and each
+/// table as [`database`] says one (its `text` the whole Database's), in the order given. No table, and a table given
+/// twice (checked as each table is read, before its own part), are refused.
+pub fn database_several(
+    path: &str,
+    tables: &[CatalogTable],
+    dialect: &dyn crate::dialect::SqlDialect,
+) -> Result<(String, Vec<CatalogDatabase>), Refusal> {
+    if tables.is_empty() {
+        return Err(Refusal::illegal_argument(
+            "a Database of several tables has one table at least".to_owned(),
+        ));
+    }
+    let mut parts = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for t in tables {
+        let key = format!("{}{}", t.schema.as_ref().map_or(String::new(), |s| format!("{s}.")), t.name);
+        if !seen.insert(key.clone()) {
+            return Err(Refusal::illegal_argument(format!("the table '{key}' is given twice")));
+        }
+        parts.push(part(path, t.schema.as_deref(), &t.name, &t.columns, dialect, t.convertible)?);
+    }
+    let text = text(path, &parts, dialect)?;
+    let each = parts
+        .into_iter()
+        .map(|p| CatalogDatabase {
+            text: text.clone(),
+            accessor: p.accessor,
+            conversions: p.conversions,
+            excluded: p.excluded,
+        })
+        .collect();
+    Ok((text, each))
 }
 
 /// How a source reads a column of a catalog type (Java's `CatalogType.Read`).
