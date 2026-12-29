@@ -2151,6 +2151,22 @@ fn a_bad_type_table_is_refused() {
     }
     let said = refused(&format!("[{}]", doubling.join(",")));
     assert_eq!(said, format!("entry 26 of the type table stands for more than {TYPE_OBJECTS_MAX} type objects"));
+    // the count does not wrap: 100 doublings, and 8 entries each holding the one before 1,000 times (more than a
+    // u64 of type objects in place), are refused at the first entry past the bound
+    for n in 40..100 {
+        doubling.push(format!(
+            r#"{{"_type":"struct","fields":[{{"name":"a","type":{{"_type":"ref","n":{n}}}}},{{"name":"b","type":{{"_type":"ref","n":{n}}}}}]}}"#
+        ));
+    }
+    let said = refused(&format!("[{}]", doubling.join(",")));
+    assert_eq!(said, format!("entry 26 of the type table stands for more than {TYPE_OBJECTS_MAX} type objects"));
+    let mut thousandfold = vec![r#"{"_type":"scalar","name":"DATE"}"#.to_owned()];
+    for n in 0..8 {
+        let field = format!(r#"{{"name":"a","type":{{"_type":"ref","n":{n}}}}}"#);
+        thousandfold.push(format!(r#"{{"_type":"struct","fields":[{}]}}"#, vec![field; 1000].join(",")));
+    }
+    let said = refused(&format!("[{}]", thousandfold.join(",")));
+    assert_eq!(said, format!("entry 3 of the type table stands for more than {TYPE_OBJECTS_MAX} type objects"));
     // the failed table is closed: no table is open after it
     assert_eq!(type_of(r#"{"_type":"ref","n":0}"#).unwrap_err().0, "unknown SQL type tag 'ref'");
 }

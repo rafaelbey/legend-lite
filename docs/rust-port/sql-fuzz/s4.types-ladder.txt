@@ -1,0 +1,79 @@
+probe struct 13696 DuckDb statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 95898 chars fnv b314548c5d7fcf26 ms 11862
+swap(platform,core_rust_libsql_doors.jar) A 95898 chars fnv b314548c5d7fcf26 ms 255
+  ['Battery Power' wall 15 s peak-rss 3970 MiB ]
+probe struct 13696 H2 statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 246558 chars fnv 5f3015ee3d4d16a6 ms 12077
+swap(platform,core_rust_libsql_doors.jar) A 246558 chars fnv 5f3015ee3d4d16a6 ms 348
+  ['Battery Power' wall 15 s peak-rss 3408 MiB ]
+probe struct 12320 Postgres statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 308030 chars fnv 893d954bd8138c26 ms 9768
+swap(platform,core_rust_libsql_doors.jar) A 308030 chars fnv 893d954bd8138c26 ms 201
+  ['Battery Power' wall 13 s peak-rss 2733 MiB ]
+skipped struct Trino 8576 (SKIP)
+probe struct 8192 Databricks statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 155681 chars fnv d9c58a2f76f0fbb2 ms 184
+swap(platform,core_rust_libsql_doors.jar) A 155681 chars fnv d9c58a2f76f0fbb2 ms 308
+  ['Battery Power' wall 3 s peak-rss 262 MiB ]
+skipped struct SQLite 2997 (SKIP)
+skipped struct ClickHouse 6163 (SKIP)
+probe struct 8192 Snowflake statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 270368 chars fnv c96d9e5ae4cc60de ms 2832
+swap(platform,core_rust_libsql_doors.jar) A 270368 chars fnv c96d9e5ae4cc60de ms 202
+  ['Battery Power' wall 4 s peak-rss 1475 MiB ]
+skipped struct BigQuery 2552 (SKIP)
+probe struct 13696 MariaDb statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 438290 chars fnv cf2e31853908879d ms 235
+swap(platform,core_rust_libsql_doors.jar) A 438290 chars fnv cf2e31853908879d ms 263
+  ['Battery Power' wall 2 s peak-rss 335 MiB ]
+probe struct 13696 MySql statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 438290 chars fnv ae81ff843b8ccee4 ms 198
+swap(platform,core_rust_libsql_doors.jar) A 438290 chars fnv ae81ff843b8ccee4 ms 247
+  ['Battery Power' wall 3 s peak-rss 339 MiB ]
+probe struct 17600 MongoDb statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 123327 chars fnv db5c2f4dcb68f19d ms 134
+swap(platform,core_rust_libsql_doors.jar) A 123327 chars fnv db5c2f4dcb68f19d ms 286
+  ['Battery Power' wall 2 s peak-rss 383 MiB ]
+probe array 20544 DuckDb statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 41114 chars fnv f58854c44152f1a6 ms 5180
+swap(platform,core_rust_libsql_doors.jar) A 41114 chars fnv f58854c44152f1a6 ms 224
+  ['Battery Power' wall 7 s peak-rss 1292 MiB ]
+probe array 20544 H2 statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 513630 chars fnv 2f0f3855432d5326 ms 4860
+swap(platform,core_rust_libsql_doors.jar) A 513630 chars fnv 2f0f3855432d5326 ms 227
+  ['Battery Power' wall 6 s peak-rss 1094 MiB ]
+probe array 13696 Postgres statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 465685 chars fnv 237050c9d1710360 ms 2167
+swap(platform,core_rust_libsql_doors.jar) A 465685 chars fnv 237050c9d1710360 ms 162
+  ['Battery Power' wall 4 s peak-rss 961 MiB ]
+probe array 20544 Trino statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 143849 chars fnv c16ae7cf7ea12515 ms 231
+swap(platform,core_rust_libsql_doors.jar) A 143849 chars fnv c16ae7cf7ea12515 ms 267
+  ['Battery Power' wall 3 s peak-rss 349 MiB ]
+probe array 20544 Databricks statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 143841 chars fnv 7443027b560cae72 ms 119
+swap(platform,core_rust_libsql_doors.jar) A 143841 chars fnv 7443027b560cae72 ms 259
+  ['Battery Power' wall 2 s peak-rss 338 MiB ]
+probe array 12320 ClickHouse statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 24985 chars fnv 017a0b9d2a2eadb3 ms 1779
+swap(platform,core_rust_libsql_doors.jar) A 24985 chars fnv 017a0b9d2a2eadb3 ms 180
+  ['Battery Power' wall 3 s peak-rss 828 MiB ]
+probe array 11200 Snowflake statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 190432 chars fnv f56012db99f0631e ms 1543
+swap(platform,core_rust_libsql_doors.jar) A 190432 chars fnv f56012db99f0631e ms 194
+  ['Battery Power' wall 3 s peak-rss 825 MiB ]
+probe array 13184 MariaDb statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 342802 chars fnv 9939ab29bb7c2e9d ms 146
+swap(platform,core_rust_libsql_doors.jar) A 342802 chars fnv 9939ab29bb7c2e9d ms 201
+  ['Battery Power' wall 2 s peak-rss 285 MiB ]
+probe array 13696 MySql statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 356114 chars fnv ee4ba7039265cae4 ms 153
+swap(platform,core_rust_libsql_doors.jar) A 356114 chars fnv ee4ba7039265cae4 ms 216
+  ['Battery Power' wall 2 s peak-rss 300 MiB ]
+skipped array SQLite 4088 (SKIP)
+probe array 20544 MongoDb statement maxMemory 16384 MiB args [-Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/wtS-types/rust/target/release/liblite_ffi.dylib, --add-modules=ALL-DEFAULT]
+main(2GiB-thread) A 41215 chars fnv ed98e73d8fc3e9dd ms 128
+swap(platform,core_rust_libsql_doors.jar) A 41215 chars fnv ed98e73d8fc3e9dd ms 264
+  ['Battery Power' wall 3 s peak-rss 353 MiB ]
+skipped array BigQuery 4088 (SKIP)
+done

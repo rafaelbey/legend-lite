@@ -1425,6 +1425,87 @@ lists the runs owed, in order, with their commands.
 4. Through the JVM's hand-off the canon nest's large answers were not measured (the hand-off heap row).
 5. Main's `query.renderInline` and `passed` on the three cases were not measured (the kept runner has neither op).
 
+## Round 8 (2026-12-29; stage S step S4, helper `types`, branch `stageS-types`): a type crosses the hand-off once
+
+**Every number of this section was taken ON BATTERY with the machine in use: direction only, none is evidence.**
+The runs owed on AC are listed at the end. Evidence: `sql-fuzz/s4.types-ladder.txt`, `sql-fuzz/s4.types-cells.txt`.
+
+### The cause
+
+Round 4's item 1 (the listed row `depth: a nest of typed struct or array literals`): main's `SqlTyping.structLitType`
+and `arrayLitType` make a literal's type from its children's type OBJECTS, so a nest of n literals holds n type
+objects in main's heap; MirJson writes a type in place at each use, n(n+1)/2 type objects of text; and lite-sql's
+`SqlType` owned its children (`Box`, `Vec`), the same square in Rust's tree.
+
+Measured at the base (`3aab2e59de`), the swapped class path, no `-Xmx` (16 GiB ergonomic heap), struct literals at
+MongoDb, peak resident of the JVM: 1,103 MiB at 1,000 nested; 4,049 at 2,000; 8,917 at 3,000; 18,024 at 4,000;
+26,845 at 5,000; 32,924 at 6,000 -- **all six answered**. Array literals at Trino: 1,872 MiB at 2,000; 6,623 at
+4,000; 14,073 at 6,000. **The failing depth at the suite's heap was NOT reached** (it is above 6,000; the runs past
+it need 40 to 60 GB resident and were not made on battery). **The failure's kind** was measured with the heap cut to
+`-Xmx4g`, 5,000 struct literals: `java.lang.OutOfMemoryError: Java heap space` in `SeamMirJson.type` (the writer's
+maps), before any text exists. Round 4's "about 9,250, the String's limit" was an inference from the text's length;
+the heap ends first (inferred: the writer's maps are several times the text).
+
+### What changed (three commits)
+
+1. `lite_sql::SqlType` shares its children (`Arc<SqlType>`, `Arc<[StructField]>`, `Arc<[TaggedSlot]>`).
+2. The seam's **type table** (`rust/lite-dialect/SEAM.md` section 2): `"types": [...]` beside the MIR, a use is
+   `{"_type":"ref","n":k}`, only a type that holds a type that holds types is tabled, by identity on both sides. A
+   request without `types` is read and answered byte for byte as before (the oracles, the fuzz corpus).
+3. The shim (`SeamMirJson` generated with two more anchors; `RustDialect.handed`, `asked`).
+
+### After (the swapped product, no `-Xmx`)
+
+| | main | swapped | swapped JVM's peak resident |
+|---|---|---|---|
+| 17,600 struct literals, MongoDb | 123,327 chars | the same bytes | 387 MiB (6,000 nested: 228 MiB, was 32,924) |
+| 20,544 array literals, Trino | 143,849 chars | the same bytes | 331 MiB |
+
+The hand-off's text is linear (`SeamDepthTest.theHandOffsTextOfANestOfTypedLiteralsIsAsLongAsTheNest`: under 400
+chars a literal; natively 17,600 struct literals at MongoDb are 132 ms and 127 MiB).
+
+**Each dialect at main's own deepest answer of both shapes** (`s4.types-ladder.txt`; one JVM a cell): 18 cells the
+same bytes as main -- struct literals at DuckDb, H2, MariaDb, MySql 13,696, Postgres 12,320, Databricks and Snowflake
+8,192, MongoDb 17,600; array literals at DuckDb, H2, Trino, Databricks, MongoDb 20,544, Postgres and MySql 13,696,
+MariaDb 13,184, ClickHouse 12,320, Snowflake 11,200. **6 cells NOT ASKED** (main's own Java takes minutes there and
+did not end in 600 s cold at the first): struct literals at Trino 8,576, SQLite 2,997, ClickHouse 6,163, BigQuery
+2,552; array literals at SQLite 4,088, BigQuery 4,088.
+
+**The other shapes through the hand-off at main's deepest** (`s4.types-cells.txt`): all 348 cells of
+`rust/oracles/mir/depth-answers.tsv.zst`, the frozen text read into main's tree and asked of the swapped dialect
+on a platform thread: **330 the same bytes as main's frozen answer, 18 refused by both** (the listed row: a DML
+statement past the limit at a dialect that spells none), **0 that do not answer**. Four took more than 120 s on
+battery and were asked again alone: EXISTS at ClickHouse 5,131 (212 s), IN subqueries at ClickHouse 3,419 (57 s),
+lambdas at BigQuery 5,136 (38 s), joins to the left at MongoDb 8,800 (9.5 s; 583,726,116 bytes of answer): time, on
+battery, not attributed (round 4 lists these cells' work as the square of the nesting natively).
+
+The committed differential: `//core_rust:seam_tests` `SeamDepthTest` -- ten rungs of struct literals to 17,600 at
+MongoDb and ten of array literals to 20,544 at Trino, main's own class against the shadow, byte-equal; five more
+cells at other dialects' deepest; `passed` at both deepest (the tree back through the answer's table equals main's);
+`lite-dialect/src/seam/tests.rs` natively.
+
+### What is left (listed)
+
+**A placed bound, NOT RULED**: a table entry is counted as the type it stands for written in place, and one standing
+for more than 2^26 type objects is refused (`IllegalArgumentException`). Only a type held twice or more a level
+reaches it (2^n type objects from n records); main holds such a type and answers (40 levels at MongoDb answered; the
+swapped product refuses at entry 24: `SeamDepthTest.aTypeThatHoldsOneTypeTwiceALevelCrossesToTheTablesBound`).
+Before the table such an input could not cross at all. The bound is there because lite-sql's passes and writers walk a
+type by value where they hash or spell it; whether they could be made to walk a shared type once was not looked at.
+
+### Checks, and what is owed on AC
+
+On battery, loaded (Bazel through `bzone.sh`): `lite_sql_test`, `lite_dialect_test`, `lite_ffi_test`,
+`ffi_fuzz_test`, `guards_test`, `generators_test`, `seam_tests` pass; `dialect_fuzz_test`'s digest is
+`130d11290dccf83b` (unchanged). **Timed out, not observed**: `dialect_differential_test`, `dialect_crash_test`
+(its 31 other tests passed, all crash classes held; the one left running was
+`a_query_nested_past_the_hand_offs_depth_limit_is_refused_by_the_seam`, which passes alone in 167 s on the loaded
+machine, its time in the test's own building of its text: sampled), `mir_round_trip_test`, `ffi_dialect_fuzz_test`
+(so the C lane's digest `96c566906da48780` was not seen). Owed on AC, in order: COMMON_S3's set at each of the
+commits; the failing depth at the base (struct literals 7,000, 8,000, 9,000 at MongoDb; array literals 8,000, 12,000,
+16,000 at Trino, the base's class path and library); the ladder with its six cells; the 348 cells again. Commands:
+`port-scratch/stageS/s4/types/RESUME.md`.
+
 ## Open
 
 1. **No bound on the text (the owner's decision).** The oracle line

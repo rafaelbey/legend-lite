@@ -1,0 +1,351 @@
+# S4 types (2026-12-29, BATTERY: direction only): every text of rust/oracles/mir/depth-answers.tsv.zst through the JVM's hand-off
+# (the text read into main's tree by SeamMirJson, the swapped dialect's renderStatement on a platform thread, no -Xmx; its bytes and fnv1a64 held to main's frozen answer)
+# shape, levels, dialect, verdict. 120 s a text; the four cells past it asked again at 900 s (last four lines, with their ms)
+CELL	AND chain in a filter	4928	SQLite	SAME
+CELL	AND chain in a filter	5872	ClickHouse	SAME
+CELL	AND chain in a filter	6160	H2	SAME
+CELL	AND chain in a filter	6160	MySql	SAME
+CELL	AND chain in a filter	6480	Postgres	SAME
+CELL	AND chain in a filter	6848	Snowflake	SAME
+CELL	AND chain in a filter	7248	DuckDb	SAME
+CELL	AND chain in a filter	7248	BigQuery	SAME
+CELL	AND chain in a filter	7696	MariaDb	SAME
+CELL	AND chain in a filter	7710	MongoDb	SAME
+CELL	AND chain in a filter	8224	Trino	SAME
+CELL	AND chain in a filter	8224	Databricks	SAME
+CELL	CONCAT chain	13696	SQLite	SAME
+CELL	CONCAT chain	13696	BigQuery	SAME
+CELL	CONCAT chain	18944	DuckDb	SAME
+CELL	CONCAT chain	18944	H2	SAME
+CELL	CONCAT chain	18944	Postgres	SAME
+CELL	CONCAT chain	18944	Trino	SAME
+CELL	CONCAT chain	18944	Databricks	SAME
+CELL	CONCAT chain	18944	ClickHouse	SAME
+CELL	CONCAT chain	18944	Snowflake	SAME
+CELL	CONCAT chain	18944	MariaDb	SAME
+CELL	CONCAT chain	18944	MySql	SAME
+CELL	CONCAT chain	18944	MongoDb	SAME
+CELL	CTEs in a definition	8800	BigQuery	SAME
+CELL	CTEs in a definition	9472	DuckDb	SAME
+CELL	CTEs in a definition	11193	ClickHouse	SAME
+CELL	CTEs in a definition	11200	H2	SAME
+CELL	CTEs in a definition	11200	Postgres	SAME
+CELL	CTEs in a definition	12320	SQLite	SAME
+CELL	CTEs in a definition	12320	Databricks	SAME
+CELL	CTEs in a definition	12320	Snowflake	SAME
+CELL	CTEs in a definition	12320	MySql	SAME
+CELL	CTEs in a definition	13696	Trino	SAME
+CELL	CTEs in a definition	13696	MariaDb	SAME
+CELL	CTEs in a definition	15424	MongoDb	SAME
+CELL	CTEs in the body	11200	H2	SAME
+CELL	CTEs in the body	13696	SQLite	SAME
+CELL	CTEs in the body	15424	DuckDb	SAME
+CELL	CTEs in the body	15424	Postgres	SAME
+CELL	CTEs in the body	15424	Databricks	SAME
+CELL	CTEs in the body	15424	ClickHouse	SAME
+CELL	CTEs in the body	15424	MariaDb	SAME
+CELL	CTEs in the body	15424	MySql	SAME
+CELL	CTEs in the body	15424	MongoDb	SAME
+CELL	CTEs in the body	17600	BigQuery	SAME
+CELL	CTEs in the body	20544	Trino	SAME
+CELL	CTEs in the body	20544	Snowflake	SAME
+CELL	EXISTS in a filter	4096	SQLite	SAME
+CELL	EXISTS in a filter	4928	MariaDb	SAME
+CELL	EXISTS in a filter	4928	MySql	SAME
+CELL	EXISTS in a filter	5132	BigQuery	SAME
+CELL	EXISTS in a filter	5358	Snowflake	SAME
+CELL	EXISTS in a filter	5600	MongoDb	SAME
+CELL	EXISTS in a filter	9472	DuckDb	SAME
+CELL	EXISTS in a filter	9472	H2	SAME
+CELL	EXISTS in a filter	9472	Postgres	SAME
+CELL	EXISTS in a filter	9472	Trino	SAME
+CELL	EXISTS in a filter	9472	Databricks	SAME
+CELL	IN subqueries	4096	SQLite	SAME
+CELL	IN subqueries	4246	MySql	SAME
+CELL	IN subqueries	4251	BigQuery	SAME
+CELL	IN subqueries	4339	MariaDb	SAME
+CELL	IN subqueries	5358	Snowflake	SAME
+CELL	IN subqueries	5594	MongoDb	SAME
+CELL	IN subqueries	7247	Trino	SAME
+CELL	IN subqueries	7695	H2	SAME
+CELL	IN subqueries	7695	Databricks	SAME
+CELL	IN subqueries	8812	DuckDb	SAME
+CELL	IN subqueries	8812	Postgres	SAME
+CELL	NOT calls in a filter	7696	SQLite	SAME
+CELL	NOT calls in a filter	7696	ClickHouse	SAME
+CELL	NOT calls in a filter	7696	Snowflake	SAME
+CELL	NOT calls in a filter	8192	MySql	SAME
+CELL	NOT calls in a filter	8800	MongoDb	SAME
+CELL	NOT calls in a filter	10240	Databricks	SAME
+CELL	NOT calls in a filter	11200	DuckDb	SAME
+CELL	NOT calls in a filter	11200	H2	SAME
+CELL	NOT calls in a filter	11200	Postgres	SAME
+CELL	NOT calls in a filter	11200	Trino	SAME
+CELL	NOT calls in a filter	11200	BigQuery	SAME
+CELL	NOT calls in a filter	11200	MariaDb	SAME
+CELL	PLUS chain to the left	6480	SQLite	SAME
+CELL	PLUS chain to the left	6832	ClickHouse	SAME
+CELL	PLUS chain to the left	6832	Snowflake	SAME
+CELL	PLUS chain to the left	6832	MySql	SAME
+CELL	PLUS chain to the left	8800	MariaDb	SAME
+CELL	PLUS chain to the left	9472	DuckDb	SAME
+CELL	PLUS chain to the left	9472	H2	SAME
+CELL	PLUS chain to the left	9472	Postgres	SAME
+CELL	PLUS chain to the left	9472	Trino	SAME
+CELL	PLUS chain to the left	9472	Databricks	SAME
+CELL	PLUS chain to the left	9472	BigQuery	SAME
+CELL	PLUS chain to the left	12320	MongoDb	SAME
+CELL	PLUS chain to the right	6480	SQLite	SAME
+CELL	PLUS chain to the right	6832	ClickHouse	SAME
+CELL	PLUS chain to the right	6832	Snowflake	SAME
+CELL	PLUS chain to the right	6832	MySql	SAME
+CELL	PLUS chain to the right	8800	Trino	SAME
+CELL	PLUS chain to the right	8800	MariaDb	SAME
+CELL	PLUS chain to the right	9472	DuckDb	SAME
+CELL	PLUS chain to the right	9472	H2	SAME
+CELL	PLUS chain to the right	9472	Postgres	SAME
+CELL	PLUS chain to the right	9472	Databricks	SAME
+CELL	PLUS chain to the right	9472	BigQuery	SAME
+CELL	PLUS chain to the right	12320	MongoDb	SAME
+CELL	a delete's filter	24640	Postgres	SAME
+CELL	a delete's filter	24640	DuckDb	SAME
+CELL	a delete's filter	24640	H2	SAME
+CELL	a delete's filter	131072	ClickHouse	BOTH-REFUSE (the listed DML row)
+CELL	a delete's filter	131072	Trino	BOTH-REFUSE (the listed DML row)
+CELL	a delete's filter	131072	Databricks	BOTH-REFUSE (the listed DML row)
+CELL	a delete's filter	131072	SQLite	BOTH-REFUSE (the listed DML row)
+CELL	a delete's filter	131072	BigQuery	BOTH-REFUSE (the listed DML row)
+CELL	a delete's filter	131072	MariaDb	BOTH-REFUSE (the listed DML row)
+CELL	a delete's filter	131072	Snowflake	BOTH-REFUSE (the listed DML row)
+CELL	a delete's filter	131072	MongoDb	BOTH-REFUSE (the listed DML row)
+CELL	a delete's filter	131072	MySql	BOTH-REFUSE (the listed DML row)
+CELL	an insert's query	8800	DuckDb	SAME
+CELL	an insert's query	8800	H2	SAME
+CELL	an insert's query	9472	Postgres	SAME
+CELL	an insert's query	131072	SQLite	BOTH-REFUSE (the listed DML row)
+CELL	an insert's query	131072	Trino	BOTH-REFUSE (the listed DML row)
+CELL	an insert's query	131072	Databricks	BOTH-REFUSE (the listed DML row)
+CELL	an insert's query	131072	ClickHouse	BOTH-REFUSE (the listed DML row)
+CELL	an insert's query	131072	Snowflake	BOTH-REFUSE (the listed DML row)
+CELL	an insert's query	131072	BigQuery	BOTH-REFUSE (the listed DML row)
+CELL	an insert's query	131072	MongoDb	BOTH-REFUSE (the listed DML row)
+CELL	an insert's query	131072	MariaDb	BOTH-REFUSE (the listed DML row)
+CELL	an insert's query	131072	MySql	BOTH-REFUSE (the listed DML row)
+CELL	array literals	1000 capped	DuckDb	SAME
+CELL	array literals	1000 capped	H2	SAME
+CELL	array literals	1000 capped	Postgres	SAME
+CELL	array literals	1000 capped	Trino	SAME
+CELL	array literals	1000 capped	Databricks	SAME
+CELL	array literals	1000 capped	ClickHouse	SAME
+CELL	array literals	1000 capped	Snowflake	SAME
+CELL	array literals	1000 capped	MariaDb	SAME
+CELL	array literals	1000 capped	MySql	SAME
+CELL	array literals	1000 capped	SQLite	SAME
+CELL	array literals	1000 capped	MongoDb	SAME
+CELL	array literals	1000 capped	BigQuery	SAME
+CELL	array types	61568	SQLite	SAME
+CELL	array types	61568	BigQuery	SAME
+CELL	array types	131072	DuckDb	SAME
+CELL	array types	131072	Postgres	SAME
+CELL	array types	131072	H2	SAME
+CELL	array types	131072	Trino	SAME
+CELL	array types	131072	Databricks	SAME
+CELL	array types	131072	ClickHouse	SAME
+CELL	array types	131072	Snowflake	SAME
+CELL	array types	131072	MariaDb	SAME
+CELL	array types	131072	MySql	SAME
+CELL	array types	131072	MongoDb	SAME
+CELL	calls of one argument	7696	SQLite	SAME
+CELL	calls of one argument	7696	Snowflake	SAME
+CELL	calls of one argument	7696	MySql	SAME
+CELL	calls of one argument	8192	ClickHouse	SAME
+CELL	calls of one argument	10240	BigQuery	SAME
+CELL	calls of one argument	10240	MariaDb	SAME
+CELL	calls of one argument	11200	DuckDb	SAME
+CELL	calls of one argument	11200	Postgres	SAME
+CELL	calls of one argument	11200	Trino	SAME
+CELL	calls of one argument	11200	Databricks	SAME
+CELL	calls of one argument	12320	H2	SAME
+CELL	calls of one argument	12320	MongoDb	SAME
+CELL	case chain in condition	5360	SQLite	SAME
+CELL	case chain in condition	5600	ClickHouse	SAME
+CELL	case chain in condition	6160	MariaDb	SAME
+CELL	case chain in condition	6160	MySql	SAME
+CELL	case chain in condition	7248	DuckDb	SAME
+CELL	case chain in condition	7696	BigQuery	SAME
+CELL	case chain in condition	8224	Postgres	SAME
+CELL	case chain in condition	8224	Databricks	SAME
+CELL	case chain in condition	8800	Snowflake	SAME
+CELL	case chain in condition	9472	Trino	SAME
+CELL	case chain in condition	9472	MongoDb	SAME
+CELL	case chain in condition	12320	H2	SAME
+CELL	case chain in otherwise	5602	ClickHouse	SAME
+CELL	case chain in otherwise	5856	SQLite	SAME
+CELL	case chain in otherwise	6848	Snowflake	SAME
+CELL	case chain in otherwise	7696	DuckDb	SAME
+CELL	case chain in otherwise	7696	MariaDb	SAME
+CELL	case chain in otherwise	7696	MySql	SAME
+CELL	case chain in otherwise	8192	Postgres	SAME
+CELL	case chain in otherwise	8192	BigQuery	SAME
+CELL	case chain in otherwise	10272	H2	SAME
+CELL	case chain in otherwise	10272	MongoDb	SAME
+CELL	case chain in otherwise	13696	Trino	SAME
+CELL	case chain in otherwise	13696	Databricks	SAME
+CELL	case chain in then	5360	SQLite	SAME
+CELL	case chain in then	5602	ClickHouse	SAME
+CELL	case chain in then	6480	Snowflake	SAME
+CELL	case chain in then	7248	DuckDb	SAME
+CELL	case chain in then	7696	MariaDb	SAME
+CELL	case chain in then	7696	MySql	SAME
+CELL	case chain in then	8192	Postgres	SAME
+CELL	case chain in then	8192	BigQuery	SAME
+CELL	case chain in then	8800	Trino	SAME
+CELL	case chain in then	8800	Databricks	SAME
+CELL	case chain in then	8800	MongoDb	SAME
+CELL	case chain in then	8812	H2	SAME
+CELL	casts	7696	SQLite	SAME
+CELL	casts	8192	ClickHouse	SAME
+CELL	casts	8192	Snowflake	SAME
+CELL	casts	11200	BigQuery	SAME
+CELL	casts	11200	MongoDb	SAME
+CELL	casts	12320	DuckDb	SAME
+CELL	casts	12320	H2	SAME
+CELL	casts	12320	Postgres	SAME
+CELL	casts	12320	Trino	SAME
+CELL	casts	12320	Databricks	SAME
+CELL	casts	12320	MariaDb	SAME
+CELL	casts	12320	MySql	SAME
+CELL	groups	12320	Snowflake	SAME
+CELL	groups	12320	ClickHouse	SAME
+CELL	groups	12320	SQLite	SAME
+CELL	groups	22400	BigQuery	SAME
+CELL	groups	22400	MongoDb	SAME
+CELL	groups	24640	Databricks	SAME
+CELL	groups	24640	MariaDb	SAME
+CELL	groups	24640	Trino	SAME
+CELL	groups	24640	DuckDb	SAME
+CELL	groups	24640	H2	SAME
+CELL	groups	24640	Postgres	SAME
+CELL	groups	24640	MySql	SAME
+CELL	joins to the left	9472	ClickHouse	SAME
+CELL	joins to the left	10272	H2	SAME
+CELL	joins to the left	10272	MariaDb	SAME
+CELL	joins to the left	10272	MySql	SAME
+CELL	joins to the left	11200	Postgres	SAME
+CELL	joins to the left	11200	Trino	SAME
+CELL	joins to the left	11200	SQLite	SAME
+CELL	joins to the left	12320	DuckDb	SAME
+CELL	joins to the left	12320	Snowflake	SAME
+CELL	joins to the left	15392	BigQuery	SAME
+CELL	joins to the left	17600	Databricks	SAME
+CELL	joins to the right	10272	MariaDb	SAME
+CELL	joins to the right	10272	MySql	SAME
+CELL	joins to the right	11200	Postgres	SAME
+CELL	joins to the right	11200	SQLite	SAME
+CELL	joins to the right	11200	Trino	SAME
+CELL	joins to the right	12320	DuckDb	SAME
+CELL	joins to the right	12320	Snowflake	SAME
+CELL	joins to the right	15392	BigQuery	SAME
+CELL	joins to the right	17600	Databricks	SAME
+CELL	joins to the right	17618	H2	SAME
+CELL	joins to the right	24640	ClickHouse	SAME
+CELL	joins to the right	24640	MongoDb	SAME
+CELL	lambdas	2864	MySql	SAME
+CELL	lambdas	3160	SQLite	SAME
+CELL	lambdas	3160	MariaDb	SAME
+CELL	lambdas	3419	Snowflake	SAME
+CELL	lambdas	3515	ClickHouse	SAME
+CELL	lambdas	4112	DuckDb	SAME
+CELL	lambdas	4240	Trino	SAME
+CELL	lambdas	4240	Databricks	SAME
+CELL	lambdas	10272	H2	SAME
+CELL	lambdas	10272	Postgres	SAME
+CELL	lambdas	10272	MongoDb	SAME
+CELL	scalar subqueries	4096	SQLite	SAME
+CELL	scalar subqueries	4096	Snowflake	SAME
+CELL	scalar subqueries	4096	MariaDb	SAME
+CELL	scalar subqueries	4096	MySql	SAME
+CELL	scalar subqueries	4240	BigQuery	SAME
+CELL	scalar subqueries	4556	ClickHouse	SAME
+CELL	scalar subqueries	5865	Databricks	SAME
+CELL	scalar subqueries	6490	MongoDb	SAME
+CELL	scalar subqueries	6493	Postgres	SAME
+CELL	scalar subqueries	7246	Trino	SAME
+CELL	scalar subqueries	8224	H2	SAME
+CELL	scalar subqueries	8810	DuckDb	SAME
+CELL	selects in FROM	4096	MariaDb	SAME
+CELL	selects in FROM	4096	MySql	SAME
+CELL	selects in FROM	4736	BigQuery	SAME
+CELL	selects in FROM	6160	Databricks	SAME
+CELL	selects in FROM	6848	Trino	SAME
+CELL	selects in FROM	8800	DuckDb	SAME
+CELL	selects in FROM	8800	H2	SAME
+CELL	selects in FROM	8800	ClickHouse	SAME
+CELL	selects in FROM	9472	Postgres	SAME
+CELL	selects in FROM	9472	SQLite	SAME
+CELL	selects in FROM	9472	Snowflake	SAME
+CELL	selects in FROM	9485	MongoDb	SAME
+CELL	struct literals	1000 capped	DuckDb	SAME
+CELL	struct literals	1000 capped	H2	SAME
+CELL	struct literals	1000 capped	Postgres	SAME
+CELL	struct literals	1000 capped	Trino	SAME
+CELL	struct literals	1000 capped	Databricks	SAME
+CELL	struct literals	1000 capped	SQLite	SAME
+CELL	struct literals	1000 capped	ClickHouse	SAME
+CELL	struct literals	1000 capped	Snowflake	SAME
+CELL	struct literals	1000 capped	BigQuery	SAME
+CELL	struct literals	1000 capped	MariaDb	SAME
+CELL	struct literals	1000 capped	MySql	SAME
+CELL	struct literals	1000 capped	MongoDb	SAME
+CELL	struct reads	8192	MySql	SAME
+CELL	struct reads	8800	MariaDb	SAME
+CELL	struct reads	9471	ClickHouse	SAME
+CELL	struct reads	11200	Postgres	SAME
+CELL	struct reads	11200	SQLite	SAME
+CELL	struct reads	11200	Snowflake	SAME
+CELL	struct reads	15379	Trino	SAME
+CELL	struct reads	20544	BigQuery	SAME
+CELL	struct reads	20544	MongoDb	SAME
+CELL	struct reads	24640	DuckDb	SAME
+CELL	struct reads	24640	H2	SAME
+CELL	struct reads	24640	Databricks	SAME
+CELL	struct types	131072	DuckDb	SAME
+CELL	struct types	131072	H2	SAME
+CELL	struct types	131072	Postgres	SAME
+CELL	struct types	131072	SQLite	SAME
+CELL	struct types	131072	Trino	SAME
+CELL	struct types	131072	Databricks	SAME
+CELL	struct types	131072	BigQuery	SAME
+CELL	struct types	131072	ClickHouse	SAME
+CELL	struct types	131072	Snowflake	SAME
+CELL	struct types	131072	MariaDb	SAME
+CELL	struct types	131072	MongoDb	SAME
+CELL	struct types	131072	MySql	SAME
+CELL	unions to the left	10272	Postgres	SAME
+CELL	unions to the left	10272	SQLite	SAME
+CELL	unions to the left	10283	Databricks	SAME
+CELL	unions to the left	11200	DuckDb	SAME
+CELL	unions to the left	11200	H2	SAME
+CELL	unions to the left	12320	Trino	SAME
+CELL	unions to the left	12320	BigQuery	SAME
+CELL	unions to the left	13696	Snowflake	SAME
+CELL	unions to the left	14080	ClickHouse	SAME
+CELL	unions to the left	14496	MariaDb	SAME
+CELL	unions to the left	15424	MySql	SAME
+CELL	unions to the left	15424	MongoDb	SAME
+CELL	unions to the right	9472	Databricks	SAME
+CELL	unions to the right	10272	Postgres	SAME
+CELL	unions to the right	10272	SQLite	SAME
+CELL	unions to the right	11200	DuckDb	SAME
+CELL	unions to the right	12320	H2	SAME
+CELL	unions to the right	12320	Trino	SAME
+CELL	unions to the right	12320	BigQuery	SAME
+CELL	unions to the right	12992	ClickHouse	SAME
+CELL	unions to the right	14496	MariaDb	SAME
+CELL	unions to the right	14496	MySql	SAME
+CELL	unions to the right	14944	Snowflake	SAME
+CELL	unions to the right	15424	MongoDb	SAME
+CELL	EXISTS in a filter	5131	ClickHouse	SAME	212163 ms
+CELL	IN subqueries	3419	ClickHouse	SAME	57081 ms
+CELL	lambdas	5136	BigQuery	SAME	38059 ms
+CELL	joins to the left	8800	MongoDb	SAME	9545 ms
