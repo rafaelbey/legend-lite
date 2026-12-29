@@ -32,6 +32,11 @@ through-the-hand-off view), BENCH_FORCE=1 (a record on a machine whose load aver
 the library's and the default; `system`, which the library does not link: a seeded regression),
 BENCH_ALLOWANCE (another allowance file for `regress`), BENCH_REPS (how often each throughput step is taken; the best
 is kept: 1 for a record and a trial, 2 for a comparison, which takes a third when two disagree by over 10%).
+BENCH_FINER_K (SQL generation, opt-in, default unset: e.g. 16) adds the FINER FIGURE after every gated step, in
+processes of its own (the harnesses' `finer` mode; BENCH_FINER_CLASSES, default `small`): `p50/p95/p99_k<K>_ns`, a
+sample being K back-to-back calls of one statement under one pair of clock reads, beside the single-call
+`p50/p95/p99_k1_ns` of the same process -- reported rows, never gated, and a table of the gated latency rows within
+3% with both figures (docs/rust-port/SQL_BENCH.md, "The clock's tick and the finer figure").
 """
 
 import datetime
@@ -99,7 +104,12 @@ if LAYER == "sql":
 ALLOCATOR = os.environ.get("BENCH_ALLOCATOR", "mimalloc")
 ALLOWANCE = os.environ.get("BENCH_ALLOWANCE") or os.path.join(
     HERE, "sql-regress-allowance.tsv" if LAYER == "sql" else "regress-allowance.tsv")
-REPORTED = ("pass_ns", "pass_min_ns", "mean_ns", "mb_per_s_1t", "mb_per_s_Nt", "peak_footprint_bytes", "allocs_per_call",
+# the finer figure (SQL generation, opt-in): K calls of one statement a sample; unset, nothing of it runs or is written
+FINER_K = int(os.environ.get("BENCH_FINER_K") or 0) if LAYER == "sql" else 0
+FINER_CLASSES = tuple((os.environ.get("BENCH_FINER_CLASSES") or "small").split(","))
+FINER = tuple(f"{p}_k{k}_ns" for k in (1, FINER_K) for p in ("p50", "p95", "p99")) + ("tick_on_share_k1",) \
+    if FINER_K else ()
+REPORTED = FINER + ("pass_ns", "pass_min_ns", "mean_ns", "mb_per_s_1t", "mb_per_s_Nt", "peak_footprint_bytes", "allocs_per_call",
             "cold_process_p95_ns", "warmup_s", "warmup_stable", "calls", "items", "bytes", "refused")
 
 
@@ -684,6 +694,15 @@ class SqlRun(Run):
                                  wrap_time=True, side=side)
                 if self.len["cold"]:
                     self.cold(klass, dialect)
+        if FINER_K:
+            # the finer figure: after every gated step, each take a process of its own (no gated number's JIT or
+            # cache state can move), as many takes as the latency has rounds; reported
+            for r in range(max(self.len["rounds"], 1)):
+                for klass in FINER_CLASSES:
+                    for dialect in SQL_DIALECTS:
+                        log(f"finer figure (k={FINER_K}) round {r + 1} {klass} {dialect}: java then rust")
+                        for side, cmd in sides:
+                            self.measure(cmd + ["finer", self.file(klass, dialect), f"k={FINER_K}"] + common, r, side=side)
         if not regress:
             # the reported views: one round each, never gating
             common = [f"measure_s={self.len['measure_s'] / 3:.3g}", f"warm_cap_s={self.len['warm_cap_s'] / 2:.3g}",
@@ -771,7 +790,31 @@ def results(raw, label, threads):
     md += ["", f"Gated rows Rust loses: {len(losses)}."]
     for klass, door, metric, j, r in losses:
         md.append(f"- {klass} {door} {metric}: Java {j:.10g}, Rust {r:.10g} ({r / j:.3f})")
+    md += finer_rows(got)
     return "\n".join(out) + "\n", "\n".join(md) + "\n", losses
+
+
+def finer_rows(got):
+    """The gated latency rows within 3% of a tie, each beside the finer figure of the same percentile (when the run
+    took it: BENCH_FINER_K). Reported: the verdict column above is the gated definition's, unchanged."""
+    if not FINER_K:
+        return []
+    md = ["", f"**Latency rows within 3%, beside the finer figure (k={FINER_K}: a sample is {FINER_K} back-to-back "
+          "calls of one statement, written a call; `k1`: single calls in the same process). Reported, not gated.**", "",
+          f"| class | door | metric | Java | Rust | rust/java | Java k1 | Rust k1 | Java k{FINER_K} | Rust k{FINER_K} "
+          f"| rust/java k{FINER_K} | by the finer figure |", "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+    for (side, klass, door, metric), j in sorted(got.items()):
+        r = got.get(("rust", klass, door, metric))
+        if side != "java" or metric not in PERCENTILES or klass in UNGATED or r is None or abs(r / j - 1) > 0.03:
+            continue
+        p = metric[:-3]
+        cells = [got.get((s, klass, door, f"{p}_k{k}_ns")) for k in (1, FINER_K) for s in ("java", "rust")]
+        jk, rk = cells[2], cells[3]
+        word = "not taken" if jk is None or rk is None else "rust ahead" if rk < jk else "RUST BEHIND"
+        md.append(f"| {klass} | {door} | {metric} | {j:.10g} | {r:.10g} | {r / j:.4f} | "
+                  + " | ".join("" if c is None else f"{c:.10g}" for c in cells)
+                  + f" | {'' if jk is None or rk is None else f'{rk / jk:.4f}'} | {word} |")
+    return md
 
 
 def load_rounds(raw):

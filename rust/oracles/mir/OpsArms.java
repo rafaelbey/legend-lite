@@ -79,6 +79,11 @@ import java.util.TreeSet;
  *                                               records -- held by the record's own toString being the saved text --
  *                                               and answered; one line per distinct (dialect, operation); an
  *                                               operation naming a path of the machine that ran the suite is left out
+ *   OpsArms.java catalog OUT.jsonl [SUITE.jsonl] main's CatalogModel statics (stage S step S4: the seam's catalogModel.*
+ *                                               ops, which the overlay's shadow of the class asks): constructed inputs
+ *                                               per configuration, then SUITE's distinct lines {"dialect","op","mir"}
+ *                                               (the suite's own calls, captured under main's Java) that no
+ *                                               constructed line is; ops-catalog.jsonl
  *   OpsArms.java size IN.jsonl N                main's render of a query whose one projection is a string literal of N
  *                                               CJK characters (3 UTF-8 bytes each): past N = 357,913,941 the seam's
  *                                               answer is over the 1,073,741,823 bytes a JVM takes of a wide answer
@@ -199,8 +204,9 @@ public final class OpsArms {
             case "derive" -> derive(Path.of(args[1]), Path.of(args[2]), Arrays.asList(args).subList(3, args.length));
             case "depth" -> depth(Path.of(args[1]));
             case "hostops" -> hostops(Path.of(args[1]), Path.of(args[2]));
+            case "catalog" -> catalog(Path.of(args[1]), args.length > 2 ? Path.of(args[2]) : null);
             case "size" -> size(Path.of(args[1]), Integer.parseInt(args[2]));
-            default -> throw new IllegalArgumentException("make, answer, derive or depth, not " + args[0]);
+            default -> throw new IllegalArgumentException("make, answer, derive, catalog or depth, not " + args[0]);
         }
     }
 
@@ -272,6 +278,8 @@ public final class OpsArms {
             case "operandsInAQuery" -> dialect.equals("Postgres") || dialect.equals("SQLite");
             case "h2.settings", "h2.freedByTheEngine" -> dialect.equals("H2");
             case "duckdb.joinCondition" -> dialect.equals("DuckDb");
+            // CatalogModel.sqlIdent takes no dialect: asked once, under DuckDb's name
+            case "catalogModel.sqlIdent" -> dialect.equals("DuckDb");
             default -> true;
         };
     }
@@ -443,6 +451,34 @@ public final class OpsArms {
                 yield out == on ? map("kept", true) : map("kept", false, "on", MirJson.expr((com.legend.sql.SqlExpr) out));
             }
             case "query.renderInline" -> d.renderInline(MirJson.readQuery(obj(mir)));
+            // CatalogModel's statics (stage S step S4, the coordinator's call 4): the seam's catalogModel.* ops
+            case "catalogModel.sqlIdent" -> staticCall(CatalogModel.class, "sqlIdent", new Class<?>[] {String.class},
+                    string(mir));
+            case "catalogModel.ident" -> staticCall(CatalogModel.class, "ident",
+                    new Class<?>[] {String.class, SqlDialect.class}, string(mir), d);
+            case "catalogModel.copyConversions" -> conversionsJson(CatalogModel.copyConversions(
+                    columns(obj(mir).getArr("columns")), d));
+            case "catalogModel.database" -> {
+                Json.Obj o = obj(mir);
+                yield databaseJson(CatalogModel.database(o.getString("path"), stringOrNull(o.get("schema")),
+                        o.getString("table"), columns(o.getArr("columns")), d, o.getBool("convertible")), null);
+            }
+            case "catalogModel.several" -> {
+                Json.Obj o = obj(mir);
+                List<CatalogModel.Table> tables = new ArrayList<>();
+                for (Json.Node n : o.getArr("tables").items()) {
+                    Json.Obj t = obj(n);
+                    tables.add(new CatalogModel.Table(stringOrNull(t.get("schema")), t.getString("table"),
+                            columns(t.getArr("columns")), t.getBool("convertible")));
+                }
+                CatalogModel.Several several = CatalogModel.database(o.getString("path"), tables, d);
+                List<Object> each = new ArrayList<>();
+                for (CatalogModel.Database db : several.tables()) {
+                    // the seam writes the whole Database's text once: each table's `text` IS it (held here)
+                    each.add(databaseJson(db, several.text()));
+                }
+                yield map("text", several.text(), "tables", each);
+            }
             default -> throw new IllegalStateException("no op " + op);
         };
     }
@@ -591,6 +627,218 @@ public final class OpsArms {
             }
         }
         throw new IllegalStateException(d.getClass().getSimpleName() + " has no " + name);
+    }
+
+    static List<CatalogModel.Column> columns(Json.Arr a) {
+        List<CatalogModel.Column> out = new ArrayList<>();
+        for (Json.Node n : a.items()) {
+            out.add(column(obj(n)));
+        }
+        return out;
+    }
+
+    static List<Object> conversionsJson(List<CatalogModel.Conversion> conversions) {
+        List<Object> out = new ArrayList<>();
+        for (CatalogModel.Conversion c : conversions) {
+            out.add(map("column", c.column(), "sql", c.sql()));
+        }
+        return out;
+    }
+
+    /** A table's reading as the seam writes it; {@code whole} (a table of several) is the text it must carry, which
+     *  the seam then writes once beside the list. */
+    static Map<String, Object> databaseJson(CatalogModel.Database db, String whole) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (whole == null) {
+            out.put("text", db.text());
+        } else if (!whole.equals(db.text())) {
+            throw new IllegalStateException("a table of several whose text is not the whole Database's");
+        }
+        out.put("accessor", db.accessor());
+        out.put("conversions", conversionsJson(db.conversions()));
+        out.put("excluded", new ArrayList<>(db.excluded()));
+        return out;
+    }
+
+    // ==================================================================
+    // CatalogModel's Database writer (stage S step S4): constructed inputs reaching every arm, and the suite's calls
+    // ==================================================================
+
+    static Map<String, Object> col(String name, Json.Obj like, boolean notNull) {
+        return map("name", name, "dataType", like.getString("dataType"), "logicalType",
+                stringOrNull(like.get("logicalType")), "precision", intOrNull(like.get("precision")), "scale",
+                intOrNull(like.get("scale")), "notNull", notNull);
+    }
+
+    /** {@code catalog OUT [SUITE]}: per configuration, main's own {@code catalogType} answers over the catalog inputs
+     *  of ops-arms pick the columns (one per distinct reading, and the first refused ones); the inputs are those
+     *  columns alone and together, both sources, NOT NULL, every name shape as a column / table / schema, every
+     *  refusal of the writer in each order two can meet, Databases of several tables; then SUITE's lines (the suite's
+     *  own calls, saved by the capture as {@code {"dialect","op","mir"}}), distinct, answered by a fresh dialect. */
+    static void catalog(Path out, Path suite) throws IOException {
+        List<String> lines = new ArrayList<>();
+        List<String> shapes = new ArrayList<>(shapes());
+        shapes.addAll(List.of("", "a(b", "a)b", "a{b", "a}b", "a|b", "a;b", "a=b", "a\rb", "Orders", "orders",
+                "Order Items", "my schema", "total \"pnl\" 2024", "a\\b", "%s", "x%sy"));
+        for (String name : shapes) {
+            add(lines, "DuckDb", "null", "catalogModel.sqlIdent", name);
+        }
+        List<Object> catalog = catalogColumns();
+        for (String config : configs("catalogModel.database")) {
+            String dialect = config.substring(0, config.indexOf('\t'));
+            String c = config.substring(config.indexOf('\t') + 1);
+            SqlDialect d = fresh(dialect, c);
+            // the columns: one per distinct reading main's dialect gives, and the first refused ones
+            Map<String, Json.Obj> readings = new LinkedHashMap<>();
+            List<Json.Obj> refused = new ArrayList<>();
+            for (Object column : catalog) {
+                Json.Obj o = obj(Json.parse(Json.toCompact(column), DEEP));
+                try {
+                    CatalogType t = d.catalogType(column(o));
+                    readings.putIfAbsent(t.read() + "|" + t.declared() + "|" + t.conversion(), o);
+                } catch (RuntimeException e) {
+                    if (refused.size() < 6) {
+                        refused.add(o);
+                    }
+                }
+            }
+            List<Json.Obj> read = new ArrayList<>(readings.values());
+            List<Json.Obj> every = new ArrayList<>(read);
+            every.addAll(refused);
+            for (String name : shapes) {
+                add(lines, dialect, c, "catalogModel.ident", name);
+            }
+            Json.Obj plain = read.isEmpty() ? every.get(0) : read.get(0);
+            for (Json.Obj o : every) {
+                for (boolean notNull : new boolean[] {false, true}) {
+                    List<Object> one = List.of(col("c", o, notNull));
+                    add(lines, dialect, c, "catalogModel.copyConversions", map("columns", one));
+                    for (boolean convertible : new boolean[] {false, true}) {
+                        add(lines, dialect, c, "catalogModel.database", map("path", "t::DB", "schema", null, "table",
+                                "T", "columns", one, "convertible", convertible));
+                    }
+                }
+            }
+            // every reading together, in both orders, under names that need the conversion's own quoting
+            List<Object> together = new ArrayList<>();
+            List<Object> named = new ArrayList<>();
+            for (int i = 0; i < read.size(); i++) {
+                together.add(col("c" + i, read.get(i), i % 2 == 0));
+                named.add(col(shapes.get((i * 7) % shapes.size()) + " " + i, read.get(i), false));
+            }
+            List<Object> reversed = new ArrayList<>(together);
+            java.util.Collections.reverse(reversed);
+            List<List<Object>> sets = new ArrayList<>(List.of(together, reversed, named, List.of()));
+            // refusals, in each order two can meet: a name twice (by case) before and after a refused column; a
+            // refused column before and after a second one
+            Map<String, Object> a = col("a", plain, false);
+            Map<String, Object> upper = col("A", plain, true);
+            sets.add(List.of(a, upper));
+            sets.add(List.of(a, col("b", plain, false), a));
+            sets.add(List.of(col("\u0130", plain, false), col("i\u0307", plain, false)));
+            sets.add(List.of(col("STRASSE", plain, false), col("stra\u00dfe", plain, false)));
+            sets.add(List.of(col("\u03a3", plain, false), col("\u03c2", plain, false), col("\u03c3", plain, false)));
+            sets.add(List.of(col("\u038c\u03a3\u039f\u03a3", plain, false), col("\u03cc\u03c3\u03bf\u03c2", plain,
+                    false)));
+            if (!refused.isEmpty()) {
+                Map<String, Object> bad = col("bad", refused.get(0), false);
+                sets.add(List.of(a, bad, a));
+                sets.add(List.of(a, a, bad));
+                sets.add(List.of(bad, col("worse", refused.get(refused.size() - 1), false)));
+                sets.add(List.of(a, bad));
+            }
+            for (Json.Obj o : read) {
+                // each reading with a plain column beside it (a left-out column alone is the writer's own refusal)
+                sets.add(List.of(col("x y", o, false), a));
+                sets.add(List.of(col("x\"y", o, true), col("z%s", o, false)));
+            }
+            for (List<Object> columns : sets) {
+                add(lines, dialect, c, "catalogModel.copyConversions", map("columns", columns));
+                for (boolean convertible : new boolean[] {false, true}) {
+                    for (String schema : Arrays.asList(null, "sales", "my schema", "Sales")) {
+                        add(lines, dialect, c, "catalogModel.database", map("path", "t::DB", "schema", schema,
+                                "table", "orders", "columns", columns, "convertible", convertible));
+                    }
+                }
+            }
+            // every name shape as a column's, a table's and a schema's name; other paths
+            List<Object> two = List.of(a, col("b", plain, true));
+            for (String name : shapes) {
+                add(lines, dialect, c, "catalogModel.copyConversions", map("columns", List.of(col(name, plain, false))));
+                add(lines, dialect, c, "catalogModel.database", map("path", "t::DB", "schema", null, "table", "T",
+                        "columns", List.of(col(name, read.isEmpty() ? plain : read.get(read.size() - 1), false),
+                                col("k k", plain, false)), "convertible", true));
+                add(lines, dialect, c, "catalogModel.database", map("path", "t::DB", "schema", null, "table", name,
+                        "columns", two, "convertible", true));
+                add(lines, dialect, c, "catalogModel.database", map("path", "t::DB", "schema", name, "table", "T",
+                        "columns", two, "convertible", false));
+                add(lines, dialect, c, "catalogModel.database", map("path", "t::DB", "schema", name, "table", name,
+                        "columns", List.of(), "convertible", false));
+                add(lines, dialect, c, "catalogModel.several", map("path", "local::DB", "tables", List.of(map("schema",
+                        name, "table", "T", "columns", two, "convertible", true), map("schema", null, "table", name,
+                                "columns", two, "convertible", false), map("schema", name, "table", name, "columns",
+                                        two, "convertible", true))));
+            }
+            for (String path : List.of("local::DB", "DB", "", "a::b::C", "x y", "t::\u00e9")) {
+                add(lines, dialect, c, "catalogModel.database", map("path", path, "schema", "s", "table", "T",
+                        "columns", two, "convertible", true));
+            }
+            // Databases of several tables: none; the default schema's tables first, then each schema's in the order
+            // its first table came; a table twice (with and without a schema; a schema and a name that join to
+            // another table's name); a later table's own refusal after and before a table given twice
+            java.util.function.BiFunction<String, String, Map<String, Object>> t = (schema, name) -> map("schema",
+                    schema, "table", name, "columns", together.isEmpty() ? two : together, "convertible",
+                    name.length() % 2 == 0);
+            Map<String, Object> none = map("schema", null, "table", "empty", "columns", List.of(), "convertible", true);
+            List<List<Object>> several = new ArrayList<>();
+            several.add(List.of());
+            several.add(List.of(t.apply(null, "one")));
+            several.add(List.of(t.apply("s1", "t1"), t.apply(null, "t2"), t.apply("s2", "t3"), t.apply("s1", "t4"),
+                    t.apply(null, "t5"), t.apply("S1", "t1")));
+            several.add(List.of(t.apply(null, "t"), t.apply(null, "t")));
+            several.add(List.of(t.apply("s", "t"), t.apply(null, "u"), t.apply("s", "t")));
+            several.add(List.of(t.apply("a", "b"), t.apply(null, "a.b")));
+            several.add(List.of(t.apply(null, "a.b"), t.apply("a", "b")));
+            several.add(List.of(t.apply(null, "t"), t.apply(null, "T")));
+            several.add(List.of(t.apply(null, "t"), none, t.apply(null, "t")));
+            several.add(List.of(t.apply(null, "t"), t.apply(null, "t"), none));
+            several.add(List.of(t.apply("my schema", "Order Items"), t.apply("my schema", "x\"y"), t.apply("x\\y",
+                    "select")));
+            several.add(List.of(map("schema", null, "table", "r", "columns", reversed.isEmpty() ? two : reversed,
+                    "convertible", false), map("schema", "s", "table", "n", "columns", named.isEmpty() ? two : named,
+                            "convertible", true)));
+            for (List<Object> tables : several) {
+                add(lines, dialect, c, "catalogModel.several", map("path", "local::DB", "tables", tables));
+            }
+        }
+        int constructed = lines.size();
+        if (suite != null) {
+            for (String l : new LinkedHashSet<>(Files.readAllLines(suite, StandardCharsets.UTF_8))) {
+                Json.Obj o = obj(Json.parse(l, DEEP));
+                String text = Json.toCompact(o.get("mir"));
+                if (SEEN.add(o.getString("dialect") + "\tnull\t" + o.getString("op") + "\t" + text)) {
+                    lines.add(line(o.getString("dialect"), "null", o.getString("op"), o.get("mir"), text));
+                    PER_OP.merge(o.getString("op") + " (suite)", 1, Integer::sum);
+                }
+            }
+        }
+        Files.write(out, lines, StandardCharsets.UTF_8);
+        System.out.println("OpsArms catalog: " + lines.size() + " lines (" + constructed + " constructed, "
+                + (lines.size() - constructed) + " of the suite's that no constructed line is)");
+        for (Map.Entry<String, Integer> e : PER_OP.entrySet()) {
+            System.out.println("  op " + e.getKey() + ": " + e.getValue() + " lines");
+        }
+    }
+
+    private static void add(List<String> lines, String dialect, String config, String op, Object mir) {
+        if (!ofDialect(op, dialect)) {
+            return;
+        }
+        String text = Json.toCompact(mir);
+        if (SEEN.add(dialect + "\t" + config + "\t" + op + "\t" + text)) {
+            lines.add(line(dialect, config, op, Json.parse(text, DEEP), text));
+            PER_OP.merge(op, 1, Integer::sum);
+        }
     }
 
     static CatalogModel.Column column(Json.Obj c) {

@@ -43,10 +43,80 @@ class SqlShadowMembersTest {
     @Test
     void theShadowsAreTheOverlays() {
         for (Class<?> c : List.of(AnsiSqlRenderer.class, DdlSpelling.class, SharedRelationsInPlace.class, H2.class,
-                DuckDb.class, Postgres.class, SQLite.class)) {
+                DuckDb.class, Postgres.class, SQLite.class, CatalogModel.class, CatalogModel.Column.class,
+                CatalogModel.Conversion.class, CatalogModel.Database.class, CatalogModel.Table.class,
+                CatalogModel.Several.class)) {
             String jar = c.getProtectionDomain().getCodeSource().getLocation().getPath();
             assertTrue(jar.endsWith("libsql_doors.jar"), c.getName() + " was loaded from " + jar);
         }
+    }
+
+    // ---- CatalogModel's Database writer (stage S step S4, the coordinator's call 4): the library's, per dialect
+
+    /** main's answers (rust/oracles/mir/ops-catalog.jsonl, answered by main's class): the same catalog rows are a
+     *  different Database on DuckDb and on Postgres (a bare {@code T} does not reach Postgres's table), a conversion
+     *  is the dialect's template over the column's name quoted, and a dialect with no catalog refuses the column. */
+    @Test
+    void catalogModelsDatabaseIsTheLibrarys_perDialect() {
+        List<CatalogModel.Column> rows = List.of(new CatalogModel.Column("x y", "UBIGINT", "UBIGINT", null, null, false),
+                new CatalogModel.Column("a", "VARCHAR", "VARCHAR", null, null, false));
+        CatalogModel.Database duck = CatalogModel.database("t::DB", "my schema", "orders", rows, new DuckDb(), true);
+        assertEquals("###Relational\nDatabase t::DB\n(\n    Schema \"my schema\"\n    (\n        Table orders\n"
+                + "        (\n            \"x y\" DECIMAL(20,0),\n            a VARCHAR(4096)\n        )\n    )\n)\n",
+                duck.text());
+        assertEquals("#>{t::DB.\"my schema\".orders}#", duck.accessor());
+        assertEquals(List.of(new CatalogModel.Conversion("x y", "CAST(\"x y\" AS DECIMAL(20,0))")), duck.conversions());
+        assertEquals(List.of(), duck.excluded());
+        assertEquals(duck.conversions(), CatalogModel.copyConversions(rows, new DuckDb()));
+
+        List<CatalogModel.Column> one = List.of(new CatalogModel.Column("c", "VARCHAR", "VARCHAR", null, null, false));
+        assertEquals("###Relational\nDatabase t::DB\n(\n    Table T\n    (\n        c VARCHAR(4096)\n    )\n)\n",
+                CatalogModel.database("t::DB", null, "T", one, new DuckDb(), false).text());
+        assertEquals("###Relational\nDatabase t::DB\n(\n    Table \"T\"\n    (\n        c VARCHAR(4096)\n    )\n)\n",
+                CatalogModel.database("t::DB", null, "T", one, new Postgres(), false).text());
+        assertEquals("Orders", CatalogModel.ident("Orders", new DuckDb()));
+        assertEquals("\"Orders\"", CatalogModel.ident("Orders", new Postgres()));
+        assertEquals("\"a\"\"b\"", CatalogModel.sqlIdent("a\"b"));
+
+        CatalogModel.Several several = CatalogModel.database("local::DB", List.of(
+                new CatalogModel.Table("s", "t1", one, true), new CatalogModel.Table(null, "t2", one, false)),
+                new DuckDb());
+        assertEquals(2, several.tables().size());
+        assertEquals("#>{local::DB.s.t1}#", several.tables().get(0).accessor());
+        assertEquals(several.text(), several.tables().get(1).text());
+        assertTrue(several.text().indexOf("Table t2") < several.text().indexOf("Schema s"), several.text());
+
+        // main's refusals, by class and message
+        assertEquals("the table 'T' has no columns", assertThrows(IllegalArgumentException.class,
+                () -> CatalogModel.database("t::DB", null, "T", List.of(), new DuckDb(), true)).getMessage());
+        assertEquals("the table 't2' is given twice", assertThrows(IllegalArgumentException.class,
+                () -> CatalogModel.database("local::DB", List.of(new CatalogModel.Table(null, "t2", one, true),
+                        new CatalogModel.Table(null, "t2", one, true)), new DuckDb())).getMessage());
+        assertTrue(assertThrows(com.legend.sql.DialectCapability.class,
+                () -> CatalogModel.database("t::DB", null, "T", one, new SQLite(), true)).getMessage()
+                .startsWith("column 'c': "));
+        // a dialect that is not the library's is refused by name; a null argument before the seam
+        SqlDialect foreign = (SqlDialect) Proxy.newProxyInstance(SqlDialect.class.getClassLoader(),
+                new Class<?>[] {SqlDialect.class}, (proxy, method, args) -> {
+                    throw new AssertionError(method.getName());
+                });
+        assertTrue(assertThrows(IllegalStateException.class,
+                () -> CatalogModel.database("t::DB", null, "T", one, foreign, true)).getMessage()
+                .contains("is not one"));
+        // ... and so is a subclass of a shadow that answers catalogType itself (main's class would ask that object)
+        SqlDialect overriding = new DuckDb() {
+            @Override
+            public CatalogType catalogType(CatalogModel.Column column) {
+                return CatalogType.asStored("Integer");
+            }
+        };
+        assertTrue(assertThrows(IllegalStateException.class,
+                () -> CatalogModel.database("t::DB", null, "T", one, overriding, true)).getMessage()
+                .contains("answers catalogType or bareNameReaches itself"));
+        // a subclass that overrides neither is the shadow it extends
+        assertEquals(CatalogModel.database("t::DB", null, "T", one, new DuckDb(), true),
+                CatalogModel.database("t::DB", null, "T", one, new DuckDb() { }, true));
+        assertThrows(NullPointerException.class, () -> CatalogModel.database("t::DB", null, "T", null, new DuckDb(), true));
     }
 
     // ---- main's own class beside its shadow

@@ -63,7 +63,7 @@ over a `lite_sql::SqlQuery`.
   collector does. Because the clone sits between calls, every metric counts IN-REGION time only, on both sides: see
   the table.
 - Both sides call on a thread with a 512 MiB stack (the hand-off worker's). Clocks: `System.nanoTime`,
-  `std::time::Instant` (41.67 ns ticks on Apple silicon).
+  `std::time::Instant` (41.67 ns ticks on Apple silicon: measured, "The clock's tick and the finer figure").
 
 **One process a side per dialect and class.** A JVM that warmed twelve dialects would see the shared renderer's
 call sites with twelve receivers; a product process plans for one or two databases. So a door is `<Dialect>/<op>`
@@ -174,6 +174,81 @@ the timed binary link the same object code of the allocator. (Bazel's library bu
 C flags: PARSER_BENCH.md, "The allocator".) The price in main's build files: `MODULE.bazel.lock` records the
 checksums of `rust/Cargo.lock` and of each manifest and holds the generated `crates.bzl`, so three of its lines
 changed in place (no line added); `rust/lite-guards/crate-layers.txt` holds `[dependencies]` only and did not move.
+
+## The clock's tick and the finer figure
+
+(S4, 2026-12-29. Everything in this section was measured ON BATTERY: the clock's facts do not depend on power; every
+duration below is a direction only, and the lead takes the figures on AC.)
+
+**The tick.** Both harnesses read one clock: `System.nanoTime` and `std::time::Instant` are `mach_absolute_time`,
+whose unit on this machine (Apple M4 Max) is 125/3 ns (`mach_timebase_info` = 125/3; 24 MHz). MEASURED from the two
+harnesses themselves (`finer` mode, `tick_on_share_k1`): of 12 runs' single-call durations (small MongoDb and Snowflake
+`query.render`, three runs a side; 148,200 to 1,692,600 calls and 344 to 1,391 distinct durations a run) EVERY one is
+a whole number of ticks to within the nanosecond rounding (share 1.0000; a clock of nanosecond steps would give
+0.04). So a single-call percentile is a multiple of 41.67 ns, and record-20261229-0903's one lost row, small
+`MongoDb/query.render` `p99_ns` 1,583 (Java) against 1,625 (Rust), is 38 ticks against 39: ONE tick.
+
+**No finer counter both sides can read** (MEASURED, a C probe; port-scratch `stageS/s4/catalog/runs/clock/`):
+
+| counter | step seen | cost of a read | |
+|---|---|---|---|
+| `mach_absolute_time`, `mach_continuous_time` | 1 tick = 41.67 ns | 7-8 ns | the clock in use |
+| `clock_gettime_nsec_np(CLOCK_UPTIME_RAW / CLOCK_MONOTONIC_RAW)` | 41 / 42 ns | 13 ns | the same tick, in ns |
+| `cntvct_el0` (the register; `cntfrq_el0` says 1 GHz) | 41 / 42 counts (99.8% of 2,000,000 deltas; the rest 17-18 off a tick) | 0.3 ns | the same 24 MHz steps in ns units; an instruction, no libc function: not callable from the JVM without native code |
+| `clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)` | 42 ns | 114 ns | the same tick, and a system call |
+| `proc_pid_rusage(RUSAGE_INFO_V4)` `ri_instructions` / `ri_cycles` | exact counts, readable without root | 575-580 ns | the whole PROCESS's, a third of the region itself a read, and cycles are not time across core kinds |
+
+**The finer figure** is therefore more calls under one pair of clock reads. `sql_bench finer FILE k=K` and
+`SqlBench SIDE finer FILE k=K` (default K = 16; the same options as `run`; `hist=PATH` writes the single-call
+durations): per op, the same warm-up, then
+
+- `p50_k1_ns`, `p95_k1_ns`, `p99_k1_ns`: every call timed alone -- the gated definition, taken again in this process;
+- `p50_k<K>_ns`, `p95_k<K>_ns`, `p99_k<K>_ns` (and `finer_k`, `samples_k<K>`, `min_k<K>_ns`, `mean_k<K>_ns`): a
+  SAMPLE IS K BACK-TO-BACK CALLS OF ONE STATEMENT under one pair of clock reads, written as sample/K, so it resolves
+  125/(3K) ns a call (2.6 ns at K = 16). Each call is the gated call (a fresh dialect made inside the region; the
+  answer dropped inside it). Rust's K clones are made before the clock and the buffer that held them is freed after
+  it.
+
+What changes, so the two are never mixed: **the sampled unit.** A `k<K>` percentile is a percentile of K-call MEANS
+of one statement, not of single calls: a one-call spike (a collection, an interrupt) is spread over K calls, so
+`p99_k16` sits below `p99_k1` on a side with rare long calls, and Rust's K clones sit in memory a little longer
+before they are rendered than the gated form's one. The clock reads cost a K-th of what they cost a single call.
+
+**It never touches a gated number.** The mode is a process of its own: nothing of it runs in a `run` process, so no
+gated row's JIT profile, cache state or definition moves. The driver takes it only when asked, `BENCH_FINER_K=16`
+(classes: `BENCH_FINER_CLASSES`, default `small`), after every gated step, as many takes as the latency has rounds;
+its rows are `reported`; unset, the tables are byte for byte what they were (MEASURED: `bench.py sql table` over
+record-20261229-0903's raw.tsv gives the committed 2,502 lines). With it, the tables end with the gated latency rows
+within 3% of a tie, each beside its `k1` and `k<K>` figures and the word `rust ahead` / `RUST BEHIND`.
+
+**PROPOSED RULE (the lead's and the owner's to take; the gate's definition is unchanged until then):** a gated
+latency row whose two sides are within 3% (under two ticks at these sizes) is decided by the finer figure of the same
+percentile, `p<nn>_k16_ns`, taken in the same run.
+
+**What it reads, ON BATTERY (direction only; 2026-12-29, 86-87%, discharging; three takes a side, the median):**
+
+| door | figure | Java takes | Rust takes | Java median | Rust median | rust/java |
+|---|---|---|---|---:|---:|---:|
+| small MongoDb/query.render | `p50_k1_ns` | 1083 / 1458 / 1375 | 834 / 1042 / 916 | 1375 | 916 | 0.6662 |
+| small MongoDb/query.render | `p95_k1_ns` | 2625 / 4250 / 3917 | 1125 / 1709 / 1458 | 3917 | 1458 | 0.3722 |
+| small MongoDb/query.render | `p99_k1_ns` | 3875 / 6750 / 6458 | 1541 / 2459 / 1750 | 6458 | 1750 | 0.2710 |
+| small MongoDb/query.render | `p50_k16_ns` | 934.9 / 1466.2 / 1354.1 | 799.4 / 1010.4 / 807.3 | 1354.1 | 807.3 | 0.5962 |
+| small MongoDb/query.render | `p95_k16_ns` | 1474 / 2505.3 / 2380.3 | 1031.2 / 1596.4 / 1052.1 | 2380.3 | 1052.1 | 0.4420 |
+| small MongoDb/query.render | `p99_k16_ns` | 1757.8 / 3968.8 / 4223.9 | 1421.9 / 2604.2 / 1455.8 | 3968.8 | 1455.8 | 0.3668 |
+| small Snowflake/query.render | `p50_k1_ns` | 1875 / 2125 / 1917 | 1167 / 1084 / 1042 | 1917 | 1084 | 0.5655 |
+| small Snowflake/query.render | `p95_k1_ns` | 4334 / 7333 / 4667 | 2125 / 2084 / 1458 | 4667 | 2084 | 0.4465 |
+| small Snowflake/query.render | `p99_k1_ns` | 9625 / 16500 / 10958 | 3667 / 3583 / 3500 | 10958 | 3583 | 0.3270 |
+| small Snowflake/query.render | `p50_k16_ns` | 1588.5 / 1638 / 1585.9 | 1580.8 / 1239.6 / 984.4 | 1588.5 | 1239.6 | 0.7804 |
+| small Snowflake/query.render | `p95_k16_ns` | 2385.4 / 2546.9 / 2338.6 | 2484.4 / 2088.6 / 1354.2 | 2385.4 | 2088.6 | 0.8756 |
+| small Snowflake/query.render | `p99_k16_ns` | 4031.3 / 5966.2 / 5940.1 | 5390.6 / 4104.2 / 3304.7 | 5940.1 | 4104.2 | 0.6909 |
+
+The machine was busy beside it (load average 10 to 12: other helpers' builds) and on battery, so Java's single-call
+`p99` reads 3,875 to 16,500 ns where the AC record reads 1,583: NOTHING here says which side wins the row. What it
+shows: the mode runs on both sides, the two figures agree in direction on both rows (Rust ahead in all 12 medians;
+an earlier take of three, the same), and Rust's `k16` and `k1` figures sit within a few percent of each other on
+MongoDb (1,455.8 against 1,750 at `p99` is one take's spike). To take it on AC:
+`BENCH_FINER_K=16 rust/tools/parser-bench/bench.py sql record` (or `regress`), or the two harness commands above for
+`small.MongoDb.bin` and `small.Snowflake.bin` with `only=query.render`.
 
 ## The verdict
 

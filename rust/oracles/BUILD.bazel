@@ -247,6 +247,9 @@ zstd_decompress(
     "suite-side",
     "suite-hostops",
     "derived",
+    # CatalogModel's statics (stage S step S4: the overlay's shadow of the class asks the seam's catalogModel.* ops),
+    # answered by main's class: constructed inputs, and the suite's own calls (mir/MANIFEST.tsv, ops-catalog)
+    "catalog",
 ]]
 
 zstd_decompress(

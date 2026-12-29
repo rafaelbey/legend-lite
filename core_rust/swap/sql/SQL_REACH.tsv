@@ -12,14 +12,14 @@ com.legend.sql.dialect.CarrierStrategies$1	internal	loaded-only	2	0	0 (0)	0 (0)	
 com.legend.sql.dialect.CarrierStrategies$AsOfKey	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AsOfAsPick Databricks	test 2	-
 com.legend.sql.dialect.CarrierStrategies$Caps	public	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CarrierDifferentialTest; layer: BigQuery ClickHouse Databricks DuckDb +7	test 2	-
 com.legend.sql.dialect.CarrierStrategies$Dedup	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
-com.legend.sql.dialect.CatalogModel	public	shared	8	4	552 (3)	14554 (1)	0 (0)	0 (0)	0 (0)	overlay: RustDialect RustDialectJson; test: CatalogModelTest HostOperationsTest PostgresCatalogTest TsGsquantParityTest +1; layer: CatalogRules DuckDb DuckDbHostOperations HostOperation +2	test 6; product 1; generator 1	-
-com.legend.sql.dialect.CatalogModel$1	internal	shared	6	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 5; product 1	-
-com.legend.sql.dialect.CatalogModel$Column	public	shared	15	4	508413 (3)	25817 (1)	0 (0)	44172 (4)	0 (0)	overlay: RustDialect RustDialectJson; test: CatalogModelTest HostOperationsTest PostgresCatalogTest TsGsquantParityTest +1; layer: CatalogRules DuckDb HostOperation Postgres +1	test 9; product 1; third-party 5	-
-com.legend.sql.dialect.CatalogModel$Conversion	public	shared	4	2	24 (1)	18 (1)	0 (0)	10 (1)	8 (1)	overlay: RustDialect; test: CatalogModelTest HostOperationsTest PostgresCatalogTest; layer: DuckDb SqlDialect	test 3; product 1	-
-com.legend.sql.dialect.CatalogModel$Database	public	shared	7	4	152 (3)	11698 (1)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest HostOperationsTest PostgresCatalogTest	test 6; product 1	-
-com.legend.sql.dialect.CatalogModel$Part	internal	shared	6	4	423 (3)	14700 (1)	0 (0)	0 (0)	0 (0)	-	test 5; product 1	-
-com.legend.sql.dialect.CatalogModel$Several	public	shared	6	4	25 (3)	4262 (1)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest TsGsquantParityTest TsReplayTest	test 5; product 1	-
-com.legend.sql.dialect.CatalogModel$Table	public	shared	6	4	349 (3)	16128 (1)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest TsGsquantParityTest TsReplayTest	test 5; product 1	-
+com.legend.sql.dialect.CatalogModel	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	overlay: RustDialect RustDialectJson; test: CatalogModelTest HostOperationsTest PostgresCatalogTest TsGsquantParityTest +1; layer: CatalogRules DuckDb DuckDbHostOperations HostOperation +2	-	-
+com.legend.sql.dialect.CatalogModel$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-	-
+com.legend.sql.dialect.CatalogModel$Column	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	overlay: RustDialect RustDialectJson; test: CatalogModelTest HostOperationsTest PostgresCatalogTest TsGsquantParityTest +1; layer: CatalogRules DuckDb HostOperation Postgres +1	-	-
+com.legend.sql.dialect.CatalogModel$Conversion	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	overlay: RustDialect; test: CatalogModelTest HostOperationsTest PostgresCatalogTest; layer: DuckDb SqlDialect	-	-
+com.legend.sql.dialect.CatalogModel$Database	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest HostOperationsTest PostgresCatalogTest	-	-
+com.legend.sql.dialect.CatalogModel$Part	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-	-
+com.legend.sql.dialect.CatalogModel$Several	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest TsGsquantParityTest TsReplayTest	-	-
+com.legend.sql.dialect.CatalogModel$Table	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest TsGsquantParityTest TsReplayTest	-	-
 com.legend.sql.dialect.CatalogRules	public	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb Postgres	test 3; generator 1	-
 com.legend.sql.dialect.CatalogType	public	shared	112	110	1118 (3)	17034 (1)	0 (0)	9664 (110)	0 (0)	overlay: RustDialect RustDialectProvider; test: CatalogModelTest PostgresCatalogTest; layer: CatalogModel CatalogRules DuckDb Postgres	test 2; generator 1; overlay 109	-
 com.legend.sql.dialect.CatalogType$Read	public	shared	111	110	4 (4)	1 (1)	0 (0)	9774 (110)	0 (0)	overlay: RustDialect RustDialectProvider; test: CatalogModelTest PostgresCatalogTest; layer: CatalogModel	test 1; overlay 110	-

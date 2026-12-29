@@ -71,6 +71,7 @@ rust_test(
         "tests/ops-counts.tsv",
         "//rust/oracles:inline_answers",
         "//rust/oracles:ops_arms",
+        "//rust/oracles:ops_catalog",
         "//rust/oracles:ops_derived",
         "//rust/oracles:ops_suite_hostops",
         "//rust/oracles:ops_suite_side",
@@ -125,6 +126,7 @@ rust_test(
             "$(rootpath //rust/oracles:ops_suite_side)",
             "$(rootpath //rust/oracles:ops_suite_hostops)",
             "$(rootpath //rust/oracles:ops_derived)",
+            "$(rootpath //rust/oracles:ops_catalog)",
         ]),
         "LITE_DIALECT_DELIBERATE": "$(rootpath //rust/oracles:mir/deliberate-differences.tsv)",
         "LITE_DIALECT_FLOORS": " ".join([

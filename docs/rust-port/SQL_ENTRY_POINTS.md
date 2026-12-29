@@ -241,7 +241,89 @@ it stays on the JVM). Listing the class shared says that writer is the catalog's
 with a Rust twin, as `DdlSpelling` and `SharedRelationsInPlace` got. Item 5 is **met with list**, as the coordinator
 called it; the `CatalogModel` Database writer is the one row of the list the owner could reopen.
 
+## Stage S step S4 (2026-12-29): `CatalogModel` is SHADOWED; the shared list's logic is 28 methods
+
+**This section supersedes, for `CatalogModel`, everything above** (the head's "listed shared", the count of 32, rows
+1-4 of the list of 32, the `CatalogModel` bullet and item (2) of "For the owner's ruling"): those are the state at S3
+and are kept as written. The coordinator's S4 call 4: `CatalogModel.database` writes SQL fragments in main's Java on
+the swapped path -- state exactly what, and give dialect text a Rust twin. Every statement below is MEASURED unless
+marked; none is a timing, so the power state (battery, 2026-12-29) does not bear on them, but each Bazel run named
+here was a battery run and is listed for the lead's AC re-run.
+
+**The six logic-bearing shared methods that were not `HostOperation`'s** (main's Java, `core/src/main/java/com/legend/sql/dialect/`):
+
+| method | file:line | text it writes | dialect-dependent? | now |
+|---|---|---|---|---|
+| `CatalogModel.database(String path, String schema, String table, List<Column> columns, SqlDialect dialect, boolean convertible)` | `CatalogModel.java:124` (its private `part` :178, `text` :158, `ident` :244, `sqlIdent` :253, `accessorName`) | (a) the Pure element `###Relational\nDatabase <path>\n( [Schema <s> (] Table <t> ( <col> <declared>[ NOT NULL], ... ) [)] )`; (b) the accessor `#>{<path>.[<s>.]<t>}#`; (c) per declared column with a conversion, the SQL fragment `t.conversion().replace("%s", sqlIdent(name))` (:214), e.g. `CAST("x y" AS DECIMAL(20,0))`; (d) its refusals' messages | **YES**: it calls `dialect.catalogType(c)` (:196: the declared type's text, whether the column is read / left out / converted, the conversion's template) and `dialect.bareNameReaches(name)` (:245: whether each schema, table and column name is written bare or quoted, in (a) and (b)). The same rows on two dialects are two texts: DuckDb `Table T`, Postgres `Table "T"`; of 1,678 constructed inputs asked of more than one configuration, 1,006 are answered differently. What is NOT the dialect's: `sqlIdent`'s quoting (always `"`, doubled) and the layout | **shadow + Rust twin** (`catalog_model::database`; seam `catalogModel.database`) |
+| `CatalogModel.database(String path, List<Table> tables, SqlDialect dialect)` | `CatalogModel.java:136` | the same per table, one Database text (the default schema's tables, then each schema's in the order its first table came); refuses none and a table given twice | **YES**, as above | **shadow + Rust twin** (`catalog_model::database_several`; seam `catalogModel.several`) |
+| `CatalogModel$Column.<init>` | `CatalogModel.java:39` | none (the canonical constructor of six fields) | no | the shadow's own record (the same declaration) |
+| `CatalogModel$Table.<init>` | `CatalogModel.java:59` | none (four fields) | no | the shadow's own record |
+| `SqlDialect$DataPayload.<init>` | `SqlDialect.java:142` | no SQL: `source` not null, `elements` copied, a negative `boundBefore` refused (`a payload's characters bound before it: <n>`) | no: no dialect is in scope (a record nested in the interface) | **listed shared**: a carrier's own checks on the layer's INPUT, built by main's `DataSources$Rewriter` before any dialect is asked |
+| `SqlDialect$Setting.<init>` | `SqlDialect.java:107` | none: `name` and `value` not null | no | **listed shared**: a carrier's own checks (built by `database.Databases`, and by the overlay from the seam's answer) |
+
+`CatalogModel.copyConversions` (:74) writes the same fragment (c) (:88) and asks `catalogType` likewise; under the
+swap it was entered from tests only (its one product caller is main's `DuckDbHostOperations`, `loaded-only` under the
+swap); it is the shadow's too (`catalog_model::copy_conversions`, which the library's own host operations already
+used; seam `catalogModel.copyConversions`), as are the package-private `ident` (which `CatalogModelTest` asks) and
+`sqlIdent`.
+
+**Which dialect calls reach it.** (1) The reach run under the swap (FA3, on AC, 2026-12-23; `REACH_ORIGINS.tsv`):
+main's `CatalogModel` entered from product code by `planner.Boundary` alone, 14,554 times in one JVM (`database`,
+both forms), and from the tests `CatalogModelTest` 169, `PostgresCatalogTest` 51, `HostOperationsTest` 13,
+`TsReplayTest` 220, `TsGsquantParityTest` 99. (2) The arguments, captured under MAIN'S Java with the flag unset
+(an agent that swaps main's class for a copy that writes each call's arguments; the whole of `//core:core_tests_sql`,
+`//core:core_edge_tests` and `//core:core_tests_planner`, 1,238 test cases, no filter; battery): 3,131 calls, 1,662
+distinct. Through `planner.Boundary`'s `databaseFromCatalog` 300, `tableModel` 481, `tablesModel` 1,635 (2,416):
+**DuckDb 2,346 calls; BigQuery, ClickHouse, Databricks, H2, MariaDb, MySql, Postgres, SQLite, Snowflake and Trino 7
+each** (the request-field tests' refusal paths); MongoDb none. From tests directly (`CatalogModelTest` 25,
+`PostgresCatalogTest` 2, `HostOperationsTest` 3): DuckDb and Postgres. `copyConversions`: 685 from main's
+`DuckDbHostOperations.columns`, 2 from `HostOperationsTest`. Not captured: the suite's other targets (the reach run
+names two more callers, `TsReplayTest` and `TsGsquantParityTest`: size large, live backends; READ, their one call is
+the several-tables form over `Databases.dialect(type)` of a backend).
+(3) Which dialects ANSWER: main's class answers `database` / `several` on **DuckDb and Postgres only** (4,578 of the
+oracle's 15,840 lines are answers); the other ten have no catalog and refuse the first column
+(`DialectCapability`, 8,557 lines; `IllegalArgumentException` 2,705 for the writer's own refusals).
+
+**The twin.** The overlay's `core_rust/src/main/java/com/legend/sql/dialect/CatalogModel.java` (in `libsql_doors.jar`:
+the five records as main declares them; the statics through `RustDialects.provider()` to the seam's five
+`catalogModel.*` ops, `rust/lite-dialect/SEAM.md`), `rust/lite-dialect/src/catalog_model.rs` (`database`,
+`database_several`, `ident`, with main's refusals in main's order). **The oracle**:
+`rust/oracles/mir/ops-catalog.jsonl.zst` (`OpsArms.java catalog`; `MANIFEST.tsv`): 15,840 lines answered by main's
+class = 14,179 constructed (13 configurations) + 1,661 of the suite's captured calls. **The differential**
+(`dialect_differential.rs`, `every_op_with_no_render_oracle_answers_as_java_does`; `tests/ops-counts.tsv`):
+**15,840 of 15,840 identical called directly, 15,840 of 15,840 identical through the seam, 0 different** (text and
+refusal class + message); no other row of the ops counts moved (200,018 -> 215,858 lines). Main's own
+`CatalogModelTest`, `PostgresCatalogTest`, `HostOperationsTest` and the three `Boundary` test classes run against the
+shadow under the swap (the runs are named in `port-scratch/stageS/s4/catalog/RESUME.md`).
+
+**What the shadow does not reproduce (listed: `rust/oracles/mir/listed-differences.tsv`, the S4 rows).**
+(i) *error-only*: a null argument. The shadow refuses a null `table`, `columns`, `tables`, `dialect` or `name` with a
+`NullPointerException` BEFORE the seam; main's class throws one where it first reads the argument, after its earlier
+refusals (an empty column list, an accessor name), with the JVM's message. A null `path` is written `null` by both.
+No caller passes one: `Boundary` reads every field with `getString` (READ). (ii) *behaviour through the hand-off,
+NOT RULED, 0 saved or suite inputs*: a `SqlDialect` that is not one of the layer's -- not a shadow, not the library's
+dialect, or a subclass of a shadow that declares `catalogType` or `bareNameReaches` itself -- is refused by name
+(`IllegalStateException`); main's class would ask that object and answer. No product code has one (`Boundary.dialectOf`
+is `database.Databases`'s; the test backends' is `Databases.dialect(type)`; no test's subclass of a dialect declares
+either method: READ).
+
+**The tables.** `entry_points.py` no longer lists `CatalogModel` shared; `SQL_ENTRY_POINTS.tsv` gives its 4 public
+statics and the records' members `twin`, `SQL_REACH.tsv` its six public classes `shadow` (21 shadows; 71 shared
+classes), `SQL_SHARED_REACH.tsv` the logic entered from product code as **28** (`HostOperation` 26, `SqlDialect` 2).
+**PROVISIONAL reach columns for the 8 `CatalogModel` classes**: the tables were written by `entry_points.py` from the
+class files of this tree (members, bodies, the overlay's census: re-read) and FA3's reach reports WITHOUT the rows
+of main's 8 `CatalogModel` classes (with them the generator refuses, rightly: "main's CatalogModel was loaded under
+the swap although the overlay shadows it" -- true of FA3's overlay, not this one). Every other row's reach is FA3's,
+unchanged. The full reach run (re-measuring, step 2) is owed on AC; the guard below asks the door meanwhile.
+**Not in the mutation engine**: `rust/lite-dialect/tests/support/fuzz.rs`'s `OPS` names 31 ops; the seam's 8 shadow
+ops of S2 and these 5 are not among them (adding one moves the lane digests): the engine's own check
+(`the_engine_names_the_seams_dialects_and_ops`, not `#[ignore]`d, so not run by the Bazel target's `--ignored`) is
+RED under cargo at 3aab2e59de already. Open, the lead's call.
+
 ## The guards
+- (S4) `//core_rust:sql_reach_guard_test` also asks `CatalogModel.database` (both forms) and `copyConversions` of
+  every database's dialect before it reads the classes the JVM holds; `SqlShadowMembersTest` holds the shadow's
+  classes to `libsql_doors.jar` and the writer to main's answers on DuckDb and Postgres.
 
 - `//core_rust:sql_entry_points_test` (lane `core`), from class files: table A names every public class and member of
   the layer in //core's jar and no other; every `twin` is a member the overlay's jars have (its own, an extended

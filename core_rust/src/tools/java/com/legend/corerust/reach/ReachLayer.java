@@ -23,7 +23,8 @@ public enum ReachLayer {
 
     /** Main's SQL generation layer: {@code com.legend.sql.dialect} (stage S, step S2). */
     SQL("sql", List.of("com.legend.sql.dialect."), Set.of("core/libsql_dialect.jar"), "com/legend/sql/dialect/",
-            List.of("AnsiSqlRenderer", "DuckDb", "DdlSpelling", "SharedRelationsInPlace", "RustDialects"),
+            List.of("AnsiSqlRenderer", "DuckDb", "DdlSpelling", "SharedRelationsInPlace", "CatalogModel",
+                    "RustDialects"),
             Set.of("sql", "every_layer"));
 
     private final String flagName;

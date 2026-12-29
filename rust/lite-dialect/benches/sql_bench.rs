@@ -16,6 +16,14 @@
 //!   mem      per op: bytes and allocations a call over one pass (sql_bench_alloc)
 //!   rss      `passes` passes of every op, for the driver's /usr/bin/time -l
 //!   verify   every item answered once and held to Java's frozen SQL text (never timed)
+//!   finer    A PROCESS OF ITS OWN, never part of a gated run (so no gated number's JIT or cache state moves): per op
+//!            the same warm-up, then two reported figures. `p50/p95/p99_k1_ns`: every call timed alone, the gated
+//!            definition again in this process. `p50/p95/p99_k<K>_ns` (`k=K`, default 16; `finer_k` prints K): a
+//!            SAMPLE IS K BACK-TO-BACK CALLS OF ONE ITEM under one pair of clock reads, written as sample/K. The
+//!            clock both harnesses read ticks 125/3 ns (mach_absolute_time, 24 MHz; `tick_on_share_k1` is the share
+//!            of single-call durations that are a whole number of ticks), so a K-call sample resolves 125/(3K) ns
+//!            a call. The sampled unit CHANGES: a percentile of K-call means of one statement, not of single calls
+//!            (a one-call spike is spread over K). `hist=PATH` writes the single-call durations as `ns<TAB>count`.
 //! Options: `dialect=fresh` (default: a dialect made for each call INSIDE the timed region, as the seam makes one per
 //! call and as main's `Databases.dialect` makes one per use) or `dialect=held` (one dialect a thread, made before the
 //! clock: a reported view); `decode=1` (a reported view: the region also reads the MirJson text into the tree, what
@@ -218,6 +226,28 @@ fn timed(mode: &Mode, held: Option<&dyn SqlDialect>, item: &Item) -> (u64, bool)
     (t0.elapsed().as_nanos() as u64, answered)
 }
 
+/// K back-to-back calls of one item under ONE pair of clock reads (the `finer` mode): the region's nanoseconds and
+/// whether all answered. The K clones a query's renders consume are made before the clock; each answer is dropped
+/// inside the region, as in [`timed`]; the clock stops before the buffer that held the clones is freed.
+fn timed_k(mode: &Mode, held: Option<&dyn SqlDialect>, item: &Item, k: usize) -> (u64, bool) {
+    let handed: Vec<Handed<'_>> = (0..k).map(|_| hand(item, mode.decode)).collect();
+    let mut handed = handed.into_iter();
+    let mut answered = true;
+    let t0 = Instant::now();
+    for h in handed.by_ref() {
+        answered &= match held {
+            Some(d) => black_box(answer(d, &item.op, black_box(h))).is_some(),
+            None => {
+                let d = open(&mode.spec).expect("the dialect");
+                black_box(answer(d.as_ref(), &item.op, black_box(h))).is_some()
+            }
+        };
+    }
+    let ns = t0.elapsed().as_nanos() as u64;
+    drop(handed);
+    (ns, answered)
+}
+
 fn held_dialect(mode: &Mode) -> Option<Box<dyn SqlDialect>> {
     mode.held.then(|| open(&mode.spec).expect("the dialect"))
 }
@@ -348,6 +378,107 @@ fn latency(out: &Out, mode: &Mode, op: &str, of: &[&Item], args: &[String], pass
     out.line(op, "mean_ns", format!("{:.1}", total as f64 / calls as f64));
     out.line(op, "pass_ns", percentile(&pass_times, 0.50));
     out.line(op, "pass_min_ns", pass_times[0]);
+}
+
+/// Whether a duration is a whole number of the clock's 125/3 ns ticks (a difference of two readings each rounded
+/// down to a nanosecond: within one of n * 125 / 3). A clock of nanosecond steps passes 5 values in 125.
+fn on_tick(ns: u64) -> bool {
+    matches!(ns % 125, 0 | 41 | 42 | 83 | 84)
+}
+
+/// The `finer` mode's figures of one op, after its warm-up (the module's head says what they are).
+fn finer(out: &Out, mode: &Mode, op: &str, of: &[&Item], args: &[String], pass_ns: f64) {
+    let (measure_s, min_passes) = (option(args, "measure_s", 2.0), option(args, "min_passes", 5.0) as usize);
+    let min_samples = option(args, "min_samples", 20000.0) as usize;
+    let k = option(args, "k", 16.0) as usize;
+    assert!(k >= 1, "k=K: at least 1");
+    let held = held_dialect(mode);
+    let held = held.as_deref();
+    let passes_of = |pass_ns: f64| {
+        let within = (3.0 * measure_s * 1e9 / pass_ns).floor() as usize;
+        ((measure_s * 1e9 / pass_ns).ceil() as usize)
+            .max(min_passes)
+            .max(min_samples.div_ceil(of.len()).min(within))
+            .min((5_000_000 / of.len()).max(min_passes))
+    };
+    // the single calls, as the gated latency takes them
+    let passes = passes_of(pass_ns);
+    let mut singles: Vec<u64> = Vec::with_capacity(passes * of.len());
+    let mut answered = 0usize;
+    for _ in 0..passes {
+        for item in of {
+            let (ns, ok) = timed(mode, held, item);
+            answered += usize::from(ok);
+            singles.push(ns);
+        }
+    }
+    singles.sort_unstable();
+    out.line(op, "finer_k", k);
+    out.line(op, "calls_k1", singles.len());
+    out.line(op, "refused_k1", singles.len() - answered);
+    out.line(op, "p50_k1_ns", percentile(&singles, 0.50));
+    out.line(op, "p95_k1_ns", percentile(&singles, 0.95));
+    out.line(op, "p99_k1_ns", percentile(&singles, 0.99));
+    let mut distinct = singles.clone();
+    distinct.dedup();
+    out.line(op, "distinct_durations_k1", distinct.len());
+    let on = singles.iter().filter(|ns| on_tick(**ns)).count();
+    out.line(
+        op,
+        "tick_on_share_k1",
+        format!("{:.4}", on as f64 / singles.len() as f64),
+    );
+    if let Some(path) = text_option(args, "hist") {
+        let mut text = String::new();
+        for d in &distinct {
+            let n = singles.partition_point(|s| s <= d) - singles.partition_point(|s| s < d);
+            text.push_str(&format!("{d}\t{n}\n"));
+        }
+        std::fs::write(format!("{path}.{op}.tsv"), text).expect("hist=PATH");
+    }
+    // K back-to-back calls of one item a sample
+    let passes = passes_of(pass_ns * k as f64);
+    let mut samples: Vec<u64> = Vec::with_capacity(passes * of.len());
+    let mut whole = 0usize;
+    for _ in 0..passes {
+        for item in of {
+            let (ns, ok) = timed_k(mode, held, item, k);
+            whole += usize::from(ok);
+            samples.push(ns);
+        }
+    }
+    samples.sort_unstable();
+    let per_call = |p: f64| format!("{:.1}", percentile(&samples, p) as f64 / k as f64);
+    out.line(op, &format!("samples_k{k}"), samples.len());
+    out.line(op, &format!("refused_k{k}"), samples.len() - whole);
+    out.line(op, &format!("p50_k{k}_ns"), per_call(0.50));
+    out.line(op, &format!("p95_k{k}_ns"), per_call(0.95));
+    out.line(op, &format!("p99_k{k}_ns"), per_call(0.99));
+    out.line(
+        op,
+        &format!("min_k{k}_ns"),
+        format!("{:.1}", samples[0] as f64 / k as f64),
+    );
+    let total: u64 = samples.iter().sum();
+    out.line(
+        op,
+        &format!("mean_k{k}_ns"),
+        format!("{:.1}", total as f64 / (samples.len() * k) as f64),
+    );
+}
+
+fn finer_mode(out: &Out, mode: &Mode, items: &[Item], args: &[String], gating: bool) {
+    let (batch_ms, cap) = (option(args, "batch_ms", 100.0), option(args, "warm_cap_s", 20.0));
+    for (op, of) in groups(items) {
+        if text_option(args, "only").is_some_and(|o| o != op) {
+            continue;
+        }
+        let held = held_dialect(mode);
+        let (_, _, stable, _, pass_ns) = warm_up(mode, held.as_deref(), op, &of, batch_ms, cap, gating);
+        drop(held);
+        out.line(op, "warmup_stable_finer", u8::from(stable));
+        finer(out, mode, op, &of, args, pass_ns);
+    }
 }
 
 /// `threads` threads, each walking the op's items from its own start with its own dialect(s) for `seconds` after a
@@ -535,6 +666,7 @@ pub fn run(allocator: &str, counters: Option<Counters>) {
             "mem" => mem(&out, &mode, &items, counters),
             "rss" => rss(&out, &mode, &items, &args),
             "verify" => verify(&out, &mode, &items),
+            "finer" => finer_mode(&out, &mode, &items, &args, !setup),
             other => panic!("no mode {other}"),
         }
     };

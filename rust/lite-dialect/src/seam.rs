@@ -97,6 +97,11 @@ pub const OPS: &[&str] = &[
     "h2.settings",
     "h2.freedByTheEngine",
     "duckdb.joinCondition",
+    "catalogModel.database",
+    "catalogModel.several",
+    "catalogModel.copyConversions",
+    "catalogModel.ident",
+    "catalogModel.sqlIdent",
 ];
 
 /// One op of the dialect `spec` names, over `args`: the answer as compact JSON text, or Java's refusal. Refused in
@@ -489,6 +494,48 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
                 .collect::<Result<Vec<_>, Refusal>>()?;
             text(d.copy_select_list(&conversions)?)
         }
+        // CatalogModel's statics (stage S step S4: the overlay's shadow of the class asks these)
+        "catalogModel.database" => catalog_database_json(
+            &crate::catalog_model::database(
+                string(a, "path")?,
+                string_or_null(a, "schema")?,
+                string(a, "table")?,
+                &read_catalog_columns(a, "columns")?,
+                d,
+                boolean(a, "convertible")?,
+            )?,
+            true,
+        ),
+        "catalogModel.several" => {
+            let tables = a
+                .arr("tables")
+                .map_err(json)?
+                .iter()
+                .map(|n| {
+                    let t = n.as_obj().map_err(json)?;
+                    Ok(crate::catalog_model::CatalogTable {
+                        schema: string_or_null(t, "schema")?.map(str::to_owned),
+                        name: string(t, "table")?.to_owned(),
+                        columns: read_catalog_columns(t, "columns")?,
+                        convertible: boolean(t, "convertible")?,
+                    })
+                })
+                .collect::<Result<Vec<_>, Refusal>>()?;
+            let (whole, each) = crate::catalog_model::database_several(string(a, "path")?, &tables, d)?;
+            object(vec![
+                ("text", text(whole)),
+                (
+                    "tables",
+                    Node::Arr(each.iter().map(|t| catalog_database_json(t, false)).collect()),
+                ),
+            ])
+        }
+        "catalogModel.copyConversions" => conversions_json(&crate::catalog_model::copy_conversions(
+            &read_catalog_columns(a, "columns")?,
+            d,
+        )?),
+        "catalogModel.ident" => text(crate::catalog_model::ident(string(a, "name")?, d)?),
+        "catalogModel.sqlIdent" => text(crate::catalog_model::sql_ident(string(a, "name")?)),
         "host.openDatabase" => texts(d.host_operations().open_database(string(a, "name")?)?),
         "host.useDatabase" => texts(d.host_operations().use_database(string(a, "name")?)?),
         "host.closeDatabase" => texts(d.host_operations().close_database(string(a, "name")?)?),
@@ -801,6 +848,38 @@ pub fn catalog_type_json(t: &CatalogType) -> Node {
         ("conversion", text_or_null(&t.conversion)),
         ("reason", text_or_null(&t.reason)),
     ])
+}
+
+/// A table's reading as the seam writes it: `{["text",] "accessor", "conversions": [{"column", "sql"}], "excluded"}`
+/// (a table of several carries no text of its own: the whole Database's is beside the list).
+pub fn catalog_database_json(db: &crate::catalog_model::CatalogDatabase, with_text: bool) -> Node {
+    let mut fields = Vec::new();
+    if with_text {
+        fields.push(("text", text(db.text.clone())));
+    }
+    fields.push(("accessor", text(db.accessor.clone())));
+    fields.push(("conversions", conversions_json(&db.conversions)));
+    fields.push(("excluded", texts(db.excluded.clone())));
+    object(fields)
+}
+
+/// Conversions as the seam writes them: `[{"column", "sql"}]`.
+pub fn conversions_json(conversions: &[Conversion]) -> Node {
+    Node::Arr(
+        conversions
+            .iter()
+            .map(|c| object(vec![("column", text(c.column.clone())), ("sql", text(c.sql.clone()))]))
+            .collect(),
+    )
+}
+
+/// Catalog columns: the array under `key`, each as [`read_catalog_column`] reads one.
+pub fn read_catalog_columns(a: &Obj, key: &str) -> Result<Vec<CatalogColumn>, Refusal> {
+    a.arr(key)
+        .map_err(json)?
+        .iter()
+        .map(|n| read_catalog_column(n.as_obj().map_err(json)?))
+        .collect()
 }
 
 /// A catalog column: `{"name", "dataType", "logicalType", "precision", "scale", "notNull"}`, the nullable ones null
