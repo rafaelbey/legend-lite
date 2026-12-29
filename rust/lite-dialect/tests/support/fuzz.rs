@@ -2475,9 +2475,13 @@ pub fn depth_answers(name: &str, call: &(dyn Fn(&str, &str, &str) -> Called + Sy
 /// as its heap holds the text; the seam shares the arms past `lite_dialect::carrier::PICK_SHARED_FROM` and answers
 /// the same nests, byte for byte, natively and so at any heap.
 ///
-/// The lane asks the rows whose answer is at most `LITE_PICK_ANSWERS_CHARS` chars (default 4,000,000: the nests of
-/// 16 levels, the nests a fold drops at any depth, the nests CommonSubexpressions binds); `LITE_PICK_ANSWERS_CHARS=all`
-/// asks every row (the record's run: a text of 1.6 GB, minutes, alone), and there a row where main ended with its
+/// A row: the input (`pick_inputs.py`'s arguments), the dialect, the op, main's heap, main's end (`A <chars> <fnv1a64>`
+/// or `E <class>: <message>`), THE NEST'S ARMS (what a walk of it visits: the row's cost; 0 where a fold drops the
+/// nest unwalked) and, where main's heap ended it, the chars of the answer main gives with the heap for it.
+///
+/// The lane asks the rows of at most `LITE_PICK_ANSWERS_ARMS` arms (default 200,000: the nests of 16 levels at every
+/// dialect that writes or binds the pick, the nests a fold drops at any depth); `LITE_PICK_ANSWERS_ARMS=all` asks
+/// every row (the record's run: a text of 1.6 GB, minutes, alone), and there a row where main ended with its
 /// writer's own limit (`Required array length ... is too large`) is refused with main's class, while a row where
 /// main ran out of its heap is answered (a nest main answers at a larger heap: the row says which).
 pub fn pick_answers(name: &str, call: &(dyn Fn(&str, &str, &str) -> Called + Sync)) {
@@ -2485,25 +2489,26 @@ pub fn pick_answers(name: &str, call: &(dyn Fn(&str, &str, &str) -> Called + Syn
         println!("[{name}] LITE_PICK_ANSWERS is not set: main's answers at the literal pick's nests are not asked");
         return;
     };
-    let most: u64 = match std::env::var("LITE_PICK_ANSWERS_CHARS").as_deref() {
+    let most: u64 = match std::env::var("LITE_PICK_ANSWERS_ARMS").as_deref() {
         Ok("all") => u64::MAX,
-        Ok(n) => n.parse().expect("LITE_PICK_ANSWERS_CHARS is a number or 'all'"),
-        Err(_) => 4_000_000,
+        Ok(n) => n.parse().expect("LITE_PICK_ANSWERS_ARMS is a number or 'all'"),
+        Err(_) => 200_000,
     };
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     let (mut rows, mut same, mut answered_past_heap, mut ended, mut not_asked) = (0, 0, 0, 0, 0);
     let mut different = Vec::new();
     for line in text.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
         let f: Vec<&str> = line.split('\t').collect();
-        assert!(f.len() >= 5, "{path}: a line of {} fields: {line}", f.len());
+        assert!(f.len() >= 6, "{path}: a line of {} fields: {line}", f.len());
         let (input, dialect, op, xmx, mains) = (f[0], f[1], f[2], f[3], f[4]);
+        let arms: u64 = f[5].parse().unwrap_or_else(|_| panic!("{path}: arms: {line}"));
         rows += 1;
-        // what main wrote, or would have written with the heap for it: the row's own count, or the nest's by its shape
+        // what main wrote, or would have written with the heap for it (the row's seventh field)
         let chars: u64 = match mains.strip_prefix("A ") {
             Some(a) => a.split(' ').next().expect("A chars fnv").parse().expect("chars"),
-            None => f.get(5).and_then(|c| c.parse().ok()).unwrap_or(u64::MAX),
+            None => f.get(6).and_then(|c| c.parse().ok()).unwrap_or(u64::MAX),
         };
-        if chars > most {
+        if arms > most {
             not_asked += 1;
             continue;
         }
@@ -2545,8 +2550,8 @@ pub fn pick_answers(name: &str, call: &(dyn Fn(&str, &str, &str) -> Called + Syn
     }
     println!(
         "[{name}] main's answers at the literal pick's nests: {rows} rows: {same} the same, {answered_past_heap} \
-         answered where main's heap ended it, {ended} ended where main's writer ends, {not_asked} not asked (an answer \
-         of more than {most} chars: LITE_PICK_ANSWERS_CHARS=all asks them), {} different",
+         answered where main's heap ended it, {ended} ended where main's writer ends, {not_asked} not asked (a nest \
+         of more than {most} arms: LITE_PICK_ANSWERS_ARMS=all asks them), {} different",
         different.len()
     );
     for d in &different {

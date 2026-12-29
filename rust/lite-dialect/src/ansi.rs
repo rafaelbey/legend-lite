@@ -229,7 +229,13 @@ pub fn passed<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Re
     let made = crate::rewriter::shared_arms_so_far();
     // the tree's kinds, scanned when a scope first asks and again after a pass that may have written nodes
     let mut kinds: Option<Kinds> = None;
-    for mut pass in render_passes(d) {
+    let passes = render_passes(d);
+    // a shared list of arms is held to its bound by every pass's walk but those of a dialect's passes up to its
+    // CommonSubexpressions (`rewriter::walks_bound`)
+    let mut binds_ahead = passes.iter().filter(|p| p.name() == BINDS).count();
+    let mut walks = crate::rewriter::walks_bound(binds_ahead == 0);
+    for mut pass in passes {
+        let binds = binds_ahead > 0 && pass.name() == BINDS;
         match pass.scope() {
             Scope::Never => {}
             Scope::Always => {
@@ -259,10 +265,21 @@ pub fn passed<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Re
                 }
             }
         }
+        if binds {
+            binds_ahead -= 1;
+            if binds_ahead == 0 {
+                drop(walks);
+                walks = crate::rewriter::walks_bound(true);
+            }
+        }
     }
+    drop(walks);
     crate::rewriter::shared_arms_bound(&mut q, made)?;
     Ok(q)
 }
+
+/// The name of the pass that binds a repeated subexpression to a name (`common_subexpressions`).
+const BINDS: &str = "CommonSubexpressions";
 
 /// [`passed`] with EVERY pass run (Java's own pipeline), the pre-scan audited as it goes (the differential's
 /// `a_pass_out_of_scope_does_nothing`): a pass `passed` would not run is run over a copy and must hand the copy back
@@ -287,7 +304,17 @@ pub fn passed_audited<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQ
             return Err(broken(&handed, "was handed a kind of node the scan does not hold"));
         }
     }
-    for mut pass in render_passes(d) {
+    let passes = render_passes(d);
+    let mut binds_ahead = passes.iter().filter(|p| p.name() == BINDS).count();
+    let mut walks = crate::rewriter::walks_bound(binds_ahead == 0);
+    for mut pass in passes {
+        if binds_ahead > 0 && pass.name() == BINDS {
+            // (this pass still walks unbound; the next ones not)
+            binds_ahead -= 1;
+        } else if binds_ahead == 0 {
+            drop(walks);
+            walks = crate::rewriter::walks_bound(true);
+        }
         let kinds = Kinds::of(&q);
         let runs = match pass.scope() {
             Scope::Never => false,
@@ -317,6 +344,7 @@ pub fn passed_audited<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQ
             q = pass.rewrite_root(q)?;
         }
     }
+    drop(walks);
     crate::rewriter::shared_arms_bound(&mut q, made)?;
     Ok(q)
 }

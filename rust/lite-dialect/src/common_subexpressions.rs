@@ -569,14 +569,43 @@ struct Node {
 struct Dag {
     ids: HashMap<(String, Vec<usize>), usize>,
     nodes: Vec<Node>,
+    /// The nodes of the arms of each list of arms several CASEs hold (`lite_sql::Whens::Shared`: a literal pick's
+    /// nest), by the list's address, in `children`'s order (an arm's condition, then its branch): a node is its
+    /// subtree's alone, so the list met under another CASE has these nodes again and is not read again -- a nest
+    /// of picks is interned in the time of its distinct lists, where it has an arm a holder to read. (Addresses
+    /// of the expression interned, which outlives this.)
+    lists: HashMap<*const lite_sql::When, Vec<usize>>,
 }
 
 impl Dag {
     /// The node of `e`'s subtree, made on its first meeting.
     fn intern(&mut self, e: &SqlExpr) -> Result<usize, Refusal> {
         let mut kids = Vec::new();
-        for k in children(e) {
-            kids.push(self.intern(&k)?);
+        if let SqlExpr::Case {
+            whens: whens @ lite_sql::Whens::Shared(_),
+            otherwise,
+            ..
+        } = e
+        {
+            // `children`'s order: each arm's condition and branch, then the ELSE
+            let list = whens.as_slice().as_ptr();
+            match self.lists.get(&list) {
+                Some(arms) => kids.extend_from_slice(arms),
+                None => {
+                    for w in whens.iter() {
+                        kids.push(self.intern(&w.condition)?);
+                        kids.push(self.intern(&w.then)?);
+                    }
+                    self.lists.insert(list, kids.clone());
+                }
+            }
+            if let Some(o) = otherwise {
+                kids.push(self.intern(o)?);
+            }
+        } else {
+            for k in children(e) {
+                kids.push(self.intern(&k)?);
+            }
         }
         let key = (shallow(e), kids);
         if let Some(id) = self.ids.get(&key) {
@@ -635,12 +664,49 @@ impl Dag {
     /// The first subtree of `e` (the expression interned) whose node is `target`, copied: the one node bound, where
     /// a copy kept at every node large enough is a copy of each level of a nest.
     fn subtree(&self, e: &SqlExpr, target: usize) -> Result<SqlExpr, Refusal> {
-        fn find(dag: &Dag, e: &SqlExpr, target: usize, found: &mut Option<SqlExpr>) -> Option<usize> {
+        /// `read`: the shared lists read whole with the target in none of their arms -- met again, their arms'
+        /// nodes are the ones `intern` kept, and the target is not there.
+        fn find(
+            dag: &Dag,
+            e: &SqlExpr,
+            target: usize,
+            found: &mut Option<SqlExpr>,
+            read: &mut HashSet<*const lite_sql::When>,
+        ) -> Option<usize> {
             let mut kids = Vec::new();
-            for k in children(e) {
-                kids.push(find(dag, &k, target, found)?);
-                if found.is_some() {
-                    return None;
+            if let SqlExpr::Case {
+                whens: whens @ lite_sql::Whens::Shared(_),
+                otherwise,
+                ..
+            } = e
+            {
+                let list = whens.as_slice().as_ptr();
+                match dag.lists.get(&list) {
+                    Some(arms) if read.contains(&list) => kids.extend_from_slice(arms),
+                    _ => {
+                        for w in whens.iter() {
+                            for k in [&w.condition, &w.then] {
+                                kids.push(find(dag, k, target, found, read)?);
+                                if found.is_some() {
+                                    return None;
+                                }
+                            }
+                        }
+                        read.insert(list);
+                    }
+                }
+                if let Some(o) = otherwise {
+                    kids.push(find(dag, o, target, found, read)?);
+                    if found.is_some() {
+                        return None;
+                    }
+                }
+            } else {
+                for k in children(e) {
+                    kids.push(find(dag, &k, target, found, read)?);
+                    if found.is_some() {
+                        return None;
+                    }
                 }
             }
             let id = *dag.ids.get(&(shallow(e), kids))?;
@@ -651,7 +717,7 @@ impl Dag {
             Some(id)
         }
         let mut found = None;
-        find(self, e, target, &mut found);
+        find(self, e, target, &mut found, &mut HashSet::new());
         found.ok_or_else(|| Refusal::illegal_state("a bound node is no subtree of its expression"))
     }
 

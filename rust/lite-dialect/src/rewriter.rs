@@ -524,7 +524,7 @@ fn shared_whens<R: SqlRewriter + ?Sized>(r: &mut R, whens: &mut lite_sql::Whens,
     // (MEASURED at 26 levels of 2 elements: 492 s at 8 GB, "Required array length 2147483644 + 7 is too large";
     // docs/rust-port/SQL_FUZZ.md). Refused with that class before the walk (a crash of main's as a proper error:
     // rust/oracles/mir/listed-differences.tsv). A nest under the bound is walked, and written, as main's.
-    if INSIDE.get() == 0 {
+    if INSIDE.get() == 0 && (WALKS_BOUND.get() || r.bound_only()) {
         let mut seen = std::collections::HashMap::new();
         let mut arms = whens.len() as u64;
         for w in whens.iter() {
@@ -561,6 +561,32 @@ fn shared_whens<R: SqlRewriter + ?Sized>(r: &mut R, whens: &mut lite_sql::Whens,
 thread_local! {
     /// how many shared lists of arms the passes on this thread have made
     static SHARED_ARMS_MADE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+thread_local! {
+    /// whether a pass's walk on this thread holds a shared list to THE BOUND (`shared_whens`): not while a
+    /// dialect's CommonSubexpressions is still to run ([`walks_bound`])
+    static WALKS_BOUND: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+/// What [`walks_bound`] hands back: the thread's setting as it was, put back when this is let go.
+pub(crate) struct WalksBound(bool);
+
+impl Drop for WalksBound {
+    fn drop(&mut self) {
+        WALKS_BOUND.set(self.0);
+    }
+}
+
+/// Whether the passes' walks on this thread hold a shared list of arms to THE BOUND, from here until the value
+/// handed back is let go. `false` for the passes of a dialect that run BEFORE its CommonSubexpressions (SQLite,
+/// BigQuery): that pass binds the repeated position of a pick to a name, so the nest's TEXT is linear in its depth
+/// and main ANSWERS it at any heap, in the time its walks take (MEASURED, main's Java at SQLite: 22 levels of 2
+/// elements, 8,388,606 arms, 2,363 chars in 25 s at 512 MB) -- the count of arms says nothing of that text, and the
+/// walks here take main's course. The tree CommonSubexpressions leaves is held to the bound as any other
+/// ([`shared_arms_bound`], the writer).
+pub(crate) fn walks_bound(bound: bool) -> WalksBound {
+    WalksBound(WALKS_BOUND.replace(bound))
 }
 
 /// A pass made a shared list of arms on this thread (`carrier`'s literal pick past its threshold).
@@ -600,6 +626,9 @@ pub(crate) const CASE_ARM_CHARS: u64 = 14;
 
 /// How a refusal names a nest of `arms` arms.
 pub(crate) fn arms_named(arms: u64) -> String {
+    if arms == u64::MAX {
+        return "a CASE of 2^64 WHEN arms or more (a literal array read at a computed position, nested)".to_owned();
+    }
     format!("a CASE of {arms} WHEN arms (a literal array read at a computed position, nested)")
 }
 
@@ -679,7 +708,8 @@ pub fn rewrite_expr_mut<R: SqlRewriter + ?Sized>(r: &mut R, e: &mut SqlExpr) -> 
         SqlExpr::StructGet { source, .. } => *c |= rewrite_expr_mut(r, source)?,
         SqlExpr::Call { args, .. } => exprs(r, args, c)?,
         SqlExpr::Case { whens, otherwise, .. } => {
-            if whens.is_shared() {
+            // (a list made shared, whether or not another CASE still holds it: its arms are counted from here)
+            if matches!(whens, lite_sql::Whens::Shared(_)) {
                 shared_whens(r, whens, c)?;
             } else {
                 for w in whens {

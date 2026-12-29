@@ -14,6 +14,10 @@ exports_files(
         # the SQL layer's listed differences (2026-12-23, the SQL generation gate's item 2): Java's JDK crashes by
         # class and what Rust answers each with, which //rust/lite-dialect:dialect_crash_test holds exactly
         "mir/listed-differences.tsv",
+        # main's answers at nests of the literal pick, each at a stated JVM heap (mir/MANIFEST.tsv; stage S step S3
+        # round 3): //rust/lite-dialect:dialect_fuzz_test and //rust/lite-ffi:ffi_dialect_fuzz_test hold the seam and
+        # the C boundary to them (LITE_PICK_ANSWERS)
+        "mir/pick-answers.tsv",
         # the records the parser's doors can return (front/MANIFEST.tsv): what the front end's codec covers
         "front/schema.json",
         # the type family's answers (types/MANIFEST.tsv; 2026-11-11, phase 3 slice 1a): lite-types' differential reads
