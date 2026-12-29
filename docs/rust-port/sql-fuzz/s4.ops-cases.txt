@@ -1,0 +1,1400 @@
+# LITE_FUZZ_CASES, the lane size: base 5759cc9842 against tip 960adb491b, the cases numbered below 18856 (every case of before the later ops)
+the_seam: base 18856 lines, sha256 33bca1a17be3f97f5e5c5d1fb8e0f29c4a4434ebed33050106a73e2ae1323d12; tip's earlier cases 18856 lines, sha256 33bca1a17be3f97f5e5c5d1fb8e0f29c4a4434ebed33050106a73e2ae1323d12; lines differing 0; tip's later cases 1396
+the_export: base 18856 lines, sha256 96b9c6971d45f116a1d5b9a86762a4fe4ba31be2155b20d2afff5ffd9bc7334a; tip's earlier cases 18856 lines, sha256 96b9c6971d45f116a1d5b9a86762a4fe4ba31be2155b20d2afff5ffd9bc7334a; lines differing 0; tip's later cases 1396
+# the later cases' lines at the tip, the seam (index, share of the digest, what)
+18856	5e5e28295186fddf	fixed: inlineRows at DuckDb, variant 0: 4 lines main answered, as main was asked them
+18857	45c883d71343e7e0	fixed: inlineRows at DuckDb, variant 1: empty args
+18858	178ad3d87b58c653	fixed: inlineRows at DuckDb, variant 2: pump x5 through sourceUrl outputs/type
+18859	60028ae1ec616d49	fixed: inlineRows at DuckDb, variant 3: empty at sourceUrl outputs/type
+18860	663bc4ab90f4306e	fixed: inlineRows at DuckDb, variant 4: key 0 of  /payload
+18861	5e657a753344419a	fixed: inlineRows at DuckDb, variant 5: text: a character replaced
+18862	3275322b152bcac5	fixed: inlineRows at H2, variant 0: 4 lines main answered, as main was asked them
+18863	873dfb6169ebeba4	fixed: inlineRows at H2, variant 1: empty args
+18864	8c3cb25dc55d75e4	fixed: inlineRows at H2, variant 2: text: a BOM before the text
+18865	ec24bb9362783bd5	fixed: inlineRows at H2, variant 3: drop element 0 of sourceUrl outputs
+18866	b40bd0a320c1a93c	fixed: inlineRows at H2, variant 4: drop field form of  /payload/source
+18867	d993304fcbbb385d	fixed: inlineRows at H2, variant 5: retag "scalar" -> "SELECT" at sourceUrl outputs/type
+18868	0a2f3bddafd42b27	fixed: inlineRows at Postgres, variant 0: 4 lines main answered, as main was asked them
+18869	18efcd332579ff60	fixed: inlineRows at Postgres, variant 1: empty args
+18870	7e150b26f049a33b	fixed: inlineRows at Postgres, variant 2: retag "sourceUrl" -> "currentRow" at  /payload/source
+18871	2d6d744b993759a9	fixed: inlineRows at Postgres, variant 3: number 9223372036854775807 at  /payload/boundBefore
+18872	afc1b31c525581c4	fixed: inlineRows at Postgres, variant 4: string \"9223372036854775808\" at scalar name
+18873	c9b7ccfbdaa98613	fixed: inlineRows at Postgres, variant 5: replace at scalar _type by {\"_type\":\"jsonArray\",\"type\":{\"
+18874	815f26e13aac911d	fixed: inlineRows at SQLite, variant 0: 4 lines main answered, as main was asked them
+18875	d0dd0c1a785fdcdc	fixed: inlineRows at SQLite, variant 1: empty args
+18876	82a340e2337afbd5	fixed: inlineRows at SQLite, variant 2: replace at sourceUrl url by []
+18877	ef8653dd03e4a041	fixed: inlineRows at SQLite, variant 3: widen x5 at sourceUrl outputs
+18878	143aaa18cc3a4e52	fixed: inlineRows at SQLite, variant 4: another kind of JSON at  /payload/elements
+18879	f29340b779a1f658	fixed: inlineRows at SQLite, variant 5: empty at sourceUrl outputs; drop element 0 of  /payload/elements
+18880	eaa51aae14f2be8d	fixed: inlineRows at Trino, variant 0: 4 lines main answered, as main was asked them
+18881	238222c1499f1b60	fixed: inlineRows at Trino, variant 1: empty args
+18882	65e23518026b8f60	fixed: inlineRows at Trino, variant 2: drop element 1 of  /payload/elements; retag "sourceUrl" -> "typeNameLit" at  /payload/source; replace at  /payload by {\"_type\":\"datePartLit\",\"type\":
+18883	43b10ac355ac5281	fixed: inlineRows at Trino, variant 3: drop element 0 of sourceUrl outputs
+18884	aa25eb3b5bca12ff	fixed: inlineRows at Trino, variant 4: duplicate element 0 of sourceUrl outputs
+18885	cb4a36c9f5bd85d3	fixed: inlineRows at Trino, variant 5: null at scalar name
+18886	f8b122d5e0db685d	fixed: inlineRows at Databricks, variant 0: 4 lines main answered, as main was asked them
+18887	b2f3eb6d895b9a4c	fixed: inlineRows at Databricks, variant 1: empty args
+18888	003281e845ba9e3d	fixed: inlineRows at Databricks, variant 2: null at scalar _type
+18889	8ba5c63a6726aea9	fixed: inlineRows at Databricks, variant 3: enum url: "data:application/json,[{\"ID\":1,\"NAME\":\"a\"},{not json}]" -> "data:application/json,\n{\"customerEntityId\": 12}\n{\"customerEntityId\": 34}\
+18890	446e0317eec0f7b4	fixed: inlineRows at Databricks, variant 4: type at sourceUrl outputs/type
+18891	ed008fcea238ead3	fixed: inlineRows at Databricks, variant 5: replace at scalar name by {\"_type\":\"catalog\",\"grid\":\"COL
+18892	6c9caacc9746536d	fixed: inlineRows at ClickHouse, variant 0: 4 lines main answered, as main was asked them
+18893	26300e48f407e38e	fixed: inlineRows at ClickHouse, variant 1: empty args
+18894	52258bbd4b63aa37	fixed: inlineRows at ClickHouse, variant 2: graft scalar at sourceUrl outputs/type
+18895	5f998bab90e89c0a	fixed: inlineRows at ClickHouse, variant 3: pump x5 through sourceUrl outputs/type
+18896	0b530734069a2f60	fixed: inlineRows at ClickHouse, variant 4: empty at sourceUrl outputs
+18897	946a26d4e73e00a0	fixed: inlineRows at ClickHouse, variant 5: key 0 of  
+18898	10fec08f00a6a76d	fixed: inlineRows at BigQuery, variant 0: 4 lines main answered, as main was asked them
+18899	bd8ee752030c6174	fixed: inlineRows at BigQuery, variant 1: empty args
+18900	4d0360faac9c72d5	fixed: inlineRows at BigQuery, variant 2: key 0 of  
+18901	e7baab66efc9bea9	fixed: inlineRows at BigQuery, variant 3: text: a BOM before the text
+18902	aaff1d6a68588c40	fixed: inlineRows at BigQuery, variant 4: drop element 0 of sourceUrl outputs
+18903	4a4fe662a0e5affa	fixed: inlineRows at BigQuery, variant 5: drop field name of sourceUrl outputs
+18904	a82c8bcc2bf22b45	fixed: inlineRows at Snowflake, variant 0: 4 lines main answered, as main was asked them
+18905	d8ef4fe0727c2f74	fixed: inlineRows at Snowflake, variant 1: empty args
+18906	0062668c0cdf95d1	fixed: inlineRows at Snowflake, variant 2: drop field payload of  
+18907	622339f218455f47	fixed: inlineRows at Snowflake, variant 3: enum url: "data:application/json,[]" -> "data:application/json,[]"
+18908	3e00a920f8d1eadf	fixed: inlineRows at Snowflake, variant 4: number 1 at  /payload/boundBefore
+18909	2370ac3716e772bc	fixed: inlineRows at Snowflake, variant 5: string \"\u{10ffff}JSON\" at scalar name
+18910	5810146dd807f3c5	fixed: inlineRows at MariaDb, variant 0: 4 lines main answered, as main was asked them
+18911	b93964d7f754a3ae	fixed: inlineRows at MariaDb, variant 1: empty args
+18912	0b1ade5b218c9bd8	fixed: inlineRows at MariaDb, variant 2: string \"data(a|b)*\" at sourceUrl outputs/name
+18913	d0d77b61fbd2b026	fixed: inlineRows at MariaDb, variant 3: replace at sourceUrl outputs/type by {\"_type\":\"insertValues\",\"schem
+18914	934f23bb7c59e08b	fixed: inlineRows at MariaDb, variant 4: widen x5 at sourceUrl outputs
+18915	dbffb448a3a75f44	fixed: inlineRows at MariaDb, variant 5: another kind of JSON at scalar name
+18916	919babf7abac9add	fixed: inlineRows at MySql, variant 0: 4 lines main answered, as main was asked them
+18917	6a68f499f39d7b94	fixed: inlineRows at MySql, variant 1: empty args
+18918	d3d83d5fc2ea8cbe	fixed: inlineRows at MySql, variant 2: another kind of JSON at sourceUrl outputs/origin
+18919	7a62fa4c5c5444fc	fixed: inlineRows at MySql, variant 3: enum elements: "{\"s_tradeId\": 5, \"s_tradeDetails\": \"40:100:Prod_3\", \"s_traderDetails\": \"abc:F_Name_1:L_Name_1\"}" -> "OTHER"; empty at  /payload/element
+18920	345acc4510bddd99	fixed: inlineRows at MySql, variant 4: swap 0<->0 of  /payload/elements
+18921	545d4779efab47d8	fixed: inlineRows at MySql, variant 5: duplicate element 0 of sourceUrl outputs
+18922	b6870d45db376075	fixed: inlineRows at MongoDb, variant 0: 4 lines main answered, as main was asked them
+18923	7806125ef3be3f96	fixed: inlineRows at MongoDb, variant 1: empty args
+18924	8a93b2ea569337a4	fixed: inlineRows at MongoDb, variant 2: duplicate element 0 of sourceUrl outputs
+18925	a4d0927d19b39a59	fixed: inlineRows at MongoDb, variant 3: null at  /payload/boundBefore
+18926	62befd74ba68b1ae	fixed: inlineRows at MongoDb, variant 4: enum elements: "{\"t\":\"x\\ny\"}" -> "{\"t\":\"x\\ny\"}"
+18927	8968f9da7badde8b	fixed: inlineRows at MongoDb, variant 5: type at sourceUrl outputs/type
+18928	60f571abddce473c	fixed: quotedIdentifier at DuckDb, variant 0: 4 lines main answered, as main was asked them
+18929	048b3033b943f364	fixed: quotedIdentifier at DuckDb, variant 1: empty args
+18930	aa6904e118c12f46	fixed: quotedIdentifier at DuckDb, variant 2: string \"aAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA at  /name
+18931	6c5242ef9d6c440a	fixed: quotedIdentifier at DuckDb, variant 3: replace at  /name by {\"_type\":\"timeLit\",\"type\":{\"_t
+18932	056076eba01a45ba	fixed: quotedIdentifier at DuckDb, variant 4: another kind of JSON at  /name
+18933	127a75bffd9c5cb3	fixed: quotedIdentifier at DuckDb, variant 5: another kind of JSON at  /name
+18934	08f901a7389139d0	fixed: quotedIdentifier at H2, variant 0: as the oracle holds it
+18935	3ab86cc05c0407b0	fixed: quotedIdentifier at H2, variant 1: empty args
+18936	599a55064442cc8b	fixed: quotedIdentifier at H2, variant 2: another kind of JSON at  /quote
+18937	4942e50029a0d810	fixed: quotedIdentifier at H2, variant 3: key 1 of  
+18938	4a7dd589b2efbd3f	fixed: quotedIdentifier at H2, variant 4: text: a range deleted
+18939	32ce4ce18a65f00a	fixed: quotedIdentifier at H2, variant 5: drop field name of  
+18940	aa5faec39769673e	fixed: quotedIdentifier at Postgres, variant 0: as the oracle holds it
+18941	88cf4b849e7fc3bc	fixed: quotedIdentifier at Postgres, variant 1: empty args
+18942	3c29e940399102bf	fixed: quotedIdentifier at Postgres, variant 2: drop field quote of  
+18943	a6399719d96ff984	fixed: quotedIdentifier at Postgres, variant 3: drop field quote of  
+18944	687b7c76815cb5e4	fixed: quotedIdentifier at Postgres, variant 4: enum quote: "`" -> "\""
+18945	f47ba5a33a4c25ee	fixed: quotedIdentifier at Postgres, variant 5: string \"\\\\p{L}a\" at  /name
+18946	b8d0fa9d05b58643	fixed: quotedIdentifier at SQLite, variant 0: as the oracle holds it
+18947	7d5fcfff645d987d	fixed: quotedIdentifier at SQLite, variant 1: empty args
+18948	e6bedf487280084b	fixed: quotedIdentifier at SQLite, variant 2: string \"\\\"x*\" at  /name
+18949	220c54a00d236911	fixed: quotedIdentifier at SQLite, variant 3: string \"\'\'\'a\" at  /name
+18950	31827a91a1d71b9b	fixed: quotedIdentifier at SQLite, variant 4: replace at  /name by []
+18951	2f1ab8919eb0a90d	fixed: quotedIdentifier at SQLite, variant 5: another kind of JSON at  /name
+18952	82506ab3ab0d30f5	fixed: quotedIdentifier at Trino, variant 0: as the oracle holds it
+18953	d25929b8e97acdd5	fixed: quotedIdentifier at Trino, variant 1: empty args
+18954	6d558779163596de	fixed: quotedIdentifier at Trino, variant 2: another kind of JSON at  /quote
+18955	2c44ecb6311b21f0	fixed: quotedIdentifier at Trino, variant 3: another kind of JSON at  /quote
+18956	a5f10d8c8944396e	fixed: quotedIdentifier at Trino, variant 4: key 1 of  ; enum quote: "\"" -> "\""
+18957	8db46da9e09b069c	fixed: quotedIdentifier at Trino, variant 5: drop field name of  
+18958	4afd6b6f305a498f	fixed: quotedIdentifier at Databricks, variant 0: as the oracle holds it
+18959	239b5f0081db6ab1	fixed: quotedIdentifier at Databricks, variant 1: empty args
+18960	7d539747d23cad45	fixed: quotedIdentifier at Databricks, variant 2: drop field quote of  
+18961	5578c4b4e6e528f1	fixed: quotedIdentifier at Databricks, variant 3: drop field quote of  
+18962	e8b1d684dfbbb0cc	fixed: quotedIdentifier at Databricks, variant 4: null at  /name
+18963	36f651cc129c4573	fixed: quotedIdentifier at Databricks, variant 5: enum quote: "[" -> "\""
+18964	ea1b00a459fb8e7c	fixed: quotedIdentifier at ClickHouse, variant 0: as the oracle holds it
+18965	69b488fade0c428b	fixed: quotedIdentifier at ClickHouse, variant 1: empty args
+18966	99c889b6c91939a8	fixed: quotedIdentifier at ClickHouse, variant 2: enum quote: "`" -> "` "
+18967	82be0ba79d9c1d86	fixed: quotedIdentifier at ClickHouse, variant 3: string \"\u{feff}a\" at  /name
+18968	71cf0dbf720bd242	fixed: quotedIdentifier at ClickHouse, variant 4: replace at  /quote by []
+18969	82a3cbefde374789	fixed: quotedIdentifier at ClickHouse, variant 5: another kind of JSON at  /quote
+18970	520b00f236147a1b	fixed: quotedIdentifier at BigQuery, variant 0: as the oracle holds it
+18971	04d273fb97d0aed9	fixed: quotedIdentifier at BigQuery, variant 1: empty args
+18972	63f878ac42f6a298	fixed: quotedIdentifier at BigQuery, variant 2: another kind of JSON at  /name
+18973	fb51b606683fbeea	fixed: quotedIdentifier at BigQuery, variant 3: another kind of JSON at  /name
+18974	a5054f852dd01253	fixed: quotedIdentifier at BigQuery, variant 4: key 0 of  
+18975	ac19fac8f105ed1e	fixed: quotedIdentifier at BigQuery, variant 5: text: truncated
+18976	354ef4efcde20a43	fixed: quotedIdentifier at Snowflake, variant 0: as the oracle holds it
+18977	73d5e6607f0e57dd	fixed: quotedIdentifier at Snowflake, variant 1: empty args
+18978	282e2dcb12f1d0f8	fixed: quotedIdentifier at Snowflake, variant 2: text: characters deleted
+18979	4eea8231901e3483	fixed: quotedIdentifier at Snowflake, variant 3: drop field name of  
+18980	ea436c1eeaa9e1a9	fixed: quotedIdentifier at Snowflake, variant 4: drop field name of  
+18981	30ee2aae45b77728	fixed: quotedIdentifier at Snowflake, variant 5: enum quote: "'" -> "' "
+18982	c99e6d0aae84fc81	fixed: quotedIdentifier at MariaDb, variant 0: as the oracle holds it
+18983	37c08b8a9770ad93	fixed: quotedIdentifier at MariaDb, variant 1: empty args
+18984	fceb2f77fdadb8ec	fixed: quotedIdentifier at MariaDb, variant 2: enum quote: "[" -> ""
+18985	c24d4601d8bcb8b2	fixed: quotedIdentifier at MariaDb, variant 3: string \"ı\\\"\\\"\\\"\" at  /name
+18986	ef314e763dc61281	fixed: quotedIdentifier at MariaDb, variant 4: string \"values2024-01-01T00:00:00Z\" at  /name
+18987	b2ba09bb3388f831	fixed: quotedIdentifier at MariaDb, variant 5: replace at  /name by {}
+18988	6b2aaf45cb0cb367	fixed: quotedIdentifier at MySql, variant 0: as the oracle holds it
+18989	d9d73e1c82679539	fixed: quotedIdentifier at MySql, variant 1: empty args
+18990	f6e3cf811957c541	fixed: quotedIdentifier at MySql, variant 2: replace at  /name by []
+18991	19ff9ccc64621ebb	fixed: quotedIdentifier at MySql, variant 3: another kind of JSON at  /name
+18992	08db51a9d2d33b45	fixed: quotedIdentifier at MySql, variant 4: another kind of JSON at  /quote
+18993	0f53aed8e919892d	fixed: quotedIdentifier at MySql, variant 5: drop field name of  ; drop field quote of  
+18994	b295bdd2847d52fc	fixed: quotedIdentifier at MongoDb, variant 0: as the oracle holds it
+18995	37ef696d23d998b7	fixed: quotedIdentifier at MongoDb, variant 1: empty args
+18996	00cbc6d381baf691	fixed: quotedIdentifier at MongoDb, variant 2: replace at  /name by true; string \"1e999[\" at  /quote
+18997	c5b47accb0d365a3	fixed: quotedIdentifier at MongoDb, variant 3: drop field quote of  
+18998	515463280750e9f7	fixed: quotedIdentifier at MongoDb, variant 4: drop field name of  
+18999	051284af308cbd89	fixed: quotedIdentifier at MongoDb, variant 5: null at  /name
+19000	09e58395359badb5	fixed: operandsInAQuery at DuckDb, variant 0: as the oracle holds it
+19001	a9726fde5be51c80	fixed: operandsInAQuery at DuckDb, variant 1: empty args
+19002	6056fc3e3b468558	fixed: operandsInAQuery at DuckDb, variant 2: text: a number after the text
+19003	938c58349bf8ea20	fixed: operandsInAQuery at DuckDb, variant 3: text: 100000 open brackets before the text
+19004	d7b0a17eb605599a	fixed: operandsInAQuery at DuckDb, variant 4: text: wrapped 4094 deep in [
+19005	96df4a68ef0d36da	fixed: operandsInAQuery at DuckDb, variant 5: text: characters deleted
+19006	ce425f8344e0024d	fixed: operandsInAQuery at H2, variant 0: as the oracle holds it
+19007	8130fd8bf2696e82	fixed: operandsInAQuery at H2, variant 1: empty args
+19008	be6d4d47c3a2b0bf	fixed: operandsInAQuery at H2, variant 2: text: characters deleted
+19009	7e1f23b96be07200	fixed: operandsInAQuery at H2, variant 3: text: a BOM before the text
+19010	75550cba4bb0951b	fixed: operandsInAQuery at H2, variant 4: text: a character after the text
+19011	f0d1284a073188ff	fixed: operandsInAQuery at H2, variant 5: text: truncated
+19012	c80569c39031c6e7	fixed: operandsInAQuery at Postgres, variant 0: 1 lines main answered, as main was asked them
+19013	e7d6c1150a9f712a	fixed: operandsInAQuery at Postgres, variant 1: empty args
+19014	c5aacf2c60558800	fixed: operandsInAQuery at Postgres, variant 2: text: 4096 open brackets before the text
+19015	136be3bdbfda5693	fixed: operandsInAQuery at Postgres, variant 3: text: truncated
+19016	c2f78fe814218042	fixed: operandsInAQuery at Postgres, variant 4: text: a number after the text
+19017	edc223cf2b47f4ea	fixed: operandsInAQuery at Postgres, variant 5: text: 100000 open brackets before the text
+19018	dfafe5748b9e3e03	fixed: operandsInAQuery at SQLite, variant 0: 1 lines main answered, as main was asked them
+19019	929e837d3927aa38	fixed: operandsInAQuery at SQLite, variant 1: empty args
+19020	376decf997eef46e	fixed: operandsInAQuery at SQLite, variant 2: text: a character replaced
+19021	68a8b92e5c2c2328	fixed: operandsInAQuery at SQLite, variant 3: text: a BOM before the text
+19022	5ee46f51a871295f	fixed: operandsInAQuery at SQLite, variant 4: text: wrapped 100000 deep in [
+19023	39fddde6b902df8c	fixed: operandsInAQuery at SQLite, variant 5: text: truncated
+19024	43920f3524b308b6	fixed: operandsInAQuery at Trino, variant 0: as the oracle holds it
+19025	90a3712c77299c81	fixed: operandsInAQuery at Trino, variant 1: empty args
+19026	cfc4fdd53cda4c7b	fixed: operandsInAQuery at Trino, variant 2: text: a character inserted
+19027	da017b7a621c0378	fixed: operandsInAQuery at Trino, variant 3: text: a BOM before the text
+19028	dd213e2d69de7f65	fixed: operandsInAQuery at Trino, variant 4: text: truncated
+19029	d9daae3ade987523	fixed: operandsInAQuery at Trino, variant 5: text: wrapped 4094 deep in {"a":
+19030	afd39d76af2016fb	fixed: operandsInAQuery at Databricks, variant 0: as the oracle holds it
+19031	8d5617d1eb481a08	fixed: operandsInAQuery at Databricks, variant 1: empty args
+19032	428e79c12be6b76c	fixed: operandsInAQuery at Databricks, variant 2: text: wrapped 4095 deep in {"a":
+19033	ef6cca6f82b39f46	fixed: operandsInAQuery at Databricks, variant 3: text: wrapped 5000 deep in {"a":
+19034	6bd3a3e04dbce97b	fixed: operandsInAQuery at Databricks, variant 4: text: a character after the text
+19035	4ddc762a61ba9634	fixed: operandsInAQuery at Databricks, variant 5: text: a range written twice
+19036	32415e2894fb38e2	fixed: operandsInAQuery at ClickHouse, variant 0: as the oracle holds it
+19037	54bee3cd58d335d5	fixed: operandsInAQuery at ClickHouse, variant 1: empty args
+19038	6148ef3fc8600f5e	fixed: operandsInAQuery at ClickHouse, variant 2: text: wrapped 20000 deep in [
+19039	f2bbfa08a0c16208	fixed: operandsInAQuery at ClickHouse, variant 3: text: a range written twice
+19040	1fafd3f1bbfaffb6	fixed: operandsInAQuery at ClickHouse, variant 4: text: a character replaced
+19041	25452bc751454481	fixed: operandsInAQuery at ClickHouse, variant 5: text: truncated
+19042	8b6aceead9953c77	fixed: operandsInAQuery at BigQuery, variant 0: as the oracle holds it
+19043	be1501eb32fa6d34	fixed: operandsInAQuery at BigQuery, variant 1: empty args
+19044	5c870523d0b7dede	fixed: operandsInAQuery at BigQuery, variant 2: text: characters deleted
+19045	fe5a31ec6a97e836	fixed: operandsInAQuery at BigQuery, variant 3: text: a range written twice
+19046	04ee3a044b22ec3c	fixed: operandsInAQuery at BigQuery, variant 4: text: truncated
+19047	5755dd6b0c407d71	fixed: operandsInAQuery at BigQuery, variant 5: text: 4096 open brackets before the text
+19048	1b6f529687913c19	fixed: operandsInAQuery at Snowflake, variant 0: as the oracle holds it
+19049	a3ca144ca67c1176	fixed: operandsInAQuery at Snowflake, variant 1: empty args
+19050	4afea9c9ef8e0a22	fixed: operandsInAQuery at Snowflake, variant 2: text: a character after the text
+19051	69fc8d42d07140aa	fixed: operandsInAQuery at Snowflake, variant 3: text: a range written twice
+19052	12cf1c51d16c84d1	fixed: operandsInAQuery at Snowflake, variant 4: text: a range deleted
+19053	580fa80f9ff7cedb	fixed: operandsInAQuery at Snowflake, variant 5: text: a character replaced
+19054	9c288cfa12e01eb4	fixed: operandsInAQuery at MariaDb, variant 0: as the oracle holds it
+19055	9277b41a4f401fff	fixed: operandsInAQuery at MariaDb, variant 1: empty args
+19056	d2f6a217df5f6f3d	fixed: operandsInAQuery at MariaDb, variant 2: text: truncated
+19057	27179a7a117415e9	fixed: operandsInAQuery at MariaDb, variant 3: text: wrapped 4096 deep in {"a":
+19058	07c019aeed91e948	fixed: operandsInAQuery at MariaDb, variant 4: text: a range deleted
+19059	fe0f40cf29f1ea93	fixed: operandsInAQuery at MariaDb, variant 5: text: a range written twice
+19060	e6c374109b855dd0	fixed: operandsInAQuery at MySql, variant 0: as the oracle holds it
+19061	b419411042202d13	fixed: operandsInAQuery at MySql, variant 1: empty args
+19062	9f63251e316fa7b3	fixed: operandsInAQuery at MySql, variant 2: text: a range deleted
+19063	97a06b2958b36c34	fixed: operandsInAQuery at MySql, variant 3: text: a BOM before the text
+19064	68486497eaec42fa	fixed: operandsInAQuery at MySql, variant 4: text: 4096 open brackets before the text
+19065	3ba037989ae5b36b	fixed: operandsInAQuery at MySql, variant 5: text: characters deleted
+19066	076c3b9c825d1ecc	fixed: operandsInAQuery at MongoDb, variant 0: as the oracle holds it
+19067	d4c2089c28f7ee0f	fixed: operandsInAQuery at MongoDb, variant 1: empty args
+19068	dbdd5bcdffbc678e	fixed: operandsInAQuery at MongoDb, variant 2: text: a character after the text
+19069	607a5cc2d8fd63f7	fixed: operandsInAQuery at MongoDb, variant 3: text: a number after the text
+19070	6ca63c0631d624cf	fixed: operandsInAQuery at MongoDb, variant 4: text: truncated
+19071	6f48655117609e66	fixed: operandsInAQuery at MongoDb, variant 5: text: a range written twice
+19072	dc7a0b02c960dc61	fixed: ddlSpelling.engineText at DuckDb, variant 0: 12 lines main answered, as main was asked them
+19073	102acd11be1d02d4	fixed: ddlSpelling.engineText at DuckDb, variant 1: empty args
+19074	94439b99609fa5dc	fixed: ddlSpelling.engineText at DuckDb, variant 2: drop field kind of  /type
+19075	1213097b7e2c50d6	fixed: ddlSpelling.engineText at DuckDb, variant 3: drop field type of  
+19076	8e5b759ae456c658	fixed: ddlSpelling.engineText at DuckDb, variant 4: null at  /type
+19077	b2a0ce57e0ac9754	fixed: ddlSpelling.engineText at DuckDb, variant 5: string \"?\" at plain kind
+19078	0655465ad884470d	fixed: ddlSpelling.engineText at H2, variant 0: as the oracle holds it
+19079	d5a8ccc619842b20	fixed: ddlSpelling.engineText at H2, variant 1: empty args
+19080	0c6c03b44da49914	fixed: ddlSpelling.engineText at H2, variant 2: number 1E2 at sized size
+19081	064a2353dfc3ab3d	fixed: ddlSpelling.engineText at H2, variant 3: type at  /type
+19082	9b6dd4cfa75461fc	fixed: ddlSpelling.engineText at H2, variant 4: replace at  /type by []
+19083	46f0bf7060af4d84	fixed: ddlSpelling.engineText at H2, variant 5: empty at  /type
+19084	cacc125a7c062fa0	fixed: ddlSpelling.engineText at Postgres, variant 0: as the oracle holds it
+19085	c6a8bc8838888bcc	fixed: ddlSpelling.engineText at Postgres, variant 1: empty args
+19086	c4916b8e7c606623	fixed: ddlSpelling.engineText at Postgres, variant 2: empty at  /type
+19087	7780099729e9d258	fixed: ddlSpelling.engineText at Postgres, variant 3: empty at  /type
+19088	73a52b42870ddd24	fixed: ddlSpelling.engineText at Postgres, variant 4: key 0 of  /type
+19089	64dad1e6a14c8c37	fixed: ddlSpelling.engineText at Postgres, variant 5: text: wrapped 5000 deep in {"a":
+19090	2d8c335f523e6446	fixed: ddlSpelling.engineText at SQLite, variant 0: as the oracle holds it
+19091	f9d95f41221eb214	fixed: ddlSpelling.engineText at SQLite, variant 1: empty args
+19092	8738f41a6eb3ba91	fixed: ddlSpelling.engineText at SQLite, variant 2: text: a BOM before the text
+19093	593c4d4cf6d4dad7	fixed: ddlSpelling.engineText at SQLite, variant 3: drop field kind of  /type
+19094	0b545b0d34dfe6ea	fixed: ddlSpelling.engineText at SQLite, variant 4: drop field kind of  /type
+19095	7f164d99bed17298	fixed: ddlSpelling.engineText at SQLite, variant 5: retag "sized" -> "typeNameLit" at  /type
+19096	ece71abd712031f3	fixed: ddlSpelling.engineText at Trino, variant 0: as the oracle holds it
+19097	4ae704c1e3dcf6ec	fixed: ddlSpelling.engineText at Trino, variant 1: empty args
+19098	cd6a6f2b822bc2c7	fixed: ddlSpelling.engineText at Trino, variant 2: type at  /type
+19099	573d8484db483c6d	fixed: ddlSpelling.engineText at Trino, variant 3: type at  /type
+19100	a8dc159f602712de	fixed: ddlSpelling.engineText at Trino, variant 4: string \"\\u12\" at plain kind
+19101	95db3e440a08c9ac	fixed: ddlSpelling.engineText at Trino, variant 5: replace at  /type by {\"_type\":\"text\",\"s\":\":\"}
+19102	a08324832b08209d	fixed: ddlSpelling.engineText at Databricks, variant 0: as the oracle holds it
+19103	9c97bf99e24fdec0	fixed: ddlSpelling.engineText at Databricks, variant 1: empty args
+19104	c913b1402cac56ea	fixed: ddlSpelling.engineText at Databricks, variant 2: replace at  /type by {\"_type\":\"tagged\",\"slots\":[{\"k
+19105	8d54cb4ac616ebd2	fixed: ddlSpelling.engineText at Databricks, variant 3: empty at  /type
+19106	44562784c9747bc4	fixed: ddlSpelling.engineText at Databricks, variant 4: another kind of JSON at plain _type
+19107	05c354adcf5c4fa2	fixed: ddlSpelling.engineText at Databricks, variant 5: empty at  /type; replace at  /type by null; replace at  /type by {\"_type\":\"dual\"}; replace at dual _type by false
+19108	680347c782aa91af	fixed: ddlSpelling.engineText at ClickHouse, variant 0: as the oracle holds it
+19109	4dbb6689917fd09e	fixed: ddlSpelling.engineText at ClickHouse, variant 1: empty args
+19110	075ec95d5686c081	fixed: ddlSpelling.engineText at ClickHouse, variant 2: string \"\\x\" at plain kind; key 0 of  ; drop field _type of  /TYPE; empty at  /TYPE
+19111	1fa4cb9b49f886f4	fixed: ddlSpelling.engineText at ClickHouse, variant 3: drop field type of  
+19112	cb2d93d5d85748df	fixed: ddlSpelling.engineText at ClickHouse, variant 4: drop field type of  
+19113	05c549c116b5e4e7	fixed: ddlSpelling.engineText at ClickHouse, variant 5: null at  /type
+19114	5a708b68bf4f024a	fixed: ddlSpelling.engineText at BigQuery, variant 0: as the oracle holds it
+19115	536215399d5c33d8	fixed: ddlSpelling.engineText at BigQuery, variant 1: empty args
+19116	288696de3637a064	fixed: ddlSpelling.engineText at BigQuery, variant 2: null at sized size
+19117	b5083c4b2fcc80d1	fixed: ddlSpelling.engineText at BigQuery, variant 3: string \"SMALLINTfile:///tmp/x.csv\" at plain kind
+19118	8ae950826c9cebc5	fixed: ddlSpelling.engineText at BigQuery, variant 4: string \"a{1000000}\" at plain kind
+19119	b1372f2575d9a4fa	fixed: ddlSpelling.engineText at BigQuery, variant 5: replace at plain _type by {\"_type\":\"caseExpr\",\"type\":{\"_
+19120	22d6777f363790ce	fixed: ddlSpelling.engineText at Snowflake, variant 0: as the oracle holds it
+19121	840b5c8645a50c8c	fixed: ddlSpelling.engineText at Snowflake, variant 1: empty args
+19122	261e30ba2e2ea6e6	fixed: ddlSpelling.engineText at Snowflake, variant 2: replace at plain _type by {\"_type\":\"rankingFn\",\"fn\":\"ROW
+19123	ed0743f74c86499a	fixed: ddlSpelling.engineText at Snowflake, variant 3: empty at  /type
+19124	ce0c7cee4196ff79	fixed: ddlSpelling.engineText at Snowflake, variant 4: empty at  /type
+19125	981da8fa2ee8e548	fixed: ddlSpelling.engineText at Snowflake, variant 5: key 1 of  /type
+19126	b7f866945de2b7db	fixed: ddlSpelling.engineText at MariaDb, variant 0: as the oracle holds it
+19127	cc9eec86f099125e	fixed: ddlSpelling.engineText at MariaDb, variant 1: empty args
+19128	134a536b059f5707	fixed: ddlSpelling.engineText at MariaDb, variant 2: key 0 of  /type
+19129	1aa0a954a7c982b0	fixed: ddlSpelling.engineText at MariaDb, variant 3: text: a range written twice
+19130	4a9a8164dbedee44	fixed: ddlSpelling.engineText at MariaDb, variant 4: drop field kind of  /type
+19131	66114587817b354b	fixed: ddlSpelling.engineText at MariaDb, variant 5: drop field _type of  /type
+19132	b7e897fe1104e1d7	fixed: ddlSpelling.engineText at MySql, variant 0: as the oracle holds it
+19133	a0004d897fd26b70	fixed: ddlSpelling.engineText at MySql, variant 1: empty args
+19134	552a2e2d7f109194	fixed: ddlSpelling.engineText at MySql, variant 2: drop field kind of  /type
+19135	1f1a8a6e5f58e0b4	fixed: ddlSpelling.engineText at MySql, variant 3: retag "plain" -> "dateLit" at  /type
+19136	1e07fb63ad146210	fixed: ddlSpelling.engineText at MySql, variant 4: string \"\\\\x\" at plain kind
+19137	878a50a5e82fd41e	fixed: ddlSpelling.engineText at MySql, variant 5: string \"SMALLINT%\" at plain kind
+19138	e159cc107fa764d2	fixed: ddlSpelling.engineText at MongoDb, variant 0: as the oracle holds it
+19139	e0d5cc0740cf4fb2	fixed: ddlSpelling.engineText at MongoDb, variant 1: empty args
+19140	82ba34605856be33	fixed: ddlSpelling.engineText at MongoDb, variant 2: string \"(?i)SMALLINT\" at plain kind
+19141	9edbb48714c31fc1	fixed: ddlSpelling.engineText at MongoDb, variant 3: replace at sized _type by {}
+19142	564fc7fbea9d1cf7	fixed: ddlSpelling.engineText at MongoDb, variant 4: empty at  /type
+19143	598faf6e0ba3f06d	fixed: ddlSpelling.engineText at MongoDb, variant 5: another kind of JSON at  /type
+19144	fddca5c527687e0d	fixed: ddlSpelling.unspelled at DuckDb, variant 0: 4 lines main answered, as main was asked them
+19145	4973f22dbc504330	fixed: ddlSpelling.unspelled at DuckDb, variant 1: empty args
+19146	0d79e09a1215f885	fixed: ddlSpelling.unspelled at DuckDb, variant 2: another kind of JSON at  /kind
+19147	b267c668b3ce28fd	fixed: ddlSpelling.unspelled at DuckDb, variant 3: null at  /kind; another kind of JSON at  /kind; another kind of JSON at  /kind; retag "" -> "Select" at  /kind
+19148	aca5d296c5948289	fixed: ddlSpelling.unspelled at DuckDb, variant 4: drop field kind of  
+19149	244b10e0a6a9ad2c	fixed: ddlSpelling.unspelled at DuckDb, variant 5: drop field kind of  
+19150	b999de8453a43e30	fixed: ddlSpelling.unspelled at H2, variant 0: as the oracle holds it
+19151	0e3b9af98c89d174	fixed: ddlSpelling.unspelled at H2, variant 1: empty args
+19152	f08c008473ccfacd	fixed: ddlSpelling.unspelled at H2, variant 2: drop field kind of  
+19153	39cb2513f97bdd2f	fixed: ddlSpelling.unspelled at H2, variant 3: null at  /kind
+19154	19af41b4211a899f	fixed: ddlSpelling.unspelled at H2, variant 4: string \"%\" at  /kind
+19155	07dc8aee127634aa	fixed: ddlSpelling.unspelled at H2, variant 5: string \"??BIGINT\" at  /kind
+19156	1c11584e96199c1d	fixed: ddlSpelling.unspelled at Postgres, variant 0: as the oracle holds it
+19157	d799c52fcb494c90	fixed: ddlSpelling.unspelled at Postgres, variant 1: empty args
+19158	afdf799bd8f2ce67	fixed: ddlSpelling.unspelled at Postgres, variant 2: string \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀 at  /kind
+19159	e610e8b226e31609	fixed: ddlSpelling.unspelled at Postgres, variant 3: replace at  /kind by []
+19160	4d83931cbc8d52e7	fixed: ddlSpelling.unspelled at Postgres, variant 4: another kind of JSON at  /kind
+19161	6bab2aa61ddb5057	fixed: ddlSpelling.unspelled at Postgres, variant 5: another kind of JSON at  /kind
+19162	51c6ec965f5e6158	fixed: ddlSpelling.unspelled at SQLite, variant 0: as the oracle holds it
+19163	147bbbb3754289b0	fixed: ddlSpelling.unspelled at SQLite, variant 1: empty args
+19164	a38ca77882731c07	fixed: ddlSpelling.unspelled at SQLite, variant 2: another kind of JSON at  /kind
+19165	291cdceba8671db0	fixed: ddlSpelling.unspelled at SQLite, variant 3: key 0 of  
+19166	f6bf4d1236d31410	fixed: ddlSpelling.unspelled at SQLite, variant 4: text: wrapped 4095 deep in [
+19167	3c50cb53d4537264	fixed: ddlSpelling.unspelled at SQLite, variant 5: drop field kind of  
+19168	a9db0408ee36e0c3	fixed: ddlSpelling.unspelled at Trino, variant 0: as the oracle holds it
+19169	ef2cb3404dd68374	fixed: ddlSpelling.unspelled at Trino, variant 1: empty args
+19170	3d14a5800fcb7761	fixed: ddlSpelling.unspelled at Trino, variant 2: drop field kind of  
+19171	46c57e5fd36b7616	fixed: ddlSpelling.unspelled at Trino, variant 3: drop field kind of  
+19172	11307b9ab1dc4b1a	fixed: ddlSpelling.unspelled at Trino, variant 4: string \"😀\" at  /kind
+19173	09b3141fbde8dc5b	fixed: ddlSpelling.unspelled at Trino, variant 5: string \"data:application/json,[1,2INTEGER\" at  /kind
+19174	ef123718e6bc0651	fixed: ddlSpelling.unspelled at Databricks, variant 0: as the oracle holds it
+19175	6223fa0fa5f13084	fixed: ddlSpelling.unspelled at Databricks, variant 1: empty args
+19176	2dca67c763a3e835	fixed: ddlSpelling.unspelled at Databricks, variant 2: string \"SMALLINT[[:alpha:]]\" at  /kind
+19177	fa6d00df360fead3	fixed: ddlSpelling.unspelled at Databricks, variant 3: string \"INTEGER1e\" at  /kind
+19178	9b2102f83439ef81	fixed: ddlSpelling.unspelled at Databricks, variant 4: replace at  /kind by {}
+19179	1f49f53d88b61747	fixed: ddlSpelling.unspelled at Databricks, variant 5: another kind of JSON at  /kind
+19180	6207c3542886e9ed	fixed: ddlSpelling.unspelled at ClickHouse, variant 0: as the oracle holds it
+19181	d2a72694e275a59e	fixed: ddlSpelling.unspelled at ClickHouse, variant 1: empty args
+19182	a27953d0c61dee08	fixed: ddlSpelling.unspelled at ClickHouse, variant 2: another kind of JSON at  /kind
+19183	5a010375958b18e4	fixed: ddlSpelling.unspelled at ClickHouse, variant 3: another kind of JSON at  /kind
+19184	114d2bd2489de49c	fixed: ddlSpelling.unspelled at ClickHouse, variant 4: string \"a\\u0000b\" at  /kind; string \"0000-00-00a\\u0000b\" at  /kind; string \"(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a( at  /kind; string \"(a
+19185	8cd726692ab853ba	fixed: ddlSpelling.unspelled at ClickHouse, variant 5: drop field kind of  
+19186	66113904061b61b7	fixed: ddlSpelling.unspelled at BigQuery, variant 0: as the oracle holds it
+19187	79a586236474f144	fixed: ddlSpelling.unspelled at BigQuery, variant 1: empty args
+19188	a0ca14e417e9ea5d	fixed: ddlSpelling.unspelled at BigQuery, variant 2: drop field kind of  
+19189	53b8b2ecc5735692	fixed: ddlSpelling.unspelled at BigQuery, variant 3: drop field kind of  
+19190	a2782da7944e0078	fixed: ddlSpelling.unspelled at BigQuery, variant 4: null at  /kind
+19191	891fc6138fd82a6b	fixed: ddlSpelling.unspelled at BigQuery, variant 5: string \"1E+2147483647SMALLINT\" at  /kind
+19192	38da407526409b45	fixed: ddlSpelling.unspelled at Snowflake, variant 0: as the oracle holds it
+19193	9a572d58c3a3984c	fixed: ddlSpelling.unspelled at Snowflake, variant 1: empty args
+19194	2a3bca12d9f9bdc5	fixed: ddlSpelling.unspelled at Snowflake, variant 2: string \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA at  /kind
+19195	bce343343fcb26f4	fixed: ddlSpelling.unspelled at Snowflake, variant 3: string \"1eINTEGER\" at  /kind
+19196	3d89afa4ef6819f1	fixed: ddlSpelling.unspelled at Snowflake, variant 4: replace at  /kind by {\"_type\":\"floatLit\",\"type\":{\"_
+19197	f91abd7f4b286ab4	fixed: ddlSpelling.unspelled at Snowflake, variant 5: another kind of JSON at  /kind
+19198	a8c05edf1eebe39d	fixed: ddlSpelling.unspelled at MariaDb, variant 0: as the oracle holds it
+19199	441d69c056b34cda	fixed: ddlSpelling.unspelled at MariaDb, variant 1: empty args
+19200	4d439e9e92dc15a4	fixed: ddlSpelling.unspelled at MariaDb, variant 2: another kind of JSON at  /kind
+19201	5ba226ce1359f542	fixed: ddlSpelling.unspelled at MariaDb, variant 3: another kind of JSON at  /kind
+19202	5be0a0f7660038c5	fixed: ddlSpelling.unspelled at MariaDb, variant 4: key 0 of  
+19203	734c693e887e8e27	fixed: ddlSpelling.unspelled at MariaDb, variant 5: text: a character replaced
+19204	463a0f65c1f1eae0	fixed: ddlSpelling.unspelled at MySql, variant 0: as the oracle holds it
+19205	c996e172bc88e09d	fixed: ddlSpelling.unspelled at MySql, variant 1: empty args
+19206	cef4183324106875	fixed: ddlSpelling.unspelled at MySql, variant 2: text: characters deleted
+19207	cb7f1ddc7c982e9f	fixed: ddlSpelling.unspelled at MySql, variant 3: drop field kind of  
+19208	015d878da7f7a4ea	fixed: ddlSpelling.unspelled at MySql, variant 4: drop field kind of  
+19209	ac27f3e02322b8e0	fixed: ddlSpelling.unspelled at MySql, variant 5: string \"ORDERSMALLINT\" at  /kind
+19210	a63b68a6051de78a	fixed: ddlSpelling.unspelled at MongoDb, variant 0: as the oracle holds it
+19211	fa0ad7e82de43a5b	fixed: ddlSpelling.unspelled at MongoDb, variant 1: empty args
+19212	dabaf171b8782afa	fixed: ddlSpelling.unspelled at MongoDb, variant 2: string \"\\\"x\\\"\" at  /kind
+19213	dc052c74e2113224	fixed: ddlSpelling.unspelled at MongoDb, variant 3: string \"nullTINYINT\" at  /kind
+19214	f4eaf1bc4a6f6922	fixed: ddlSpelling.unspelled at MongoDb, variant 4: string \"ß\" at  /kind
+19215	68781b4aba3ce2b8	fixed: ddlSpelling.unspelled at MongoDb, variant 5: replace at  /kind by {\"_type\":\"createSchema\",\"schem
+19216	5e13d87768e02e14	fixed: h2.settings at DuckDb, variant 0: as the oracle holds it
+19217	29855d73df3e0ec3	fixed: h2.settings at DuckDb, variant 1: empty args
+19218	b2e3e72c8ec2a118	fixed: h2.settings at DuckDb, variant 2: replace at  /settings by {\"_type\":\"structGet\",\"type\":{\"
+19219	c5e3383e51680788	fixed: h2.settings at DuckDb, variant 3: widen x5 at  /settings
+19220	8212725607fbe18d	fixed: h2.settings at DuckDb, variant 4: another kind of JSON at  /settings
+19221	515a6d143e4ef777	fixed: h2.settings at DuckDb, variant 5: drop field settings of  
+19222	e8082c668b6fc0c5	fixed: h2.settings at H2, variant 0: 4 lines main answered, as main was asked them
+19223	37031849c42ba508	fixed: h2.settings at H2, variant 1: empty args
+19224	9639483793e66adb	fixed: h2.settings at H2, variant 2: string \"\\\"a\\\".\\\"b\\\"\" at  /settings; string \"\\\\p{L}\\\"a\\\".\\\"b\\\"\" at  /settings; string \"MODEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA at  /settings;
+19225	566fbbb409e24be7	fixed: h2.settings at H2, variant 3: swap 0<->0 of  /settings
+19226	d7809d332efeb290	fixed: h2.settings at H2, variant 4: duplicate element 0 of  /settings
+19227	9f1d9e9e6188f240	fixed: h2.settings at H2, variant 5: null at  /settings
+19228	a9a68a79f4d9c327	fixed: h2.settings at Postgres, variant 0: as the oracle holds it
+19229	b405735689b5dc76	fixed: h2.settings at Postgres, variant 1: empty args
+19230	d8d5dbc20c9662f1	fixed: h2.settings at Postgres, variant 2: null at  /settings
+19231	78f68275512724e7	fixed: h2.settings at Postgres, variant 3: string \"((((((((((((((((((((((((((((((((((((((( at  /settings
+19232	f9e2b14ee3bf73f8	fixed: h2.settings at Postgres, variant 4: string \"\\\"\\\"\" at  /settings
+19233	094e6dd0f77adbef	fixed: h2.settings at Postgres, variant 5: replace at  /settings by {\"_type\":\"createTable\",\"schema
+19234	87288f163940ac13	fixed: h2.settings at SQLite, variant 0: as the oracle holds it
+19235	f90602b9833359fc	fixed: h2.settings at SQLite, variant 1: empty args
+19236	02865f93b1a70d6d	fixed: h2.settings at SQLite, variant 2: replace at  /settings by {\"_type\":\"following\",\"n\":\"1\",\"
+19237	67bcc6fc610a0bc1	fixed: h2.settings at SQLite, variant 3: widen x5 at  /settings
+19238	762f05746adc1528	fixed: h2.settings at SQLite, variant 4: empty at  /settings
+19239	dc6609c44b25e9aa	fixed: h2.settings at SQLite, variant 5: key 0 of  
+19240	ac50b3f06135f059	fixed: h2.settings at Trino, variant 0: as the oracle holds it
+19241	55708af5b7536d14	fixed: h2.settings at Trino, variant 1: empty args
+19242	67a037865e5c136e	fixed: h2.settings at Trino, variant 2: key 0 of  
+19243	4bfe2b916b558ad7	fixed: h2.settings at Trino, variant 3: text: 4096 open brackets before the text
+19244	1e03e6e1d18bf5f8	fixed: h2.settings at Trino, variant 4: drop element 0 of  /settings
+19245	7d459a96166455c8	fixed: h2.settings at Trino, variant 5: drop field settings of  
+19246	d773e2cb9f500867	fixed: h2.settings at Databricks, variant 0: as the oracle holds it
+19247	6606fa3fb3b1fae2	fixed: h2.settings at Databricks, variant 1: empty args
+19248	bb90abd9959caae9	fixed: h2.settings at Databricks, variant 2: drop field settings of  
+19249	1c3fd6dc0ecd3440	fixed: h2.settings at Databricks, variant 3: string \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA at  /settings
+19250	2cc2b425ceddbe1a	fixed: h2.settings at Databricks, variant 4: string \"DEFAULT_NULL_ORDERING1:2:3\" at  /settings
+19251	ef8a57aa525e0b46	fixed: h2.settings at Databricks, variant 5: string \"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\\"\\ at  /settings
+19252	05457a75b8de351e	fixed: h2.settings at ClickHouse, variant 0: as the oracle holds it
+19253	4a69d829e9469d93	fixed: h2.settings at ClickHouse, variant 1: empty args
+19254	27bd0e1fc4675129	fixed: h2.settings at ClickHouse, variant 2: string \"2299-12-31\" at  /settings
+19255	4244f213dee0e732	fixed: h2.settings at ClickHouse, variant 3: replace at  /settings by {\"_type\":\"plain\",\"kind\":\"BIGIN
+19256	55d95e13f12ff882	fixed: h2.settings at ClickHouse, variant 4: widen x5 at  /settings
+19257	453355de86bc00c8	fixed: h2.settings at ClickHouse, variant 5: another kind of JSON at  /settings
+19258	a1b31831a062c003	fixed: h2.settings at BigQuery, variant 0: as the oracle holds it
+19259	df4b605bf10a4a8e	fixed: h2.settings at BigQuery, variant 1: empty args
+19260	e3a4b2db149451a6	fixed: h2.settings at BigQuery, variant 2: another kind of JSON at  /settings
+19261	2fa1892171c78780	fixed: h2.settings at BigQuery, variant 3: string \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀 at  /settings; widen x5 at  /settings; key 0 of  ; key 0 of  
+19262	ec19aeab96176f43	fixed: h2.settings at BigQuery, variant 4: swap 1<->0 of  /settings
+19263	fedd5e0af1cee8c5	fixed: h2.settings at BigQuery, variant 5: duplicate element 1 of  /settings
+19264	3d9bd02e913e1331	fixed: h2.settings at Snowflake, variant 0: as the oracle holds it
+19265	1a0845a2a140dfdf	fixed: h2.settings at Snowflake, variant 1: empty args
+19266	4df0ccc2e7aeb3c7	fixed: h2.settings at Snowflake, variant 2: duplicate element 0 of  /settings
+19267	b0ebc9201eb7866d	fixed: h2.settings at Snowflake, variant 3: null at  /settings
+19268	a8af8ef227bb9b1c	fixed: h2.settings at Snowflake, variant 4: string \"DEFAULT_NULL_ORDERINGdata:application/j at  /settings
+19269	85e2ce0e50ec40a5	fixed: h2.settings at Snowflake, variant 5: string \"-0001-01-01DEFAULT_NULL_ORDERING\" at  /settings
+19270	f6830adda2ff2070	fixed: h2.settings at MariaDb, variant 0: as the oracle holds it
+19271	e701c5efb7a91c93	fixed: h2.settings at MariaDb, variant 1: empty args
+19272	54b4f039aed930a7	fixed: h2.settings at MariaDb, variant 2: string \"\\\"x\\\"MODE\" at  /settings
+19273	b0591def6aaf114b	fixed: h2.settings at MariaDb, variant 3: replace at  /settings by {\"_type\":\"map\",\"key\":{\"_type\":
+19274	02bed2e8ace03a1d	fixed: h2.settings at MariaDb, variant 4: widen x5 at  /settings
+19275	3f977a9f61bf7a36	fixed: h2.settings at MariaDb, variant 5: empty at  /settings
+19276	c1f75613501d1445	fixed: h2.settings at MySql, variant 0: as the oracle holds it
+19277	753a42aead0f75c0	fixed: h2.settings at MySql, variant 1: empty args
+19278	968ce97852001d4b	fixed: h2.settings at MySql, variant 2: empty at  /settings
+19279	89f362e73971a9e1	fixed: h2.settings at MySql, variant 3: key 0 of  
+19280	7d1a0d4a9a433899	fixed: h2.settings at MySql, variant 4: text: wrapped 20000 deep in [
+19281	c2fe06e6a26eea61	fixed: h2.settings at MySql, variant 5: drop element 0 of  /settings
+19282	e60c7c46e4c670d6	fixed: h2.settings at MongoDb, variant 0: as the oracle holds it
+19283	a71802eb8e6a1219	fixed: h2.settings at MongoDb, variant 1: empty args
+19284	2783e803e7c715b2	fixed: h2.settings at MongoDb, variant 2: drop element 1 of  /settings
+19285	f4ec8421729ff0f3	fixed: h2.settings at MongoDb, variant 3: drop field settings of  
+19286	e69f112d569aef91	fixed: h2.settings at MongoDb, variant 4: string \"(?i)\" at  /settings
+19287	6a5ccf78786cae3a	fixed: h2.settings at MongoDb, variant 5: string \"O\'Brien\\u000d\\u000a\" at  /settings
+19288	10f8cf3871cdb764	fixed: h2.freedByTheEngine at DuckDb, variant 0: as the oracle holds it
+19289	6759111ac336c78d	fixed: h2.freedByTheEngine at DuckDb, variant 1: empty args
+19290	81e921def3b11d59	fixed: h2.freedByTheEngine at DuckDb, variant 2: text: a character inserted
+19291	71d1d224e8734be7	fixed: h2.freedByTheEngine at DuckDb, variant 3: text: wrapped 20000 deep in {"a":
+19292	23828592dcae356d	fixed: h2.freedByTheEngine at DuckDb, variant 4: text: 4096 open brackets before the text
+19293	eb6df4f697799f09	fixed: h2.freedByTheEngine at DuckDb, variant 5: text: a range deleted
+19294	fd2e65586cd1adfb	fixed: h2.freedByTheEngine at H2, variant 0: 1 lines main answered, as main was asked them
+19295	fccc6c63a8242ba4	fixed: h2.freedByTheEngine at H2, variant 1: empty args
+19296	b2595446642dcb2b	fixed: h2.freedByTheEngine at H2, variant 2: text: characters deleted
+19297	a996e1d51019486e	fixed: h2.freedByTheEngine at H2, variant 3: text: a character replaced
+19298	ead4ed1d2665fbad	fixed: h2.freedByTheEngine at H2, variant 4: text: a character inserted
+19299	686f3592d6937bb2	fixed: h2.freedByTheEngine at H2, variant 5: text: wrapped 4098 deep in {"a":
+19300	94046c70598f5d8f	fixed: h2.freedByTheEngine at Postgres, variant 0: as the oracle holds it
+19301	bc4e13646371240e	fixed: h2.freedByTheEngine at Postgres, variant 1: empty args
+19302	b63ce06fb35aa991	fixed: h2.freedByTheEngine at Postgres, variant 2: text: truncated
+19303	a67cd0d02d3feee1	fixed: h2.freedByTheEngine at Postgres, variant 3: text: truncated
+19304	e7117b10ff2ce962	fixed: h2.freedByTheEngine at Postgres, variant 4: text: a BOM before the text
+19305	b17dc3d3b50b437b	fixed: h2.freedByTheEngine at Postgres, variant 5: text: a character inserted
+19306	0e8cca0bd58f03f3	fixed: h2.freedByTheEngine at SQLite, variant 0: as the oracle holds it
+19307	8f80e840b596aaf4	fixed: h2.freedByTheEngine at SQLite, variant 1: empty args
+19308	7f4de2d8d5910f9d	fixed: h2.freedByTheEngine at SQLite, variant 2: text: a character replaced
+19309	2dd6ad327fbb6fd4	fixed: h2.freedByTheEngine at SQLite, variant 3: text: a character after the text
+19310	b12ffe66393322e8	fixed: h2.freedByTheEngine at SQLite, variant 4: text: a BOM before the text
+19311	4cd3fb0d70718079	fixed: h2.freedByTheEngine at SQLite, variant 5: text: a character after the text
+19312	6eb91b993db17ea6	fixed: h2.freedByTheEngine at Trino, variant 0: as the oracle holds it
+19313	9702c28d47934525	fixed: h2.freedByTheEngine at Trino, variant 1: empty args
+19314	5b10c1d1750af283	fixed: h2.freedByTheEngine at Trino, variant 2: text: a character replaced
+19315	0795d0432ad67e32	fixed: h2.freedByTheEngine at Trino, variant 3: text: a number after the text
+19316	d4c137bb2947ea91	fixed: h2.freedByTheEngine at Trino, variant 4: text: wrapped 20000 deep in [
+19317	e10b3c5e03b82ccf	fixed: h2.freedByTheEngine at Trino, variant 5: text: characters deleted
+19318	011101ffee03e061	fixed: h2.freedByTheEngine at Databricks, variant 0: as the oracle holds it
+19319	d8c75b0be42219e2	fixed: h2.freedByTheEngine at Databricks, variant 1: empty args
+19320	4e400cc07dc00e03	fixed: h2.freedByTheEngine at Databricks, variant 2: text: a number after the text
+19321	b8834076b8bb77d4	fixed: h2.freedByTheEngine at Databricks, variant 3: text: wrapped 4096 deep in [
+19322	76ebaca94c4f56d9	fixed: h2.freedByTheEngine at Databricks, variant 4: text: a number after the text
+19323	6506069f60eaa056	fixed: h2.freedByTheEngine at Databricks, variant 5: text: a range deleted
+19324	12afbddd6887d4da	fixed: h2.freedByTheEngine at ClickHouse, variant 0: as the oracle holds it
+19325	bab4f9c91e455fe1	fixed: h2.freedByTheEngine at ClickHouse, variant 1: empty args
+19326	3a71960da7e921e5	fixed: h2.freedByTheEngine at ClickHouse, variant 2: text: a number after the text
+19327	977de44f858d523d	fixed: h2.freedByTheEngine at ClickHouse, variant 3: text: a BOM before the text
+19328	664356dd7aaf32ea	fixed: h2.freedByTheEngine at ClickHouse, variant 4: text: a BOM before the text
+19329	ba68b851086ab663	fixed: h2.freedByTheEngine at ClickHouse, variant 5: text: a character after the text
+19330	fbbe7284dd12cd4b	fixed: h2.freedByTheEngine at BigQuery, variant 0: as the oracle holds it
+19331	5084323535a278a4	fixed: h2.freedByTheEngine at BigQuery, variant 1: empty args
+19332	1a73dcda61d5d3a1	fixed: h2.freedByTheEngine at BigQuery, variant 2: text: wrapped 4096 deep in {"a":
+19333	daf500729516f56e	fixed: h2.freedByTheEngine at BigQuery, variant 3: text: a character after the text
+19334	cf51ee95334f5029	fixed: h2.freedByTheEngine at BigQuery, variant 4: text: 4097 open brackets before the text
+19335	af593879e8a8d956	fixed: h2.freedByTheEngine at BigQuery, variant 5: text: truncated
+19336	0bdbf824f72c36dc	fixed: h2.freedByTheEngine at Snowflake, variant 0: as the oracle holds it
+19337	e1aa14c72d3b225b	fixed: h2.freedByTheEngine at Snowflake, variant 1: empty args
+19338	d59f528e9759d674	fixed: h2.freedByTheEngine at Snowflake, variant 2: text: characters deleted
+19339	57e20e95c429b9e9	fixed: h2.freedByTheEngine at Snowflake, variant 3: text: 100000 open brackets before the text
+19340	b873897ae0d78309	fixed: h2.freedByTheEngine at Snowflake, variant 4: text: 1000000 open brackets before the text
+19341	5bfaaeb9601ee60f	fixed: h2.freedByTheEngine at Snowflake, variant 5: text: a range deleted
+19342	d78df31a7844e2ed	fixed: h2.freedByTheEngine at MariaDb, variant 0: as the oracle holds it
+19343	d72bfa25b3976096	fixed: h2.freedByTheEngine at MariaDb, variant 1: empty args
+19344	fd4f276d10490f5a	fixed: h2.freedByTheEngine at MariaDb, variant 2: text: a character replaced
+19345	c4f02e4ca27cb4a4	fixed: h2.freedByTheEngine at MariaDb, variant 3: text: a range deleted
+19346	1a1ad962551fb508	fixed: h2.freedByTheEngine at MariaDb, variant 4: text: truncated
+19347	fd2fdb0fbc2338f0	fixed: h2.freedByTheEngine at MariaDb, variant 5: text: wrapped 4090 deep in [
+19348	60080035b3d2f8d3	fixed: h2.freedByTheEngine at MySql, variant 0: as the oracle holds it
+19349	b6684218053c08fc	fixed: h2.freedByTheEngine at MySql, variant 1: empty args
+19350	b8b2777689f8d955	fixed: h2.freedByTheEngine at MySql, variant 2: text: a range written twice
+19351	84dee6b52b46dd55	fixed: h2.freedByTheEngine at MySql, variant 3: text: truncated
+19352	5a37cf98c84fa495	fixed: h2.freedByTheEngine at MySql, variant 4: text: 1000000 open brackets before the text
+19353	5e2d43fed2260632	fixed: h2.freedByTheEngine at MySql, variant 5: text: characters deleted
+19354	a2d054241078e240	fixed: h2.freedByTheEngine at MongoDb, variant 0: as the oracle holds it
+19355	f5add76aa8f93f97	fixed: h2.freedByTheEngine at MongoDb, variant 1: empty args
+19356	b6cccc6b11d802d2	fixed: h2.freedByTheEngine at MongoDb, variant 2: text: a range deleted
+19357	61c873f28baaf18f	fixed: h2.freedByTheEngine at MongoDb, variant 3: text: wrapped 4098 deep in {"a":
+19358	f108389d54ba1f13	fixed: h2.freedByTheEngine at MongoDb, variant 4: text: truncated
+19359	61073a69bca3d056	fixed: h2.freedByTheEngine at MongoDb, variant 5: text: a number after the text
+19360	57be26a5cf9673b8	fixed: duckdb.joinCondition at DuckDb, variant 0: 4 lines main answered, as main was asked them
+19361	6d72cec745ee1757	fixed: duckdb.joinCondition at DuckDb, variant 1: empty args
+19362	2f9d463c7ce2cf28	fixed: duckdb.joinCondition at DuckDb, variant 2: drop field sqlType of call type
+19363	118705b6336da3e6	fixed: duckdb.joinCondition at DuckDb, variant 3: retag "scalar" -> "listElements" at typed sqlType
+19364	61c6706cdfd8b36a	fixed: duckdb.joinCondition at DuckDb, variant 4: type at call type
+19365	168118573c7c2659	fixed: duckdb.joinCondition at DuckDb, variant 5: string \"BOOLEAN\u{feff}\" at scalar name
+19366	3a6a768d96833cf8	fixed: duckdb.joinCondition at H2, variant 0: as the oracle holds it
+19367	a3636a5416e42f4e	fixed: duckdb.joinCondition at H2, variant 1: empty args
+19368	513eea8666fb4a76	fixed: duckdb.joinCondition at H2, variant 2: string \"\u{feff}\" at scalar name
+19369	d8f2e4d64ae7d6af	fixed: duckdb.joinCondition at H2, variant 3: replace at scalar name by {\"_type\":\"rankingFn\",\"fn\":\"ROW
+19370	0e52fa2cb50471e0	fixed: duckdb.joinCondition at H2, variant 4: widen x5 at call args
+19371	b2a50c59ffccd58c	fixed: duckdb.joinCondition at H2, variant 5: another kind of JSON at scalar _type
+19372	b8c42a20ac3fe71a	fixed: duckdb.joinCondition at Postgres, variant 0: as the oracle holds it
+19373	16582156d752f2f0	fixed: duckdb.joinCondition at Postgres, variant 1: empty args
+19374	037c9086f45ca4c4	fixed: duckdb.joinCondition at Postgres, variant 2: another kind of JSON at typed sqlType
+19375	957e28a3ae6d0836	fixed: duckdb.joinCondition at Postgres, variant 3: swap 1<->1 of call args; replace at call args by true; drop field nullable of call type; empty at call type
+19376	766cdf03b5beca1b	fixed: duckdb.joinCondition at Postgres, variant 4: swap 0<->1 of call args
+19377	8788bc869a29f01d	fixed: duckdb.joinCondition at Postgres, variant 5: duplicate element 1 of call args
+19378	9215542ee8efc47b	fixed: duckdb.joinCondition at SQLite, variant 0: as the oracle holds it
+19379	df333666da1d8f28	fixed: duckdb.joinCondition at SQLite, variant 1: empty args
+19380	c775d2ab0ad900b3	fixed: duckdb.joinCondition at SQLite, variant 2: duplicate element 0 of call args
+19381	883541d7b5e98334	fixed: duckdb.joinCondition at SQLite, variant 3: null at column type
+19382	f565633b0466223f	fixed: duckdb.joinCondition at SQLite, variant 4: enum origin: "PHYSICAL" -> "DERIVED"
+19383	9f23aee51292855a	fixed: duckdb.joinCondition at SQLite, variant 5: type at call type
+19384	cff963f5e5e2490c	fixed: duckdb.joinCondition at Trino, variant 0: as the oracle holds it
+19385	9f974347111282f1	fixed: duckdb.joinCondition at Trino, variant 1: empty args
+19386	06520f5803527379	fixed: duckdb.joinCondition at Trino, variant 2: type at typed sqlType
+19387	7d229a1913c0535d	fixed: duckdb.joinCondition at Trino, variant 3: graft unknown at column type
+19388	c0a1f035cb84aaba	fixed: duckdb.joinCondition at Trino, variant 4: pump x1 through call args
+19389	260f2bc6910c8254	fixed: duckdb.joinCondition at Trino, variant 5: empty at typed sqlType
+19390	bd380bd4d83c35a6	fixed: duckdb.joinCondition at Databricks, variant 0: as the oracle holds it
+19391	51f3a7a26a94b643	fixed: duckdb.joinCondition at Databricks, variant 1: empty args
+19392	f737e7e1ab540ba3	fixed: duckdb.joinCondition at Databricks, variant 2: empty at column type
+19393	0da9810c3a09ecab	fixed: duckdb.joinCondition at Databricks, variant 3: key 1 of typed sqlType
+19394	315d2904a2fa4bf5	fixed: duckdb.joinCondition at Databricks, variant 4: text: wrapped 100000 deep in [
+19395	ba207b33b54f9550	fixed: duckdb.joinCondition at Databricks, variant 5: drop element 1 of call args
+19396	c3bdc959858a14c2	fixed: duckdb.joinCondition at ClickHouse, variant 0: as the oracle holds it
+19397	48c03c5e5049a1fc	fixed: duckdb.joinCondition at ClickHouse, variant 1: empty args
+19398	a8370f31adce11c0	fixed: duckdb.joinCondition at ClickHouse, variant 2: drop element 1 of call args
+19399	0eb1182bce8d2d09	fixed: duckdb.joinCondition at ClickHouse, variant 3: drop field _type of typed sqlType
+19400	e4daf604d2fc25ca	fixed: duckdb.joinCondition at ClickHouse, variant 4: retag "scalar" -> "scalar" at typed sqlType
+19401	bdd999a16a936abc	fixed: duckdb.joinCondition at ClickHouse, variant 5: type at column type
+19402	3d8d571c601fe1ad	fixed: duckdb.joinCondition at BigQuery, variant 0: as the oracle holds it
+19403	120ee047f156189e	fixed: duckdb.joinCondition at BigQuery, variant 1: empty args
+19404	9ac85cd074f26933	fixed: duckdb.joinCondition at BigQuery, variant 2: type at column type
+19405	34dc5d355c72b269	fixed: duckdb.joinCondition at BigQuery, variant 3: string \"😀\" at column table
+19406	a1baa1ec3329a197	fixed: duckdb.joinCondition at BigQuery, variant 4: replace at column type by {\"_type\":\"select\",\"projections
+19407	55c18e0362295efd	fixed: duckdb.joinCondition at BigQuery, variant 5: widen x5 at call args
+19408	72242f89d1875f45	fixed: duckdb.joinCondition at Snowflake, variant 0: as the oracle holds it
+19409	069b32bffa304f65	fixed: duckdb.joinCondition at Snowflake, variant 1: empty args
+19410	471b32ba9d8f4a5f	fixed: duckdb.joinCondition at Snowflake, variant 2: widen x5 at call args
+19411	59800af45d0fcb5f	fixed: duckdb.joinCondition at Snowflake, variant 3: another kind of JSON at typed _type
+19412	ee0d6b9b30c940b6	fixed: duckdb.joinCondition at Snowflake, variant 4: key 1 of column type; drop field origin of call args
+19413	ab0118df973d1336	fixed: duckdb.joinCondition at Snowflake, variant 5: swap 1<->0 of call args
+19414	a5ea3103f26d8083	fixed: duckdb.joinCondition at MariaDb, variant 0: as the oracle holds it
+19415	e851e45cb5dec1c8	fixed: duckdb.joinCondition at MariaDb, variant 1: empty args
+19416	e44faf9fdc1ed892	fixed: duckdb.joinCondition at MariaDb, variant 2: swap 1<->0 of call args
+19417	324a6ff852c67d8a	fixed: duckdb.joinCondition at MariaDb, variant 3: duplicate element 0 of call args
+19418	91036663d90eb406	fixed: duckdb.joinCondition at MariaDb, variant 4: null at call fn
+19419	ae0920c368610fc4	fixed: duckdb.joinCondition at MariaDb, variant 5: enum origin: "DERIVED" -> "DERIVED "
+19420	10e101ab31c2e1cd	fixed: duckdb.joinCondition at MySql, variant 0: as the oracle holds it
+19421	9a8cd5b6a4f6c7f2	fixed: duckdb.joinCondition at MySql, variant 1: empty args
+19422	bc51b7825cf38c22	fixed: duckdb.joinCondition at MySql, variant 2: enum origin: "DERIVED" -> "DERIVED"
+19423	abd1d3728677e452	fixed: duckdb.joinCondition at MySql, variant 3: type at typed sqlType
+19424	4893c3feba27e602	fixed: duckdb.joinCondition at MySql, variant 4: graft unknown at call type
+19425	99dbde4b3e77474b	fixed: duckdb.joinCondition at MySql, variant 5: pump x5 through call args
+19426	4c31d95c665f365c	fixed: duckdb.joinCondition at MongoDb, variant 0: as the oracle holds it
+19427	9832c25d0ca5072d	fixed: duckdb.joinCondition at MongoDb, variant 1: empty args
+19428	ae8dca67f4ea9228	fixed: duckdb.joinCondition at MongoDb, variant 2: pump x5 through call args
+19429	8bf57106e53c6d14	fixed: duckdb.joinCondition at MongoDb, variant 3: empty at typed sqlType
+19430	ce2cd55211d68f15	fixed: duckdb.joinCondition at MongoDb, variant 4: key 1 of typed sqlType
+19431	25060d54c2e54f35	fixed: duckdb.joinCondition at MongoDb, variant 5: text: a number after the text
+19432	e6b3f5c0e66f513e	fixed: catalogModel.database at DuckDb, variant 0: 4 lines main answered, as main was asked them
+19433	4fc022a745b205bb	fixed: catalogModel.database at DuckDb, variant 1: empty args
+19434	868f4d5330bd0711	fixed: catalogModel.database at DuckDb, variant 2: text: a character replaced
+19435	bac484c16483ec86	fixed: catalogModel.database at DuckDb, variant 3: drop element 0 of  /columns
+19436	7afd326f5cca760c	fixed: catalogModel.database at DuckDb, variant 4: drop field convertible of  
+19437	4ef616aa02c77eb6	fixed: catalogModel.database at DuckDb, variant 5: enum schema: "x_1" -> "x_1"
+19438	083de8855f3b9caf	fixed: catalogModel.database at H2, variant 0: as the oracle holds it
+19439	b15c16ad7c52dc2d	fixed: catalogModel.database at H2, variant 1: empty args
+19440	921305083741c656	fixed: catalogModel.database at H2, variant 2: string \"9223372036854775808\" at  /columns/name
+19441	155de8de24be450d	fixed: catalogModel.database at H2, variant 3: string \"`a``b`https://u:p@h/x?t=1\" at  /table
+19442	bab689a196088fad	fixed: catalogModel.database at H2, variant 4: string \"\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\' at  /columns/name
+19443	0050f1a45e42c048	fixed: catalogModel.database at H2, variant 5: replace at  /schema by {\"_type\":\"unknown\"}
+19444	120e4986fd974f76	fixed: catalogModel.database at Postgres, variant 0: 4 lines main answered, as main was asked them
+19445	73e9d7f143091d8b	fixed: catalogModel.database at Postgres, variant 1: empty args
+19446	01ab9c594aaf3dfe	fixed: catalogModel.database at Postgres, variant 2: replace at  /columns/dataType by {\"_type\":\"planParam\",\"type\":{\"
+19447	fa23fe5ec356e19d	fixed: catalogModel.database at Postgres, variant 3: widen x5 at  /columns
+19448	606a79236ce621c7	fixed: catalogModel.database at Postgres, variant 4: another kind of JSON at  /columns
+19449	077bc3e2304431b7	fixed: catalogModel.database at Postgres, variant 5: replace at  /columns/precision by {\"_type\":\"join\",\"left\":{\"_type; replace at column _type by []; drop field _type of column type; number --1
+19450	2a66cd1dada2ce67	fixed: catalogModel.database at SQLite, variant 0: as the oracle holds it
+19451	3721966d6bf22571	fixed: catalogModel.database at SQLite, variant 1: empty args
+19452	c12888bcb4b61eef	fixed: catalogModel.database at SQLite, variant 2: string \"((((((((((((((((((((((((((((((((((((((( at  /table; drop field table of  ; enum schema: "`a``b`" -> "hr"; drop field convertible of  
+19453	286ec3de68431fbb	fixed: catalogModel.database at SQLite, variant 3: swap 0<->1 of  /columns
+19454	dc3fd709bd65bf08	fixed: catalogModel.database at SQLite, variant 4: duplicate element 0 of  /columns
+19455	419a2c78b219cce2	fixed: catalogModel.database at SQLite, variant 5: null at  /columns/dataType
+19456	629ee8c3575b5c9a	fixed: catalogModel.database at Trino, variant 0: as the oracle holds it
+19457	1871a11c3af99ba8	fixed: catalogModel.database at Trino, variant 1: empty args
+19458	f5557ced997d9d6a	fixed: catalogModel.database at Trino, variant 2: null at  /schema
+19459	ee415fee52e9e0c8	fixed: catalogModel.database at Trino, variant 3: number 1e-400 at  /columns/precision
+19460	9fd3deb456f9327f	fixed: catalogModel.database at Trino, variant 4: string \"9999-12-31T23:59:60b\" at  /columns/name
+19461	213931ba2b4be530	fixed: catalogModel.database at Trino, variant 5: replace at  /columns/name by false
+19462	2a6846ff1a4d7717	fixed: catalogModel.database at Databricks, variant 0: as the oracle holds it
+19463	736c9b5949baeb44	fixed: catalogModel.database at Databricks, variant 1: empty args
+19464	f2c31154c97e085b	fixed: catalogModel.database at Databricks, variant 2: replace at  /columns/logicalType by []
+19465	b173c5c429267b9b	fixed: catalogModel.database at Databricks, variant 3: widen x5 at  /columns
+19466	4bd3de251e586e91	fixed: catalogModel.database at Databricks, variant 4: empty at  /columns
+19467	d316ad6429a03e1a	fixed: catalogModel.database at Databricks, variant 5: key 0 of  /columns
+19468	2fbce4baa7105a56	fixed: catalogModel.database at ClickHouse, variant 0: as the oracle holds it
+19469	0c64bbf0d01616d6	fixed: catalogModel.database at ClickHouse, variant 1: empty args
+19470	afeb42419ca30b96	fixed: catalogModel.database at ClickHouse, variant 2: key 5 of  /columns
+19471	d18e9cba7f955eab	fixed: catalogModel.database at ClickHouse, variant 3: text: a range deleted
+19472	233ccf92f1d0c1fc	fixed: catalogModel.database at ClickHouse, variant 4: drop element 1 of  /columns
+19473	20015d2f39cf633b	fixed: catalogModel.database at ClickHouse, variant 5: drop field convertible of  
+19474	bd9e4b04400cb122	fixed: catalogModel.database at BigQuery, variant 0: as the oracle holds it
+19475	ea003e01941d501c	fixed: catalogModel.database at BigQuery, variant 1: empty args
+19476	4b80f3ac1c898bb1	fixed: catalogModel.database at BigQuery, variant 2: drop field scale of  /columns
+19477	582bf6e994b3a9c4	fixed: catalogModel.database at BigQuery, variant 3: enum schema: "Sales" -> "PARTY"
+19478	59b9ad41ce5acfef	fixed: catalogModel.database at BigQuery, variant 4: string \"c-0.0\" at  /columns/name
+19479	d9e9c451aee3ce40	fixed: catalogModel.database at BigQuery, variant 5: string \"anull\" at  /columns/name
+19480	2328afea56fc88e8	fixed: catalogModel.database at Snowflake, variant 0: as the oracle holds it
+19481	03e1b0cb4a5d8b04	fixed: catalogModel.database at Snowflake, variant 1: empty args
+19482	357a405980c2109e	fixed: catalogModel.database at Snowflake, variant 2: string \";T\" at  /table
+19483	187ff31f0efd5833	fixed: catalogModel.database at Snowflake, variant 3: replace at  /columns/notNull by 76
+19484	f3c1fa0063e8e8bd	fixed: catalogModel.database at Snowflake, variant 4: widen x5 at  /columns
+19485	ee9824da2284b079	fixed: catalogModel.database at Snowflake, variant 5: another kind of JSON at  /columns/notNull
+19486	d833c4ad3107175a	fixed: catalogModel.database at MariaDb, variant 0: as the oracle holds it
+19487	9dca712216b508f6	fixed: catalogModel.database at MariaDb, variant 1: empty args
+19488	01c08c9d2e4e59c9	fixed: catalogModel.database at MariaDb, variant 2: another kind of JSON at  /columns/logicalType
+19489	057060b5ea9d696d	fixed: catalogModel.database at MariaDb, variant 3: number 2 at  /columns/scale; number 1E2 at  /columns/scale; replace at  /columns/logicalType by {}; key 0 of  /columns
+19490	8c31782dfb387047	fixed: catalogModel.database at MariaDb, variant 4: swap 1<->1 of  /columns
+19491	599e8b2ca6b05b03	fixed: catalogModel.database at MariaDb, variant 5: duplicate element 0 of  /columns
+19492	5de4b1d340467ee0	fixed: catalogModel.database at MySql, variant 0: as the oracle holds it
+19493	2a1e405cbc61d734	fixed: catalogModel.database at MySql, variant 1: empty args
+19494	7b1dba9a73b6f9ae	fixed: catalogModel.database at MySql, variant 2: duplicate element 1 of  /columns
+19495	17ef7f35ed704908	fixed: catalogModel.database at MySql, variant 3: null at  /path
+19496	fa6a183b7e3055a5	fixed: catalogModel.database at MySql, variant 4: enum schema: "x_1" -> "default"
+19497	3db759bbd410d984	fixed: catalogModel.database at MySql, variant 5: string \"c-0.0\" at  /columns/name
+19498	d56390f8230116a1	fixed: catalogModel.database at MongoDb, variant 0: as the oracle holds it
+19499	b6e416f53fc19d3e	fixed: catalogModel.database at MongoDb, variant 1: empty args
+19500	2dfcf1c5eaac84ee	fixed: catalogModel.database at MongoDb, variant 2: string \"-0c\" at  /columns/name
+19501	f15c737090e21a71	fixed: catalogModel.database at MongoDb, variant 3: replace at  /columns by []
+19502	5fa1fa634d471d48	fixed: catalogModel.database at MongoDb, variant 4: widen x5 at  /columns
+19503	1fcb3bfcf1742072	fixed: catalogModel.database at MongoDb, variant 5: another kind of JSON at  /table
+19504	75b46ad25f04d1fe	fixed: catalogModel.several at DuckDb, variant 0: 4 lines main answered, as main was asked them
+19505	9ce4aa78b7633abe	fixed: catalogModel.several at DuckDb, variant 1: empty args
+19506	6ebed28c80318e9d	fixed: catalogModel.several at DuckDb, variant 2: empty at  /tables/columns
+19507	4d0d9e3905907ed4	fixed: catalogModel.several at DuckDb, variant 3: key 1 of  /tables
+19508	854d3f96fa674315	fixed: catalogModel.several at DuckDb, variant 4: text: wrapped 5000 deep in [
+19509	9152e044d7e29aaf	fixed: catalogModel.several at DuckDb, variant 5: drop element 1 of  /tables/columns
+19510	8cd494bfc36a673c	fixed: catalogModel.several at H2, variant 0: as the oracle holds it
+19511	9c530d4d4772d482	fixed: catalogModel.several at H2, variant 1: empty args
+19512	2e1feacd0f5d113f	fixed: catalogModel.several at H2, variant 2: drop element 1 of  /tables
+19513	bc444bf9b4d01ffa	fixed: catalogModel.several at H2, variant 3: drop field columns of  /tables
+19514	718bda64e6e2dfe9	fixed: catalogModel.several at H2, variant 4: enum schema: "a" -> "select"
+19515	1d624f600f340d57	fixed: catalogModel.several at H2, variant 5: string \"éb\" at  /tables/columns/name
+19516	1be3fb012c5cd3f2	fixed: catalogModel.several at Postgres, variant 0: 4 lines main answered, as main was asked them
+19517	1e9ffb58fb7b675e	fixed: catalogModel.several at Postgres, variant 1: empty args
+19518	48af1cbf6058409a	fixed: catalogModel.several at Postgres, variant 2: string \"%a\" at  /tables/columns/name
+19519	9d5df790d9e3481e	fixed: catalogModel.several at Postgres, variant 3: string \"b[a\" at  /tables/columns/name
+19520	d87fd0499db1a55f	fixed: catalogModel.several at Postgres, variant 4: replace at  /tables/columns/notNull by {}
+19521	f1239800003ef8e6	fixed: catalogModel.several at Postgres, variant 5: widen x5 at  /tables/columns
+19522	95e3e39f30d39ebd	fixed: catalogModel.several at SQLite, variant 0: as the oracle holds it
+19523	41b4646eff51b082	fixed: catalogModel.several at SQLite, variant 1: empty args
+19524	75b7fd58105ac6a4	fixed: catalogModel.several at SQLite, variant 2: widen x5 at  /tables/columns
+19525	cebd7902f37d197f	fixed: catalogModel.several at SQLite, variant 3: another kind of JSON at  /tables/columns/dataType
+19526	c48c6b81c7513c69	fixed: catalogModel.several at SQLite, variant 4: replace at  /tables/columns/notNull by \"\\\"\"; another kind of JSON at  /tables/convertible; string \"(?<n>a\" at  /tables/columns/name; string \"*b
+19527	a70c02202ecc5117	fixed: catalogModel.several at SQLite, variant 5: swap 0<->0 of  /tables/columns
+19528	d6b03f23f08c30a8	fixed: catalogModel.several at Trino, variant 0: as the oracle holds it
+19529	b0d044a1cb016c12	fixed: catalogModel.several at Trino, variant 1: empty args
+19530	f962c92f661c685e	fixed: catalogModel.several at Trino, variant 2: swap 0<->2 of  /tables
+19531	6e4227591f4c5859	fixed: catalogModel.several at Trino, variant 3: duplicate element 1 of  /tables
+19532	73e654c6c334e6bc	fixed: catalogModel.several at Trino, variant 4: null at  /tables/columns
+19533	9dd521969358b482	fixed: catalogModel.several at Trino, variant 5: enum schema: "a" -> "metamodel"
+19534	2e9eedddf244c15c	fixed: catalogModel.several at Databricks, variant 0: as the oracle holds it
+19535	1af4319b2c882212	fixed: catalogModel.several at Databricks, variant 1: empty args
+19536	b4f7f937f23bc322	fixed: catalogModel.several at Databricks, variant 2: enum schema: "values" -> "metamodel"
+19537	0cd8b29c69bad624	fixed: catalogModel.several at Databricks, variant 3: string \"\'\'a\" at  /tables/columns/name
+19538	42b87d3b99096c7a	fixed: catalogModel.several at Databricks, variant 4: replace at  /tables/columns/precision by {\"_type\":\"preceding\",\"n\":\"21\",
+19539	69b807ad999e8177	fixed: catalogModel.several at Databricks, variant 5: widen x5 at  /tables/columns
+19540	897e95a7346e7126	fixed: catalogModel.several at ClickHouse, variant 0: as the oracle holds it
+19541	4d865343a6d141a8	fixed: catalogModel.several at ClickHouse, variant 1: empty args
+19542	d3640720fb6f5f9b	fixed: catalogModel.several at ClickHouse, variant 2: widen x5 at  /tables/columns
+19543	ddcc8ced85ed8472	fixed: catalogModel.several at ClickHouse, variant 3: empty at  /tables/columns
+19544	e95030449eb66a07	fixed: catalogModel.several at ClickHouse, variant 4: key 5 of  /tables/columns
+19545	3b1cc4865af7406b	fixed: catalogModel.several at ClickHouse, variant 5: text: a character after the text
+19546	2fc29b31571767f4	fixed: catalogModel.several at BigQuery, variant 0: as the oracle holds it
+19547	b790bd950d4a6f8a	fixed: catalogModel.several at BigQuery, variant 1: empty args
+19548	4b069ec7b4c1f8cb	fixed: catalogModel.several at BigQuery, variant 2: text: a character replaced
+19549	0d4cd3fd7903bcd3	fixed: catalogModel.several at BigQuery, variant 3: drop element 1 of  /tables/columns
+19550	d671dabe8396e545	fixed: catalogModel.several at BigQuery, variant 4: drop field path of  
+19551	4cda6aaa5bb81b58	fixed: catalogModel.several at BigQuery, variant 5: enum schema: "x$y" -> "S1"
+19552	3feb14fd7a64f42e	fixed: catalogModel.several at Snowflake, variant 0: as the oracle holds it
+19553	3005009788fc39ee	fixed: catalogModel.several at Snowflake, variant 1: empty args
+19554	c37973f1c2207100	fixed: catalogModel.several at Snowflake, variant 2: enum schema: "a(b" -> "\0"
+19555	ae764ea2d882c455	fixed: catalogModel.several at Snowflake, variant 3: string \"((((((((((((((((((((((((((((((((((((((( at  /tables/columns/name
+19556	1f864776819bab07	fixed: catalogModel.several at Snowflake, variant 4: string \"%s_\" at  /tables/table
+19557	c0cc5a415eda4864	fixed: catalogModel.several at Snowflake, variant 5: replace at  /tables/columns/scale by {\"_type\":\"rankingFn\",\"fn\":\"ROW
+19558	ff2b7855474935f1	fixed: catalogModel.several at MariaDb, variant 0: as the oracle holds it
+19559	044858195a3e4244	fixed: catalogModel.several at MariaDb, variant 1: empty args
+19560	608c9e98c2aaf6eb	fixed: catalogModel.several at MariaDb, variant 2: replace at  /tables/columns/notNull by null
+19561	5af9cc09dfb0b167	fixed: catalogModel.several at MariaDb, variant 3: widen x5 at  /tables
+19562	ebbf0b03206ab7d1	fixed: catalogModel.several at MariaDb, variant 4: another kind of JSON at  /tables/table
+19563	d41bcd9644d9c178	fixed: catalogModel.several at MariaDb, variant 5: duplicate element 1 of  /tables/columns; null at  /tables/columns/dataType; swap 0<->1 of  /tables/columns; widen x5 at  /tables/columns
+19564	34fc683d6187e95b	fixed: catalogModel.several at MySql, variant 0: as the oracle holds it
+19565	6fe3ee0b13026ae6	fixed: catalogModel.several at MySql, variant 1: empty args
+19566	bdc508105d9f4a0e	fixed: catalogModel.several at MySql, variant 2: drop field path of  ; widen x5 at  /tables; duplicate element 0 of  /tables/columns
+19567	7cfe3aaa0d72b14d	fixed: catalogModel.several at MySql, variant 3: swap 1<->1 of  /tables/columns
+19568	198ca3d491ae5f61	fixed: catalogModel.several at MySql, variant 4: duplicate element 2 of  /tables
+19569	c1a31aa3b3b40643	fixed: catalogModel.several at MySql, variant 5: null at  /tables
+19570	9b66ef8a45484b0c	fixed: catalogModel.several at MongoDb, variant 0: as the oracle holds it
+19571	b0ac3aca67d858a4	fixed: catalogModel.several at MongoDb, variant 1: empty args
+19572	1ff2ac775cded9de	fixed: catalogModel.several at MongoDb, variant 2: null at  /tables/columns
+19573	56e7f7fcb67a1ef6	fixed: catalogModel.several at MongoDb, variant 3: enum schema: "A" -> "PARTY"
+19574	581439fb05394323	fixed: catalogModel.several at MongoDb, variant 4: string \"\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\' at  /tables/columns/name
+19575	1eca9f47bcc35938	fixed: catalogModel.several at MongoDb, variant 5: replace at  /tables/columns/logicalType by {\"_type\":\"call\",\"type\":{\"_type
+19576	921ce7f6af8ac49e	fixed: catalogModel.copyConversions at DuckDb, variant 0: 4 lines main answered, as main was asked them
+19577	8ba054f219f2f9d9	fixed: catalogModel.copyConversions at DuckDb, variant 1: empty args
+19578	4dec54acb1ebffe8	fixed: catalogModel.copyConversions at DuckDb, variant 2: replace at  /columns/notNull by {\"_type\":\"sourceUrl\",\"url\":\"da
+19579	9dfd679e0f173981	fixed: catalogModel.copyConversions at DuckDb, variant 3: widen x5 at  /columns
+19580	41dc90331fe8e89d	fixed: catalogModel.copyConversions at DuckDb, variant 4: empty at  /columns
+19581	992c2b125ad6751a	fixed: catalogModel.copyConversions at DuckDb, variant 5: key 4 of  /columns
+19582	e72b964875360f9b	fixed: catalogModel.copyConversions at H2, variant 0: 2 lines main answered, as main was asked them
+19583	3731c0d443a4ba97	fixed: catalogModel.copyConversions at H2, variant 1: empty args
+19584	7450e529c0d68296	fixed: catalogModel.copyConversions at H2, variant 2: key 4 of  /columns
+19585	61b931b5db0740a9	fixed: catalogModel.copyConversions at H2, variant 3: text: a range written twice
+19586	a7c3ee42e2954c9f	fixed: catalogModel.copyConversions at H2, variant 4: drop element 0 of  /columns
+19587	cbbf301f67bdacaf	fixed: catalogModel.copyConversions at H2, variant 5: drop field name of  /columns
+19588	f4b382b87cbf5d7e	fixed: catalogModel.copyConversions at Postgres, variant 0: 4 lines main answered, as main was asked them
+19589	111619560a6bda31	fixed: catalogModel.copyConversions at Postgres, variant 1: empty args
+19590	5efe0b95cc60ce1e	fixed: catalogModel.copyConversions at Postgres, variant 2: drop field columns of  
+19591	33b2a0df4a0b9357	fixed: catalogModel.copyConversions at Postgres, variant 3: string \".x\\u0000\" at  /columns/name
+19592	3d1bd17052797bb6	fixed: catalogModel.copyConversions at Postgres, variant 4: string \".x\\\"\\\"\" at  /columns/name
+19593	fb097553a2b8d7df	fixed: catalogModel.copyConversions at Postgres, variant 5: string \"a{1000000}\" at  /columns/name
+19594	87ae898ac906489f	fixed: catalogModel.copyConversions at SQLite, variant 0: 1 lines main answered, as main was asked them
+19595	3636689e6135e0d7	fixed: catalogModel.copyConversions at SQLite, variant 1: empty args
+19596	66217bc1b6be732b	fixed: catalogModel.copyConversions at SQLite, variant 2: string \".xselect\" at  /columns/name
+19597	4e74a726a85e439e	fixed: catalogModel.copyConversions at SQLite, variant 3: replace at  /columns/scale by true
+19598	11cc25f567e2a0f5	fixed: catalogModel.copyConversions at SQLite, variant 4: widen x5 at  /columns
+19599	12be1ab84a58055a	fixed: catalogModel.copyConversions at SQLite, variant 5: another kind of JSON at  /columns/logicalType
+19600	e75ce581de527423	fixed: catalogModel.copyConversions at Trino, variant 0: 1 lines main answered, as main was asked them
+19601	f5bbcec0f31317f7	fixed: catalogModel.copyConversions at Trino, variant 1: empty args
+19602	dd8a062daa9718b0	fixed: catalogModel.copyConversions at Trino, variant 2: another kind of JSON at  /columns/precision
+19603	78d749e173222d52	fixed: catalogModel.copyConversions at Trino, variant 3: string \"0000-00-00\" at  /columns/name; duplicate element 0 of  /columns
+19604	8cca31d7481d459f	fixed: catalogModel.copyConversions at Trino, variant 4: drop element 0 of  /columns
+19605	b85b853a678c30d1	fixed: catalogModel.copyConversions at Trino, variant 5: duplicate element 0 of  /columns
+19606	b940666b6267b51b	fixed: catalogModel.copyConversions at Databricks, variant 0: 1 lines main answered, as main was asked them
+19607	8c3da4b02cfa5717	fixed: catalogModel.copyConversions at Databricks, variant 1: empty args
+19608	07f9495fc0237041	fixed: catalogModel.copyConversions at Databricks, variant 2: duplicate element 1 of  /columns
+19609	4154db85ca0e4c4b	fixed: catalogModel.copyConversions at Databricks, variant 3: null at  /columns/name
+19610	1264b6291d2d659a	fixed: catalogModel.copyConversions at Databricks, variant 4: string \"x\\\"y\\u000d\\u000a\" at  /columns/name
+19611	9fb10784cd18705f	fixed: catalogModel.copyConversions at Databricks, variant 5: string \"date?\" at  /columns/name
+19612	2750e96477bb1199	fixed: catalogModel.copyConversions at ClickHouse, variant 0: 1 lines main answered, as main was asked them
+19613	d874b3788bae5805	fixed: catalogModel.copyConversions at ClickHouse, variant 1: empty args
+19614	e7255cc0ba643e55	fixed: catalogModel.copyConversions at ClickHouse, variant 2: string \"\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\' at  /columns/name
+19615	d7de4bf863468c52	fixed: catalogModel.copyConversions at ClickHouse, variant 3: replace at  /columns/notNull by {\"_type\":\"dual\"}
+19616	cbdc7b73f03e14bb	fixed: catalogModel.copyConversions at ClickHouse, variant 4: widen x5 at  /columns
+19617	85f11110d06c7ce9	fixed: catalogModel.copyConversions at ClickHouse, variant 5: empty at  /columns
+19618	ee87965c8d1614a3	fixed: catalogModel.copyConversions at BigQuery, variant 0: 1 lines main answered, as main was asked them
+19619	21b86b6e5964d3cf	fixed: catalogModel.copyConversions at BigQuery, variant 1: empty args
+19620	5f3ac878da18eeb5	fixed: catalogModel.copyConversions at BigQuery, variant 2: empty at  /columns
+19621	baad811e9cb7f0e6	fixed: catalogModel.copyConversions at BigQuery, variant 3: key 0 of  
+19622	2639f3d5d2026493	fixed: catalogModel.copyConversions at BigQuery, variant 4: text: truncated
+19623	53a1b32f5669a1fe	fixed: catalogModel.copyConversions at BigQuery, variant 5: drop element 0 of  /columns
+19624	a083370c725689bb	fixed: catalogModel.copyConversions at Snowflake, variant 0: 1 lines main answered, as main was asked them
+19625	c59452bf8a07536b	fixed: catalogModel.copyConversions at Snowflake, variant 1: empty args
+19626	89510c796af7f04d	fixed: catalogModel.copyConversions at Snowflake, variant 2: drop element 0 of  /columns
+19627	b232a10002c75601	fixed: catalogModel.copyConversions at Snowflake, variant 3: drop field columns of  
+19628	755dfdb5d4c721a2	fixed: catalogModel.copyConversions at Snowflake, variant 4: string \"%.99999999999fc\" at  /columns/name
+19629	560a18919c93c624	fixed: catalogModel.copyConversions at Snowflake, variant 5: string \"\u{10ffff}\" at  /columns/name
+19630	e2aa0fd5fb7365c5	fixed: catalogModel.copyConversions at MariaDb, variant 0: 1 lines main answered, as main was asked them
+19631	03b14081ef0d7349	fixed: catalogModel.copyConversions at MariaDb, variant 1: empty args
+19632	917cbff6f9fbb7f6	fixed: catalogModel.copyConversions at MariaDb, variant 2: string \"2024-01-01T00:00:00Z\" at  /columns/name
+19633	016d4824434e3ee6	fixed: catalogModel.copyConversions at MariaDb, variant 3: string \"01E-2147483648\" at  /columns/name
+19634	3b7f3e9d88b076d9	fixed: catalogModel.copyConversions at MariaDb, variant 4: replace at  /columns/notNull by {\"_type\":\"plain\",\"kind\":\"INTEG
+19635	4148a73e32b1401f	fixed: catalogModel.copyConversions at MariaDb, variant 5: widen x5 at  /columns
+19636	965b2dc99b6192cf	fixed: catalogModel.copyConversions at MySql, variant 0: 1 lines main answered, as main was asked them
+19637	5dbd75e2e39e3763	fixed: catalogModel.copyConversions at MySql, variant 1: empty args
+19638	31a227761c3a160d	fixed: catalogModel.copyConversions at MySql, variant 2: widen x5 at  /columns
+19639	7192253137c62745	fixed: catalogModel.copyConversions at MySql, variant 3: another kind of JSON at  /columns/dataType
+19640	bd5abf3041bde54e	fixed: catalogModel.copyConversions at MySql, variant 4: string \"0(a|b)*\" at  /columns/name; key 4 of  /columns; drop field scale of  /columns
+19641	58c6caf92a77fcd2	fixed: catalogModel.copyConversions at MySql, variant 5: drop element 0 of  /columns
+19642	3b70e02d3d5c61f1	fixed: catalogModel.copyConversions at MongoDb, variant 0: 1 lines main answered, as main was asked them
+19643	45f5a6164ed63671	fixed: catalogModel.copyConversions at MongoDb, variant 1: empty args
+19644	280f2e6db61c6487	fixed: catalogModel.copyConversions at MongoDb, variant 2: drop element 0 of  /columns
+19645	75e6391f781579e3	fixed: catalogModel.copyConversions at MongoDb, variant 3: duplicate element 0 of  /columns
+19646	91a9ce8a041b3f46	fixed: catalogModel.copyConversions at MongoDb, variant 4: null at  /columns/name
+19647	4d20352b1c32f032	fixed: catalogModel.copyConversions at MongoDb, variant 5: string \"[1,\" at  /columns/name
+19648	28300c12fcb84e69	fixed: catalogModel.ident at DuckDb, variant 0: 4 lines main answered, as main was asked them
+19649	df6177ed9a341a66	fixed: catalogModel.ident at DuckDb, variant 1: empty args
+19650	7e788493c70b9c0b	fixed: catalogModel.ident at DuckDb, variant 2: string \"$1ǅ\" at  /name
+19651	11263a154c632bf6	fixed: catalogModel.ident at DuckDb, variant 3: string \"99999999999999999999999999999999999999. at  /name
+19652	d3f35f0d61ae801a	fixed: catalogModel.ident at DuckDb, variant 4: replace at  /name by {\"_type\":\"timeLit\",\"type\":{\"_t
+19653	ee5fa06fec8ebd50	fixed: catalogModel.ident at DuckDb, variant 5: another kind of JSON at  /name
+19654	e9d6e73fc3585e46	fixed: catalogModel.ident at H2, variant 0: 4 lines main answered, as main was asked them
+19655	4694eb6f09cf34b6	fixed: catalogModel.ident at H2, variant 1: empty args
+19656	094a95fbd4a77f51	fixed: catalogModel.ident at H2, variant 2: another kind of JSON at  /name
+19657	929c48d24a2217c1	fixed: catalogModel.ident at H2, variant 3: another kind of JSON at  /name
+19658	5f8d27074a577045	fixed: catalogModel.ident at H2, variant 4: key 0 of  
+19659	3073db80eb30fcb0	fixed: catalogModel.ident at H2, variant 5: text: a character after the text
+19660	84c8e04534a612eb	fixed: catalogModel.ident at Postgres, variant 0: 4 lines main answered, as main was asked them
+19661	38dd05b8c5fc09ee	fixed: catalogModel.ident at Postgres, variant 1: empty args
+19662	e85e4d7ec01bb03b	fixed: catalogModel.ident at Postgres, variant 2: text: wrapped 5000 deep in {"a":
+19663	f68e28c287b662b8	fixed: catalogModel.ident at Postgres, variant 3: drop field name of  
+19664	0eaa54a7dc52715b	fixed: catalogModel.ident at Postgres, variant 4: drop field name of  
+19665	4af901cfb8701270	fixed: catalogModel.ident at Postgres, variant 5: string \"étable\" at  /name
+19666	e480f98d41f0b09a	fixed: catalogModel.ident at SQLite, variant 0: 4 lines main answered, as main was asked them
+19667	bfa8f5b7ca2a0436	fixed: catalogModel.ident at SQLite, variant 1: empty args
+19668	a1febfdaf68e26b9	fixed: catalogModel.ident at SQLite, variant 2: string \"😀\" at  /name
+19669	3dc9338aec610191	fixed: catalogModel.ident at SQLite, variant 3: string \"\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\' at  /name
+19670	020123f3a006cca0	fixed: catalogModel.ident at SQLite, variant 4: string \"-0A\" at  /name
+19671	2eb74cb78ddeae49	fixed: catalogModel.ident at SQLite, variant 5: replace at  /name by {\"_type\":\"boolLit\",\"type\":{\"_t
+19672	2ddc9ef4dcedafde	fixed: catalogModel.ident at Trino, variant 0: 4 lines main answered, as main was asked them
+19673	55a472a37c3b470a	fixed: catalogModel.ident at Trino, variant 1: empty args
+19674	bfd826239fe4da2d	fixed: catalogModel.ident at Trino, variant 2: replace at  /name by {\"_type\":\"intervalFollowing\",\"
+19675	2671f6a967eff868	fixed: catalogModel.ident at Trino, variant 3: another kind of JSON at  /name
+19676	69fec0d269fee43e	fixed: catalogModel.ident at Trino, variant 4: another kind of JSON at  /name
+19677	2045157b4c01a98b	fixed: catalogModel.ident at Trino, variant 5: key 0 of  ; drop field name of  ; another kind of JSON at  /x; replace at  /x by \"/*\"
+19678	d489f07796ecab1e	fixed: catalogModel.ident at Databricks, variant 0: 4 lines main answered, as main was asked them
+19679	1bec53d695e2593e	fixed: catalogModel.ident at Databricks, variant 1: empty args
+19680	09c3f9076286c25f	fixed: catalogModel.ident at Databricks, variant 2: drop field name of  
+19681	d1fc8539575f7a00	fixed: catalogModel.ident at Databricks, variant 3: drop field name of  
+19682	c7751c1124411b29	fixed: catalogModel.ident at Databricks, variant 4: drop field name of  
+19683	c7b6e8d1525121b8	fixed: catalogModel.ident at Databricks, variant 5: null at  /name
+19684	78c7bfd01931957e	fixed: catalogModel.ident at ClickHouse, variant 0: 4 lines main answered, as main was asked them
+19685	2c08d1e82dc28680	fixed: catalogModel.ident at ClickHouse, variant 1: empty args
+19686	d3791a34b7fc9c4b	fixed: catalogModel.ident at ClickHouse, variant 2: null at  /name
+19687	1d891945cf295f0c	fixed: catalogModel.ident at ClickHouse, variant 3: string \"2024-01-01T00:00:00+18:01\" at  /name
+19688	217d6fb539707c67	fixed: catalogModel.ident at ClickHouse, variant 4: string \"{\\\"a\\\":1}\" at  /name
+19689	b12f8950ce548b01	fixed: catalogModel.ident at ClickHouse, variant 5: replace at  /name by {\"_type\":\"cte\",\"name\":\"__let0\"
+19690	4c230f47039d95e6	fixed: catalogModel.ident at BigQuery, variant 0: 4 lines main answered, as main was asked them
+19691	ec60c8f766805c4e	fixed: catalogModel.ident at BigQuery, variant 1: empty args
+19692	08010f2c7f2c621c	fixed: catalogModel.ident at BigQuery, variant 2: replace at  /name by {\"_type\":\"column\",\"type\":{\"_ty
+19693	e435967551ac3c63	fixed: catalogModel.ident at BigQuery, variant 3: another kind of JSON at  /name
+19694	d9bc3a9b66dc03b3	fixed: catalogModel.ident at BigQuery, variant 4: another kind of JSON at  /name
+19695	bf0ec4387a727bc3	fixed: catalogModel.ident at BigQuery, variant 5: key 0 of  
+19696	62e802c2c0aaa0ef	fixed: catalogModel.ident at Snowflake, variant 0: 4 lines main answered, as main was asked them
+19697	b96a7e46bf3549fe	fixed: catalogModel.ident at Snowflake, variant 1: empty args
+19698	c85215dd3ce7b470	fixed: catalogModel.ident at Snowflake, variant 2: key 0 of  
+19699	eab33a56a835067d	fixed: catalogModel.ident at Snowflake, variant 3: text: a character after the text
+19700	ed6179414a3df659	fixed: catalogModel.ident at Snowflake, variant 4: drop field name of  
+19701	0c5c404a552d407a	fixed: catalogModel.ident at Snowflake, variant 5: drop field name of  
+19702	28433496db3250b6	fixed: catalogModel.ident at MariaDb, variant 0: 4 lines main answered, as main was asked them
+19703	724f14d73757b170	fixed: catalogModel.ident at MariaDb, variant 1: empty args
+19704	19b80ea03ef0e601	fixed: catalogModel.ident at MariaDb, variant 2: drop field name of  
+19705	f32309bebe208f89	fixed: catalogModel.ident at MariaDb, variant 3: string \"ǅ(((((\" at  /name
+19706	1624f8fa5ff9dd36	fixed: catalogModel.ident at MariaDb, variant 4: string \"default\" at  /name
+19707	d70575c78f908349	fixed: catalogModel.ident at MariaDb, variant 5: string \"order+1\" at  /name
+19708	0acf7d23b4df972e	fixed: catalogModel.ident at MySql, variant 0: 4 lines main answered, as main was asked them
+19709	3030659f02b05336	fixed: catalogModel.ident at MySql, variant 1: empty args
+19710	5881430e25acdde2	fixed: catalogModel.ident at MySql, variant 2: string \"%sorder\" at  /name
+19711	118d746a27eb5051	fixed: catalogModel.ident at MySql, variant 3: replace at  /name by \"\\\"a\\\".\\\"b\\\"\"
+19712	707080b6a6689838	fixed: catalogModel.ident at MySql, variant 4: another kind of JSON at  /name
+19713	556957b4fabc82ff	fixed: catalogModel.ident at MySql, variant 5: another kind of JSON at  /name
+19714	be20b5d4a59d8e30	fixed: catalogModel.ident at MongoDb, variant 0: 4 lines main answered, as main was asked them
+19715	d71f19f0f10d55a5	fixed: catalogModel.ident at MongoDb, variant 1: empty args
+19716	b749e05ac1718a3f	fixed: catalogModel.ident at MongoDb, variant 2: another kind of JSON at  /name
+19717	c3bd683169cd583b	fixed: catalogModel.ident at MongoDb, variant 3: drop field name of  
+19718	4699c2d009e44d3e	fixed: catalogModel.ident at MongoDb, variant 4: drop field name of  
+19719	842d57ed5b155f29	fixed: catalogModel.ident at MongoDb, variant 5: drop field name of  
+19720	053b93adb8ba5a93	fixed: catalogModel.sqlIdent at DuckDb, variant 0: 4 lines main answered, as main was asked them
+19721	cb15cb1eeab6d5c9	fixed: catalogModel.sqlIdent at DuckDb, variant 1: empty args
+19722	483970804a9fe0c6	fixed: catalogModel.sqlIdent at DuckDb, variant 2: drop field name of  
+19723	5da1ab933ce43c2b	fixed: catalogModel.sqlIdent at DuckDb, variant 3: null at  /name
+19724	0a3206838b36e0a6	fixed: catalogModel.sqlIdent at DuckDb, variant 4: string \"\\u12\" at  /name
+19725	c9fe99090a46fb0e	fixed: catalogModel.sqlIdent at DuckDb, variant 5: string \"(\" at  /name
+19726	168629849e723f4b	fixed: catalogModel.sqlIdent at H2, variant 0: as the oracle holds it
+19727	cb9997b6c5a801e7	fixed: catalogModel.sqlIdent at H2, variant 1: empty args
+19728	1bc8df059c4d8ba3	fixed: catalogModel.sqlIdent at H2, variant 2: string \"selectabc\" at  /name
+19729	30bc258a0ef6ad99	fixed: catalogModel.sqlIdent at H2, variant 3: replace at  /name by {\"_type\":\"struct\",\"fields\":[{\"
+19730	4fb2bfd9486ec609	fixed: catalogModel.sqlIdent at H2, variant 4: another kind of JSON at  /name
+19731	926395c44b61ef96	fixed: catalogModel.sqlIdent at H2, variant 5: another kind of JSON at  /name
+19732	c112c781aeb6cdce	fixed: catalogModel.sqlIdent at Postgres, variant 0: as the oracle holds it
+19733	2fc9268489539a29	fixed: catalogModel.sqlIdent at Postgres, variant 1: empty args
+19734	63d8aae70091fa7c	fixed: catalogModel.sqlIdent at Postgres, variant 2: another kind of JSON at  /name
+19735	818aaa0488972cfb	fixed: catalogModel.sqlIdent at Postgres, variant 3: key 0 of  
+19736	325d604f3f007f95	fixed: catalogModel.sqlIdent at Postgres, variant 4: text: 4097 open brackets before the text
+19737	cfb8d97594030f5d	fixed: catalogModel.sqlIdent at Postgres, variant 5: drop field name of  
+19738	eb15cf27346e7936	fixed: catalogModel.sqlIdent at SQLite, variant 0: as the oracle holds it
+19739	9e9237f7663e2e9f	fixed: catalogModel.sqlIdent at SQLite, variant 1: empty args
+19740	7aef9a1f4bf96446	fixed: catalogModel.sqlIdent at SQLite, variant 2: drop field name of  
+19741	6607a4eac9579b31	fixed: catalogModel.sqlIdent at SQLite, variant 3: drop field name of  
+19742	339a7e1cd22620d6	fixed: catalogModel.sqlIdent at SQLite, variant 4: string \"abchttps://u:p@h/x?t=1\" at  /name
+19743	d364b8c1439df304	fixed: catalogModel.sqlIdent at SQLite, variant 5: string \"abc.5\" at  /name
+19744	ef09b33b3539756b	fixed: catalogModel.sqlIdent at Trino, variant 0: as the oracle holds it
+19745	70f0307a61063f57	fixed: catalogModel.sqlIdent at Trino, variant 1: empty args
+19746	6347526077aac5bd	fixed: catalogModel.sqlIdent at Trino, variant 2: string \"$1values\" at  /name
+19747	d07d2338bdc03a9f	fixed: catalogModel.sqlIdent at Trino, variant 3: string \"\\u12\" at  /name
+19748	34f4d1263c731019	fixed: catalogModel.sqlIdent at Trino, variant 4: replace at  /name by {\"_type\":\"stringLit\",\"type\":{\"
+19749	82438c628fe2611a	fixed: catalogModel.sqlIdent at Trino, variant 5: another kind of JSON at  /name
+19750	111ee2787ecaa58f	fixed: catalogModel.sqlIdent at Databricks, variant 0: as the oracle holds it
+19751	b791356a19ce41df	fixed: catalogModel.sqlIdent at Databricks, variant 1: empty args
+19752	c05c6aef61f35fae	fixed: catalogModel.sqlIdent at Databricks, variant 2: another kind of JSON at  /name
+19753	369f9b07036f6429	fixed: catalogModel.sqlIdent at Databricks, variant 3: another kind of JSON at  /name
+19754	a2343f68142a7d56	fixed: catalogModel.sqlIdent at Databricks, variant 4: another kind of JSON at  /name; null at  /name
+19755	00bead840e672493	fixed: catalogModel.sqlIdent at Databricks, variant 5: drop field name of  
+19756	a2ffe08740972459	fixed: catalogModel.sqlIdent at ClickHouse, variant 0: as the oracle holds it
+19757	fcd53c704e25dedd	fixed: catalogModel.sqlIdent at ClickHouse, variant 1: empty args
+19758	7be11e3b6e1e37dc	fixed: catalogModel.sqlIdent at ClickHouse, variant 2: drop field name of  
+19759	3c654cb45cddd7ef	fixed: catalogModel.sqlIdent at ClickHouse, variant 3: drop field name of  
+19760	c9ee9b221c0e78d8	fixed: catalogModel.sqlIdent at ClickHouse, variant 4: null at  /name
+19761	7c3585cca3287e72	fixed: catalogModel.sqlIdent at ClickHouse, variant 5: string \"-0.0\" at  /name
+19762	b5fe2c76a420c54f	fixed: catalogModel.sqlIdent at BigQuery, variant 0: as the oracle holds it
+19763	0f6a129969f8c18f	fixed: catalogModel.sqlIdent at BigQuery, variant 1: empty args
+19764	76fc69f0351adf8b	fixed: catalogModel.sqlIdent at BigQuery, variant 2: string \"Abc-Infinity\" at  /name
+19765	f4f916cca5dab279	fixed: catalogModel.sqlIdent at BigQuery, variant 3: string \"0000-00-00a\" at  /name
+19766	46e284711c1a6114	fixed: catalogModel.sqlIdent at BigQuery, variant 4: replace at  /name by {\"_type\":\"intervalFollowing\",\"
+19767	4e4951f51ea0bceb	fixed: catalogModel.sqlIdent at BigQuery, variant 5: another kind of JSON at  /name
+19768	542618ce1870df2a	fixed: catalogModel.sqlIdent at Snowflake, variant 0: as the oracle holds it
+19769	78c697b04f5793ab	fixed: catalogModel.sqlIdent at Snowflake, variant 1: empty args
+19770	9bcaef0664574e6a	fixed: catalogModel.sqlIdent at Snowflake, variant 2: another kind of JSON at  /name
+19771	a5284346c5597d48	fixed: catalogModel.sqlIdent at Snowflake, variant 3: another kind of JSON at  /name
+19772	8bfb00efc4ab8d3a	fixed: catalogModel.sqlIdent at Snowflake, variant 4: key 0 of  
+19773	508579b6868817c9	fixed: catalogModel.sqlIdent at Snowflake, variant 5: text: characters deleted
+19774	b3245716393bb7f5	fixed: catalogModel.sqlIdent at MariaDb, variant 0: as the oracle holds it
+19775	db1a6c936828d9b9	fixed: catalogModel.sqlIdent at MariaDb, variant 1: empty args
+19776	46206d1991ea0c6a	fixed: catalogModel.sqlIdent at MariaDb, variant 2: text: a number after the text
+19777	a5ffefd3ee41328f	fixed: catalogModel.sqlIdent at MariaDb, variant 3: drop field name of  
+19778	28dc4a728e582792	fixed: catalogModel.sqlIdent at MariaDb, variant 4: drop field name of  
+19779	2057deb242a5f62b	fixed: catalogModel.sqlIdent at MariaDb, variant 5: string \"{abc\" at  /name
+19780	11de45c5743241fb	fixed: catalogModel.sqlIdent at MySql, variant 0: as the oracle holds it
+19781	7941f2a3514a038b	fixed: catalogModel.sqlIdent at MySql, variant 1: empty args
+19782	cd7a06d9a9adb3ca	fixed: catalogModel.sqlIdent at MySql, variant 2: string \"1900-01-01\" at  /name
+19783	6f8960b3532fbc8d	fixed: catalogModel.sqlIdent at MySql, variant 3: string \"NULL\" at  /name
+19784	a805118728e142ed	fixed: catalogModel.sqlIdent at MySql, variant 4: string \"A+?\" at  /name
+19785	5c14225f97151c68	fixed: catalogModel.sqlIdent at MySql, variant 5: replace at  /name by {\"_type\":\"caseExpr\",\"type\":{\"_
+19786	35b0de6ddb15f4f0	fixed: catalogModel.sqlIdent at MongoDb, variant 0: as the oracle holds it
+19787	3a91aa4ba781bea1	fixed: catalogModel.sqlIdent at MongoDb, variant 1: empty args
+19788	8523bca6d73aa018	fixed: catalogModel.sqlIdent at MongoDb, variant 2: replace at  /name by {\"_type\":\"formatLit\",\"type\":{\"
+19789	854b22c06d43c10a	fixed: catalogModel.sqlIdent at MongoDb, variant 3: another kind of JSON at  /name
+19790	af7d061e3734d58b	fixed: catalogModel.sqlIdent at MongoDb, variant 4: another kind of JSON at  /name
+19791	61f41b61919b24cc	fixed: catalogModel.sqlIdent at MongoDb, variant 5: another kind of JSON at  /name; replace at  /name by 256; another kind of JSON at  /name; string \"?\" at  /name
+19792	79082c5712cf93a7	ops line 0 (Postgres operandsInAQuery), as the oracle holds it
+19793	f9a6a1ceb85c60d6	ops line 1 (SQLite operandsInAQuery), text: a range deleted
+19794	44d874ae5479b572	ops line 2 (H2 h2.freedByTheEngine), text: a number after the text
+19795	dd90ec73059d2230	ops line 3 (DuckDb quotedIdentifier), drop field quote of  
+19796	122d985b7d5ef7e8	ops line 4 (DuckDb quotedIdentifier), drop field quote of  
+19797	97ef7b9f1e410c82	ops line 5 (DuckDb quotedIdentifier), null at  /name
+19798	39128ffe7a8b5c96	ops line 6 (DuckDb quotedIdentifier), enum quote: "'" -> "\""
+19799	782957b18544f5b0	ops line 7 (DuckDb quotedIdentifier), enum quote: "'" -> "'"
+19800	5d69f7cd5777e040	ops line 8 (DuckDb quotedIdentifier), string \"0x10x\\u000ay\" at  /name
+19801	5737211618f28350	ops line 9 (DuckDb quotedIdentifier), string \"((((((((((((((((((((((((((((((((((((((( at  /name
+19802	c8e355f4736fc04a	ops line 10 (DuckDb quotedIdentifier), string \"x#ya{1000000}\" at  /name
+19803	7fd2897c6ea567de	ops line 11 (DuckDb quotedIdentifier), replace at  /quote by {\"_type\":\"intervalFollowing\",\"
+19804	0ac7c2d7efd82b8c	ops line 12 (DuckDb ddlSpelling.unspelled), replace at  /kind by {\"_type\":\"star\",\"type\":{\"_type
+19805	33a1ad561a52b96e	ops line 13 (DuckDb ddlSpelling.unspelled), another kind of JSON at  /kind
+19806	27f4397f4a2da8b3	ops line 14 (H2 h2.settings), widen x5 at  /settings
+19807	2fb8cf0a54b3fff2	ops line 15 (DuckDb ddlSpelling.engineText), empty at  /type
+19808	79ae06b635c46ea8	ops line 16 (DuckDb ddlSpelling.engineText), another kind of JSON at plain _type
+19809	940b073fac988ff2	ops line 17 (DuckDb ddlSpelling.engineText), key 3 of  /type
+19810	6f7db074be0a7556	ops line 18 (DuckDb ddlSpelling.engineText), empty at  /type; another kind of JSON at  /type; widen x5 at  /type; replace at  /type by {\"_type\":\"listElements\",\"list\"
+19811	c5f77f248235fbce	ops line 19 (DuckDb ddlSpelling.engineText), text: a BOM before the text
+19812	f37e234149bdf035	ops line 20 (DuckDb ddlSpelling.engineText), as the oracle holds it
+19813	260feb579f024c42	ops line 21 (DuckDb catalogModel.sqlIdent), drop field name of  
+19814	13c43a9613352bb0	ops line 22 (DuckDb catalogModel.sqlIdent), drop field name of  
+19815	75cca8f74347791e	ops line 23 (DuckDb catalogModel.sqlIdent), drop field name of  
+19816	82619c89ddce302c	ops line 24 (DuckDb catalogModel.ident), drop field name of  
+19817	95ca83b6e10cc996	ops line 25 (DuckDb catalogModel.ident), null at  /name
+19818	78d135faa2b298ca	ops line 26 (DuckDb catalogModel.ident), string \"key\\u000d\\u000a\" at  /name
+19819	57923c59f270a154	ops line 27 (DuckDb catalogModel.ident), string \".a\" at  /name
+19820	01c806ce8e3681fa	ops line 28 (DuckDb catalogModel.copyConversions), string \"c-0\" at  /columns/name
+19821	5111ec96383e53ac	ops line 29 (DuckDb catalogModel.database), string \"ORDERT\" at  /table
+19822	90be7fecae6daecc	ops line 30 (DuckDb catalogModel.copyConversions), string \"cİ\" at  /columns/name
+19823	f452026f2df43de8	ops line 31 (DuckDb catalogModel.copyConversions), replace at  /columns/dataType by {}
+19824	9e84c04733ddcd38	ops line 32 (DuckDb catalogModel.copyConversions), replace at  /columns/notNull by {\"_type\":\"formatLit\",\"type\":{\"
+19825	e49c37140948f838	ops line 33 (DuckDb catalogModel.database), widen x5 at  /columns
+19826	4b4dbb69fe8f90ce	ops line 34 (DuckDb catalogModel.copyConversions), widen x5 at  /columns
+19827	5a116c93b2da629a	ops line 35 (DuckDb catalogModel.database), empty at  /columns
+19828	a3c1d84717d9bfd4	ops line 36 (DuckDb catalogModel.database), another kind of JSON at  /columns
+19829	32a5be9231029157	ops line 37 (DuckDb catalogModel.copyConversions), key 4 of  /columns
+19830	e3aa412338bafeaf	ops line 38 (DuckDb catalogModel.database), replace at  /columns/precision by null; swap 0<->1 of  /columns
+19831	48a072424e3dccfe	ops line 39 (DuckDb catalogModel.database), text: wrapped 20000 deep in [
+19832	743d25d5516c7237	ops line 40 (DuckDb catalogModel.copyConversions), as the oracle holds it
+19833	f0336bd0a37f6831	ops line 41 (DuckDb catalogModel.database), swap 0<->0 of  /columns
+19834	8178c6e6e9b9e1ca	ops line 42 (DuckDb catalogModel.database), drop element 0 of  /columns
+19835	328da5f5fa9b47b5	ops line 43 (DuckDb catalogModel.copyConversions), duplicate element 0 of  /columns
+19836	246b95989666b914	ops line 44 (DuckDb catalogModel.several), drop field dataType of  /tables/columns
+19837	bf859716a084dd88	ops line 45 (DuckDb catalogModel.copyConversions), null at  /columns/dataType
+19838	69096966c34cd876	ops line 46 (DuckDb catalogModel.copyConversions), string \"x.2024-01-01T24:00:00\" at  /columns/name
+19839	2888301b4c85f1d2	ops line 47 (DuckDb catalogModel.copyConversions), string \"[a\" at  /columns/name
+19840	bd5f48af0c47016c	ops line 48 (DuckDb catalogModel.copyConversions), string \"file:///tmp/x.csv\" at  /columns/name
+19841	75928b45f3960730	ops line 49 (DuckDb catalogModel.copyConversions), string \"{\\\"a\\\":1}É\" at  /columns/name
+19842	d3f6e4a3df6e23d5	ops line 50 (DuckDb catalogModel.copyConversions), string \"ı\" at  /columns/name
+19843	e12aba65b466be08	ops line 51 (DuckDb catalogModel.copyConversions), replace at  /columns by {\"_type\":\"array\",\"element\":{\"_
+19844	7657583cc0a2bd8c	ops line 52 (DuckDb catalogModel.copyConversions), replace at  /columns/precision by {\"_type\":\"structLit\",\"type\":{\"
+19845	89b6031370b9df71	ops line 53 (DuckDb catalogModel.copyConversions), widen x5 at  /columns
+19846	b77336a46826067c	ops line 54 (DuckDb catalogModel.copyConversions), widen x5 at  /columns
+19847	1ad29f1adc06e8ce	ops line 55 (DuckDb catalogModel.copyConversions), empty at  /columns
+19848	9fdb5ca8a7e367ea	ops line 56 (DuckDb catalogModel.copyConversions), another kind of JSON at  /columns
+19849	0ad30a9e9461b63c	ops line 57 (DuckDb catalogModel.copyConversions), key 0 of  /columns
+19850	e6aa212cea7baeac	ops line 58 (DuckDb catalogModel.copyConversions), string \"\\\"\\\"\\\"a=b\" at  /columns/name; string \"a.b\\\"\\\"\\\"a=b\" at  /columns/name; empty at  /columns
+19851	86121e3bf945821c	ops line 59 (DuckDb catalogModel.copyConversions), text: wrapped 5000 deep in {"a":
+19852	088ddd5a00ba4e7d	ops line 60 (H2 catalogModel.ident), as the oracle holds it
+19853	ac59c23db24a55cc	ops line 61 (H2 catalogModel.ident), drop field name of  
+19854	f0bf9dd00a4c9f00	ops line 62 (H2 catalogModel.ident), drop field name of  
+19855	8b7a1746aaafcb72	ops line 63 (H2 catalogModel.ident), drop field name of  
+19856	2b1d566174c4abb4	ops line 64 (H2 catalogModel.copyConversions), drop field columns of  
+19857	95585b04ef3de0e8	ops line 65 (H2 catalogModel.database), null at  /columns
+19858	5d6002a2fba068b6	ops line 66 (H2 catalogModel.database), enum schema: "Sales" -> "UNKNOWN"
+19859	d06e04f71570411a	ops line 67 (H2 catalogModel.database), enum schema: "my schema" -> "s"
+19860	8f819f131c7602e0	ops line 68 (H2 catalogModel.database), string \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA at  /columns/name
+19861	c607b2e6c2c363be	ops line 69 (H2 catalogModel.several), string \"2024-01-01T00:00:00Zb\" at  /tables/columns/name
+19862	301b069c15552994	ops line 70 (H2 catalogModel.database), string \"1xa\\u0000b\" at  /columns/name
+19863	cbe911d56616de54	ops line 71 (H2 catalogModel.database), replace at  /columns/notNull by {}
+19864	3200b9ce4b09f69e	ops line 72 (H2 catalogModel.database), replace at  /columns by {\"_type\":\"star\",\"type\":{\"_type
+19865	e370b5e1b2093c1c	ops line 73 (H2 catalogModel.database), widen x5 at  /columns
+19866	118916b2edf61c59	ops line 74 (H2 catalogModel.database), widen x5 at  /columns
+19867	8c3c777320452feb	ops line 75 (H2 catalogModel.database), empty at  /columns
+19868	62182199bc571a1e	ops line 76 (H2 catalogModel.database), another kind of JSON at  /columns/scale
+19869	60dcd969a85ebd3d	ops line 77 (H2 catalogModel.database), key 0 of  
+19870	c9559f9ff09f19aa	ops line 78 (H2 catalogModel.database), replace at  /table by {\"_type\":\"listElements\",\"list\"; drop element 2 of arrayLit elements
+19871	01ad4dfb21eab60e	ops line 79 (H2 catalogModel.database), text: a character inserted
+19872	5e34d1cc5688505a	ops line 80 (H2 catalogModel.database), as the oracle holds it
+19873	e1016294572d902b	ops line 81 (H2 catalogModel.database), swap 1<->1 of  /columns
+19874	1b777d943deb6983	ops line 82 (H2 catalogModel.database), drop element 1 of  /columns
+19875	0a41bd7b5e758b80	ops line 83 (H2 catalogModel.database), duplicate element 1 of  /columns
+19876	0eb09f86cc9bb52f	ops line 84 (H2 catalogModel.database), drop field logicalType of  /columns
+19877	f27d23577a8924f9	ops line 85 (H2 catalogModel.ident), null at  /name
+19878	a816879ece480121	ops line 86 (H2 catalogModel.ident), string \"\\\"select\\\"\'\" at  /name
+19879	108d952fa1daa30b	ops line 87 (H2 catalogModel.ident), string \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀 at  /name
+19880	be203443e1c1011f	ops line 88 (H2 catalogModel.database), string \"\\u0000orders\" at  /table
+19881	3ac03b13a4e067cf	ops line 89 (H2 catalogModel.database), string \"..\" at  /columns/name
+19882	5648a26e1ab605d9	ops line 90 (H2 catalogModel.database), string \"a(?<n>\" at  /columns/name
+19883	9b890dca6ba58647	ops line 91 (H2 catalogModel.database), replace at  /columns/logicalType by {\"_type\":\"createTempTableAs\",\"
+19884	a9e1da1d5e4f7ff5	ops line 92 (H2 catalogModel.database), replace at  /schema by {\"_type\":\"structGet\",\"type\":{\"
+19885	fa59fab3ec5e889b	ops line 93 (H2 catalogModel.database), widen x5 at  /columns
+19886	d4c590a13411ab20	ops line 94 (H2 catalogModel.database), widen x5 at  /columns
+19887	1a97b34536264d53	ops line 95 (H2 catalogModel.database), empty at  /columns
+19888	643d188b373ffbf9	ops line 96 (H2 catalogModel.database), another kind of JSON at  /columns/dataType
+19889	cf1d46b0db468f7d	ops line 97 (H2 catalogModel.database), key 5 of  /columns
+19890	7d8f98d47de4219d	ops line 98 (H2 catalogModel.database), string \"((((((((((((((((((((((((((((((((((((((( at  /columns/name; duplicate element 1 of  /columns; drop element 1 of  /columns
+19891	147a80f6dbfd006c	ops line 99 (H2 catalogModel.database), text: characters deleted
+19892	64fc328861560782	ops line 100 (H2 catalogModel.database), as the oracle holds it
+19893	cbe3d9b97b946fb7	ops line 101 (H2 catalogModel.database), swap 0<->1 of  /columns
+19894	074852f19f3b21d5	ops line 102 (H2 catalogModel.database), drop element 1 of  /columns
+19895	b4abd01a2297cbed	ops line 103 (H2 catalogModel.database), duplicate element 0 of  /columns
+19896	1a17ba1178a3afbd	ops line 104 (H2 catalogModel.database), drop field precision of  /columns
+19897	27fd1420bd8ef225	ops line 105 (H2 catalogModel.database), null at  /table
+19898	b9c1f10cc4b106c9	ops line 106 (Postgres catalogModel.ident), string \"*\" at  /name
+19899	3f741e6111ca2434	ops line 107 (Postgres catalogModel.ident), string \"9223372036854775807\" at  /name
+19900	44eba83c22e04f48	ops line 108 (Postgres catalogModel.ident), string \"2299-12-31key\" at  /name
+19901	664251394d330473	ops line 109 (Postgres catalogModel.ident), string \"\\\\p{L}\" at  /name
+19902	fbe7160e875cce40	ops line 110 (Postgres catalogModel.copyConversions), string \"c\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\' at  /columns/name
+19903	58894dcb6bb137ae	ops line 111 (Postgres catalogModel.database), replace at  /columns/dataType by {}
+19904	e5e335a7ae1d71c2	ops line 112 (Postgres catalogModel.copyConversions), replace at  /columns/notNull by {\"_type\":\"starExcept\",\"type\":{
+19905	58bbedcdf0b9486a	ops line 113 (Postgres catalogModel.copyConversions), widen x5 at  /columns
+19906	7c0ac36d37e39197	ops line 114 (Postgres catalogModel.copyConversions), widen x5 at  /columns
+19907	0d28186193b9730a	ops line 115 (Postgres catalogModel.database), empty at  /columns
+19908	eb9d2ea60e018ef6	ops line 116 (Postgres catalogModel.database), another kind of JSON at  /convertible
+19909	a96c69a5d848d6cf	ops line 117 (Postgres catalogModel.copyConversions), key 0 of  
+19910	9648b69b46ab17c1	ops line 118 (Postgres catalogModel.database), drop field scale of  /columns; enum schema: "my schema" -> "hr"
+19911	97cb27879a22a574	ops line 119 (Postgres catalogModel.database), text: a BOM before the text
+19912	d3d484ad9216ad42	ops line 120 (Postgres catalogModel.copyConversions), as the oracle holds it
+19913	cc21d37c3928e862	ops line 121 (Postgres catalogModel.database), swap 1<->1 of  /columns
+19914	28c77cec0a62dd68	ops line 122 (Postgres catalogModel.database), drop element 1 of  /columns
+19915	13bb546bfe6629a2	ops line 123 (Postgres catalogModel.copyConversions), duplicate element 0 of  /columns
+19916	1016252b55e8bf68	ops line 124 (Postgres catalogModel.several), drop field tables of  
+19917	4082f3b5f1f1a1ae	ops line 125 (Postgres catalogModel.copyConversions), null at  /columns/name
+19918	b191fb1be99f483f	ops line 126 (Postgres catalogModel.copyConversions), string \"x.$1\" at  /columns/name
+19919	87ea49645335149d	ops line 127 (Postgres catalogModel.copyConversions), string \"a.b\\\"x\" at  /columns/name
+19920	2d2d73579e14da7f	ops line 128 (Postgres catalogModel.copyConversions), string \"`1E+2147483648\" at  /columns/name
+19921	c7a82cbb09d73f25	ops line 129 (Postgres catalogModel.copyConversions), string \"[[:alpha:]]\" at  /columns/name
+19922	ee1608cd5ec0baa6	ops line 130 (Postgres catalogModel.copyConversions), string \"ıhttps://u:p@h/x?t=1\" at  /columns/name
+19923	70711f13dcc416d2	ops line 131 (Postgres catalogModel.copyConversions), replace at  /columns/logicalType by {}
+19924	d9889b814e899513	ops line 132 (Postgres catalogModel.copyConversions), replace at  /columns/notNull by true
+19925	45ddb19692fa2896	ops line 133 (Postgres catalogModel.copyConversions), widen x5 at  /columns
+19926	95c4271283f7fdbf	ops line 134 (Postgres catalogModel.copyConversions), widen x5 at  /columns
+19927	3a9ed04748873c92	ops line 135 (Postgres catalogModel.copyConversions), empty at  /columns
+19928	690a8400539c65be	ops line 136 (Postgres catalogModel.copyConversions), another kind of JSON at  /columns
+19929	c7b413bd089d6606	ops line 137 (Postgres catalogModel.copyConversions), key 0 of  
+19930	69f17230f96afd3a	ops line 138 (Postgres catalogModel.copyConversions), drop element 0 of  /columns; key 0 of  
+19931	d402ce984ff85458	ops line 139 (Postgres catalogModel.copyConversions), text: a BOM before the text
+19932	c45f1128f072df26	ops line 140 (SQLite catalogModel.ident), as the oracle holds it
+19933	1111382b3bf75cde	ops line 141 (SQLite catalogModel.ident), drop field name of  
+19934	483c6d63a4204b6d	ops line 142 (SQLite catalogModel.ident), drop field name of  
+19935	aa899e434f84b90a	ops line 143 (SQLite catalogModel.ident), drop field name of  
+19936	5e9e7a2ab45bca28	ops line 144 (SQLite catalogModel.copyConversions), drop field dataType of  /columns
+19937	fb181b326edf9ff2	ops line 145 (SQLite catalogModel.database), null at  /columns
+19938	13319a4ab67af872	ops line 146 (SQLite catalogModel.database), enum schema: "Sales" -> "Sales "
+19939	4c6fc598bc979d35	ops line 147 (SQLite catalogModel.database), enum schema: "my schema" -> "simple"
+19940	8288319269b40e15	ops line 148 (SQLite catalogModel.database), string \"2024-01-01T00:00:00ZT\" at  /table
+19941	cb19405727d0c408	ops line 149 (SQLite catalogModel.several), string \"\\udc00\\ud800\" at  /tables/columns/name
+19942	e102d4223df1680e	ops line 150 (SQLite catalogModel.database), string \"k kselect\" at  /columns/name
+19943	1eb168d8b076b4bc	ops line 151 (SQLite catalogModel.database), replace at  /convertible by {\"_type\":\"createTable\",\"schema
+19944	a76321354e4333d2	ops line 152 (SQLite catalogModel.database), replace at  /columns/logicalType by []
+19945	49ff62a7f6771455	ops line 153 (SQLite catalogModel.database), widen x5 at  /columns
+19946	ad0367b8bc208049	ops line 154 (SQLite catalogModel.database), widen x5 at  /columns
+19947	fcb47cfacc1473bc	ops line 155 (SQLite catalogModel.database), empty at  /columns
+19948	8035e7bbd59625ad	ops line 156 (SQLite catalogModel.database), another kind of JSON at  /columns/scale
+19949	1b2ecab70d87f3fc	ops line 157 (SQLite catalogModel.database), key 0 of  
+19950	dd6784ad01b6d1b2	ops line 158 (SQLite catalogModel.database), replace at  /columns/name by \"\u{feff}\"; duplicate element 0 of  /columns; drop field table of  ; string \"Σςdefault\" at  /columns/name
+19951	c872c54adfe90480	ops line 159 (SQLite catalogModel.database), text: a range deleted
+19952	6d50b31e3e9eaa46	ops line 160 (SQLite catalogModel.database), as the oracle holds it
+19953	139ae22e3192288f	ops line 161 (SQLite catalogModel.database), swap 0<->1 of  /columns
+19954	609caae0699055b8	ops line 162 (SQLite catalogModel.database), drop element 1 of  /columns
+19955	a7cc8e31b6cf9f3b	ops line 163 (SQLite catalogModel.database), duplicate element 0 of  /columns
+19956	66e58999d20d757c	ops line 164 (SQLite catalogModel.database), drop field columns of  
+19957	c9220955b7f1ef88	ops line 165 (Trino catalogModel.ident), null at  /name
+19958	7924c4482a815a04	ops line 166 (Trino catalogModel.ident), string \"\\\"X\\\"select\" at  /name
+19959	070ad38b719275d6	ops line 167 (Trino catalogModel.ident), string \"(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a( at  /name
+19960	261894d87c6e3140	ops line 168 (Trino catalogModel.ident), string \"orders``\" at  /name
+19961	4c5343478e79cca7	ops line 169 (Trino catalogModel.copyConversions), string \"(?i)c\" at  /columns/name
+19962	52fa4bafc44d5b3d	ops line 170 (Trino catalogModel.database), string \"9223372036854775807T\" at  /table
+19963	1030978b97d00652	ops line 171 (Trino catalogModel.database), replace at  /schema by {\"_type\":\"intervalPreceding\",\"
+19964	519e1d1554781ff4	ops line 172 (Trino catalogModel.database), replace at  /columns/precision by {\"_type\":\"tagged\",\"slots\":[{\"k
+19965	cbc04d5b06660d35	ops line 173 (Trino catalogModel.database), widen x5 at  /columns
+19966	1c773fcee242f0a8	ops line 174 (Trino catalogModel.several), widen x5 at  /tables/columns
+19967	16be331b3a339434	ops line 175 (Trino catalogModel.database), empty at  /columns
+19968	2f13cc0af8d5c2a6	ops line 176 (Trino catalogModel.database), another kind of JSON at  /columns/logicalType
+19969	f9289191e44308c0	ops line 177 (Trino catalogModel.database), key 2 of  /columns
+19970	345c0caaa8b6a55c	ops line 178 (Trino catalogModel.database), string \"data:application/json,[\" at  /columns/name; drop field notNull of  /columns
+19971	400bb4ecf34325e2	ops line 179 (Trino catalogModel.database), text: 1000000 open brackets before the text
+19972	c7ec422ef16a1b02	ops line 180 (Trino catalogModel.database), as the oracle holds it
+19973	ef844efabb552989	ops line 181 (Trino catalogModel.database), swap 1<->0 of  /columns
+19974	dd4d356441e040ba	ops line 182 (Trino catalogModel.database), drop element 1 of  /columns
+19975	f8f5c37a2b4d706a	ops line 183 (Trino catalogModel.database), duplicate element 0 of  /columns
+19976	abf147e22333b94e	ops line 184 (Trino catalogModel.database), drop field precision of  /columns
+19977	7a8d4095e7ea99b4	ops line 185 (Trino catalogModel.database), null at  /columns/name
+19978	9e6b05ba7680e479	ops line 186 (Trino catalogModel.database), string \"Σςb\" at  /columns/name
+19979	08aaaf0b83545254	ops line 187 (Trino catalogModel.database), string \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA at  /columns/name
+19980	88256cdb74953596	ops line 188 (Trino catalogModel.database), string \"a=b2024-01-01T00:00:00Z\" at  /table
+19981	f9da97f5f65f119d	ops line 189 (Trino catalogModel.database), string \"%s\\\\\\\\\" at  /table
+19982	7cf7c72daab24595	ops line 190 (Databricks catalogModel.ident), string \"1_000a\" at  /name
+19983	16bfdee787de64f8	ops line 191 (Databricks catalogModel.ident), replace at  /name by {}
+19984	6db3d40a997e4ac8	ops line 192 (Databricks catalogModel.ident), replace at  /name by {\"_type\":\"intervalPreceding\",\"
+19985	f873a3bee839a718	ops line 193 (Databricks catalogModel.ident), another kind of JSON at  /name
+19986	97827232fefb9cb7	ops line 194 (Databricks catalogModel.copyConversions), widen x5 at  /columns
+19987	13154e1ef7b23703	ops line 195 (Databricks catalogModel.database), empty at  /columns
+19988	749cb31a692f39c6	ops line 196 (Databricks catalogModel.database), another kind of JSON at  /columns
+19989	a3dccdc4159aab74	ops line 197 (Databricks catalogModel.copyConversions), key 5 of  /columns
+19990	795bcc763af9b556	ops line 198 (Databricks catalogModel.database), string \"2300-01-01\" at  /table; string \"[a\" at  /columns/name; duplicate element 0 of  /columns; null at  /columns/dataType
+19991	a3a7f508cd0005fc	ops line 199 (Databricks catalogModel.several), text: wrapped 4098 deep in [
+19992	7483a1028516c04a	ops line 200 (Databricks catalogModel.database), as the oracle holds it
+19993	472132255547d172	ops line 201 (Databricks catalogModel.database), swap 0<->0 of  /columns
+19994	9c33df2f0e22f198	ops line 202 (Databricks catalogModel.database), drop element 0 of  /columns
+19995	2d1eb1cb0e98229e	ops line 203 (Databricks catalogModel.database), duplicate element 1 of  /columns
+19996	441c7f6e4626eec8	ops line 204 (Databricks catalogModel.database), drop field notNull of  /columns
+19997	67949ef165da1bba	ops line 205 (Databricks catalogModel.database), null at  /columns/dataType
+19998	318a16beb6bfc2ab	ops line 206 (Databricks catalogModel.database), enum schema: "\u{1}x" -> "a\"b"
+19999	be5e7ae7e4eaff44	ops line 207 (Databricks catalogModel.database), enum schema: "date" -> "PARTY"
+20000	0d7a040565d25299	ops line 208 (Databricks catalogModel.database), string \"a?\" at  /columns/name
+20001	daa534de25a9494b	ops line 209 (Databricks catalogModel.database), string \")b\" at  /columns/name
+20002	5ee5d70a899c964a	ops line 210 (Databricks catalogModel.database), string \".5\" at  /columns/name
+20003	acf138614ba4ca92	ops line 211 (Databricks catalogModel.database), replace at  /columns/logicalType by {}
+20004	a0e9b334cf20b2de	ops line 212 (Databricks catalogModel.database), replace at  /table by {}
+20005	d6bea1f40f9f3dc4	ops line 213 (Databricks catalogModel.database), widen x5 at  /columns
+20006	00726bb19f71533e	ops line 214 (Databricks catalogModel.database), widen x5 at  /columns
+20007	a25ccc14d09a3aec	ops line 215 (ClickHouse catalogModel.ident), another kind of JSON at  /name
+20008	f32b7d40f673821c	ops line 216 (ClickHouse catalogModel.ident), another kind of JSON at  /name
+20009	0972e51d9cb25618	ops line 217 (ClickHouse catalogModel.ident), key 0 of  
+20010	e7c3e43ee7cf20c0	ops line 218 (ClickHouse catalogModel.ident), drop field name of  
+20011	29ef13a21a90b122	ops line 219 (ClickHouse catalogModel.copyConversions), text: 1000000 open brackets before the text
+20012	8c9a2e4409fb6760	ops line 220 (ClickHouse catalogModel.database), as the oracle holds it
+20013	3e6a4f7226ceb5be	ops line 221 (ClickHouse catalogModel.database), drop field convertible of  
+20014	33a11ff3760d0b28	ops line 222 (ClickHouse catalogModel.database), drop element 1 of  /columns
+20015	3ccf84e1424cb172	ops line 223 (ClickHouse catalogModel.database), drop field path of  
+20016	4ac974c190d3b0c9	ops line 224 (ClickHouse catalogModel.several), drop field schema of  /tables
+20017	a0050f41b8f53f62	ops line 225 (ClickHouse catalogModel.database), null at  /table
+20018	5be790089f3e95a8	ops line 226 (ClickHouse catalogModel.database), enum schema: "x." -> "select"
+20019	557bb5653bafabd6	ops line 227 (ClickHouse catalogModel.database), enum schema: "\"x" -> "PARTY"
+20020	3de7de6e56f98e76	ops line 228 (ClickHouse catalogModel.database), string \"`select\" at  /table
+20021	f2f41b68147f7c2a	ops line 229 (ClickHouse catalogModel.database), string \"1e999É\" at  /table
+20022	c83498e46d144d70	ops line 230 (ClickHouse catalogModel.database), string \"\\\"a\\\".\\\"b\\\"ı\" at  /table
+20023	8139939d59841b78	ops line 231 (ClickHouse catalogModel.database), replace at  /columns by {}
+20024	019224b372fbadf0	ops line 232 (ClickHouse catalogModel.database), replace at  /convertible by {}
+20025	b049643d3375b302	ops line 233 (ClickHouse catalogModel.database), another kind of JSON at  /convertible
+20026	c3bb9396573e54c4	ops line 234 (ClickHouse catalogModel.database), another kind of JSON at  /path
+20027	702f8baee3d294fa	ops line 235 (ClickHouse catalogModel.database), another kind of JSON at  /path
+20028	b6b4d0e99861f6c6	ops line 236 (ClickHouse catalogModel.database), another kind of JSON at  /columns
+20029	c01f300a13a71a0e	ops line 237 (ClickHouse catalogModel.database), key 4 of  
+20030	03532bba6a1e8d68	ops line 238 (ClickHouse catalogModel.database), string \"a=b-0.0\" at  /table; drop field schema of  ; another kind of JSON at  /columns
+20031	ab726edea5471412	ops line 239 (ClickHouse catalogModel.database), text: a number after the text
+20032	17a8f0d86d9caec1	ops line 240 (BigQuery catalogModel.ident), as the oracle holds it
+20033	62f40a3db82c47a8	ops line 241 (BigQuery catalogModel.ident), drop field name of  
+20034	3c6524f58a178124	ops line 242 (BigQuery catalogModel.ident), drop field name of  
+20035	41802d40a8dbaab8	ops line 243 (BigQuery catalogModel.ident), drop field name of  
+20036	5a966e1310f2ac00	ops line 244 (BigQuery catalogModel.copyConversions), drop field name of  /columns
+20037	8c9707ea97b45bd6	ops line 245 (BigQuery catalogModel.database), null at  /columns/name
+20038	bdf1dfbe81625630	ops line 246 (BigQuery catalogModel.database), enum schema: "Sales" -> "metamodel"
+20039	e11c4fed72dfbb22	ops line 247 (BigQuery catalogModel.database), enum schema: "sales" -> "default"
+20040	1df0dbf5345fc8d9	ops line 248 (BigQuery catalogModel.several), string \"2300-01-01b\" at  /tables/columns/name
+20041	17f108ff69f63e5c	ops line 249 (BigQuery catalogModel.several), string \"b\\\\u12\" at  /tables/columns/name
+20042	b04701891284a5d0	ops line 250 (BigQuery catalogModel.several), string \"١٢٣T\" at  /tables/table
+20043	1c89b150a363d934	ops line 251 (BigQuery catalogModel.several), replace at  /tables/columns/notNull by {\"_type\":\"deleteWhere\",\"schema
+20044	4de72212c110e704	ops line 252 (BigQuery catalogModel.several), replace at  /tables/columns/notNull by {\"_type\":\"sourceUrl\",\"url\":\"da
+20045	d77748d1adb9c50f	ops line 253 (BigQuery catalogModel.several), widen x5 at  /tables/columns
+20046	c3d237495817619e	ops line 254 (BigQuery catalogModel.several), widen x5 at  /tables/columns
+20047	694b0603dacb8e3e	ops line 255 (BigQuery catalogModel.several), empty at  /tables
+20048	4310740aef60ad76	ops line 256 (BigQuery catalogModel.several), another kind of JSON at  /tables/columns/logicalType
+20049	a90cafd38f3eda23	ops line 257 (BigQuery catalogModel.several), key 2 of  /tables
+20050	b8bbb2a593c63184	ops line 258 (BigQuery catalogModel.several), widen x5 at  /tables/columns; duplicate element 1 of  /tables/columns
+20051	f0c54a4d3976f52f	ops line 259 (BigQuery catalogModel.several), text: wrapped 20000 deep in {"a":
+20052	65fbd1618358166a	ops line 260 (BigQuery catalogModel.several), as the oracle holds it
+20053	7998e87d51668695	ops line 261 (BigQuery catalogModel.several), swap 1<->1 of  /tables/columns
+20054	0d80faa57bcc3efa	ops line 262 (BigQuery catalogModel.several), drop element 1 of  /tables/columns
+20055	a0f30c8b34372cec	ops line 263 (BigQuery catalogModel.several), duplicate element 0 of  /tables/columns
+20056	16d4887a4eb1a072	ops line 264 (Snowflake catalogModel.ident), drop field name of  
+20057	e2c9a966fbe33c50	ops line 265 (Snowflake catalogModel.ident), null at  /name
+20058	685ece97aebbb2e0	ops line 266 (Snowflake catalogModel.ident), string \"RIGHT\\\\\" at  /name
+20059	00e07a29c86baf60	ops line 267 (Snowflake catalogModel.ident), string \"a\\\\b\u{ffff}\" at  /name
+20060	a6a56e78d5b315b5	ops line 268 (Snowflake catalogModel.copyConversions), string \"{\" at  /columns/name
+20061	3c724af4e7f1046c	ops line 269 (Snowflake catalogModel.database), string \"😀😀\" at  /table
+20062	ee24f0322d8eef82	ops line 270 (Snowflake catalogModel.copyConversions), string \"Aa.\" at  /columns/name
+20063	821eebc6c1d4877a	ops line 271 (Snowflake catalogModel.database), replace at  /columns/dataType by {\"_type\":\"loadCsv\",\"schema\":\"S
+20064	d036df0d7b796fcc	ops line 272 (Snowflake catalogModel.several), replace at  /tables/convertible by []
+20065	d3878b68421d6530	ops line 273 (Snowflake catalogModel.copyConversions), widen x5 at  /columns
+20066	2f12ffc6599b50d3	ops line 274 (Snowflake catalogModel.copyConversions), widen x5 at  /columns
+20067	b07115ee1c51b19a	ops line 275 (Snowflake catalogModel.copyConversions), empty at  /columns
+20068	eaef8b9245dc6760	ops line 276 (Snowflake catalogModel.copyConversions), another kind of JSON at  /columns
+20069	d2cc84a03617b1c2	ops line 277 (Snowflake catalogModel.copyConversions), key 0 of  
+20070	aac1654cefc2d2d1	ops line 278 (Snowflake catalogModel.copyConversions), widen x5 at  /columns; string \"(\" at  /columns/name
+20071	8d2b560074044200	ops line 279 (Snowflake catalogModel.copyConversions), text: characters deleted
+20072	84ca518b6a29285d	ops line 280 (Snowflake catalogModel.copyConversions), as the oracle holds it
+20073	97df192349f2334e	ops line 281 (Snowflake catalogModel.copyConversions), drop element 0 of  /columns
+20074	b00eca610026ed60	ops line 282 (Snowflake catalogModel.copyConversions), drop element 0 of  /columns
+20075	a9b48c03fde4f607	ops line 283 (Snowflake catalogModel.copyConversions), duplicate element 0 of  /columns
+20076	f5e837a4561d6ed4	ops line 284 (Snowflake catalogModel.copyConversions), drop field columns of  
+20077	bd5c5628cf72a538	ops line 285 (Snowflake catalogModel.copyConversions), null at  /columns
+20078	b2ad3ef5fb4abb0f	ops line 286 (Snowflake catalogModel.copyConversions), string \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA at  /columns/name
+20079	c0a0c4c9488daca5	ops line 287 (Snowflake catalogModel.copyConversions), string \"a\\u000db\\\"a\\\".\\\"b\\\"\" at  /columns/name
+20080	0830bf3ece91fa9a	ops line 288 (Snowflake catalogModel.copyConversions), string \"\u{ffff}x%sy\" at  /columns/name
+20081	ec08506ae35e5d98	ops line 289 (MariaDb catalogModel.ident), string \"-9223372036854775809a\" at  /name
+20082	baac543eeca8a824	ops line 290 (MariaDb catalogModel.ident), string \"%1$s\\\"x\" at  /name
+20083	be350a5487423392	ops line 291 (MariaDb catalogModel.ident), replace at  /name by []
+20084	da4f627b92e5a784	ops line 292 (MariaDb catalogModel.ident), replace at  /name by {\"_type\":\"gridReport\",\"grid\":{
+20085	4a0cad332de7bcea	ops line 293 (MariaDb catalogModel.copyConversions), widen x5 at  /columns
+20086	50916b5e75ed5fd5	ops line 294 (MariaDb catalogModel.database), widen x5 at  /columns
+20087	90d20b5ad5af3ea8	ops line 295 (MariaDb catalogModel.database), empty at  /columns
+20088	a2b31e65fa66de36	ops line 296 (MariaDb catalogModel.database), another kind of JSON at  /table
+20089	f9d3be4963fda095	ops line 297 (MariaDb catalogModel.several), key 0 of  /tables/columns
+20090	d57bb0ff88786964	ops line 298 (MariaDb catalogModel.database), replace at  /columns/scale by {\"_type\":\"map\",\"key\":{\"_type\":; widen x5 at  /columns
+20091	5f638b0773ec8ca6	ops line 299 (MariaDb catalogModel.database), text: wrapped 5000 deep in [
+20092	d8349f6b9f21db37	ops line 300 (MariaDb catalogModel.database), as the oracle holds it
+20093	2e3651333167ebef	ops line 301 (MariaDb catalogModel.database), swap 0<->1 of  /columns
+20094	166fa419a31179db	ops line 302 (MariaDb catalogModel.database), drop element 0 of  /columns
+20095	8655d48329233d1b	ops line 303 (MariaDb catalogModel.database), duplicate element 1 of  /columns
+20096	c52890df70375c6d	ops line 304 (MariaDb catalogModel.database), drop field precision of  /columns
+20097	61d6414e13c386c6	ops line 305 (MariaDb catalogModel.database), null at  /columns/name
+20098	bb99a584814c45c1	ops line 306 (MariaDb catalogModel.database), string \"+10000-01-01T\" at  /table
+20099	33da913b7572e27e	ops line 307 (MariaDb catalogModel.database), string \".5\" at  /columns/name
+20100	c8985f56c198bec4	ops line 308 (MariaDb catalogModel.database), string \"k kİ\" at  /columns/name
+20101	ff4be7df157cb91b	ops line 309 (MariaDb catalogModel.database), string \"(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a(a( at  /columns/name
+20102	072d22dc34f692a2	ops line 310 (MariaDb catalogModel.database), string \"%.99999999999fk k\" at  /columns/name
+20103	846a9f07dc3882fa	ops line 311 (MariaDb catalogModel.database), replace at  /columns/name by {\"_type\":\"decimal\",\"precision\"
+20104	ce0e86b4d0b4aa3a	ops line 312 (MariaDb catalogModel.database), replace at  /convertible by false
+20105	63394482bae6e0a8	ops line 313 (MariaDb catalogModel.database), widen x5 at  /columns
+20106	0f2dcc79778c5bb0	ops line 314 (MySql catalogModel.ident), another kind of JSON at  /name
+20107	f2cc31bf39af94e4	ops line 315 (MySql catalogModel.ident), another kind of JSON at  /name
+20108	f18d433273738510	ops line 316 (MySql catalogModel.ident), another kind of JSON at  /name
+20109	f6e2419a0c00a1ba	ops line 317 (MySql catalogModel.ident), key 0 of  
+20110	33c4976f8e1dcd8e	ops line 318 (MySql catalogModel.copyConversions), key 2 of  /columns; drop element 0 of  /columns
+20111	7f5f4b201cbcfc06	ops line 319 (MySql catalogModel.database), text: characters deleted
+20112	18e8733e243f8f1c	ops line 320 (MySql catalogModel.database), as the oracle holds it
+20113	d5458c1ef699af8e	ops line 321 (MySql catalogModel.database), swap 1<->1 of  /columns
+20114	cbed4bc27df97d13	ops line 322 (MySql catalogModel.several), drop element 2 of  /tables
+20115	50f0a1ed64770761	ops line 323 (MySql catalogModel.database), duplicate element 1 of  /columns
+20116	fe600b036903e71b	ops line 324 (MySql catalogModel.database), drop field precision of  /columns
+20117	03d9414a4bb5b4ea	ops line 325 (MySql catalogModel.database), null at  /table
+20118	e354c69e06d7fb4a	ops line 326 (MySql catalogModel.database), string \"99999999999999999999999999999999999999. at  /columns/name
+20119	df8ec2ce05cccd14	ops line 327 (MySql catalogModel.database), string \"1_000\" at  /columns/name
+20120	125711f51e427d0d	ops line 328 (MySql catalogModel.database), string \"a{2,1}\" at  /columns/name
+20121	fccbac48491d9ecf	ops line 329 (MySql catalogModel.database), string \"a.a\" at  /columns/name
+20122	6c544423abab8353	ops line 330 (MySql catalogModel.database), string \"%999999999999d\" at  /table
+20123	a7863a4f133e8c02	ops line 331 (MySql catalogModel.database), replace at  /convertible by {\"_type\":\"text\",\"s\":\"-\"}
+20124	45dd1a8c4b3ff15c	ops line 332 (MySql catalogModel.database), replace at  /schema by \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀
+20125	e617d19aa798e621	ops line 333 (MySql catalogModel.database), widen x5 at  /columns
+20126	19a585e6bbae1fe0	ops line 334 (MySql catalogModel.database), widen x5 at  /columns
+20127	0abd9e296616bb36	ops line 335 (MySql catalogModel.database), empty at  /columns
+20128	a0a710d970fb93a8	ops line 336 (MySql catalogModel.database), another kind of JSON at  /columns/dataType
+20129	4ed93d349caf10ed	ops line 337 (MySql catalogModel.database), key 1 of  /columns
+20130	7ea4ad709b57b3fe	ops line 338 (MySql catalogModel.database), string \"bfile:///tmp/x.csv\" at  /columns/name; widen x5 at  /columns; string \"((((((((((((((((((((((((((((((((((((((( at  /columns/name; string \"a(?<n>\
+20131	b52efd5c64e2b4e8	ops line 339 (MongoDb catalogModel.ident), text: a character inserted
+20132	1677c0547cdb86ba	ops line 340 (MongoDb catalogModel.ident), as the oracle holds it
+20133	e5bdbfabc75a4d44	ops line 341 (MongoDb catalogModel.ident), drop field name of  
+20134	940f3f0532d9b7c6	ops line 342 (MongoDb catalogModel.copyConversions), drop element 0 of  /columns
+20135	a1d839f4112a0ba9	ops line 343 (MongoDb catalogModel.database), duplicate element 0 of  /columns
+20136	faaa4d3193db9674	ops line 344 (MongoDb catalogModel.database), drop field table of  
+20137	2772d2e897a94364	ops line 345 (MongoDb catalogModel.database), null at  /schema
+20138	493562ee13f94689	ops line 346 (MongoDb catalogModel.several), enum schema: "a" -> "S1"
+20139	91da2607f6754432	ops line 347 (MongoDb catalogModel.database), enum schema: "A" -> "X"
+20140	cb9f185dda34b0ee	ops line 348 (MongoDb catalogModel.database), string \"+?a\" at  /columns/name
+20141	2c4dbde249dcdc88	ops line 349 (MongoDb catalogModel.database), string \"T\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\'\' at  /table
+20142	80ebf1588fbc20d2	ops line 350 (MongoDb catalogModel.database), string \"InfinityT\" at  /table
+20143	198275e007298456	ops line 351 (MongoDb catalogModel.database), replace at  /columns by false
+20144	2495a0bd39a3d5be	ops line 352 (MongoDb catalogModel.database), replace at  /columns by {\"_type\":\"rowOrder\",\"type\":{\"_
+20145	bffed087c9d04ff2	ops line 353 (MongoDb catalogModel.database), widen x5 at  /columns
+20146	50ae0f18aa433f62	ops line 354 (MongoDb catalogModel.database), widen x5 at  /columns
+20147	f26349d948c311ef	ops line 355 (MongoDb catalogModel.database), empty at  /columns
+20148	f5343b2d1bce9586	ops line 356 (MongoDb catalogModel.database), another kind of JSON at  /columns
+20149	2a59456f170f764d	ops line 357 (MongoDb catalogModel.database), key 3 of  /columns
+20150	db7e7ec29cc3fe4e	ops line 358 (MongoDb catalogModel.database), string \"2024-01-01T00:00:00+18:01T\" at  /table; empty at  /columns; enum schema: "T0" -> "OTHER"
+20151	6bfeaf4b29808ee0	ops line 359 (MongoDb catalogModel.database), text: a character after the text
+20152	888e502ac834dd00	ops line 360 (MongoDb catalogModel.database), as the oracle holds it
+20153	c3cd26f0026734e7	ops line 361 (MongoDb catalogModel.database), swap 0<->1 of  /columns
+20154	8f66b0af31d77354	ops line 362 (MongoDb catalogModel.database), drop element 0 of  /columns
+20155	bb184856191583e4	ops line 363 (DuckDb catalogModel.database), duplicate element 0 of  /columns
+20156	09b429e2f8e2a15c	ops line 364 (DuckDb catalogModel.database), drop field name of  /columns
+20157	5a5a9f37ed4b4750	ops line 365 (DuckDb catalogModel.database), null at  /columns
+20158	5b3cbd334894ed04	ops line 366 (DuckDb catalogModel.database), enum schema: "main" -> "PARTY"
+20159	b1ebc296cd86dac0	ops line 367 (DuckDb catalogModel.database), enum schema: "main" -> "snap"
+20160	10643ca4f899a4e1	ops line 368 (DuckDb catalogModel.database), string \"\\\\Q\" at  /columns/name
+20161	b6d6bb28b1ef1a80	ops line 369 (DuckDb catalogModel.database), string \"\\u12\" at  /table
+20162	fea9d34d044548ac	ops line 370 (DuckDb catalogModel.database), string \"nORDER\" at  /columns/name
+20163	2f3baf90baa53f3e	ops line 371 (DuckDb catalogModel.database), replace at  /table by \".5\"
+20164	f2ca170f9dc117d6	ops line 372 (DuckDb catalogModel.database), replace at  /columns/scale by {\"_type\":\"array\",\"element\":{\"_
+20165	85e39327eca00590	ops line 373 (DuckDb catalogModel.database), widen x5 at  /columns
+20166	4726a5332361bf3e	ops line 374 (DuckDb catalogModel.database), widen x5 at  /columns
+20167	1fdc7186224ef9fe	ops line 375 (DuckDb catalogModel.database), empty at  /columns
+20168	200b1d427b61bdec	ops line 376 (DuckDb catalogModel.several), another kind of JSON at  /tables/columns/name
+20169	c5e58f82cbef2142	ops line 377 (DuckDb catalogModel.several), key 5 of  /tables/columns
+20170	84d6c3408382c4f4	ops line 378 (DuckDb catalogModel.several), null at  /tables/table; replace at  /tables/columns/scale by {\"_type\":\"select\",\"projections; retag "scalar" -> "map" at table outputs/type; drop elemen
+20171	6f37c1baee539f28	ops line 379 (DuckDb catalogModel.several), text: truncated
+20172	8b6bfc2be6b9eed2	ops line 380 (DuckDb catalogModel.several), as the oracle holds it
+20173	9e037ac97dff2d07	ops line 381 (DuckDb catalogModel.several), swap 1<->1 of  /tables/columns
+20174	f4abd443173379c2	ops line 382 (DuckDb catalogModel.several), drop element 0 of  /tables/columns
+20175	c436567e4e36a8f1	ops line 383 (MariaDb catalogModel.several), duplicate element 0 of  /tables
+20176	2dd517e7c6025538	ops line 384 (DuckDb catalogModel.several), drop field convertible of  /tables
+20177	c11af05180031ab0	ops line 385 (DuckDb catalogModel.several), null at  /tables/table
+20178	1c15bac63f43f98f	ops line 386 (DuckDb catalogModel.several), string \"out\\\"a\\\".\\\"b\\\"\" at  /tables/table
+20179	cdb843f0c3e826c0	ops line 387 (DuckDb catalogModel.several), string \"name1E+2147483648\" at  /tables/columns/name
+20180	c5524135f7968e2d	ops line 388 (DuckDb catalogModel.several), string \"1e\" at  /tables/columns/name
+20181	39ef2c5aa1183e68	ops line 389 (DuckDb catalogModel.several), string \"ß\" at  /tables/table
+20182	4cd898a0290d8092	ops line 390 (DuckDb catalogModel.several), string \"2300-01-01\" at  /tables/columns/name
+20183	17bb0bf1d0231304	ops line 391 (DuckDb catalogModel.copyConversions), replace at  /columns/precision by {\"_type\":\"insertValues\",\"schem
+20184	721af56ab2868cf9	ops line 392 (DuckDb catalogModel.copyConversions), replace at  /columns/notNull by true
+20185	a542147117cb44be	ops line 393 (DuckDb catalogModel.copyConversions), widen x5 at  /columns
+20186	f441bf499c60432f	ops line 394 (DuckDb catalogModel.database), widen x5 at  /columns
+20187	7eefd30afaef91e4	ops line 395 (DuckDb catalogModel.database), empty at  /columns
+20188	626169463e4b2012	ops line 396 (DuckDb catalogModel.database), another kind of JSON at  /columns/precision
+20189	68943258960905e6	ops line 397 (MySql catalogModel.database), key 3 of  
+20190	38dfc2ba7b52bf91	ops line 398 (DuckDb duckdb.joinCondition), duplicate element 1 of call args; key 2 of column type
+20191	d2103949ab4feee0	ops line 399 (DuckDb duckdb.joinCondition), text: a character after the text
+20192	1c3a8c4c5cf16902	ops line 400 (DuckDb duckdb.joinCondition), as the oracle holds it
+20193	e06d65c207b37a4e	ops line 401 (DuckDb duckdb.joinCondition), swap 0<->1 of call args
+20194	92a287971f81bebc	ops line 402 (DuckDb duckdb.joinCondition), drop element 1 of call args
+20195	68403f23c404b00d	ops line 403 (DuckDb duckdb.joinCondition), duplicate element 2 of call args
+20196	b70ca75ae56ed075	ops line 404 (DuckDb duckdb.joinCondition), drop field origin of call args
+20197	fb80878370e2c18f	ops line 405 (DuckDb duckdb.joinCondition), null at typed sqlType
+20198	1769cb02daadf527	ops line 406 (DuckDb duckdb.joinCondition), retag "scalar" -> "text" at typed sqlType
+20199	d39d4cc298129fa1	ops line 407 (DuckDb duckdb.joinCondition), enum origin: "PHYSICAL" -> "NULL"
+20200	7366c045b80a94f4	ops line 408 (DuckDb duckdb.joinCondition), type at typed sqlType
+20201	de9595199d5defb8	ops line 409 (DuckDb duckdb.joinCondition), type at column type
+20202	6f724c46b89a561d	ops line 410 (DuckDb duckdb.joinCondition), string \"BOOLEAN😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀 at scalar name
+20203	845561e6ffe89c1e	ops line 411 (DuckDb duckdb.joinCondition), graft windowCall at call args
+20204	a399e588fa7f7953	ops line 412 (DuckDb duckdb.joinCondition), replace at typed _type by {\"_type\":\"sized\",\"kind\":\"VARCH
+20205	08fa08fe135dbba5	ops line 413 (DuckDb duckdb.joinCondition), pump x5 through call args
+20206	9cda949c94270a73	ops line 414 (DuckDb duckdb.joinCondition), widen x5 at call args
+20207	95be039780947384	ops line 415 (DuckDb duckdb.joinCondition), empty at typed sqlType
+20208	6c3e413288a2e197	ops line 416 (DuckDb duckdb.joinCondition), another kind of JSON at typed sqlType
+20209	bdef160b8c28506c	ops line 417 (DuckDb duckdb.joinCondition), key 2 of column type
+20210	7bdedc2c41594024	ops line 418 (DuckDb duckdb.joinCondition), string \"2024-01-01T24:00:00EQUAL\" at call fn; swap 0<->0 of call args; replace at typed nullable by {\"_type\":\"unboundedPreceding\"}; enum origin: "DERI
+20211	eecd3478f5179948	ops line 419 (DuckDb duckdb.joinCondition), text: a BOM before the text
+20212	a2eb6f77ec8592e4	ops line 420 (DuckDb duckdb.joinCondition), as the oracle holds it
+20213	59c62f8209038320	ops line 421 (DuckDb inlineRows), drop element 0 of sourceUrl outputs
+20214	356466d4005aa2f6	ops line 422 (H2 inlineRows), drop element 0 of sourceUrl outputs
+20215	4918eb020c434474	ops line 423 (Postgres inlineRows), duplicate element 0 of sourceUrl outputs
+20216	54a64c95d496f262	ops line 424 (SQLite inlineRows), drop field runValues of  /payload
+20217	0db26c3b8bd591f0	ops line 425 (Trino inlineRows), null at scalar name
+20218	19ff163370cc3b1c	ops line 426 (Databricks inlineRows), retag "sourceUrl" -> "SELECT" at  /payload/source
+20219	18bfc123f9f638b2	ops line 427 (ClickHouse inlineRows), enum url: "data:application/json,[]" -> "UNKNOWN"
+20220	2f0ae15bf635a6ca	ops line 428 (BigQuery inlineRows), number 1234567890123456789012345678901234567890 at  /payload/boundBefore
+20221	361d9715d3c482d0	ops line 429 (Snowflake inlineRows), type at sourceUrl outputs/type
+20222	735c32d11aa9ca1c	ops line 430 (MariaDb inlineRows), string \"+1\" at sourceUrl alias
+20223	69f211e236936494	ops line 431 (MySql inlineRows), replace at sourceUrl outputs by {\"_type\":\"exists\",\"type\":{\"_ty
+20224	33f32f7d244de27e	ops line 432 (MongoDb inlineRows), replace at  /payload/source by {\"_type\":\"datePartLit\",\"type\":
+20225	12cafc3bed836bfc	ops line 433 (Postgres inlineRows), pump x5 through sourceUrl outputs/type
+20226	7528e7035242716a	ops line 434 (Postgres inlineRows), widen x5 at sourceUrl outputs
+20227	50944c534a0f1c40	ops line 435 (Postgres inlineRows), empty at sourceUrl outputs
+20228	a9a7eb9ddec7d3a4	ops line 436 (Postgres inlineRows), another kind of JSON at scalar _type
+20229	7171fb90002d10f2	ops line 437 (Postgres inlineRows), key 1 of  /payload
+20230	4bcc8965b466d2b6	ops line 438 (Postgres inlineRows), another kind of JSON at  /payload/elements; duplicate element 0 of sourceUrl outputs; drop field payload of  
+20231	247778d480220982	ops line 439 (Postgres inlineRows), text: a range written twice
+20232	ef4ba8b6282bb7e4	ops line 440 (DuckDb duckdb.joinCondition), as the oracle holds it
+20233	7a9e1eb3780c3b14	ops line 441 (DuckDb duckdb.joinCondition), swap 1<->0 of call args
+20234	090b320b83b7b601	ops line 442 (DuckDb duckdb.joinCondition), drop element 1 of call args
+20235	330e8a5739d6e472	ops line 443 (DuckDb duckdb.joinCondition), duplicate element 1 of call args
+20236	112ccc90b4f250d4	ops line 444 (DuckDb duckdb.joinCondition), drop field kind of  
+20237	8ad526dc80797123	ops line 445 (DuckDb duckdb.joinCondition), null at scalar name
+20238	d35f9475d7c8f106	ops line 446 (DuckDb duckdb.joinCondition), retag "typed" -> "typed" at column type
+20239	1944b959ec8e3a72	ops line 447 (DuckDb duckdb.joinCondition), enum origin: "DERIVED" -> "DERIVED"
+20240	2f9b3504d677f6c4	ops line 448 (DuckDb duckdb.joinCondition), type at typed sqlType
+20241	80f7b953f777b203	ops line 449 (DuckDb duckdb.joinCondition), type at call type
+20242	9baf466e05474f75	ops line 450 (DuckDb duckdb.joinCondition), string \"25:61:61\" at scalar name
+20243	4b7f87c448af1371	ops line 451 (DuckDb duckdb.joinCondition), graft scalar at typed sqlType
+20244	94e63d1ace551544	ops line 452 (DuckDb duckdb.joinCondition), replace at typed sqlType by true
+20245	f25469227e9e8a2f	ops line 453 (DuckDb duckdb.joinCondition), pump x5 through call args
+20246	2ec4a2d3682d7000	ops line 454 (H2 inlineRows), widen x5 at sourceUrl outputs
+20247	821b7df4c98f059c	ops line 455 (DuckDb inlineRows), empty at sourceUrl outputs
+20248	6b103207b2f45708	ops line 456 (SQLite inlineRows), another kind of JSON at sourceUrl alias
+20249	fe9e3170762da8b6	ops line 457 (MariaDb inlineRows), key 1 of sourceUrl outputs/type
+20250	83e05a762b0c0627	ops line 458 (DuckDb inlineRows), key 1 of sourceUrl outputs/type; drop element 1 of  /payload/elements; null at  /payload/source; string \"%999999999999d\" at  /payload/elements
+20251	7ae115d2e297aeea	ops line 459 (DuckDb inlineRows), text: 4096 open brackets before the text
