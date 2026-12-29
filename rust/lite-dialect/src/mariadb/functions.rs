@@ -1826,7 +1826,7 @@ impl MariaDb {
     fn element_sort(&self, x: &str, el: Option<&SqlType>, asc: bool) -> P<'static> {
         if let Some(SqlType::Struct { fields }) = el {
             let mut keys = Vec::with_capacity(fields.len());
-            for f in fields {
+            for f in fields.iter() {
                 let field = self.json_text_of(x, &self.member_path(&f.name));
                 keys.push(super::aggregates::element_sort_of(
                     self.scalar_of_text(text(field), Some(&f.r#type)),

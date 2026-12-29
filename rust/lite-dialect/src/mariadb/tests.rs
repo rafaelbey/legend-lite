@@ -54,7 +54,7 @@ fn t0() -> SqlSource {
             out(
                 "xs",
                 SqlType::Array {
-                    element: Box::new(t(Scalar::Bigint)),
+                    element: std::sync::Arc::new(t(Scalar::Bigint)),
                 },
             ),
         ],
@@ -89,7 +89,7 @@ fn xs() -> SqlExpr {
     col(
         "xs",
         SqlType::Array {
-            element: Box::new(t(Scalar::Bigint)),
+            element: std::sync::Arc::new(t(Scalar::Bigint)),
         },
     )
 }
@@ -537,7 +537,7 @@ fn the_facts_and_the_wire_answer_as_java() {
         ));
         assert!(d.delivers_own(
             &SqlType::Array {
-                element: Box::new(t(Scalar::Bigint))
+                element: std::sync::Arc::new(t(Scalar::Bigint))
             },
             "JSON"
         ));

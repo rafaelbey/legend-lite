@@ -26,7 +26,7 @@ fn typed(s: Scalar) -> TypeFact {
 fn list_of(s: Scalar) -> TypeFact {
     TypeFact::Typed {
         r#type: SqlType::Array {
-            element: Box::new(SqlType::Scalar(s)),
+            element: std::sync::Arc::new(SqlType::Scalar(s)),
         },
         nullable: true,
     }
@@ -269,7 +269,7 @@ fn literals_postgres_cannot_hold_are_refused_and_finer_digits_cut() {
         }],
         r#type: TypeFact::Typed {
             r#type: SqlType::Array {
-                element: Box::new(list_of_type(Scalar::Bigint)),
+                element: std::sync::Arc::new(list_of_type(Scalar::Bigint)),
             },
             nullable: true,
         },
@@ -289,7 +289,7 @@ fn literals_postgres_cannot_hold_are_refused_and_finer_digits_cut() {
 
 fn list_of_type(s: Scalar) -> SqlType {
     SqlType::Array {
-        element: Box::new(SqlType::Scalar(s)),
+        element: std::sync::Arc::new(SqlType::Scalar(s)),
     }
 }
 
@@ -804,7 +804,7 @@ fn an_instances_extreme_orders_by_its_fields_and_a_jsonb_extreme_takes_no_window
                         name: "i".into(),
                         r#type: SqlType::Scalar(Scalar::Bigint),
                     },
-                ],
+                ].into(),
             },
             nullable: true,
         },
@@ -939,8 +939,8 @@ fn each_cast_is_the_carriers_own() {
     assert_eq!(to(s.clone(), SqlType::Scalar(Scalar::TemporalText)), "\"t0\".s");
     // a map: a Variant's members as entries; NULL typed as the carrier; any other value refused
     let map = SqlType::Map {
-        key: Box::new(SqlType::Scalar(Scalar::Varchar)),
-        value: Box::new(SqlType::Scalar(Scalar::Json)),
+        key: std::sync::Arc::new(SqlType::Scalar(Scalar::Varchar)),
+        value: std::sync::Arc::new(SqlType::Scalar(Scalar::Json)),
     };
     assert_eq!(to(null_lit(), map.clone()), "CAST(NULL AS JSONB[])");
     assert!(
@@ -1030,7 +1030,7 @@ fn variants_and_structs_are_jsonb() {
                 fields: vec![StructField {
                     name: "a".into(),
                     r#type: SqlType::Scalar(Scalar::Bigint),
-                }],
+                }].into(),
             },
             nullable: true,
         },
@@ -1369,8 +1369,8 @@ fn the_interface_as_postgres_answers_it() {
         Some("SAVEPOINT legend_verdicts".to_owned())
     );
     let map = SqlType::Map {
-        key: Box::new(SqlType::Scalar(Scalar::Varchar)),
-        value: Box::new(SqlType::Scalar(Scalar::Bigint)),
+        key: std::sync::Arc::new(SqlType::Scalar(Scalar::Varchar)),
+        value: std::sync::Arc::new(SqlType::Scalar(Scalar::Bigint)),
     };
     assert!(d.delivers_own(&map, "ARRAY"));
     assert!(!d.delivers_own(&map, "VARCHAR"));

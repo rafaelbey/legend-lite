@@ -32,7 +32,7 @@ fn col(name: &str, t: TypeFact) -> SqlExpr {
 
 fn list_of(s: Scalar) -> TypeFact {
     typed(SqlType::Array {
-        element: Box::new(SqlType::Scalar(s)),
+        element: std::sync::Arc::new(SqlType::Scalar(s)),
     })
 }
 
@@ -334,8 +334,8 @@ fn the_wire_and_the_facts_answer_as_java() {
     assert_eq!(d.wire_type_name(Some("STRING")), "VARCHAR");
     assert_eq!(d.wire_type_name(None), "");
     let map = SqlType::Map {
-        key: Box::new(SqlType::Scalar(Scalar::Varchar)),
-        value: Box::new(SqlType::Scalar(Scalar::Bigint)),
+        key: std::sync::Arc::new(SqlType::Scalar(Scalar::Varchar)),
+        value: std::sync::Arc::new(SqlType::Scalar(Scalar::Bigint)),
     };
     assert!(d.delivers_own(&map, "ARRAY"));
     assert!(d.delivers_own(&SqlType::Scalar(Scalar::Hugeint), "BIGNUMERIC"));

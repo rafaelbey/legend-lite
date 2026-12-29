@@ -123,6 +123,10 @@ pub fn dispatch(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
     let here = crate::stack::levels_here();
     let plain = crate::stack::levels_undeclared().min(here);
     match parse_with_depth(args, plain + 1) {
+        // a type the args' table holds nests as deep as its text would written in place, whatever the text's own
+        // depth: one deeper than this thread's levels is the deep thread's (a level of a type costs the stack a
+        // fifteenth of a level outside one, so as many type levels as levels fit beside them: `stack`)
+        Ok(parsed) if lite_sql::table_depth(&parsed) > here => deep(spec, op, args),
         Ok(args) => answered(dialect.as_ref(), op, args),
         // nested past what an ordinary thread holds, and this thread (declared: the C boundary's worker) holds it:
         // answered here, its calls' lists shared as the deep thread's are ([`DEEP_ARGS`]). MEASURED (stage S step
@@ -130,6 +134,7 @@ pub fn dispatch(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
         // value the copies a level are the square of the nest -- 26, 92, 351, 1,381 MiB at 250, 500, 1,000, 2,000
         // levels, 1,437 MiB at 2,040 (the last the thread holds), and 22 MiB at 2,045 on the deep thread.
         Err(e) if nested_past(&e) && here > plain => match parse_with_depth(args, here + 1) {
+            Ok(parsed) if lite_sql::table_depth(&parsed) > here => deep(spec, op, args),
             Ok(args) => {
                 let _shared = DeepArgs::here();
                 answered(dialect.as_ref(), op, args)
@@ -178,7 +183,16 @@ fn answered(dialect: &dyn SqlDialect, op: &str, args: Node) -> Result<String, Re
             "the args of '{op}' are a JSON object"
         )));
     };
-    Ok(to_compact(&answer(dialect, op, &args)?))
+    // the seam's type table (`lite_sql::TypeTable`): args that hold one are read through it, and answered with one
+    let types = match args.get(lite_sql::TYPES_KEY) {
+        None => None,
+        Some(table) => Some(lite_sql::TypeTable::open(table.as_arr().map_err(json)?).map_err(json)?),
+    };
+    let answer = answer(dialect, op, &args)?;
+    Ok(match types {
+        None => to_compact(&answer),
+        Some(types) => to_compact(&object(vec![(lite_sql::TYPES_KEY, types.written()), ("answer", answer)])),
+    })
 }
 
 /// Whether a parse ended at its depth limit (`lite_json`'s words, Java's `Json`'s).
@@ -197,6 +211,10 @@ fn deep(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
             Err(e) if nested_past(&e) => return Err(too_deep(MAX_JSON_DEPTH, "in all")),
             Err(e) => return Err(json(e)),
         };
+        // a table's types count as written in place: the same limit, the same words
+        if lite_sql::nests_in_all_past(&args, MAX_JSON_DEPTH + 1) {
+            return Err(too_deep(MAX_JSON_DEPTH, "in all"));
+        }
         if lite_sql::nests_past(&args, MAX_DEPTH + 1) {
             return Err(too_deep(MAX_DEPTH, "outside its types"));
         }

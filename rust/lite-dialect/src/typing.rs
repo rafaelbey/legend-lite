@@ -63,7 +63,7 @@ pub fn tagged_type(candidates: &[TaggedCandidate]) -> TypeFact {
         nullable |= may_be_null(&c.value);
     }
     TypeFact::Typed {
-        r#type: SqlType::Tagged { slots },
+        r#type: SqlType::Tagged { slots: slots.into() },
         nullable,
     }
 }
@@ -87,7 +87,7 @@ pub fn tagged_list_type(channels: &[TaggedChannel]) -> Result<TypeFact, Refusal>
         slots.push(slot);
     }
     Ok(typed(SqlType::Array {
-        element: Box::new(SqlType::Tagged { slots }),
+        element: std::sync::Arc::new(SqlType::Tagged { slots: slots.into() }),
     }))
 }
 
@@ -419,8 +419,8 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         F::MapFromLists => match a {
             [k, v] => match (array_element(k.r#type()), array_element(v.r#type())) {
                 (Some(ke), Some(ve)) => typed(SqlType::Map {
-                    key: Box::new(ke.clone()),
-                    value: Box::new(ve.clone()),
+                    key: std::sync::Arc::new(ke.clone()),
+                    value: std::sync::Arc::new(ve.clone()),
                 }),
                 _ => TypeFact::Unknown,
             },
@@ -456,17 +456,17 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         F::DateTruncDay => bottom_or(a, Scalar::Date),
         F::ToVariant | F::JsonMergePatch | F::VariantGet => scalar(Scalar::Json),
         F::VariantElements => typed(SqlType::Array {
-            element: Box::new(SqlType::Scalar(Scalar::Json)),
+            element: std::sync::Arc::new(SqlType::Scalar(Scalar::Json)),
         }),
         F::Split | F::RegexpExtractAll => typed(SqlType::Array {
-            element: Box::new(SqlType::Scalar(Scalar::Varchar)),
+            element: std::sync::Arc::new(SqlType::Scalar(Scalar::Varchar)),
         }),
         F::RangeFn => typed(SqlType::Array {
-            element: Box::new(SqlType::Scalar(Scalar::Bigint)),
+            element: std::sync::Arc::new(SqlType::Scalar(Scalar::Bigint)),
         }),
         F::RepeatValue => match first_type(a) {
             Some(TypeFact::Typed { r#type, .. }) => typed(SqlType::Array {
-                element: Box::new(r#type.clone()),
+                element: std::sync::Arc::new(r#type.clone()),
             }),
             _ => TypeFact::Unknown,
         },
@@ -500,7 +500,7 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
             }
             match (array_element(a[0].r#type()), array_element(a[1].r#type())) {
                 (Some(ea), Some(eb)) => typed(SqlType::Array {
-                    element: Box::new(SqlType::Struct {
+                    element: std::sync::Arc::new(SqlType::Struct {
                         fields: vec![
                             StructField {
                                 name: "1".to_owned(),
@@ -510,7 +510,8 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
                                 name: "2".to_owned(),
                                 r#type: eb.clone(),
                             },
-                        ],
+                        ]
+                        .into(),
                     }),
                 }),
                 _ => TypeFact::Unknown,
@@ -535,12 +536,12 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
                 TypeFact::Bottom => SqlType::Scalar(Scalar::Json),
                 _ => return TypeFact::Unknown,
             };
-            let mut fs = fields.clone();
+            let mut fs = fields.to_vec();
             fs.push(StructField {
                 name: name.clone(),
                 r#type: vt,
             });
-            typed(SqlType::Struct { fields: fs })
+            typed(SqlType::Struct { fields: fs.into() })
         }
         F::ListTransform => {
             let [list, SqlExpr::Lambda(lam)] = a else {
@@ -560,7 +561,7 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
             }
             match lam.body.r#type() {
                 TypeFact::Typed { r#type, .. } => typed(SqlType::Array {
-                    element: Box::new(r#type.clone()),
+                    element: std::sync::Arc::new(r#type.clone()),
                 }),
                 _ => TypeFact::Unknown,
             }
@@ -897,8 +898,8 @@ fn map_from_entries_type(a: &[SqlExpr]) -> TypeFact {
         && fields.len() == 2
     {
         return typed(SqlType::Map {
-            key: Box::new(fields[0].r#type.clone()),
-            value: Box::new(fields[1].r#type.clone()),
+            key: std::sync::Arc::new(fields[0].r#type.clone()),
+            value: std::sync::Arc::new(fields[1].r#type.clone()),
         });
     }
     TypeFact::Unknown
@@ -919,7 +920,7 @@ pub fn array_lit_type(elements: &[SqlExpr]) -> TypeFact {
     }
     match uniform(elements, TypeFact::Unknown) {
         TypeFact::Typed { r#type, .. } => typed(SqlType::Array {
-            element: Box::new(r#type),
+            element: std::sync::Arc::new(r#type),
         }),
         _ => TypeFact::Unknown,
     }
@@ -941,7 +942,7 @@ pub fn struct_lit_type(fields: &[StructLitField]) -> TypeFact {
             _ => return TypeFact::Unknown,
         }
     }
-    typed(SqlType::Struct { fields: fs })
+    typed(SqlType::Struct { fields: fs.into() })
 }
 
 /// `SqlTyping.structGetType`: the named field of a typed struct, nullable; the NULL value's field is the NULL value.
@@ -1116,7 +1117,7 @@ fn reducer_kind(f: AggFn, arg0: &TypeFact) -> TypeFact {
             }
         }
         A::List => typed(SqlType::Array {
-            element: Box::new(t.clone()),
+            element: std::sync::Arc::new(t.clone()),
         }),
         _ => TypeFact::Unknown,
     }

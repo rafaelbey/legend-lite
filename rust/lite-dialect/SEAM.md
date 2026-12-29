@@ -120,9 +120,10 @@ deepest answer of a shape whose rendering recurses is 52,807 levels (struct lite
 131,079 levels and struct types to the measurement's cap, 393,223, with no overflow seen -- so a type's nesting has a
 limit of its own, 2.67 times that cap. Main's deepest answers themselves are frozen and held byte for byte
 (`rust/oracles/mir/depth-answers.tsv.zst`, 348 cells: 322 held; NOT held are 8 cells at BigQuery and MongoDb that
-need more than 8,000 MiB at main's depth, 18 cells of a DML statement past the limit that main refuses for another
-reason, and nests of typed struct and array literals, frozen at 1,000 nested and not at main's 17,600 and 20,544,
-whose hand-off text is the square of the nesting: `rust/oracles/mir/listed-differences.tsv`). The limit bounds the STACK, not the work: on some shapes a pass's work
+need more than 8,000 MiB at main's depth, and 18 cells of a DML statement past the limit that main refuses for another
+reason: `rust/oracles/mir/listed-differences.tsv`; the two nests of typed struct and array literals are frozen there
+at 1,000 nested, in MirJson's own form, whose text is the square of the nesting, and are held at main's 17,600 and
+20,544 through the type table below: `SeamDepthTest`, `seam/tests.rs`). The limit bounds the STACK, not the work: on some shapes a pass's work
 grows as the square of the nesting (docs/rust-port/SQL_FUZZ.md, round 4, lists the cells and their cost at the
 limit).
 
@@ -136,6 +137,41 @@ refuses before a plan is written, crosses as `{"_type": "tagged", "type", "tag",
 "slot", "value"}]}` and `{"_type": "taggedList", "type", "positions", "tags", "comparable", "channels": [{"kind",
 "slot", "values"}], "rows" (null where none), "order"}`, so the dialect answers it where main's Java does (its
 renderer's refusal by name; a pass carrying it). Every other node is written at the seam as in a plan.
+
+**The type table** (stage S step S4, 2026-12-29). Main's records share a type: a struct literal's type holds its
+fields' types and an array literal's its elements' (`SqlTyping.structLitType`, `arrayLitType`), the same objects, so a
+nest of n typed literals has n type objects, each holding the one below. MirJson writes a type in place wherever it
+is used, so the nest's text is the square of n (25.2 MB at 1,000 struct literals, 7.8 thousand million chars at main's
+deepest answer, 17,600), and the swapped product's JVM ended in `OutOfMemoryError` writing it. At the seam a type is
+therefore written ONCE:
+
+- the args object carries **`"types": [entry, ...]`** beside the MIR, and a use of a tabled type is
+  **`{"_type": "ref", "n": k}`** (k an index into `types`). An entry is a type in MirJson's form whose own tabled
+  types are refs to EARLIER entries (k below the entry's index), so the table is read in one pass and holds no cycle.
+- only **a type that holds a type that holds types** is tabled (an array of arrays, a struct with a struct field, a
+  map of lists, ...); every other type is written in place, as MirJson writes it. A statement with no such type
+  crosses in MirJson's own text plus `"types":[]`.
+- the writer tables by IDENTITY (the JVM: the record object; Rust: the shared child, `lite_base::identity`), never by
+  equality: what the tree shares the text shares, and reading it gives back a tree that shares the same
+  (`lite_sql::SqlType`'s children are `Arc`s; a reference read is a clone of the entry, a count).
+- **the answer**: a request that carries `types` is answered with **`{"types": [...], "answer": <the op's answer>}`**,
+  the answer's own table written the same way (a tree the seam answers -- `passed`, `deliver`, a facts' type --
+  refers to it); a request WITHOUT `types` is read and answered as before, every type in place, the answer bare (the
+  saved oracles and the fuzz corpus are that form; `ref` without a table is refused as `unknown SQL type tag 'ref'`).
+- **depth**: a tabled type nests as deep as its entries do in place: the seam measures the args with each reference
+  counted as the entry it names (`lite_sql::table_depth`), reads on a deep stack past this thread's levels, and
+  refuses past `MAX_JSON_DEPTH` in all with the depth's own refusal (`a MIR nests more than 1048576 levels of JSON in
+  all`, `java.lang.StackOverflowError`), as it would the same type written in place.
+- **refusals** (`IllegalArgumentException`): `a type reference to entry <n> of a type table of <len> entries read`
+  (a forward or self reference, an index past the table; `<len>` the entries read so far);
+  `entry <i> of the type table stands for more than 67108864 type objects` (`lite_sql::TYPE_OBJECTS_MAX`, 2^26: an
+  entry counted as the type it stands for, written in place -- a type held twice a level doubles with each entry, and
+  no walk of it would end. No text of MirJson's reaches the bound: 2^26 type objects are 2^31 chars at 32 a type
+  object. Main's records hold such a type and answer; LISTED, `rust/oracles/mir/listed-differences.tsv`).
+
+The JVM side is `SeamMirJson.typeTable()` (generated: `core_rust/src/main/seam/SeamMirJson.members.java.txt`), opened
+by `RustDialect.handed` around each attempt of a hand-off; `RustDialect.asked` adds `types`, reads the answer's table
+and hands back `answer`.
 
 A field read as a **string** must be present and a JSON string; a **boolean** present and `true`/`false`; a
 **nullable** field may be null or missing. JSON-level refusals are `lite_json`'s (Java's `Json`) words: `missing field

@@ -107,6 +107,18 @@ class SeamDepthTest {
         return c.getConstructor().newInstance();
     }
 
+    /** Main's dialects made so far, one of a name (a ladder asks one dialect at many depths: its code stays warm). */
+    private static final Map<String, Object> MAINS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static Object mainsOnce(String simpleName) throws Exception {
+        Object made = MAINS.get(simpleName);
+        if (made == null) {
+            made = mains(simpleName);
+            MAINS.put(simpleName, made);
+        }
+        return made;
+    }
+
     /** Main's text: main's own dialect on a thread of 2 GiB of stack (its recursion in a cold JVM takes several
      *  times the stack it takes warmed, where the depths were measured). */
     private static String mainsText(String simpleName, SqlQuery q) throws Exception {
@@ -171,8 +183,8 @@ class SeamDepthTest {
     void aConcatChainAtMainsDeepestAnswerIsAnsweredAsMainAnswersIt() throws Exception {
         // main's deepest answer of the shape: 37,895 levels of JSON at Trino (18,944 calls, each the next one's first
         // argument): the deepest answer main was seen to give on an expression whose JSON is as long as the tree
-        // (a nest of typed struct or array literals carries each literal's own type, the JSON's length the square
-        // of the nesting: the hand-off's size ends those, not its depth -- docs/rust-port/SQL_FUZZ.md, round 4)
+        // (a nest of typed struct or array literals is deeper still, 52,807 levels at MongoDb: the tests of the type
+        // table below)
         SqlExpr e = new SqlExpr.StringLit("a");
         for (int i = 0; i < 18_944; i++) {
             e = new SqlExpr.Call(SqlFn.CONCAT, List.of(e, new SqlExpr.StringLit("b")));
@@ -199,5 +211,176 @@ class SeamDepthTest {
                 () -> onAThreadOf(256 << 10, () -> new Trino().render(q)));
         assertEquals("a MIR nests more than 65536 levels of JSON outside its types", refused.getMessage());
         assertEquals(before + 1, RustDialect.deepHandOffs());
+    }
+
+    // ---- a nest of typed literals: the hand-off's type table (stage S, step S4)
+
+    /** {@code n} struct literals of one field (or array literals of one element), each the next one's value, over
+     *  the literal 1: main's constructors type each from the one inside it (SqlTyping.structLitType, arrayLitType),
+     *  so the nest's types are n objects, each holding the one below. */
+    private static SqlExpr literals(boolean struct, int n) {
+        SqlExpr e = new SqlExpr.IntLit(1);
+        for (int i = 0; i < n; i++) {
+            e = struct ? new SqlExpr.StructLit(List.of(new SqlExpr.StructLit.Field("f", e)))
+                    : new SqlExpr.ArrayLit(List.of(e));
+        }
+        return e;
+    }
+
+    /** Main's text and the shadow's of {@code q}: main's dialect (one of a name) on a thread of 2 GiB of stack,
+     *  the shadow on a thread of the default stack. */
+    private static void assertAnsweredAsMain(String simpleName, SqlDialect shadow, SqlQuery q, String what)
+            throws Exception {
+        Object dialect = mainsOnce(simpleName);
+        java.lang.reflect.Method render = dialect.getClass().getMethod("render", SqlQuery.class);
+        String mains = onAThreadOf(2L << 30, () -> (String) render.invoke(dialect, q));
+        String shadows = onAThreadOf(0, () -> shadow.render(q));
+        assertTrue(mains.equals(shadows), what + ": main's text is " + mains.length() + " chars, the shadow's "
+                + shadows.length());
+    }
+
+    @Test
+    void nestedStructLiteralsAreAnsweredAsMainAnswersThemAtEveryRungToMainsDeepestAnswer() throws Exception {
+        // main's deepest answer of the shape: 17,600 nested struct literals at MongoDb, 52,807 levels of JSON
+        // (docs/rust-port/sql-fuzz/depth-main.tsv). Written with each literal's type in place the hand-off's text
+        // was the square of the nest -- 25,182,408 chars at 1,000, 7.8 thousand million at 17,600 -- and the swapped
+        // product's JVM ended in OutOfMemoryError in the writer (MEASURED at -Xmx4g, 5,000 nested); through the
+        // type table the text is as long as the nest, and the answer main's at every rung
+        for (int n : new int[] {1, 2, 3, 550, 1_100, 2_200, 4_400, 8_800, 13_200, 17_600}) {
+            assertAnsweredAsMain("MongoDb", new MongoDb(), over(literals(true, n), TABLE), n + " struct literals");
+        }
+        // and at main's deepest from a small thread: the hand-off made again on a deep stack, the answer the same
+        SqlQuery deepest = over(literals(true, 17_600), TABLE);
+        String mains = mainsText("MongoDb", deepest);
+        assertEquals(17_600, mains.split("\\{\"f\": ", -1).length - 1);
+        assertEquals(mains, shadowsText(new MongoDb(), deepest));
+    }
+
+    @Test
+    void nestedArrayLiteralsAreAnsweredAsMainAnswersThemAtEveryRungToMainsDeepestAnswer() throws Exception {
+        // main's deepest answer of the shape: 20,544 nested array literals at Trino (and DuckDb, H2, Databricks,
+        // MongoDb), 41,095 levels of JSON
+        for (int n : new int[] {1, 2, 3, 642, 1_284, 2_568, 5_136, 10_272, 15_408, 20_544}) {
+            assertAnsweredAsMain("Trino", new Trino(), over(literals(false, n), TABLE), n + " array literals");
+        }
+        SqlQuery deepest = over(literals(false, 20_544), TABLE);
+        String mains = mainsText("Trino", deepest);
+        assertEquals(20_544, mains.split("ARRAY\\[", -1).length - 1);
+        assertEquals(mains, shadowsText(new Trino(), deepest));
+    }
+
+    @Test
+    void nestsOfTypedLiteralsAtOtherDialectsDeepestAnswersAreAnsweredAsMainAnswersThem() throws Exception {
+        // the same two shapes at other dialects, each at main's own deepest answer there (depth-main.tsv, render /
+        // platform / jit). The dialects whose own Java takes seconds at that depth (DuckDb, H2, Postgres, Snowflake:
+        // 2 to 12 s a cell cold) are held by the scratch ladder of the step, not by this small test
+        assertAnsweredAsMain("MongoDb", new MongoDb(), over(literals(false, 20_544), TABLE), "arrays at MongoDb");
+        assertAnsweredAsMain("Databricks", new Databricks(), over(literals(false, 20_544), TABLE),
+                "arrays at Databricks");
+        assertAnsweredAsMain("MySql", new MySql(), over(literals(false, 13_696), TABLE), "arrays at MySql");
+        assertAnsweredAsMain("MariaDb", new MariaDb(), over(literals(true, 13_696), TABLE), "structs at MariaDb");
+        assertAnsweredAsMain("Databricks", new Databricks(), over(literals(true, 8_192), TABLE),
+                "structs at Databricks");
+    }
+
+    /** The chars of the args the shim hands the library for {@code q}, and the entries of their type table: with
+     *  the hand-off's table open ({@code tabled}), or with every type in place, as main's MirJson writes a plan. */
+    private static long[] handOff(SqlQuery q, boolean tabled) throws Exception {
+        return onAThreadOf(1L << 30, () -> {
+            Map<String, Object> args = new java.util.LinkedHashMap<>();
+            if (!tabled) {
+                args.put("query", com.legend.executionplan.SeamMirJson.query(q));
+                return new long[] {com.legend.json.Json.toCompact(args).length(), 0};
+            }
+            try (com.legend.executionplan.SeamMirJson.TypeTable types =
+                    com.legend.executionplan.SeamMirJson.typeTable()) {
+                args.put("query", com.legend.executionplan.SeamMirJson.query(q));
+                args.put("types", types.written());
+                return new long[] {com.legend.json.Json.toCompact(args).length(), types.written().size()};
+            }
+        });
+    }
+
+    @Test
+    void theHandOffsTextOfANestOfTypedLiteralsIsAsLongAsTheNest() throws Exception {
+        for (boolean struct : new boolean[] {true, false}) {
+            // in place: the square (twice the literals, four times the text) ...
+            long small = handOff(over(literals(struct, 250), TABLE), false)[0];
+            long large = handOff(over(literals(struct, 500), TABLE), false)[0];
+            assertTrue(large * 10 > small * 39, small + " chars at 250 literals in place, " + large + " at 500");
+            // ... with the table: the nest (each literal's type one entry, the innermost's in place)
+            long[] at2k = handOff(over(literals(struct, 2_000), TABLE), true);
+            long[] at4k = handOff(over(literals(struct, 4_000), TABLE), true);
+            assertEquals(1_999, at2k[1]);
+            assertEquals(3_999, at4k[1]);
+            assertTrue(at4k[0] * 10 < at2k[0] * 21, at2k[0] + " chars at 2,000 literals, " + at4k[0] + " at 4,000");
+            assertTrue(at4k[0] < 4_000 * 400, at4k[0] + " chars at 4,000 literals");
+        }
+        // a statement with no type that holds a type that holds types crosses in main's text: its table is empty
+        SqlQuery flat = over(new SqlExpr.ArrayLit(List.of(column(), new SqlExpr.IntLit(2))), TABLE);
+        long[] tabled = handOff(flat, true);
+        assertEquals(0, tabled[1]);
+        assertEquals(handOff(flat, false)[0] + ",\"types\":[]".length(), tabled[0]);
+    }
+
+    @Test
+    void theTreeAfterThePassesComesBackThroughTheTypeTableAsMainsTree() throws Exception {
+        // the library writes the tree back (the seam's `passed`): in place its text is the square too; through the
+        // answer's table the records read share what the library's tree shares, and the tree is main's own
+        for (boolean struct : new boolean[] {true, false}) {
+            String name = struct ? "MongoDb" : "Trino";
+            AnsiSqlRenderer shadow = struct ? new MongoDb() : new Trino();
+            Object dialect = mainsOnce(name);
+            Class<?> ansi = dialect.getClass();
+            while (!ansi.getSimpleName().equals("AnsiSqlRenderer")) {
+                ansi = ansi.getSuperclass();
+            }
+            java.lang.reflect.Method passed = ansi.getDeclaredMethod("passed", SqlQuery.class);
+            passed.setAccessible(true);
+            java.lang.reflect.Method render = dialect.getClass().getMethod("render", SqlQuery.class);
+            // 4,400 nested: the two trees are equal as records (a deep equals is the square of the nest: main's
+            // records compare a type by value)
+            SqlQuery q = over(literals(struct, 4_400), TABLE);
+            SqlQuery mains = onAThreadOf(2L << 30, () -> (SqlQuery) passed.invoke(dialect, q));
+            SqlQuery shadows = onAThreadOf(0, () -> shadow.passed(q));
+            assertTrue(onAThreadOf(2L << 30, () -> mains.equals(shadows)), "the tree after the passes, "
+                    + (struct ? "struct" : "array") + " literals");
+            // main's deepest answer of the shape (17,600 at MongoDb, 20,544 at Trino): the tree comes back, and
+            // main's own renderer writes of it what it writes of main's tree
+            SqlQuery deepest = over(literals(struct, struct ? 17_600 : 20_544), TABLE);
+            SqlQuery mainsDeepest = onAThreadOf(2L << 30, () -> (SqlQuery) passed.invoke(dialect, deepest));
+            SqlQuery shadowsDeepest = onAThreadOf(0, () -> shadow.passed(deepest));
+            String ofMains = onAThreadOf(2L << 30, () -> (String) render.invoke(dialect, mainsDeepest));
+            String ofShadows = onAThreadOf(2L << 30, () -> (String) render.invoke(dialect, shadowsDeepest));
+            assertTrue(ofMains.equals(ofShadows), "the tree after the passes at main's deepest, "
+                    + (struct ? "struct" : "array") + " literals");
+        }
+    }
+
+    /** {@code n} struct literals of two fields, each over the one before: the first field's value is the literal
+     *  before, the second a column of that literal's own type -- the same type object twice, so the nest's types
+     *  are n objects that stand, written in place, for two to the n. */
+    private static SqlExpr doubled(int n) {
+        SqlExpr e = new SqlExpr.StructLit(List.of(new SqlExpr.StructLit.Field("f", new SqlExpr.IntLit(1))));
+        for (int i = 0; i < n; i++) {
+            e = new SqlExpr.StructLit(List.of(new SqlExpr.StructLit.Field("f", e),
+                    new SqlExpr.StructLit.Field("g", new SqlExpr.Column("t0", "n", e.type(), null))));
+        }
+        return e;
+    }
+
+    @Test
+    void aTypeThatHoldsOneTypeTwiceALevelCrossesToTheTablesBound() throws Exception {
+        // 12 levels: 8,191 type objects written in place, 12 entries in the table; the answer is main's
+        assertAnsweredAsMain("MongoDb", new MongoDb(), over(doubled(12), TABLE), "12 levels of a type held twice");
+        assertAnsweredAsMain("DuckDb", new DuckDb(), over(doubled(12), TABLE), "12 levels of a type held twice");
+        // 40 levels: main answers (its records share the type and nothing walks it); the library holds a type to
+        // 2^26 type objects (lite_sql::TYPE_OBJECTS_MAX) and refuses the table's entry that stands for more --
+        // THE LISTED BOUND (rust/oracles/mir/listed-differences.tsv), which no text of main's MirJson reaches
+        SqlQuery q = over(doubled(40), TABLE);
+        assertEquals(40 + 1, mainsText("MongoDb", q).split("\\{\"f\": ", -1).length - 1);
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> onAThreadOf(0, () -> new MongoDb().render(q)));
+        assertEquals("entry 24 of the type table stands for more than 67108864 type objects", refused.getMessage());
     }
 }

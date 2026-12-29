@@ -15,7 +15,7 @@ fn scalar(s: Scalar) -> SqlType {
 
 fn list_type(s: Scalar) -> SqlType {
     SqlType::Array {
-        element: Box::new(scalar(s)),
+        element: std::sync::Arc::new(scalar(s)),
     }
 }
 

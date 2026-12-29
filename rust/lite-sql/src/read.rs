@@ -774,7 +774,8 @@ fn number(o: &Obj) -> Result<Offset, Error> {
     })
 }
 
-/// Java's `readType`.
+/// Java's `readType`; and, where a type table is open on this thread ([`crate::TypeTable`]), a reference to one of
+/// its entries is that entry's type, shared.
 pub fn read_type(o: &Obj) -> Result<SqlType, Error> {
     Ok(match tag(o)? {
         "scalar" => SqlType::Scalar(named(Scalar::from_name, o.str("name")?, "scalar type")?),
@@ -783,11 +784,11 @@ pub fn read_type(o: &Obj) -> Result<SqlType, Error> {
             scale: int(o, "scale")?,
         },
         "array" => SqlType::Array {
-            element: Box::new(read_type(o.obj("element")?)?),
+            element: std::sync::Arc::new(read_type(o.obj("element")?)?),
         },
         "map" => SqlType::Map {
-            key: Box::new(read_type(o.obj("key")?)?),
-            value: Box::new(read_type(o.obj("value")?)?),
+            key: std::sync::Arc::new(read_type(o.obj("key")?)?),
+            value: std::sync::Arc::new(read_type(o.obj("value")?)?),
         },
         "struct" => SqlType::Struct {
             fields: objs(o.arr("fields")?)
@@ -811,7 +812,11 @@ pub fn read_type(o: &Obj) -> Result<SqlType, Error> {
                 })
                 .collect::<Result<_, Error>>()?,
         },
-        other => return Err(unknown_tag("SQL type", other)),
+        // the seam's own tag: an entry of the open table; with none open, a tag MirJson does not know
+        other => match crate::table::referred(o) {
+            Some(referred) => referred?,
+            None => return Err(unknown_tag("SQL type", other)),
+        },
     })
 }
 

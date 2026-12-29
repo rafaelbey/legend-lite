@@ -122,13 +122,8 @@ public final class RustDialectProvider implements RustDialects {
         return RustDialect.handed(() -> {
             Map<String, Object> args = new LinkedHashMap<>();
             args.put("query", SeamMirJson.query(query));
-            String answer;
-            try {
-                answer = Lite.shared().dialect(spec("DuckDb"), "sharedRelationsInPlace", Json.toCompact(args));
-            } catch (LiteRefusal refusal) {
-                throw RustDialect.rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
-            }
-            return SeamMirJson.readQuery((Json.Obj) Json.parse(answer, new Json.Config(RustDialect.ANSWER_DEPTH)));
+            return SeamMirJson.readQuery(
+                    (Json.Obj) RustDialect.asked(spec("DuckDb"), "sharedRelationsInPlace", args));
         });
     }
 
@@ -143,13 +138,8 @@ public final class RustDialectProvider implements RustDialects {
 
     /** One op asked of {@code dialect}, its answer parsed; a refusal rethrown as Java's class. */
     private static Json.Node asked(String dialect, String op, Map<String, Object> args) {
-        String answer;
-        try {
-            answer = Lite.shared().dialect(spec(dialect), op, Json.toCompact(args));
-        } catch (LiteRefusal refusal) {
-            throw RustDialect.rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
-        }
-        return Json.parse(answer, new Json.Config(RustDialect.ANSWER_DEPTH));
+        // (inside a hand-off, with its type table: RustDialect.asked)
+        return RustDialect.asked(spec(dialect), op, args);
     }
 
     // ---- CatalogModel's statics (stage S step S4, 2026-12-29), each one op of the seam asked of the dialect's own

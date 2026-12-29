@@ -99,7 +99,15 @@ public final class RustDialect implements SqlDialect {
      * made fresh for each call), so asking twice gives the first answer. A {@code StackOverflowError} that is the
      * library's refusal is not asked again: it is the answer.
      */
-    static <T> T handed(java.util.function.Supplier<T> body) {
+    static <T> T handed(java.util.function.Supplier<T> handOff) {
+        // each attempt writes into, and reads from, a type table of its own (SeamMirJson.TypeTable: a type that
+        // holds types is written once and referred to; without it a nest of typed literals is text as long as the
+        // square of its depth), open on the thread the attempt runs on
+        java.util.function.Supplier<T> body = () -> {
+            try (SeamMirJson.TypeTable ignored = SeamMirJson.typeTable()) {
+                return handOff.get();
+            }
+        };
         LIBRARY_OVERFLOW.set(false);
         try {
             return body.get();
@@ -164,15 +172,40 @@ public final class RustDialect implements SqlDialect {
     /** The same of the spec {@code spec}: a deep hand-off ({@link #handed}) reads the spec's fields on the caller's
      *  thread (a supplier of H2's settings is the caller's, and may be bound to its thread), not on the deep one. */
     private static Json.Node call(String spec, String op, Map<String, Object> args) {
+        return asked(spec, op, args);
+    }
+
+    /**
+     * One call of the library, its answer parsed; a refusal rethrown as the dialect threw it. Inside a hand-off
+     * ({@link #handed}: its type table is open on this thread) the args carry the table's entries as {@code types}
+     * -- written by {@link SeamMirJson} while the args were made -- and the library answers
+     * {@code {"types": [...], "answer": ...}}: the answer's entries are read into the table, and what is returned is
+     * the answer itself, its type references read by {@link SeamMirJson}'s readers until the hand-off ends. Outside
+     * one, the args and the answer are as they always were.
+     */
+    static Json.Node asked(String spec, String op, Map<String, Object> args) {
+        SeamMirJson.TypeTable types = SeamMirJson.typeTableOpen();
+        Map<String, Object> sent = args;
+        if (types != null) {
+            sent = new LinkedHashMap<>(args);
+            sent.put("types", types.written());
+        }
         String answer;
         try {
-            answer = Lite.shared().dialect(spec, op, Json.toCompact(args));
+            answer = Lite.shared().dialect(spec, op, Json.toCompact(sent));
         } catch (LiteRefusal refusal) {
             throw rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
         }
         // an answer is as deep as the query it answers (a statement's raise sites carry their operands as MIR, a
         // wide sum's nesting: //core:iq_parity_test, stage B, 2026-12-01): read at the seam's own depth
-        return Json.parse(answer, new Json.Config(ANSWER_DEPTH));
+        Json.Node parsed = Json.parse(answer, new Json.Config(ANSWER_DEPTH));
+        if (types == null) {
+            return parsed;
+        }
+        Json.Obj tabled = (Json.Obj) parsed;
+        types.read(tabled.getArr("types"));
+        Json.Node own = tabled.getOr("answer", Json.Null.INSTANCE);
+        return own == null ? Json.Null.INSTANCE : own;
     }
 
     private Json.Node call(String op) {
@@ -277,16 +310,8 @@ public final class RustDialect implements SqlDialect {
      *  passes, read back as the library writes it, nested as deep as a plan's MirJson is read. */
     public SqlQuery passed(SqlQuery query) {
         String spec = spec();
-        return handed(() -> {
-            String answer;
-            try {
-                answer = Lite.shared().dialect(spec, "passed",
-                        Json.toCompact(args("query", SeamMirJson.query(query))));
-            } catch (LiteRefusal refusal) {
-                throw rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
-            }
-            return SeamMirJson.readQuery((Json.Obj) Json.parse(answer, new Json.Config(ANSWER_DEPTH)));
-        });
+        return handed(() -> SeamMirJson.readQuery(
+                (Json.Obj) asked(spec, "passed", args("query", SeamMirJson.query(query)))));
     }
 
     @Override

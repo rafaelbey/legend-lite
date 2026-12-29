@@ -685,7 +685,7 @@ impl ClickHouse {
                 .append("), ");
         }
         w.expr(self, &args[2], 0)?.append(") AS ");
-        let t = cast_type_name(self, &SqlType::Struct { fields: all })?;
+        let t = cast_type_name(self, &SqlType::Struct { fields: all.into() })?;
         w.append(&t).append(")");
         Ok(())
     }

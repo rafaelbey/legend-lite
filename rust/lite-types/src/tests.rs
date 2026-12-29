@@ -152,7 +152,7 @@ fn types_are_built_on_many_threads_in_one_model() {
 fn a_query_keeps_a_box_sql_tree_its_records_point_at() {
     let cx = QueryArena::new();
     let tree: &lite_sql::SqlType = cx.keep(lite_sql::SqlType::Array {
-        element: Box::new(lite_sql::SqlType::Scalar(lite_sql::Scalar::Bigint)),
+        element: std::sync::Arc::new(lite_sql::SqlType::Scalar(lite_sql::Scalar::Bigint)),
     });
     assert_eq!(Type::kind_of_sql_type(tree), None);
     assert_eq!(cx.kept(), 1);

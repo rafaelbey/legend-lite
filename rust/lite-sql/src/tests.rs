@@ -1964,3 +1964,308 @@ fn a_shared_list_of_arguments_is_the_value_an_owned_one_is_and_a_write_through_i
     assert_eq!(args.into_vec().len(), 2);
     assert_eq!(a1, own);
 }
+
+// ---------------------------------------------------------------- the seam's type table (stage S, step S4)
+
+/// `n` struct types of one field, each the next one's field's type, over BIGINT: MirJson's text, every type in place.
+fn struct_nest_in_place(n: usize) -> String {
+    format!(
+        "{}{}{}",
+        r#"{"_type":"struct","fields":[{"name":"f","type":"#.repeat(n),
+        r#"{"_type":"scalar","name":"BIGINT"}"#,
+        "}]}".repeat(n)
+    )
+}
+
+/// The table's entries parsed, as the args' `types` hold them.
+fn entries(text: &str) -> Vec<Node> {
+    let Node::Arr(items) = parse_with_depth(text, 1 << 21).unwrap() else {
+        panic!("not an array: {text}")
+    };
+    items
+}
+
+fn type_of(text: &str) -> Result<SqlType, Error> {
+    let node = parse_with_depth(text, 1 << 21).unwrap();
+    read_type(node.as_obj().unwrap())
+}
+
+#[test]
+fn a_type_that_holds_types_shares_them() {
+    // a clone is a count: the nested type is one object, held twice (main's records hold a type by reference)
+    let nest = type_of(&struct_nest_in_place(3)).unwrap();
+    let again = nest.clone();
+    let (SqlType::Struct { fields: a }, SqlType::Struct { fields: b }) = (&nest, &again) else {
+        panic!("not structs")
+    };
+    assert!(lite_base::identity::same(a, b));
+    assert_eq!(nest, again);
+}
+
+#[test]
+fn a_type_table_writes_a_shared_type_once_and_reads_it_back_shared() {
+    // a nest of 40 struct types and, beside it, every level of it again (what a nest of typed literals holds: each
+    // literal's type is its field's literal's type, one more level)
+    let levels: Vec<SqlType> = (1..=40).map(|n| type_of(&struct_nest_in_place(n)).unwrap()).collect();
+    // in place: each level written in full, the square
+    let in_place: usize = levels.iter().map(|t| to_compact(&write_type(t)).len()).sum();
+    // built as main's constructors build them: each level holds the one below, shared
+    let mut shared: Vec<SqlType> = vec![type_of(&struct_nest_in_place(1)).unwrap()];
+    for _ in 1..40 {
+        let below = shared.last().unwrap().clone();
+        shared.push(SqlType::Struct {
+            fields: vec![StructField {
+                name: "f".to_owned(),
+                r#type: below,
+            }]
+            .into(),
+        });
+    }
+    assert_eq!(shared, levels);
+    let (uses, table) = {
+        let open = TypeTable::open(&[]).unwrap();
+        let uses: Vec<String> = shared.iter().map(|t| to_compact(&write_type(t))).collect();
+        (uses, to_compact(&open.written()))
+    };
+    // the innermost holds a scalar alone: in place, MirJson's text; every other is a reference to its entry
+    assert_eq!(uses[0], struct_nest_in_place(1));
+    assert_eq!(uses[1], r#"{"_type":"ref","n":0}"#);
+    assert_eq!(uses[39], r#"{"_type":"ref","n":38}"#);
+    let written = entries(&table);
+    assert_eq!(written.len(), 39);
+    // an entry is one level: its field's type in place (the first) or a reference to the entry before it
+    assert_eq!(to_compact(&written[0]), struct_nest_in_place(2));
+    assert_eq!(
+        to_compact(&written[1]),
+        r#"{"_type":"struct","fields":[{"name":"f","type":{"_type":"ref","n":0}}]}"#
+    );
+    let with_table: usize = uses.iter().map(String::len).sum::<usize>() + table.len();
+    assert!(with_table * 8 < in_place, "{with_table} chars with the table, {in_place} in place");
+    // written again, a type already in the table is its reference and no new entry
+    {
+        let open = TypeTable::open(&[]).unwrap();
+        assert_eq!(to_compact(&write_type(&shared[39])), r#"{"_type":"ref","n":38}"#);
+        assert_eq!(to_compact(&write_type(&shared[39])), r#"{"_type":"ref","n":38}"#);
+        assert_eq!(to_compact(&write_type(&shared[20])), r#"{"_type":"ref","n":19}"#);
+        assert_eq!(entries(&to_compact(&open.written())).len(), 39);
+    }
+    // read back through the table: the same types, and each level's nested type the entry below it, shared
+    {
+        let _open = TypeTable::open(&written).unwrap();
+        let read: Vec<SqlType> = uses.iter().map(|u| type_of(u).unwrap()).collect();
+        assert_eq!(read, levels);
+        for n in 2..40 {
+            let (SqlType::Struct { fields: upper }, SqlType::Struct { fields: lower }) = (&read[n], &read[n - 1])
+            else {
+                panic!("not structs")
+            };
+            let SqlType::Struct { fields: held } = &upper[0].r#type else {
+                panic!("not a struct")
+            };
+            assert!(lite_base::identity::same(held, lower), "level {n} holds a copy");
+        }
+    }
+    // with no table open a type is MirJson's text in place, as ever, and a reference is a tag MirJson does not know
+    assert_eq!(to_compact(&write_type(&shared[2])), struct_nest_in_place(3));
+    assert_eq!(type_of(r#"{"_type":"ref","n":0}"#).unwrap_err().0, "unknown SQL type tag 'ref'");
+    // a table inside a table is its own; closing it gives the outer one back
+    {
+        let _outer = TypeTable::open(&written).unwrap();
+        {
+            let _inner = TypeTable::open(&[]).unwrap();
+            assert!(type_of(r#"{"_type":"ref","n":0}"#).is_err());
+        }
+        assert_eq!(type_of(r#"{"_type":"ref","n":0}"#).unwrap(), levels[1]);
+    }
+    assert!(type_of(r#"{"_type":"ref","n":0}"#).is_err());
+}
+
+#[test]
+fn every_kind_of_type_that_holds_a_type_that_holds_types_goes_to_the_table() {
+    let inner = r#"{"_type":"array","element":{"_type":"scalar","name":"BIGINT"}}"#;
+    let samples = [
+        format!(r#"{{"_type":"array","element":{inner}}}"#),
+        format!(r#"{{"_type":"map","key":{{"_type":"scalar","name":"VARCHAR"}},"value":{inner}}}"#),
+        format!(r#"{{"_type":"map","key":{inner},"value":{{"_type":"decimal","precision":38,"scale":18}}}}"#),
+        format!(r#"{{"_type":"struct","fields":[{{"name":"a","type":{{"_type":"scalar","name":"DATE"}}}},{{"name":"b","type":{inner}}}]}}"#),
+        format!(r#"{{"_type":"tagged","slots":[{{"kind":"Integer","type":{inner}}}]}}"#),
+    ];
+    for sample in &samples {
+        let t = type_of(sample).unwrap();
+        let open = TypeTable::open(&[]).unwrap();
+        assert_eq!(to_compact(&write_type(&t)), r#"{"_type":"ref","n":0}"#, "{sample}");
+        // its entry is the type in place: what it holds holds no type, and is written where it stands
+        let written = entries(&to_compact(&open.written()));
+        assert_eq!(to_compact(&written[0]), *sample);
+        drop(open);
+        let _open = TypeTable::open(&written).unwrap();
+        assert_eq!(type_of(r#"{"_type":"ref","n":0}"#).unwrap(), t);
+    }
+    // a type that holds only scalars and decimals is written in place, table or no table
+    let _open = TypeTable::open(&[]).unwrap();
+    for flat in [
+        inner.to_owned(),
+        r#"{"_type":"scalar","name":"BIGINT"}"#.to_owned(),
+        r#"{"_type":"decimal","precision":38,"scale":18}"#.to_owned(),
+        r#"{"_type":"struct","fields":[]}"#.to_owned(),
+        r#"{"_type":"map","key":{"_type":"scalar","name":"VARCHAR"},"value":{"_type":"scalar","name":"JSON"}}"#.to_owned(),
+    ] {
+        assert_eq!(to_compact(&write_type(&type_of(&flat).unwrap())), flat);
+    }
+}
+
+#[test]
+fn a_bad_type_table_is_refused() {
+    let refused = |table: &str| TypeTable::open(&entries(table)).err().expect(table).0;
+    // a reference to itself, to a later entry, to none, of no number
+    for (table, n) in [
+        (r#"[{"_type":"array","element":{"_type":"ref","n":0}}]"#, "0"),
+        (r#"[{"_type":"array","element":{"_type":"ref","n":1}},{"_type":"scalar","name":"DATE"}]"#, "1"),
+        (r#"[{"_type":"array","element":{"_type":"ref","n":-1}}]"#, "-1"),
+    ] {
+        assert_eq!(
+            refused(table),
+            format!("a type reference to entry {n} of a type table of 0 entries read")
+        );
+    }
+    assert!(refused(r#"[{"_type":"ref","n":"0"}]"#).contains("'n'"));
+    assert!(refused(r#"[{"_type":"ref"}]"#).contains("'n'"));
+    // an entry that is no object, or no type
+    assert!(TypeTable::open(&entries("[1]")).is_err());
+    assert_eq!(refused(r#"[{"_type":"intLit"}]"#), "unknown SQL type tag 'intLit'");
+    // a reference past the table, read through it
+    let open = TypeTable::open(&entries(r#"[{"_type":"scalar","name":"DATE"}]"#)).unwrap();
+    assert_eq!(type_of(r#"{"_type":"ref","n":0}"#).unwrap(), SqlType::Scalar(Scalar::Date));
+    assert_eq!(
+        type_of(r#"{"_type":"ref","n":1}"#).unwrap_err().0,
+        "a type reference to entry 1 of a type table of 1 entries read"
+    );
+    drop(open);
+    // a table whose types double with each entry (two fields of one entry) stands for more type objects than any
+    // text in place could hold: refused by the count, read by no walk
+    let mut doubling = vec![r#"{"_type":"scalar","name":"DATE"}"#.to_owned()];
+    for n in 0..40 {
+        doubling.push(format!(
+            r#"{{"_type":"struct","fields":[{{"name":"a","type":{{"_type":"ref","n":{n}}}}},{{"name":"b","type":{{"_type":"ref","n":{n}}}}}]}}"#
+        ));
+    }
+    let said = refused(&format!("[{}]", doubling.join(",")));
+    assert_eq!(said, format!("entry 26 of the type table stands for more than {TYPE_OBJECTS_MAX} type objects"));
+    // the count does not wrap: 100 doublings, and 8 entries each holding the one before 1,000 times (more than a
+    // u64 of type objects in place), are refused at the first entry past the bound
+    for n in 40..100 {
+        doubling.push(format!(
+            r#"{{"_type":"struct","fields":[{{"name":"a","type":{{"_type":"ref","n":{n}}}}},{{"name":"b","type":{{"_type":"ref","n":{n}}}}}]}}"#
+        ));
+    }
+    let said = refused(&format!("[{}]", doubling.join(",")));
+    assert_eq!(said, format!("entry 26 of the type table stands for more than {TYPE_OBJECTS_MAX} type objects"));
+    let mut thousandfold = vec![r#"{"_type":"scalar","name":"DATE"}"#.to_owned()];
+    for n in 0..8 {
+        let field = format!(r#"{{"name":"a","type":{{"_type":"ref","n":{n}}}}}"#);
+        thousandfold.push(format!(r#"{{"_type":"struct","fields":[{}]}}"#, vec![field; 1000].join(",")));
+    }
+    let said = refused(&format!("[{}]", thousandfold.join(",")));
+    assert_eq!(said, format!("entry 3 of the type table stands for more than {TYPE_OBJECTS_MAX} type objects"));
+    // the failed table is closed: no table is open after it
+    assert_eq!(type_of(r#"{"_type":"ref","n":0}"#).unwrap_err().0, "unknown SQL type tag 'ref'");
+}
+
+#[test]
+fn a_tables_types_are_counted_as_deep_as_their_text_in_place() {
+    // the levels of JSON a text nests: the least limit lite_json parses it at
+    let levels = |text: &str| {
+        (1..).find(|most| parse_with_depth(text, *most).is_ok()).unwrap()
+    };
+    for n in [1usize, 2, 3, 17, 40] {
+        let t = type_of(&struct_nest_in_place(n)).unwrap();
+        // the type in a fact in an args object, in place ...
+        let in_place = format!(
+            r#"{{"query":{{"_type":"typed","sqlType":{},"nullable":true}}}}"#,
+            to_compact(&write_type(&t))
+        );
+        // ... and through a table
+        let (used, table) = {
+            let open = TypeTable::open(&[]).unwrap();
+            let used = to_compact(&write_type(&t));
+            (used, to_compact(&open.written()))
+        };
+        let tabled = format!(r#"{{"query":{{"_type":"typed","sqlType":{used},"nullable":true}},"types":{table}}}"#);
+        let (a, b) = (parse_with_depth(&in_place, 1 << 20).unwrap(), parse_with_depth(&tabled, 1 << 20).unwrap());
+        let deep = levels(&in_place);
+        assert_eq!(deep, 2 + 3 * n + 1, "{n} struct types");
+        assert!(!nests_in_all_past(&a, 1), "args with no table are not measured: the parse measured them");
+        assert_eq!(table_depth(&a), 0);
+        if n < 3 {
+            // one entry at most, of a type in place: nothing a reference adds
+            assert!(table_depth(&b) <= 3 * 2 + 1);
+        }
+        if n >= 2 {
+            // the deepest entry is the whole type: its levels in place
+            assert_eq!(table_depth(&b), 3 * n + 1, "{n} struct types");
+            assert!(nests_in_all_past(&b, deep - 1), "{n}");
+            assert!(!nests_in_all_past(&b, deep), "{n}");
+        }
+    }
+}
+
+#[test]
+fn a_nest_of_typed_literals_is_text_as_long_as_the_nest() {
+    // struct literals, each the next one's field (main's `structLitType`: a literal's type holds its field's
+    // literal's type): MirJson's text in place and the seam's with a table, at n and 2n literals
+    let nest = |n: usize| {
+        let mut e = SqlExpr::IntLit {
+            value: 1,
+            r#type: TypeFact::Typed {
+                r#type: SqlType::Scalar(Scalar::Bigint),
+                nullable: false,
+            },
+        };
+        for _ in 0..n {
+            let TypeFact::Typed { r#type: below, .. } = e.r#type().clone() else {
+                panic!("untyped")
+            };
+            e = SqlExpr::StructLit {
+                fields: vec![StructLitField {
+                    name: "f".to_owned(),
+                    value: e,
+                    declared: None,
+                }],
+                r#type: TypeFact::Typed {
+                    r#type: SqlType::Struct {
+                        fields: vec![StructField {
+                            name: "f".to_owned(),
+                            r#type: below,
+                        }]
+                        .into(),
+                    },
+                    nullable: false,
+                },
+            };
+        }
+        e
+    };
+    let run = move || {
+        let (small, large) = (nest(200), nest(400));
+        let in_place = |e: &SqlExpr| to_compact(&write_expr(e)).len();
+        let tabled = |e: &SqlExpr| {
+            let open = TypeTable::open(&[]).unwrap();
+            let text = to_compact(&write_expr(e));
+            let table = open.written();
+            // read back through its table, the tree is the tree
+            let Node::Arr(written) = &table else { panic!("no table") };
+            drop(open);
+            let _open = TypeTable::open(written).unwrap();
+            let node = parse_with_depth(&text, 1 << 20).unwrap();
+            assert_eq!(&read_expr(node.as_obj().unwrap()).unwrap(), e);
+            text.len() + to_compact(&table).len()
+        };
+        // in place: the square (four times the text for twice the literals)
+        assert!(in_place(&large) > in_place(&small) * 39 / 10);
+        // with the table: the nest (twice the text, and a little for the longer numbers)
+        let (a, b) = (tabled(&small), tabled(&large));
+        assert!(b < a * 21 / 10, "{a} chars at 200 literals, {b} at 400");
+        assert!(b * 20 < in_place(&large));
+    };
+    std::thread::Builder::new().stack_size(256 << 20).spawn(run).unwrap().join().unwrap();
+}

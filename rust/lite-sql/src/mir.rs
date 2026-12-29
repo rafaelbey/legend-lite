@@ -18,6 +18,7 @@ use crate::names::{
 };
 use crate::stmt::ColumnType;
 use lite_json::Error;
+use std::sync::Arc;
 
 /// Java's `SqlQuery`.
 #[derive(Debug, Clone, PartialEq, Hash)]
@@ -1083,25 +1084,31 @@ pub struct Reducer {
 }
 
 /// Java's `SqlType`: the SQL layer's own type vocabulary.
-#[derive(Debug, Clone, PartialEq, Hash)]
+///
+/// A type that holds types SHARES them (stage S, step S4): Java's records hold a nested type by reference -- a struct
+/// literal's type is its fields' own types, an array literal's its elements' (`SqlTyping.structLitType`,
+/// `arrayLitType`) -- so main's heap holds a nest of n typed literals in n type objects. Held by value here, the
+/// same nest was n(n+1)/2 of them (MEASURED, the swapped product on 6,000 nested struct literals: 32,924 MiB). A
+/// clone is a count; equal types that share are equal by their address first (`Eq`: `Arc`'s own shortcut).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum SqlType {
     Scalar(Scalar),
     Decimal { precision: i32, scale: i32 },
-    Array { element: Box<SqlType> },
-    Map { key: Box<SqlType>, value: Box<SqlType> },
-    Struct { fields: Vec<StructField> },
-    Tagged { slots: Vec<TaggedSlot> },
+    Array { element: Arc<SqlType> },
+    Map { key: Arc<SqlType>, value: Arc<SqlType> },
+    Struct { fields: Arc<[StructField]> },
+    Tagged { slots: Arc<[TaggedSlot]> },
 }
 
 /// Java's `SqlType.Struct.Field`.
-#[derive(Debug, Clone, PartialEq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct StructField {
     pub name: String,
     pub r#type: SqlType,
 }
 
 /// Java's `SqlType.Tagged.Slot`.
-#[derive(Debug, Clone, PartialEq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TaggedSlot {
     pub kind: String,
     pub r#type: SqlType,
