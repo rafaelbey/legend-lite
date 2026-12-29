@@ -1261,10 +1261,11 @@ fn a_pick_whose_position_is_a_pick_holds_the_position_once_an_element_and_the_co
 /// each level is a header over the level under it (the text of that one is never asked for here).
 #[test]
 fn a_pick_past_the_threshold_shares_its_arms_and_is_the_tree_the_by_value_pick_is() {
-    fn lists(e: &SqlExpr, seen: &mut std::collections::HashSet<*const lite_sql::When>) {
+    // (each list by its identity: the set holds the tree's own slices, so the tree outlives it)
+    fn lists<'e>(e: &'e SqlExpr, seen: &mut lite_base::identity::IdSet<&'e [lite_sql::When]>) {
         match e {
             SqlExpr::Case { whens, .. } => {
-                if seen.insert(whens.as_slice().as_ptr()) {
+                if seen.insert(whens.as_slice()) {
                     for w in whens {
                         lists(&w.condition, seen);
                         lists(&w.then, seen);
@@ -1279,7 +1280,7 @@ fn a_pick_past_the_threshold_shares_its_arms_and_is_the_tree_the_by_value_pick_i
     // (at the committed threshold, whatever LITE_PICK_SHARED_FROM says)
     let on = |caps, e| with_pick_shared_from(PICK_SHARED_FROM, || on(caps, e));
     let shared = on(H2, pick_nest(2, 12)).into_inner();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = lite_base::identity::IdSet::new();
     lists(&shared, &mut seen);
     // by value up to 4,094 arms (11 levels: 2^11 - 1 lists, written twice by the 12th), shared from the 12th
     assert_eq!(whens_under(&shared, u64::MAX), 8190);
@@ -1301,7 +1302,7 @@ fn a_pick_past_the_threshold_shares_its_arms_and_is_the_tree_the_by_value_pick_i
     assert_eq!(sql_e(&shared), sql_e(&plain));
     // a nest far past what a tree by value could hold
     let deep = on(H2, pick_nest(2, 40)).into_inner();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = lite_base::identity::IdSet::new();
     lists(&deep, &mut seen);
     assert!(seen.len() < 4096 + 40, "{} distinct lists at 40 levels", seen.len());
 }

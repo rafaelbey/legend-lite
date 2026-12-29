@@ -10,7 +10,7 @@
 //!    on it -- and nothing else from outside the workspace is a dependency of any crate (2026-12-22: mimalloc).
 //! 2. The arena ruling's two source rules (PHASE3_DESIGN.md §1.6 item 6; §1.5 item 3): `unsafe` is written only in
 //!    lite-base's `src/arena.rs` (and lite-ffi, the C library's boundary), every other crate root forbids it; and a
-//!    pointer becomes an address (`as_ptr`, `{:p}`, `ptr::eq`, `Arc::ptr_eq`, `addr`) only in lite-base's
+//!    pointer becomes an address (`as_ptr`, `{:p}`, `ptr::eq`, `Arc::ptr_eq`, `addr`, a cast `as *const`) only in lite-base's
 //!    `src/identity.rs`, whose maps and sets have no iteration.
 //!
 //! 3. The one place a call is built (2026-11-12, the names follow-up; Java's `ArchitectureTest.callsAreBuiltOnlyByTheBuilder`
@@ -43,6 +43,16 @@ const ADDRESS_ALLOWED: &[(&str, usize, &str)] = &[
         1,
         "a test that two zone ids share one rule set (`ptr::eq`), not identity",
     ),
+    (
+        "rust/lite-base/src/arena/tests.rs",
+        1,
+        "a test that an arena record is aligned (`as *const T`, `is_aligned`), not identity",
+    ),
+    (
+        "rust/lite-front/src/stack.rs",
+        1,
+        "the stack's position, for the stack still left (`ptr::from_ref` of a local), not identity: no object's address",
+    ),
     // lite-ffi: the C library's boundary, a C string's pointer handed to an export (its whole crate, below)
 ];
 
@@ -54,6 +64,12 @@ const ADDRESS_TOKENS: &[&str] = &[
     "addr_eq",
     ".addr()",
     "expose_provenance",
+    // 2026-12-29 (stage S, S3 round 4): a cast is a conversion too -- `s as *const SqlSelect as usize` stood in
+    // lite-dialect's mariadb.rs unseen by the names above
+    "as *const",
+    "as *mut",
+    "ptr::from_ref",
+    "ptr::from_mut",
 ];
 
 /// The repository's files this test reads, by repository-relative path.

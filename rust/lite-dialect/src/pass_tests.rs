@@ -1153,3 +1153,130 @@ fn an_unqualified_read_and_a_pivot_over_a_read_table_are_refused_by_name() {
         "a PIVOT straight over table 'T' cannot read its columns [B, C] by their declared types"
     );
 }
+
+// ---- the nest of DATETIME_CANON_TEXT, and a nest of raises (stage S, S3 round 4: docs/rust-port/SQL_FUZZ.md round 6)
+
+fn canon_nest(levels: u32) -> SqlQuery {
+    let mut e = col("t0", "ts", Scalar::Timestamp);
+    for _ in 0..levels {
+        e = call(SqlFn::DatetimeCanonText, vec![e]);
+    }
+    q(sel(
+        vec![proj(e, "v", Scalar::Varchar)],
+        table("t", "t0", vec![out("ts", Scalar::Timestamp, Origin::Physical)], vec![]),
+    ))
+}
+
+/// The composition writes its operand three times: a nest whose text no Java StringBuilder holds at any dialect (23
+/// levels) is refused with main's class before one copy is made; a nest under it is expanded as before.
+#[test]
+fn a_canon_text_nest_past_a_java_text_is_refused_before_it_is_built() {
+    // (a nest of hundreds of calls is walked by recursion: on the seam's deep stack, as `dispatch` walks one)
+    crate::stack::on_deep_stack(canon_text_nests).unwrap();
+}
+
+fn canon_text_nests() {
+    use crate::texts::{DateTimeCanonTextExpansion, canon_nest_max};
+    let max = canon_nest_max();
+    assert_eq!(max, 23, "the slowest dialect's text doubles a level: 504 chars a copy, past 2,147,483,645 at 2^23");
+    let started = std::time::Instant::now();
+    for levels in [max, max + 1, 5_000] {
+        let refused = DateTimeCanonTextExpansion.rewrite_root(canon_nest(levels)).unwrap_err();
+        assert_eq!(refused.class, Refusal::OUT_OF_MEMORY, "{levels} levels");
+        assert_eq!(
+            refused.message,
+            "DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its \
+             repeated parts are bound): longer than the 2147483645 chars a Java StringBuilder holds"
+        );
+    }
+    assert!(started.elapsed().as_secs() < 20, "refused before it is built");
+    // through other nodes between the calls: the copies multiply all the same
+    let mut e = col("t0", "ts", Scalar::Timestamp);
+    for _ in 0..max {
+        e = call(SqlFn::Upper, vec![call(SqlFn::DatetimeCanonText, vec![e])]);
+    }
+    let between = q(sel(
+        vec![proj(e, "v", Scalar::Varchar)],
+        table("t", "t0", vec![out("ts", Scalar::Timestamp, Origin::Physical)], vec![]),
+    ));
+    assert_eq!(
+        DateTimeCanonTextExpansion.rewrite_root(between).unwrap_err().class,
+        Refusal::OUT_OF_MEMORY
+    );
+    // under the bound: main's composition, three copies a level (7 levels: 3^7 = 2,187 innermost columns)
+    let expanded = DateTimeCanonTextExpansion.rewrite_root(canon_nest(7)).unwrap();
+    let text = format!("{:?}", select_of(&expanded).projections[0].expr);
+    assert_eq!(text.matches("name: \"ts\"").count(), 2187);
+    assert!(!text.contains("DatetimeCanonText"));
+    // a nest through an argument the expansion drops is no nest of copies: expanded, the outermost call's first
+    // argument alone left
+    let mut dropped = col("t0", "ts", Scalar::Timestamp);
+    for _ in 0..(max + 5) {
+        dropped = call(SqlFn::DatetimeCanonText, vec![col("t0", "ts", Scalar::Timestamp), dropped]);
+    }
+    let dropped = q(sel(
+        vec![proj(dropped, "v", Scalar::Varchar)],
+        table("t", "t0", vec![out("ts", Scalar::Timestamp, Origin::Physical)], vec![]),
+    ));
+    let expanded = DateTimeCanonTextExpansion.rewrite_root(dropped).unwrap();
+    assert_eq!(
+        format!("{:?}", select_of(&expanded).projections[0].expr).matches("name: \"ts\"").count(),
+        3
+    );
+    // and two nests side by side, each under the bound, are not a nest
+    let side = call(
+        SqlFn::Concat,
+        vec![
+            call(SqlFn::DatetimeCanonText, vec![col("t0", "ts", Scalar::Timestamp)]),
+            call(SqlFn::DatetimeCanonText, vec![col("t0", "ts", Scalar::Timestamp)]),
+        ],
+    );
+    let side = q(sel(
+        vec![proj(side, "v", Scalar::Varchar)],
+        table("t", "t0", vec![out("ts", Scalar::Timestamp, Origin::Physical)], vec![]),
+    ));
+    assert!(DateTimeCanonTextExpansion.rewrite_root(side).is_ok());
+}
+
+/// A statement's raise sites are found by their content's identity: the numbers are the scan's (the first site of an
+/// equal raise, else the next), a statement's sites hold their operands, a text's render holds none.
+#[test]
+fn raise_sites_are_numbered_as_the_scan_numbers_them() {
+    use lite_sql::RaiseKind;
+    let d = crate::MongoDb::new();
+    let nest = |levels: usize| {
+        let mut e = string_lit(" 1 ");
+        let mut all = Vec::new();
+        for _ in 0..levels {
+            e = call(SqlFn::ParseInt, vec![e]);
+            all.push(e.clone());
+        }
+        all
+    };
+    let operands = nest(300);
+    for kept in [true, false] {
+        let numbers = crate::ansi::collecting_for_test(&d, kept, || {
+            let mut numbers = Vec::new();
+            for round in 0..2 {
+                for (i, o) in operands.iter().enumerate() {
+                    let token = crate::ansi::site(&d, RaiseKind::TextNotInteger, std::slice::from_ref(o))?;
+                    assert_eq!(token, string_lit(&RaiseKind::token(i as i32 + 1)), "round {round}, kept {kept}");
+                    numbers.push(i + 1);
+                }
+            }
+            // another kind over the same operands is another site
+            let other = crate::ansi::site(&d, RaiseKind::TextNotFloat, std::slice::from_ref(&operands[0]))?;
+            assert_eq!(other, string_lit(&RaiseKind::token(301)));
+            Ok(numbers)
+        })
+        .unwrap();
+        assert_eq!(numbers.0.len(), 600);
+        if kept {
+            assert_eq!(numbers.1.len(), 301);
+            assert!(numbers.1.iter().enumerate().all(|(i, s)| s.n == i as i32 + 1));
+            assert_eq!(numbers.1[299].operands, vec![operands[299].clone()]);
+        } else {
+            assert!(numbers.1.is_empty(), "a text's render holds no site");
+        }
+    }
+}

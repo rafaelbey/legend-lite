@@ -525,7 +525,7 @@ fn shared_whens<R: SqlRewriter + ?Sized>(r: &mut R, whens: &mut lite_sql::Whens,
     // docs/rust-port/SQL_FUZZ.md). Refused with that class before the walk (a crash of main's as a proper error:
     // rust/oracles/mir/listed-differences.tsv). A nest under the bound is walked, and written, as main's.
     if INSIDE.get() == 0 && (WALKS_BOUND.get() || r.bound_only()) {
-        let mut seen = std::collections::HashMap::new();
+        let mut seen = ArmsSeen::new();
         let mut arms = whens.len() as u64;
         for w in whens.iter() {
             arms = arms
@@ -632,17 +632,23 @@ pub(crate) fn arms_named(arms: u64) -> String {
     format!("a CASE of {arms} WHEN arms (a literal array read at a computed position, nested)")
 }
 
+/// [`arms_written`]'s memo: the arms under each shared list counted, by the list's identity.
+pub(crate) type ArmsSeen = lite_base::identity::IdMap<std::sync::Arc<Vec<lite_sql::When>>, u64>;
+
 /// The WHEN arms written with the CASE `e`, at the least (saturating): its own, and those of the CASEs every
 /// dialect writes in full with it -- an arm's condition and branch and the ELSE (every `case_expr` writes each),
 /// the two sides of an equality, a cast's value, a group's inner. Any other node is not entered (a call may write
 /// an argument in another form, or not at all): its arms are written too and left uncounted. A shared list is
-/// counted once and remembered (`seen`: by its address, which lives as long as `e`).
-pub(crate) fn arms_written(e: &SqlExpr, seen: &mut std::collections::HashMap<*const lite_sql::When, u64>) -> u64 {
+/// counted once and remembered (`seen`: by its identity; the map holds the list, as Java's `IdentityHashMap`).
+pub(crate) fn arms_written(e: &SqlExpr, seen: &mut ArmsSeen) -> u64 {
     match e {
         SqlExpr::Case { whens, otherwise, .. } => {
-            let key = whens.as_slice().as_ptr();
-            let under = match seen.get(&key) {
-                Some(n) => *n,
+            let shared = match whens {
+                lite_sql::Whens::Shared(list) => Some(list),
+                lite_sql::Whens::Own(_) => None,
+            };
+            let under = match shared.and_then(|list| seen.get(list).copied()) {
+                Some(n) => n,
                 None => {
                     let mut n = whens.len() as u64;
                     for wh in whens {
@@ -650,8 +656,8 @@ pub(crate) fn arms_written(e: &SqlExpr, seen: &mut std::collections::HashMap<*co
                             .saturating_add(arms_written(&wh.condition, seen))
                             .saturating_add(arms_written(&wh.then, seen));
                     }
-                    if matches!(whens, lite_sql::Whens::Shared(_)) {
-                        seen.insert(key, n);
+                    if let Some(list) = shared {
+                        seen.insert(std::sync::Arc::clone(list), n);
                     }
                     n
                 }

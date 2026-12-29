@@ -25,9 +25,13 @@ lite-javacompat	jdk	0
 lite-ffi	top	0	lite-dialect lite-error lite-front
 lite-json	json	1	lite-javacompat
 # lite-sql: the SQL tree (sql) and its JSON codec, MirJson (execution_plan's in Java)
-lite-sql	sql execution_plan	1	lite-json
+# 2026-12-29 (stage S, S3 round 4, the SQL generation gate): lite-sql and lite-dialect reach lite-base (core-layers.txt:
+# `sql base`, `sql_dialect base sql`) for its identity module alone -- a shared list of CASE arms is one object
+# (lite_sql::Whens::Shared: equal to itself by `same`; a walk's memo is an IdMap / IdSet that holds it) and MariaDB's
+# root marks are `Addr`s (Java's IdentityHashMap of selects), so that no pointer becomes an address in either crate
+lite-sql	sql execution_plan	1	lite-base lite-json
 # lite-dialect: the dialects (sql_dialect) and the seam's JSON a dialect is asked in (rust_dialect's in Java)
-lite-dialect	sql_dialect rust_dialect	1	lite-javacompat lite-json lite-sql
+lite-dialect	sql_dialect rust_dialect	1	lite-base lite-javacompat lite-json lite-sql
 # lite-front: the parser's records and doors (parser, protocol's records, rust_parser's doors)
 lite-front	parser protocol rust_parser	2	lite-javacompat
 # 2026-11-11, phase 3 slice 1a (docs/rust-port/PHASE3.md): the foundation and the type family

@@ -2283,7 +2283,7 @@ fn expr_facts(at: &str, e: &SqlExpr, f: &mut Facts) {
     let mut same = true;
     let _ = typing::each_child(e, |c| {
         same &= match listed.get(walked) {
-            Some(std::borrow::Cow::Borrowed(l)) => std::ptr::eq(*l, c),
+            Some(std::borrow::Cow::Borrowed(l)) => lite_base::identity::same(l, &c),
             Some(std::borrow::Cow::Owned(l)) => format!("{l:?}") == format!("{c:?}"),
             None => false,
         };

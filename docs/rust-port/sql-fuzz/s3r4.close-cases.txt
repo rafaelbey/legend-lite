@@ -1,0 +1,252 @@
+# S3 ROUND 4'S CLOSE: the six cases of the red full-size run, measured (2026-12-29; scratch port-scratch/stageS/s3/close/runs).
+# Rust: release, natively, one call a process (PROBE lines: SQL bytes, fnv1a64, the answer's bytes, the call's ms | wall, peak RSS); 'tip' = 4cb68e4132, 'b4' = 8973bd360f.
+# Main: DepthMain on main's jars, one render a fresh JVM (R A <bytes> <fnv> <ms> | R SOE | R E ...), platform thread = the default 2 MB stack unless 'thread <KiB>'.
+
+## main4.txt
+# 2026-12-29 04:18:24 Now drawing from 'AC Power' load 1.92 2.22 3.69
+main -Xmx4096m MongoDb query.render 114159.json: R SOE - 10 | wall 0.2 s rss 103 MiB
+main -Xmx512m MongoDb query.render 114159.json: R SOE - 9 | wall 0.1 s rss 104 MiB
+main -Xmx4096m MongoDb query.renderStatement 118959.json: R SOE - 10 | wall 0.1 s rss 107 MiB
+main -Xmx512m MongoDb query.renderStatement 118959.json: R SOE - 9 | wall 0.1 s rss 105 MiB
+main -Xmx4096m MongoDb query.render 443199.json: R SOE - 9 | wall 0.1 s rss 107 MiB
+main -Xmx512m MongoDb query.render 443199.json: R SOE - 9 | wall 0.1 s rss 106 MiB
+main -Xmx4096m DuckDb query.renderStatement 546259.json: R SOE - 11 | wall 0.1 s rss 126 MiB
+main -Xmx512m DuckDb query.renderStatement 546259.json: R SOE - 10 | wall 0.1 s rss 123 MiB
+# end 2026-12-29 04:18:25 load 2.09 2.24 3.69
+
+## main2.txt
+# 2026-12-29 07:11:31 Now drawing from 'AC Power' load 1.68 3.86 6.16
+main thread platform -Xmx4096m MongoDb query.render 449159.json: R SOE - 11 | wall 0.2 s rss 112 MiB
+main thread platform -Xmx4096m MongoDb query.render 464799.json: R SOE - 10 | wall 0.1 s rss 142 MiB
+main thread platform -Xmx512m MongoDb query.render 449159.json: R SOE - 9 | wall 0.1 s rss 112 MiB
+main thread platform -Xmx512m MongoDb query.render 464799.json: R SOE - 9 | wall 0.1 s rss 140 MiB
+main thread platform -Xmx4096m MongoDb query.render pi1000.json: R A 292247 6aa1e893a7475f2d 4151 | wall 4.2 s rss 98 MiB
+main thread platform -Xmx4096m MongoDb query.render pi2000.json: R SOE - 11 | wall 0.1 s rss 96 MiB
+
+## main4.bigstack.txt
+main thread 1048576 -Xmx4096m MongoDb query.render 114159.json: R A 1199668 22d5346d79219ebf 291507 | wall 291.6 s rss 142 MiB
+main -Xmx4096m MongoDb query.renderStatement 118959.json: NO ANSWER in 300 s (stopped by the runner)
+main -Xmx4096m MongoDb query.render 443199.json: NO ANSWER in 300 s (stopped by the runner)
+main thread 1048576 -Xmx4096m DuckDb query.renderStatement 546259.json: R A 148103 dfa13c36616d1070 8098 | wall 8.4 s rss 752 MiB
+
+## main20.txt
+# 2026-12-29 05:00:03 Now drawing from 'AC Power' load 2.42 3.62 4.89
+main -Xmx4096m MongoDb query.renderStatement dc20.json: NO ANSWER in 300 s (stopped by the runner)
+main -Xmx4096m H2 query.renderStatement dc20.json: NO ANSWER in 300 s (stopped by the runner)
+main -Xmx4096m SQLite query.renderStatement dc20.json: NO ANSWER in 300 s (stopped by the runner)
+main -Xmx4096m DuckDb query.renderStatement dc20.json: NO ANSWER in 300 s (stopped by the runner)
+main -Xmx8192m DuckDb query.renderStatement dc16.json: NO ANSWER in 300 s (stopped by the runner)
+main thread platform -Xmx8192m DuckDb query.renderStatement dc14.json: R A 564390293 e72458dd886a42e3 47372 | wall 47.5 s rss 1940 MiB
+# end 2026-12-29 05:25:51 load 4.94 10.47 10.50
+
+## which.txt
+b4a0: MongoDb query.renderStatement dc50.json: STOPPED BY THE RUNNER (MEMORY) after 2 s | wall 2.1 s peak rss 8884 MiB
+b4a0: MongoDb query.renderStatement dc12.json: PROBE E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 1403.9 ms | wall 1.6 s peak rss 1594 MiB
+b4a0: MongoDb query.render pi500.json: PROBE A sql 146246 utf8-bytes fnv1a64 f5a6379daa76d1dd (answer 172812 bytes) 216.6 ms | wall 0.2 s peak rss 53 MiB
+b4a0: MongoDb query.render pi1000.json: PROBE A sql 292247 utf8-bytes fnv1a64 6aa1e893a7475f2d (answer 345313 bytes) 1873.2 ms | wall 2.0 s peak rss 194 MiB
+depth: MongoDb query.renderStatement dc50.json: STOPPED BY THE RUNNER (MEMORY) after 2 s | wall 2.1 s peak rss 9507 MiB
+depth: MongoDb query.renderStatement dc12.json: PROBE E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 1347.2 ms | wall 1.6 s peak rss 1594 MiB
+depth: MongoDb query.render pi500.json: PROBE A sql 146246 utf8-bytes fnv1a64 f5a6379daa76d1dd (answer 172812 bytes) 211.4 ms | wall 0.2 s peak rss 53 MiB
+depth: MongoDb query.render pi1000.json: PROBE A sql 292247 utf8-bytes fnv1a64 6aa1e893a7475f2d (answer 345313 bytes) 1796.3 ms | wall 2.0 s peak rss 195 MiB
+tune2: MongoDb query.renderStatement dc50.json: STOPPED BY THE RUNNER (MEMORY) after 2 s | wall 2.1 s peak rss 9511 MiB
+tune2: MongoDb query.renderStatement dc12.json: PROBE E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 778.0 ms | wall 0.9 s peak rss 1594 MiB
+tune2: MongoDb query.render pi500.json: PROBE A sql 146246 utf8-bytes fnv1a64 f5a6379daa76d1dd (answer 172812 bytes) 213.7 ms | wall 0.2 s peak rss 53 MiB
+tune2: MongoDb query.render pi1000.json: PROBE A sql 292247 utf8-bytes fnv1a64 6aa1e893a7475f2d (answer 345313 bytes) 1884.7 ms | wall 2.0 s peak rss 194 MiB
+tip: MongoDb query.renderStatement dc50.json: STOPPED BY THE RUNNER (MEMORY) after 2 s | wall 1.6 s peak rss 8206 MiB
+tip: MongoDb query.renderStatement dc12.json: PROBE E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 758.2 ms | wall 0.9 s peak rss 1594 MiB
+tip: MongoDb query.render pi500.json: PROBE A sql 146246 utf8-bytes fnv1a64 f5a6379daa76d1dd (answer 172812 bytes) 210.6 ms | wall 0.2 s peak rss 53 MiB
+tip: MongoDb query.render pi1000.json: PROBE A sql 292247 utf8-bytes fnv1a64 6aa1e893a7475f2d (answer 345313 bytes) 1783.6 ms | wall 2.0 s peak rss 194 MiB
+
+## dc-series.txt
+MongoDb query.renderStatement dc6.json: PROBE E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 0.9 ms | wall 0.2 s peak rss 6 MiB
+main thread platform -Xmx4096m MongoDb query.renderStatement dc6.json: R E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 26 | wall 0.1 s rss 71 MiB
+MongoDb query.renderStatement dc8.json: PROBE E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 7.0 ms | wall 0.2 s peak rss 23 MiB
+main thread platform -Xmx4096m MongoDb query.renderStatement dc8.json: R E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 55 | wall 0.1 s rss 82 MiB
+MongoDb query.renderStatement dc10.json: PROBE E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 79.6 ms | wall 0.2 s peak rss 180 MiB
+main thread platform -Xmx4096m MongoDb query.renderStatement dc10.json: R E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 109 | wall 0.2 s rss 114 MiB
+MongoDb query.renderStatement dc12.json: PROBE E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 731.6 ms | wall 0.9 s peak rss 1594 MiB
+main thread platform -Xmx4096m MongoDb query.renderStatement dc12.json: R E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 536 | wall 0.6 s rss 514 MiB
+MongoDb query.renderStatement dc14.json: PROBE E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 6541.1 ms | wall 6.7 s peak rss 14319 MiB
+main thread platform -Xmx4096m MongoDb query.renderStatement dc14.json: R E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 4051 | wall 4.1 s rss 678 MiB
+MongoDb query.renderStatement dc16.json: STOPPED BY THE RUNNER (MEMORY) after 4 s | wall 4.4 s peak rss 20562 MiB
+main thread platform -Xmx4096m MongoDb query.renderStatement dc16.json: R E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has no BSON date: refused, never cut 47944 | wall 48.0 s rss 680 MiB
+
+## dm-dialects.rust.txt
+DuckDb query.render dm6.json: PROBE A sql 79412 utf8-bytes fnv1a64 7e9aebeba6b3d7b0 (answer 79415 bytes) 1.3 ms | wall 0.2 s peak rss 6 MiB
+DuckDb query.render dm7.json: PROBE A sql 238334 utf8-bytes fnv1a64 63917b2f22cf7235 (answer 238337 bytes) 4.7 ms | wall 0.2 s peak rss 11 MiB
+DuckDb query.render dm8.json: PROBE A sql 715100 utf8-bytes fnv1a64 a3710ade0d34b2a0 (answer 715103 bytes) 11.7 ms | wall 0.2 s peak rss 26 MiB
+DuckDb query.render dm9.json: PROBE A sql 2145398 utf8-bytes fnv1a64 88c73af56fa0642d (answer 2145401 bytes) 36.4 ms | wall 0.2 s peak rss 71 MiB
+DuckDb query.render dm10.json: PROBE A sql 6436292 utf8-bytes fnv1a64 35b40446aca64178 (answer 6436295 bytes) 114.4 ms | wall 0.2 s peak rss 201 MiB
+DuckDb query.render dm11.json: PROBE A sql 19308974 utf8-bytes fnv1a64 27f49dccc9a12c8d (answer 19308977 bytes) 329.6 ms | wall 0.4 s peak rss 591 MiB
+DuckDb query.render dm12.json: PROBE A sql 57927020 utf8-bytes fnv1a64 45ce8f4fe8d46f38 (answer 57927023 bytes) 990.9 ms | wall 1.3 s peak rss 1762 MiB
+H2 query.render dm6.json: PROBE A sql 99072 utf8-bytes fnv1a64 bee0b47a2643c72a (answer 99079 bytes) 5.0 ms | wall 0.2 s peak rss 7 MiB
+H2 query.render dm7.json: PROBE A sql 297360 utf8-bytes fnv1a64 196f86a8dd5bd619 (answer 297367 bytes) 4.8 ms | wall 0.2 s peak rss 12 MiB
+H2 query.render dm8.json: PROBE A sql 892224 utf8-bytes fnv1a64 9732b33597af70e0 (answer 892231 bytes) 17.7 ms | wall 0.2 s peak rss 27 MiB
+H2 query.render dm9.json: PROBE A sql 2676816 utf8-bytes fnv1a64 43ab01304822d647 (answer 2676823 bytes) 48.0 ms | wall 0.2 s peak rss 73 MiB
+H2 query.render dm10.json: PROBE A sql 8030592 utf8-bytes fnv1a64 801bf723d67e972a (answer 8030599 bytes) 168.2 ms | wall 0.2 s peak rss 206 MiB
+H2 query.render dm11.json: PROBE A sql 24091920 utf8-bytes fnv1a64 ab0951052f49f8e9 (answer 24091927 bytes) 475.9 ms | wall 0.7 s peak rss 605 MiB
+H2 query.render dm12.json: PROBE A sql 72275904 utf8-bytes fnv1a64 7f90e684c81fbc38 (answer 72275911 bytes) 1478.7 ms | wall 1.8 s peak rss 1804 MiB
+Postgres query.render dm6.json: PROBE A sql 93957 utf8-bytes fnv1a64 4dc788d70f403e64 (answer 99060 bytes) 3.7 ms | wall 0.2 s peak rss 7 MiB
+Postgres query.render dm7.json: PROBE A sql 282039 utf8-bytes fnv1a64 726bfd1059f7dd93 (answer 297348 bytes) 5.8 ms | wall 0.2 s peak rss 12 MiB
+Postgres query.render dm8.json: PROBE A sql 846285 utf8-bytes fnv1a64 94e393e8a3a57978 (answer 892212 bytes) 16.8 ms | wall 0.2 s peak rss 26 MiB
+Postgres query.render dm9.json: PROBE A sql 2539023 utf8-bytes fnv1a64 43d87f10dd7d4b57 (answer 2676804 bytes) 46.3 ms | wall 0.2 s peak rss 73 MiB
+Postgres query.render dm10.json: PROBE A sql 7617237 utf8-bytes fnv1a64 efcab759521cfeec (answer 8030580 bytes) 134.9 ms | wall 0.2 s peak rss 205 MiB
+Postgres query.render dm11.json: PROBE A sql 22851879 utf8-bytes fnv1a64 2efcdd6f9a05865b (answer 24091908 bytes) 381.1 ms | wall 0.4 s peak rss 603 MiB
+Postgres query.render dm12.json: PROBE A sql 68555805 utf8-bytes fnv1a64 c81937e2a7771070 (answer 72275892 bytes) 1159.5 ms | wall 1.3 s peak rss 1796 MiB
+SQLite query.render dm6.json: PROBE A sql 195323 utf8-bytes fnv1a64 409226a7cd8cb598 (answer 195326 bytes) 15.7 ms | wall 0.2 s peak rss 9 MiB
+SQLite query.render dm7.json: PROBE A sql 400351 utf8-bytes fnv1a64 dc3e9a15619e5940 (answer 400354 bytes) 43.3 ms | wall 0.2 s peak rss 17 MiB
+SQLite query.render dm8.json: PROBE A sql 810707 utf8-bytes fnv1a64 72aa5775e8a5cac5 (answer 810710 bytes) 121.3 ms | wall 0.2 s peak rss 38 MiB
+SQLite query.render dm9.json: PROBE A sql 1631908 utf8-bytes fnv1a64 474cd514635d99fe (answer 1631911 bytes) 357.1 ms | wall 0.4 s peak rss 101 MiB
+SQLite query.render dm10.json: PROBE A sql 3275128 utf8-bytes fnv1a64 00606b9a7cc43fac (answer 3275131 bytes) 1078.0 ms | wall 1.1 s peak rss 288 MiB
+SQLite query.render dm11.json: PROBE A sql 6561868 utf8-bytes fnv1a64 d169c469feee0265 (answer 6561871 bytes) 3252.5 ms | wall 3.3 s peak rss 834 MiB
+SQLite query.render dm12.json: PROBE A sql 13135809 utf8-bytes fnv1a64 01fea7f9aae34368 (answer 13135812 bytes) 9941.0 ms | wall 10.2 s peak rss 2456 MiB
+BigQuery query.render dm6.json: PROBE A sql 35440 utf8-bytes fnv1a64 1c8f4e0545d77213 (answer 35443 bytes) 16.2 ms | wall 0.2 s peak rss 9 MiB
+BigQuery query.render dm7.json: PROBE A sql 71264 utf8-bytes fnv1a64 5edf6fbe331ef39d (answer 71267 bytes) 40.7 ms | wall 0.2 s peak rss 16 MiB
+BigQuery query.render dm8.json: PROBE A sql 142912 utf8-bytes fnv1a64 f84b0182708e4684 (answer 142915 bytes) 116.0 ms | wall 0.2 s peak rss 36 MiB
+BigQuery query.render dm9.json: PROBE A sql 286289 utf8-bytes fnv1a64 a2db23924b486d8d (answer 286292 bytes) 345.2 ms | wall 0.4 s peak rss 98 MiB
+BigQuery query.render dm10.json: PROBE A sql 573265 utf8-bytes fnv1a64 20e02a5f4a461aed (answer 573268 bytes) 1047.6 ms | wall 1.1 s peak rss 278 MiB
+BigQuery query.render dm11.json: PROBE A sql 1147217 utf8-bytes fnv1a64 e41569275bc549ac (answer 1147220 bytes) 3261.9 ms | wall 3.3 s peak rss 816 MiB
+BigQuery query.render dm12.json: PROBE A sql 2295190 utf8-bytes fnv1a64 945cfe5120723a03 (answer 2295193 bytes) 9926.3 ms | wall 10.0 s peak rss 2425 MiB
+Snowflake query.render dm6.json: PROBE A sql 107787 utf8-bytes fnv1a64 852b7b40066d18cb (answer 111436 bytes) 3.7 ms | wall 0.2 s peak rss 7 MiB
+Snowflake query.render dm7.json: PROBE A sql 323571 utf8-bytes fnv1a64 02db70a819504212 (answer 334510 bytes) 7.0 ms | wall 0.2 s peak rss 12 MiB
+Snowflake query.render dm8.json: PROBE A sql 970923 utf8-bytes fnv1a64 4d5c83ca5d6293f1 (answer 1003732 bytes) 21.4 ms | wall 0.2 s peak rss 27 MiB
+Snowflake query.render dm9.json: PROBE A sql 2912979 utf8-bytes fnv1a64 82ff86593e391af8 (answer 3011398 bytes) 55.9 ms | wall 0.2 s peak rss 74 MiB
+Snowflake query.render dm10.json: PROBE A sql 8739147 utf8-bytes fnv1a64 c9989fe2e17d9e4b (answer 9034396 bytes) 174.0 ms | wall 0.2 s peak rss 208 MiB
+Snowflake query.render dm11.json: PROBE A sql 26217651 utf8-bytes fnv1a64 01f2b0e4c99c92ca (answer 27103390 bytes) 524.7 ms | wall 0.7 s peak rss 612 MiB
+Snowflake query.render dm12.json: PROBE A sql 78653163 utf8-bytes fnv1a64 053689cda79595c9 (answer 81310372 bytes) 1578.8 ms | wall 1.8 s peak rss 1824 MiB
+ClickHouse query.render dm6.json: PROBE A sql 151080 utf8-bytes fnv1a64 b3845f8995a5b521 (answer 151090 bytes) 4.7 ms | wall 0.2 s peak rss 7 MiB
+ClickHouse query.render dm7.json: PROBE A sql 452886 utf8-bytes fnv1a64 90079675fc5adf79 (answer 452896 bytes) 9.0 ms | wall 0.2 s peak rss 13 MiB
+ClickHouse query.render dm8.json: PROBE A sql 1358304 utf8-bytes fnv1a64 ac74631a9d248089 (answer 1358314 bytes) 26.1 ms | wall 0.2 s peak rss 30 MiB
+ClickHouse query.render dm9.json: PROBE A sql 4074558 utf8-bytes fnv1a64 28f4690e4d3c2029 (answer 4074568 bytes) 70.1 ms | wall 0.2 s peak rss 84 MiB
+ClickHouse query.render dm10.json: PROBE A sql 12223320 utf8-bytes fnv1a64 e083f812398a5371 (answer 12223330 bytes) 242.4 ms | wall 0.4 s peak rss 240 MiB
+ClickHouse query.render dm11.json: PROBE A sql 36669606 utf8-bytes fnv1a64 21fa5f79b5e73dd9 (answer 36669616 bytes) 748.0 ms | wall 0.9 s peak rss 708 MiB
+ClickHouse query.render dm12.json: PROBE A sql 110008464 utf8-bytes fnv1a64 31cf387a46d157e9 (answer 110008474 bytes) 2314.7 ms | wall 2.7 s peak rss 2111 MiB
+Databricks query.render dm6.json: PROBE A sql 544701 utf8-bytes fnv1a64 38c6800755b4af94 (answer 563814 bytes) 7.5 ms | wall 0.2 s peak rss 8 MiB
+Databricks query.render dm7.json: PROBE A sql 2179005 utf8-bytes fnv1a64 8e2b89bc39fb8094 (answer 2255462 bytes) 20.1 ms | wall 0.2 s peak rss 19 MiB
+Databricks query.render dm8.json: PROBE A sql 8716221 utf8-bytes fnv1a64 e64395d3423d1e54 (answer 9022054 bytes) 86.3 ms | wall 0.2 s peak rss 51 MiB
+Databricks query.render dm9.json: PROBE A sql 34865085 utf8-bytes fnv1a64 b1089fd961804394 (answer 36088422 bytes) 324.7 ms | wall 0.4 s peak rss 166 MiB
+Databricks query.render dm10.json: PROBE A sql 139460541 utf8-bytes fnv1a64 d355386c73978154 (answer 144353894 bytes) 1276.0 ms | wall 1.8 s peak rss 586 MiB
+Databricks query.render dm11.json: PROBE A sql 557842365 utf8-bytes fnv1a64 fc474b4c95d6ef54 (answer 577415782 bytes) 4919.7 ms | wall 6.2 s peak rss 2151 MiB
+Databricks query.render dm12.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alon
+Trino query.render dm6.json: PROBE A sql 120550 utf8-bytes fnv1a64 bf423c1b292d6986 (answer 120559 bytes) 3.1 ms | wall 0.2 s peak rss 6 MiB
+Trino query.render dm7.json: PROBE A sql 361849 utf8-bytes fnv1a64 293c4e8750817a06 (answer 361858 bytes) 5.8 ms | wall 0.2 s peak rss 11 MiB
+Trino query.render dm8.json: PROBE A sql 1085746 utf8-bytes fnv1a64 9a8bcb0fc9c6554c (answer 1085755 bytes) 15.3 ms | wall 0.2 s peak rss 27 MiB
+Trino query.render dm9.json: PROBE A sql 3257437 utf8-bytes fnv1a64 e4a1569e9becef6c (answer 3257446 bytes) 42.9 ms | wall 0.2 s peak rss 74 MiB
+Trino query.render dm10.json: PROBE A sql 9772510 utf8-bytes fnv1a64 eee675918c610052 (answer 9772519 bytes) 122.9 ms | wall 0.2 s peak rss 211 MiB
+Trino query.render dm11.json: PROBE A sql 29317729 utf8-bytes fnv1a64 e492da3682c27ac2 (answer 29317738 bytes) 361.7 ms | wall 0.4 s peak rss 620 MiB
+Trino query.render dm12.json: PROBE A sql 87953386 utf8-bytes fnv1a64 d56ef5f9dd9da0a8 (answer 87953395 bytes) 1118.0 ms | wall 1.3 s peak rss 1848 MiB
+MariaDb query.render dm6.json: PROBE A sql 125657 utf8-bytes fnv1a64 be1ac2f8bd28a1a2 (answer 125666 bytes) 4.1 ms | wall 0.2 s peak rss 8 MiB
+MariaDb query.render dm7.json: PROBE A sql 377162 utf8-bytes fnv1a64 10cc3134bac8439b (answer 377171 bytes) 8.3 ms | wall 0.2 s peak rss 15 MiB
+MariaDb query.render dm8.json: PROBE A sql 1131677 utf8-bytes fnv1a64 2fafc49b3589a214 (answer 1131686 bytes) 23.2 ms | wall 0.2 s peak rss 37 MiB
+MariaDb query.render dm9.json: PROBE A sql 3395222 utf8-bytes fnv1a64 94ea1ba1c081ea55 (answer 3395231 bytes) 64.0 ms | wall 0.2 s peak rss 104 MiB
+MariaDb query.render dm10.json: PROBE A sql 10185857 utf8-bytes fnv1a64 d0c800589589e70e (answer 10185866 bytes) 186.4 ms | wall 0.2 s peak rss 300 MiB
+MariaDb query.render dm11.json: PROBE A sql 30557762 utf8-bytes fnv1a64 65ccd63539f55597 (answer 30557771 bytes) 546.9 ms | wall 0.7 s peak rss 889 MiB
+MariaDb query.render dm12.json: PROBE A sql 91673477 utf8-bytes fnv1a64 d98228c4dee050d8 (answer 91673486 bytes) 1694.9 ms | wall 2.0 s peak rss 2654 MiB
+MySql query.render dm6.json: PROBE A sql 125657 utf8-bytes fnv1a64 be1ac2f8bd28a1a2 (answer 125666 bytes) 2.4 ms | wall 0.2 s peak rss 8 MiB
+MySql query.render dm7.json: PROBE A sql 377162 utf8-bytes fnv1a64 10cc3134bac8439b (answer 377171 bytes) 7.5 ms | wall 0.2 s peak rss 15 MiB
+MySql query.render dm8.json: PROBE A sql 1131677 utf8-bytes fnv1a64 2fafc49b3589a214 (answer 1131686 bytes) 21.0 ms | wall 0.2 s peak rss 37 MiB
+MySql query.render dm9.json: PROBE A sql 3395222 utf8-bytes fnv1a64 94ea1ba1c081ea55 (answer 3395231 bytes) 60.4 ms | wall 0.2 s peak rss 104 MiB
+MySql query.render dm10.json: PROBE A sql 10185857 utf8-bytes fnv1a64 d0c800589589e70e (answer 10185866 bytes) 170.1 ms | wall 0.2 s peak rss 300 MiB
+MySql query.render dm11.json: PROBE A sql 30557762 utf8-bytes fnv1a64 65ccd63539f55597 (answer 30557771 bytes) 494.2 ms | wall 0.7 s peak rss 891 MiB
+MySql query.render dm12.json: PROBE A sql 91673477 utf8-bytes fnv1a64 d98228c4dee050d8 (answer 91673486 bytes) 1539.6 ms | wall 1.8 s peak rss 2654 MiB
+MongoDb query.render dm6.json: PROBE A sql 258084 utf8-bytes fnv1a64 6ec710171de4f86b (answer 303286 bytes) 3.8 ms | wall 0.2 s peak rss 7 MiB
+MongoDb query.render dm7.json: PROBE A sql 774216 utf8-bytes fnv1a64 efcb6b1ab2c757db (answer 909814 bytes) 6.2 ms | wall 0.2 s peak rss 13 MiB
+MongoDb query.render dm8.json: PROBE A sql 2322612 utf8-bytes fnv1a64 a9427ed75847f90b (answer 2729398 bytes) 19.6 ms | wall 0.2 s peak rss 32 MiB
+MongoDb query.render dm9.json: PROBE A sql 6967800 utf8-bytes fnv1a64 fd57ff3bdabdd583 (answer 8188150 bytes) 53.4 ms | wall 0.2 s peak rss 86 MiB
+MongoDb query.render dm10.json: PROBE A sql 20903364 utf8-bytes fnv1a64 6aba26cf330f51fb (answer 24564406 bytes) 157.5 ms | wall 0.2 s peak rss 246 MiB
+MongoDb query.render dm11.json: PROBE A sql 62710056 utf8-bytes fnv1a64 a78b4a45ff4ed42b (answer 73693174 bytes) 473.5 ms | wall 0.7 s peak rss 726 MiB
+MongoDb query.render dm12.json: PROBE A sql 188130132 utf8-bytes fnv1a64 5a9e60b947e19fdb (answer 221079478 bytes) 1447.7 ms | wall 2.0 s peak rss 2166 MiB
+
+## dk-dialects.rust.txt
+BigQuery query.render dk9.json: PROBE A sql 257489 utf8-bytes fnv1a64 9bed08f187a78789 (answer 257492 bytes) 355.1 ms | wall 0.4 s peak rss 
+BigQuery query.render dk10.json: PROBE A sql 515665 utf8-bytes fnv1a64 53b925d1e314fea9 (answer 515668 bytes) 1064.8 ms | wall 1.1 s peak rs
+BigQuery query.render dk11.json: PROBE A sql 1032017 utf8-bytes fnv1a64 7f3dd46a02ff21e8 (answer 1032020 bytes) 3345.8 ms | wall 3.5 s peak 
+BigQuery query.render dk12.json: PROBE A sql 2064790 utf8-bytes fnv1a64 450bb32d904c332b (answer 2064793 bytes) 10104.0 ms | wall 10.2 s pea
+SQLite query.render dk9.json: PROBE A sql 1257548 utf8-bytes fnv1a64 213a86104498be76 (answer 1257551 bytes) 365.0 ms | wall 0.4 s peak rss 
+SQLite query.render dk10.json: PROBE A sql 2524448 utf8-bytes fnv1a64 1cafd4c920729748 (answer 2524451 bytes) 1108.1 ms | wall 1.3 s peak rs
+SQLite query.render dk11.json: PROBE A sql 5058548 utf8-bytes fnv1a64 20070547c38dadad (answer 5058551 bytes) 3395.5 ms | wall 3.5 s peak rs
+SQLite query.render dk12.json: PROBE A sql 10127209 utf8-bytes fnv1a64 1e485f090804e45c (answer 10127212 bytes) 10275.3 ms | wall 10.4 s pea
+DuckDb query.render dk9.json: PROBE A sql 1554908 utf8-bytes fnv1a64 34f1cd57f17e023f (answer 1554911 bytes) 33.5 ms | wall 0.2 s peak rss 6
+DuckDb query.render dk10.json: PROBE A sql 4664822 utf8-bytes fnv1a64 55a0680280841786 (answer 4664825 bytes) 104.6 ms | wall 0.2 s peak rss
+DuckDb query.render dk11.json: PROBE A sql 13994564 utf8-bytes fnv1a64 2e2b75b5e7e59edb (answer 13994567 bytes) 303.3 ms | wall 0.4 s peak r
+DuckDb query.render dk12.json: PROBE A sql 41983790 utf8-bytes fnv1a64 4f9328e789b2d262 (answer 41983793 bytes) 919.9 ms | wall 1.1 s peak r
+
+## series.after.txt
+tip MongoDb query.render pi250.json: PROBE A sql 73246 utf8-bytes fnv1a64 e52ea99a2bfd973a (answer 86562 bytes) 32.2 ms | wall 0.2 s peak rss 17 MiB
+tip MongoDb query.renderStatement pi250.json: PROBE A sql 73246 utf8-bytes fnv1a64 e52ea99a2bfd973a (answer 4175996 bytes) 51.6 ms | wall 0.2 s peak rss 65 MiB
+tip MongoDb query.render pi500.json: PROBE A sql 146246 utf8-bytes fnv1a64 f5a6379daa76d1dd (answer 172812 bytes) 194.3 ms | wall 0.2 s peak rss 53 MiB
+tip MongoDb query.renderStatement pi500.json: PROBE A sql 146246 utf8-bytes fnv1a64 f5a6379daa76d1dd (answer 16476746 bytes) 269.9 ms | wall 0.4 s peak rss 241 MiB
+tip MongoDb query.render pi1000.json: PROBE A sql 292247 utf8-bytes fnv1a64 6aa1e893a7475f2d (answer 345313 bytes) 1602.7 ms | wall 1.8 s peak rss 194 MiB
+tip MongoDb query.renderStatement pi1000.json: PROBE A sql 292247 utf8-bytes fnv1a64 6aa1e893a7475f2d (answer 65453248 bytes) 1923.6 ms | wall 2.5 s peak rss 940 MiB
+tip MongoDb query.render pi2000.json: PROBE A sql 585247 utf8-bytes fnv1a64 c5b79ff9906def36 (answer 691313 bytes) 15120.8 ms | wall 15.1 s peak rss 755 MiB
+tip MongoDb query.renderStatement pi2000.json: PROBE A sql 585247 utf8-bytes fnv1a64 c5b79ff9906def36 (answer 260908248 bytes) 15922.2 ms | wall 17.6 s peak rss 3733 MiB
+b4 MongoDb query.render pi250.json: PROBE A sql 73246 utf8-bytes fnv1a64 e52ea99a2bfd973a (answer 86562 bytes) 9.6 ms | wall 0.7 s peak rss 5 MiB
+b4 MongoDb query.renderStatement pi250.json: PROBE A sql 73246 utf8-bytes fnv1a64 e52ea99a2bfd973a (answer 4175996 bytes) 28.5 ms | wall 0.2 s peak rss 59 MiB
+b4 MongoDb query.render pi500.json: PROBE A sql 146246 utf8-bytes fnv1a64 f5a6379daa76d1dd (answer 172812 bytes) 15.6 ms | wall 0.2 s peak rss 7 MiB
+b4 MongoDb query.renderStatement pi500.json: PROBE A sql 146246 utf8-bytes fnv1a64 f5a6379daa76d1dd (answer 16476746 bytes) 100.1 ms | wall 0.2 s peak rss 212 MiB
+b4 MongoDb query.render pi1000.json: PROBE A sql 292247 utf8-bytes fnv1a64 6aa1e893a7475f2d (answer 345313 bytes) 48.9 ms | wall 0.2 s peak rss 10 MiB
+b4 MongoDb query.renderStatement pi1000.json: PROBE A sql 292247 utf8-bytes fnv1a64 6aa1e893a7475f2d (answer 65453248 bytes) 408.9 ms | wall 0.9 s peak rss 825 MiB
+b4 MongoDb query.render pi2000.json: PROBE A sql 585247 utf8-bytes fnv1a64 c5b79ff9906def36 (answer 691313 bytes) 193.4 ms | wall 0.2 s peak rss 17 MiB
+b4 MongoDb query.renderStatement pi2000.json: PROBE A sql 585247 utf8-bytes fnv1a64 c5b79ff9906def36 (answer 260908248 bytes) 1598.2 ms | wall 3.1 s peak rss 3270 MiB
+b4 MongoDb query.render 114159.json: PROBE A sql 1199668 utf8-bytes fnv1a64 22d5346d79219ebf (answer 1416875 bytes) 797.9 ms | wall 0.9 s peak rss 30 MiB
+b4 MongoDb query.renderStatement 114159.json: PROBE A sql 1199668 utf8-bytes fnv1a64 22d5346d79219ebf (answer 1092913968 bytes) 6619.8 ms | wall 12.9 s peak rss 13689 MiB
+b4 MongoDb query.render 443199.json: PROBE A sql 1464333 utf8-bytes fnv1a64 305e107edf6d310e (answer 1729414 bytes) 1186.7 ms | wall 1.3 s peak rss 35 MiB
+b4 MongoDb query.renderStatement 443199.json: no line, exit -6 luntary context switches
+                 124  involuntary context switches
+        319141113840  instructions retired
+         59811019702  cycles elapsed
+         15525571792  peak memory footprint
+ | wall 14.7 s peak rss 19699 MiB
+b4 MongoDb query.renderStatement dc20.json: STOPPED BY THE RUNNER (MEMORY) after 6 s | wall 5.7 s peak rss 30905 MiB
+b4 MongoDb query.renderStatement dc21.json: STOPPED BY THE RUNNER (MEMORY) after 6 s | wall 6.0 s peak rss 31373 MiB
+b4 MongoDb query.renderStatement 118959.json: PROBE E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147
+b4 H2 query.renderStatement dc20.json: STOPPED BY THE RUNNER (MEMORY) after 6 s | wall 5.7 s peak rss 30998 MiB
+b4 H2 query.renderStatement dc21.json: STOPPED BY THE RUNNER (MEMORY) after 6 s | wall 5.8 s peak rss 30788 MiB
+b4 H2 query.renderStatement 118959.json: PROBE E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 214748364
+b4 SQLite query.renderStatement dc20.json: STOPPED BY THE RUNNER (MEMORY) after 6 s | wall 5.7 s peak rss 30666 MiB
+b4 SQLite query.renderStatement dc21.json: STOPPED BY THE RUNNER (MEMORY) after 6 s | wall 5.7 s peak rss 30904 MiB
+b4 SQLite query.renderStatement 118959.json: PROBE E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 21474
+b4 BigQuery query.renderStatement dc20.json: STOPPED BY THE RUNNER (MEMORY) after 6 s | wall 5.7 s peak rss 30717 MiB
+b4 BigQuery query.renderStatement dc21.json: STOPPED BY THE RUNNER (MEMORY) after 6 s | wall 5.7 s peak rss 30854 MiB
+b4 BigQuery query.renderStatement 118959.json: PROBE E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 214
+
+## o1.log
+ffc0275b46 lite-base, lite-sql, lite-dialect, guards: an address is taken in lite-base's identity module alone -- the identity guard green again
+ M rust/lite-dialect/src/ansi.rs
+ M rust/lite-dialect/src/common_subexpressions.rs
+ M rust/lite-dialect/src/mongodb/functions.rs
+ M rust/lite-dialect/src/pass_tests.rs
+ M rust/lite-dialect/src/renderer.rs
+ M rust/lite-dialect/src/texts.rs
+ M rust/lite-dialect/tests/support/fuzz.rs
+Tue Dec 29 05:34:57 AST 2026
+ 5:34  up 11:20, 1 user, load averages: 1.66 3.28 6.51
+case 546259 dialect_fuzz_test rc=0 45 s most rss 8240 MiB | [dialect-fuzz] case 546259: 3246970 bytes of args, 10 calls, 0 failures
+case 546259 ffi_dialect_fuzz_test rc=0 69 s most rss 4438 MiB | [ffi-dialect-fuzz] case 546259: 3246970 bytes of args, 10 calls, 0 failures
+case 449159 dialect_fuzz_test rc=0 27 s most rss 6778 MiB | [dialect-fuzz] case 449159: 4134276 bytes of args, 19 calls, 0 failures
+case 449159 ffi_dialect_fuzz_test rc=0 65 s most rss 4297 MiB | [ffi-dialect-fuzz] case 449159: 4134276 bytes of args, 19 calls, 0 failures
+case 464799 dialect_fuzz_test rc=0 28 s most rss 8881 MiB | [dialect-fuzz] case 464799: 6117435 bytes of args, 15 calls, 0 failures
+case 464799 ffi_dialect_fuzz_test rc=0 64 s most rss 4501 MiB | [ffi-dialect-fuzz] case 464799: 6117435 bytes of args, 15 calls, 0 failures
+case 114159 dialect_fuzz_test rc=0 28 s most rss 6036 MiB | [dialect-fuzz] case 114159: 1623465 bytes of args, 13 calls, 0 failures
+case 114159 ffi_dialect_fuzz_test rc=0 66 s most rss 4418 MiB | [ffi-dialect-fuzz] case 114159: 1623465 bytes of args, 13 calls, 0 failures
+case 443199 dialect_fuzz_test rc=0 28 s most rss 6009 MiB | [dialect-fuzz] case 443199: 1965405 bytes of args, 14 calls, 0 failures
+case 443199 ffi_dialect_fuzz_test rc=0 65 s most rss 4561 MiB | [ffi-dialect-fuzz] case 443199: 1965405 bytes of args, 14 calls, 0 failures
+case 118959 dialect_fuzz_test rc=0 27 s most rss 6341 MiB | [dialect-fuzz] case 118959: 2142117 bytes of args, 13 calls, 0 failures
+case 118959 ffi_dialect_fuzz_test rc=0 65 s most rss 4405 MiB | [ffi-dialect-fuzz] case 118959: 2142117 bytes of args, 13 calls, 0 failures
+
+## o2.log
+8973bd360f lite-dialect: DATETIME_CANON_TEXT nested 23 deep is refused before its copies are made
+Tue Dec 29 07:03:42 AST 2026
+ 7:03  up 12:49, 1 user, load averages: 2.46 6.93 8.15
+case 358679 dialect_fuzz_test rc=0 28 s most rss 12152 MiB | [dialect-fuzz] case 358679: 4449000 bytes of args, 10 calls, 0 failures
+case 358679 ffi_dialect_fuzz_test rc=0 65 s most rss 8792 MiB | [ffi-dialect-fuzz] case 358679: 4449000 bytes of args, 10 calls, 0 failures
+case 502659 dialect_fuzz_test rc=0 28 s most rss 13494 MiB | [dialect-fuzz] case 502659: 6428472 bytes of args, 15 calls, 0 failures
+case 502659 ffi_dialect_fuzz_test rc=0 66 s most rss 9023 MiB | [ffi-dialect-fuzz] case 502659: 6428472 bytes of args, 15 calls, 0 failures
+case 671199 dialect_fuzz_test rc=0 29 s most rss 16466 MiB | [dialect-fuzz] case 671199: 7581741 bytes of args, 15 calls, 0 failures
+case 671199 ffi_dialect_fuzz_test rc=0 65 s most rss 11762 MiB | [ffi-dialect-fuzz] case 671199: 7581741 bytes of args, 15 calls, 0 failures
+
+## the lane's cases whose share of the digest moved with a first form of the bound (counted through any argument; fixed before the commit)
+< 3486	2053e7dff73b42f6	fixed: ladder: DATETIME_CANON_TEXT of 2, argument 1 nested
+> 3486	be6bbb27e4a7c14a	fixed: ladder: DATETIME_CANON_TEXT of 2, argument 1 nested
+< 3488	68c222463f11d26e	fixed: ladder: DATETIME_CANON_TEXT of 3, argument 2 nested
+> 3488	94df3c7860ad971e	fixed: ladder: DATETIME_CANON_TEXT of 3, argument 2 nested

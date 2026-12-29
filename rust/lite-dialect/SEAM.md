@@ -730,6 +730,18 @@ tree is linear in the nesting. Knobs of the tests alone: `LITE_PICK_SHARED_FROM=
 every pick on the shared path), `LITE_PICK_BOUND_AUDIT` (the text a shared CASE is written in is asserted to be 14
 chars an arm or more).
 
+And it refuses, BEFORE the copies are made, `DATETIME_CANON_TEXT` nested 23 deep or more through its first argument
+(2026-12-29, stage S, S3 round 4's close; `texts::CanonNest`: `DATETIME_CANON_TEXT nested 23 deep writes its
+innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars a
+Java StringBuilder holds`). The expansion writes its operand three times, and the text grows by a constant factor a
+level at every dialect (MEASURED, twelve dialects: twice at the least, BigQuery and SQLite; 504 chars a copy at
+BigQuery), so 23 levels is the first nest whose text is past the limit above at all of them; main's end there was
+not measured (no answer in 300 s at 20 levels; `StackOverflowError` at once where the nest is deeper than its
+stack). Under 23 the expansion is main's, by value: three trees a level, a memory main does not need. From about
+13 levels that is gigabytes and from about 16 the host's; a nest of 13 to 22 levels is therefore NOT refused
+properly where its text is past the limit above (15 levels and up at most dialects), and not answered where main
+would answer: listed, not ruled (`rust/oracles/mir/listed-differences.tsv`; `docs/rust-port/SQL_FUZZ.md`, round 6).
+
 **A message that holds a NUL** (a refusal quotes a string of its input, and a string of the MIR may hold U+0000)
 cannot stand in a C string as it is. `lite_dialect` answers it as `ERR\n<kind>\nNUL_ESCAPED\n-\n<escaped>`: the
 phase slot, which a dialect's refusal otherwise leaves `-`, says the message is escaped, every `\` written `\\` and

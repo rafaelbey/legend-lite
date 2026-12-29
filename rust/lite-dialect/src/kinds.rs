@@ -18,6 +18,7 @@
 //! The kinds are of the tree AS IT IS WHEN SCANNED: a pass that ran may have written new nodes, so the pipeline scans
 //! again before it asks the next scope (a plain walk that answers "the same tree" keeps the scan).
 
+use lite_base::identity::IdSet;
 use lite_sql::{AggFn, Bound, JoinKind, Reducer, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource};
 
 const FN_WORDS: usize = SqlFn::ALL.len().div_ceil(64);
@@ -25,15 +26,27 @@ const AGG_WORDS: usize = AggFn::ALL.len().div_ceil(64);
 
 thread_local! {
     /// The shared lists of arms ([`lite_sql::Whens::Shared`]) the walk of [`Kinds::of`] on this thread has read, by
-    /// address: empty between walks.
-    static SEEN: std::cell::RefCell<std::collections::HashSet<*const lite_sql::When>> =
-        std::cell::RefCell::new(std::collections::HashSet::new());
+    /// identity (Java's identity set: it holds each list, so no other list can have a member's address while it is
+    /// one): empty between walks.
+    static SEEN: std::cell::RefCell<IdSet<SharedArms>> = std::cell::RefCell::new(IdSet::new());
 }
 
-/// Whether the shared list at `list` is read for the first time in this thread's walk.
+/// A list of arms several CASEs hold, as [`lite_sql::Whens::Shared`] holds it.
+type SharedArms = std::sync::Arc<Vec<lite_sql::When>>;
+
+/// Whether the shared list `list` is read for the first time in this thread's walk.
 #[cold]
-fn first_seen(list: *const lite_sql::When) -> bool {
-    SEEN.with_borrow_mut(|seen| seen.insert(list))
+fn first_seen(list: &SharedArms) -> bool {
+    SEEN.with_borrow_mut(|seen| seen.insert(SharedArms::clone(list)))
+}
+
+/// No list of a walk is kept past it (the lists are let go: a count each, as before the walk).
+fn forget_seen() {
+    SEEN.with_borrow_mut(|seen| {
+        if !seen.is_empty() {
+            *seen = IdSet::new();
+        }
+    });
 }
 
 /// The kinds of node a statement holds (or, as a pass's [`Scope::Kinds`], the kinds the pass acts on).
@@ -148,10 +161,10 @@ impl Kinds {
     pub fn of(q: &SqlQuery) -> Kinds {
         let mut k = Kinds::NONE;
         // (nothing of a walk that unwound is left)
-        SEEN.with_borrow_mut(|seen| seen.clear());
+        forget_seen();
         k.query(q);
-        // (the shared lists this walk read: addresses that mean nothing once `q` is let go)
-        SEEN.with_borrow_mut(|seen| seen.clear());
+        // (the shared lists this walk read: held no longer than the walk)
+        forget_seen();
         k
     }
 
@@ -374,7 +387,11 @@ impl Kinds {
             SqlExpr::Case { whens, otherwise, .. } => {
                 // a list of arms several CASEs hold (a literal pick's nest: a graph, linear in its depth) is read
                 // under the first: the kinds are a union, and the same nodes add nothing to it a second time
-                if !matches!(whens, lite_sql::Whens::Shared(_)) || first_seen(whens.as_slice().as_ptr()) {
+                let read = match whens {
+                    lite_sql::Whens::Shared(list) => first_seen(list),
+                    lite_sql::Whens::Own(_) => true,
+                };
+                if read {
                     for w in whens {
                         self.expr(&w.condition);
                         self.expr(&w.then);

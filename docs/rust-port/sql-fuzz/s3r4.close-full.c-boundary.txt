@@ -1,0 +1,123 @@
+# THE RECORD'S RUN at the full size (LITE_FUZZ_SIZE=full, --cache_test_results=no), //rust/...:ffi_dialect_fuzz_test at 8973bd360f (branch stageS-close), Bazel, alone under heavy.sh on AC, 2026-12-29; ffi_dialect_fuzz_test rc=0 1111 s 06:45:21 load 5.97 6.65 7.16
+[ffi-dialect-fuzz] pick nest 2 16 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 3211252 b2803230b26245bb in 0.1 s
+[ffi-dialect-fuzz] pick dropped 2 19 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 31 3cf9086efe5da603 in 0.1 s
+[ffi-dialect-fuzz] pick dropped 2 65 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 31 3cf9086efe5da603 in 0.1 s
+[ffi-dialect-fuzz] pick dropped 2 1000 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 31 3cf9086efe5da603 in 0.1 s
+[ffi-dialect-fuzz] pick dropped 2 65 LIST_GET at Postgres query.renderStatement (main at -Xmx512m): A 31 98a9ba64ed9d1d63 in 0.5 s
+[ffi-dialect-fuzz] pick dropped 2 65 LIST_GET at SQLite query.renderStatement (main at -Xmx512m): A 27 62b3086f9d3ccaf1 in 0.2 s
+[ffi-dialect-fuzz] pick dropped 2 65 LIST_GET at MariaDb query.renderStatement (main at -Xmx512m): A 33 00d001d8eaefe843 in 0.9 s
+[ffi-dialect-fuzz] pick nest 2 16 LIST_GET at BigQuery query.renderStatement (main at -Xmx512m): A 1941 c11f5073c4cdd738 in 1.2 s
+[ffi-dialect-fuzz] pick nest 2 16 LIST_GET at MariaDb query.renderStatement (main at -Xmx512m): A 3342326 4685129faa2d203b in 1.3 s
+[ffi-dialect-fuzz] pick nest 2 16 LIST_GET at SQLite query.renderStatement (main at -Xmx512m): A 1721 049e80dabf96408e in 0.8 s
+[ffi-dialect-fuzz] pick nest 2 16 LIST_GET at Postgres query.renderStatement (main at -Xmx512m): A 3211252 c05127d7f5da439b in 1.0 s
+[ffi-dialect-fuzz] pick nest 2 16 LIST_GET at MySql query.renderStatement (main at -Xmx512m): A 3342326 4685129faa2d203b in 4.2 s
+[ffi-dialect-fuzz] main's answers at the literal pick's nests: 36 rows: 12 the same, 0 answered where main's heap ended it, 0 ended where main's writer ends, 24 not asked (a nest of more than 200000 arms: LITE_PICK_ANSWERS_ARMS=all asks them), 0 different
+test the_c_boundary_answers_the_literal_picks_nests_as_main_does ... ok
+[ffi-dialect-fuzz] main's deepest answers: 162 texts, 348 cells: 322 the same, 8 not asked (their memory at main's depth, listed), 18 refused for their depth where main refuses the statement at any depth (error-only, listed), 0 different
+test the_c_boundary_answers_mains_deepest_answers ... ok
+[ffi-dialect-fuzz]   slowest call: 29619 ms, 0 bytes of answer, case 297179 (line 280773 (H2 passed), round 0: pump x1853 through join left: H2 query.render)
+[ffi-dialect-fuzz]   slowest call: 14113 ms, 0 bytes of answer, case 74359 (line 57953 (SQLite query.renderStatement), round 0: pump x1195 through join left: SQLite query.renderStatement)
+[ffi-dialect-fuzz]   slowest call: 10904 ms, 0 bytes of answer, case 622660 (line 606254 (DuckDb query.renderStatement), round 0: widen x1088 at select projections: SQLite query.renderStatement)
+[ffi-dialect-fuzz]   slowest call: 9133 ms, 611637 bytes of answer, case 15147 (fixed: deep: lambdas x21843: DuckDb query.render)
+[ffi-dialect-fuzz]   slowest call: 7731 ms, 2064794 bytes of answer, case 16364 (fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested: BigQuery x12)
+[ffi-dialect-fuzz]   slowest call: 7730 ms, 2064794 bytes of answer, case 16365 (fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested: BigQuery x12)
+[ffi-dialect-fuzz]   slowest call: 7641 ms, 2064794 bytes of answer, case 16367 (fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested: BigQuery x12)
+[ffi-dialect-fuzz]   slowest call: 7174 ms, 1440213 bytes of answer, case 50480 (line 34074 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements: MySql query.renderStatement)
+[ffi-dialect-fuzz]   slowest call: 7013 ms, 820072 bytes of answer, case 50040 (line 33634 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements: H2 query.render)
+[ffi-dialect-fuzz]   slowest call: 6924 ms, 920128 bytes of answer, case 50180 (line 33774 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements: MySql query.renderStatement)
+[ffi-dialect-fuzz]   slowest call: 6865 ms, 800068 bytes of answer, case 50380 (line 33974 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements: H2 query.render)
+[ffi-dialect-fuzz]   slowest call: 6715 ms, 1240353 bytes of answer, case 379160 (line 362754 (H2 query.renderStatement), round 0: widen x20000 at arrayLit elements: H2 query.renderStatement)
+[ffi-dialect-fuzz] 839 ladders closed by an answer of more than 1048576 bytes; the 6 largest answers and the 6 longest calls among them:
+[ffi-dialect-fuzz]   15138944 bytes in 62 ms: fixed: ladder: TIMEZONE of 2, argument 1 nested: ClickHouse x32
+[ffi-dialect-fuzz]   9472504 bytes in 39 ms: fixed: ladder: PARSE_DATE of 1, argument 0 nested: MariaDb x4
+[ffi-dialect-fuzz]   9472504 bytes in 37 ms: fixed: ladder: PARSE_DATE of 3, argument 0 nested: MariaDb x4
+[ffi-dialect-fuzz]   9472504 bytes in 37 ms: fixed: ladder: PARSE_DATE of 2, argument 0 nested: MariaDb x4
+[ffi-dialect-fuzz]   9077304 bytes in 37 ms: fixed: ladder: PARSE_DATE of 1, argument 0 nested: MySql x4
+[ffi-dialect-fuzz]   9077304 bytes in 35 ms: fixed: ladder: PARSE_DATE of 2, argument 0 nested: MySql x4
+[ffi-dialect-fuzz]   7731 ms for 2064794 bytes: fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested: BigQuery x12
+[ffi-dialect-fuzz]   7730 ms for 2064794 bytes: fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested: BigQuery x12
+[ffi-dialect-fuzz]   7641 ms for 2064794 bytes: fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested: BigQuery x12
+[ffi-dialect-fuzz]   288 ms for 1257552 bytes: fixed: ladder: DATETIME_CANON_TEXT of 3, argument 0 nested: SQLite x9
+[ffi-dialect-fuzz]   285 ms for 1257552 bytes: fixed: ladder: DATETIME_CANON_TEXT of 2, argument 0 nested: SQLite x9
+[ffi-dialect-fuzz]   280 ms for 1257552 bytes: fixed: ladder: DATETIME_CANON_TEXT of 1, argument 0 nested: SQLite x9
+[ffi-dialect-fuzz] 1124 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 39:
+[ffi-dialect-fuzz]   202: pump x through call args, SQLite (13969 bytes at 2 copies, 97661 at 3, 683505 at 4, 4784413 at 5: inf bytes at 5000 copies)
+[ffi-dialect-fuzz]   131: pump x through call args, MySql (53090 bytes at 2 copies, 210786 at 3, 841570 at 4, 3364706 at 5: inf bytes at 4090 copies)
+[ffi-dialect-fuzz]   116: pump x through call args, ClickHouse (4142 bytes at 2 copies, 11918 at 3, 35246 at 4, 105230 at 5: inf bytes at 2048 copies)
+[ffi-dialect-fuzz]   102: pump x through call args, MariaDb (5563 bytes at 2 copies, 14677 at 3, 41092 at 4, 119152 at 5: inf bytes at 2040 copies)
+[ffi-dialect-fuzz]   82: pump x through call args, H2 (6622 bytes at 2 copies, 24223 at 3, 93026 at 4, 366247 at 5: inf bytes at 4096 copies)
+[ffi-dialect-fuzz]   80: pump x through call args, Snowflake (3716 bytes at 2 copies, 18341 at 3, 91466 at 4, 457091 at 5: inf bytes at 5000 copies)
+[ffi-dialect-fuzz]   77: pump x through call args, BigQuery (674 bytes at 2 copies, 2069 at 3, 6254 at 4, 18809 at 5: 1.077e124 bytes at 256 copies)
+[ffi-dialect-fuzz]   72: pump x through call args, Trino (23801 bytes at 2 copies, 142889 at 3, 857417 at 4, 5144585 at 5: 4.191e52 bytes at 64 copies)
+[ffi-dialect-fuzz]   61: pump x through call args, Databricks (2180 bytes at 2 copies, 4564 at 3, 9332 at 4, 18868 at 5: inf bytes at 2048 copies)
+[ffi-dialect-fuzz]   60: pump x through call args, Postgres (1176 bytes at 2 copies, 2448 at 3, 4992 at 4, 10080 at 5: inf bytes at 5000 copies)
+[ffi-dialect-fuzz]   51: pump x through call args, DuckDb (587 bytes at 2 copies, 1171 at 3, 2339 at 4, 4675 at 5: inf bytes at 4090 copies)
+[ffi-dialect-fuzz]   13: widen x at select projections, SQLite (3918 bytes at 2 copies, 7198 at 3, 11576 at 4, 17052 at 5: 1.390e10 bytes at 5031 copies)
+[ffi-dialect-fuzz]   10: pump x through call args, MongoDb (2394 bytes at 2 copies, 3298 at 3, 4332 at 4, 5496 at 5: 1.093e9 bytes at 4096 copies)
+[ffi-dialect-fuzz]   8: widen x at reducer orderBy, Databricks (1615 bytes at 2 copies, 3263 at 3, 6543 at 4, 13087 at 5: 3.868e302 bytes at 1000 copies)
+[ffi-dialect-fuzz]   6: widen x at select projections, MariaDb (15350 bytes at 2 copies, 18742 at 3, 23376 at 4, 29252 at 5: 7.823e9 bytes at 3549 copies)
+[ffi-dialect-fuzz]   6: widen x at select projections, ClickHouse (2862 bytes at 2 copies, 4397 at 3, 6290 at 4, 8541 at 5: 1.796e8 bytes at 1000 copies)
+[ffi-dialect-fuzz]   6: widen x at call args, SQLite (256 bytes at 2 copies, 343 at 3, 444 at 4, 559 at 5: 2.801e9 bytes at 20000 copies)
+[ffi-dialect-fuzz]   6: pump x through call args, bent: (13289 bytes at 2 copies, 79817 at 3, 478985 at 4, 2873993 at 5: 6.208e8 bytes at 8 copies)
+[ffi-dialect-fuzz]   4: widen x at call args, BigQuery (161 bytes at 2 copies, 241 at 3, 341 at 4, 461 at 5: 4.001e9 bytes at 20000 copies)
+[ffi-dialect-fuzz]   3: widen x at call args, ClickHouse (818 bytes at 2 copies, 1065 at 3, 1358 at 4, 1697 at 5: 9.203e9 bytes at 20000 copies)
+[ffi-dialect-fuzz]   3: pump x through join left, MongoDb (2022 bytes at 2 copies, 2658 at 3, 3313 at 4, 3987 at 5: 7.797e7 bytes at 2834 copies)
+[ffi-dialect-fuzz]   2: widen x at select projections, MySql (2857 bytes at 2 copies, 3411 at 3, 4175 at 4, 5149 at 5: 1.050e8 bytes at 1000 copies)
+[ffi-dialect-fuzz]   2: widen x at call args, Snowflake (698 bytes at 2 copies, 903 at 3, 1108 at 4, 1318 at 5: 1.004e9 bytes at 20000 copies)
+[ffi-dialect-fuzz]   2: widen x at call args, MariaDb (473 bytes at 2 copies, 648 at 3, 853 at 4, 1088 at 5: 6.002e9 bytes at 20000 copies)
+[ffi-dialect-fuzz]   slowest: 108577 ms, case 15037 (fixed: deep: CTEs in the body x65528)
+[ffi-dialect-fuzz]   slowest: 46431 ms, case 14957 (fixed: deep: case chain in otherwise x65526)
+[ffi-dialect-fuzz]   slowest: 39753 ms, case 15087 (fixed: deep: joins to the right x65530)
+[ffi-dialect-fuzz]   slowest: 35320 ms, case 15077 (fixed: deep: joins to the left x65530)
+[ffi-dialect-fuzz]   slowest: 30704 ms, case 14959 (fixed: deep: case chain in otherwise x75526)
+[ffi-dialect-fuzz]   slowest: 29651 ms, case 297179 (line 280773 (H2 passed), round 0: pump x1853 through join left)
+[ffi-dialect-fuzz]   slowest: 27230 ms, case 15147 (fixed: deep: lambdas x21843)
+[ffi-dialect-fuzz]   slowest: 26609 ms, case 14958 (fixed: deep: case chain in otherwise x65527)
+[ffi-dialect-fuzz] the wide shapes' time by width, the 12 steepest of 428:
+[ffi-dialect-fuzz]   fixed: wide: CTEs, Snowflake query.render: 250: 1170 us, 17449 bytes; 1000: 9592 us, 69949 bytes; 4000: 124220 us, 282949 bytes; 16000: 1862363 us, 1140949 bytes => exponent 1.77  <- MORE THAN LINEAR
+[ffi-dialect-fuzz]   fixed: wide: CTEs, Snowflake query.renderStatement: 250: 1200 us, 17492 bytes; 1000: 9677 us, 69992 bytes; 4000: 121874 us, 282992 bytes; 16000: 1863047 us, 1140992 bytes => exponent 1.77  <- MORE THAN LINEAR
+[ffi-dialect-fuzz]   fixed: wide: CTEs, Snowflake passed: 250: 1620 us, 119873 bytes; 1000: 10945 us, 478373 bytes; 4000: 132647 us, 1915373 bytes; 16000: 1889851 us, 7669373 bytes => exponent 1.70  <- MORE THAN LINEAR
+[ffi-dialect-fuzz]   fixed: wide: union branches, MariaDb query.renderStatement: 250: 643 us, 16282 bytes; 1000: 2572 us, 65032 bytes; 4000: 12342 us, 260032 bytes; 16000: 90857 us, 1040032 bytes => exponent 1.19
+[ffi-dialect-fuzz]   fixed: wide: union branches, MySql query.render: 250: 644 us, 16239 bytes; 1000: 2817 us, 64989 bytes; 4000: 13105 us, 259989 bytes; 16000: 87385 us, 1039989 bytes => exponent 1.18
+[ffi-dialect-fuzz]   fixed: wide: union branches, MariaDb query.render: 250: 658 us, 16239 bytes; 1000: 3005 us, 64989 bytes; 4000: 12436 us, 259989 bytes; 16000: 88686 us, 1039989 bytes => exponent 1.18
+[ffi-dialect-fuzz]   fixed: wide: union branches, MySql query.renderStatement: 250: 681 us, 16282 bytes; 1000: 2903 us, 65032 bytes; 4000: 13157 us, 260032 bytes; 16000: 87195 us, 1040032 bytes => exponent 1.17
+[ffi-dialect-fuzz]   fixed: wide: union branches, ClickHouse query.renderStatement: 250: 692 us, 16587 bytes; 1000: 2712 us, 65337 bytes; 4000: 11977 us, 260337 bytes; 16000: 56595 us, 1040337 bytes => exponent 1.06
+[ffi-dialect-fuzz]   fixed: wide: equal subexpressions, Postgres query.render: 250: 896 us, 11165 bytes; 1000: 3425 us, 44915 bytes; 4000: 15183 us, 182915 bytes; 16000: 72429 us, 740915 bytes => exponent 1.06
+[ffi-dialect-fuzz]   fixed: wide: equal subexpressions, Postgres query.renderStatement: 250: 887 us, 11208 bytes; 1000: 3549 us, 44958 bytes; 4000: 15020 us, 182958 bytes; 16000: 71294 us, 740958 bytes => exponent 1.05
+[ffi-dialect-fuzz]   fixed: wide: equal subexpressions, H2 query.renderStatement: 250: 966 us, 11208 bytes; 1000: 3902 us, 44958 bytes; 4000: 16740 us, 182958 bytes; 16000: 77621 us, 740958 bytes => exponent 1.05
+[ffi-dialect-fuzz]   fixed: wide: union branches, Snowflake query.renderStatement: 250: 641 us, 16282 bytes; 1000: 2473 us, 65032 bytes; 4000: 10439 us, 260032 bytes; 16000: 51462 us, 1040032 bytes => exponent 1.05
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size full: 716068 oracle lines x 1 mutations + 16406 fixed cases = 732474 inputs (304752907911 bytes of args)
+[ffi-dialect-fuzz] 3522295 calls: 1720347 answers, 1552274 refusals (4334 of them of an input nested past MirJson's limit), 249674 refusals at the boundary; 2009770 calls with an input MirJson's reader read (the renderer entered): 1713919 answers, 295851 refusals; 62987 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz]   refusals of class com.legend.sql.DialectCapability: 194198 (192782 of an input the reader read)
+[ffi-dialect-fuzz]   refusals of class com.legend.sql.DialectCapability[NUL-in-message]@MariaDb: 2 (2 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class com.legend.sql.DialectCapability[NUL-in-message]@MongoDb: 16 (16 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class com.legend.sql.DialectCapability[NUL-in-message]@MySql: 1 (1 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.ClassCastException: 2506 (2499 of an input the reader read)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException: 1282690 (37436 of an input the reader read)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@BigQuery: 331 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@ClickHouse: 388 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Databricks: 280 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@DuckDb: 818 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@H2: 862 (1 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@MariaDb: 290 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@MongoDb: 286 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@MySql: 305 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Postgres: 426 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@SQLite: 415 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Snowflake: 363 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@Trino: 302 (0 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalArgumentException[NUL-in-message]@no-dialect: 20 (1 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalStateException: 42445 (42323 of an input the reader read)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalStateException[NUL-in-message]@ClickHouse: 2 (2 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalStateException[NUL-in-message]@H2: 1 (1 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IllegalStateException[NUL-in-message]@MySql: 1 (1 of an input the reader read)  <- a refusal whose message holds a NUL: escaped at the C boundary (SEAM.md section 5)
+[ffi-dialect-fuzz]   refusals of class java.lang.IndexOutOfBoundsException: 20311 (20243 of an input the reader read)
+[ffi-dialect-fuzz]   refusals of class java.lang.NullPointerException: 6 (6 of an input the reader read)
+[ffi-dialect-fuzz]   refusals of class java.lang.NumberFormatException: 366 (366 of an input the reader read)
+[ffi-dialect-fuzz]   refusals of class java.lang.OutOfMemoryError: 13 (13 of an input the reader read)
+[ffi-dialect-fuzz]   refusals of class java.lang.StackOverflowError: 40 (40 of an input the reader read)
+[ffi-dialect-fuzz]   refusals of class java.lang.UnsupportedOperationException: 256 (118 of an input the reader read)
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 8269f20fe778dd6e; 732474 inputs answered whole; 1107.1 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 10903 MiB (at case 632276, call DuckDb query.renderStatement)
+test the_export_answers_or_refuses_every_mutated_input ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 1109.02s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 1109.0s

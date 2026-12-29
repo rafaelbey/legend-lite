@@ -11,7 +11,7 @@
 use crate::build::{call, case_reason, string_lit, when};
 use crate::refusal::{Refusal, arg};
 use crate::rewriter::{Rw, SqlRewriter};
-use lite_sql::{AggFn, DateFmt, DateFmtPart, Lambda, Reason, SqlExpr, SqlFn, TypeFact};
+use lite_sql::{AggFn, DateFmt, DateFmtPart, Lambda, Reason, SqlExpr, SqlFn, SqlQuery, TypeFact};
 
 /// `new SqlExpr.FormatLit(parts)`: a format ride-along, its fact UNKNOWN.
 fn format_lit(parts: Vec<DateFmt>) -> SqlExpr {
@@ -109,9 +109,29 @@ impl SqlRewriter for DateTimeCanonTextExpansion {
     }
 
     /// The pre-scan's proof: the one hook, `expr`, hands back every node but a `DATETIME_CANON_TEXT` call (its first
-    /// test), refuses nothing before that test and keeps no state; the root is the plain walk.
+    /// test), refuses nothing before that test and keeps no state; the root is the plain walk after [`CanonNest`],
+    /// which reads the tree and refuses at such a call alone.
     fn scope(&self) -> crate::kinds::Scope {
-        crate::kinds::Scope::Walk(crate::kinds::Kinds::NONE.call(SqlFn::DatetimeCanonText))
+        crate::kinds::Scope::Kinds(crate::kinds::Kinds::NONE.call(SqlFn::DatetimeCanonText))
+    }
+
+    /// THE NEST'S BOUND, then the plain walk. The composition writes its operand three times ([`composed`]), so a
+    /// call nested d deep under such calls is its innermost operand 3^d times: main's Java builds that as one object
+    /// under three parents (its memory is the nest's), then every pass after it and its writer walk every copy --
+    /// MEASURED at MongoDb (docs/rust-port/SQL_FUZZ.md, round 6): 0.5 s at 12 levels, 4.1 s at 14, 48 s at 16, three
+    /// times a level and more -- and the text is 3^d operands (2^d where CommonSubexpressions binds the
+    /// repeated parts: SQLite and BigQuery, MEASURED twice a level). This tree holds its children by
+    /// value: 3^d nodes in memory before any pass or the writer's cap can end it (MEASURED 1.6 GB at 12 levels,
+    /// 14.3 GB at 14, the host's memory from 16). From [`canon_nest_max`] levels the text is longer than a Java
+    /// StringBuilder holds at every dialect, main's own end there is no answer (its walk alone is
+    /// hours; then `OutOfMemoryError`, or `StackOverflowError` where the nest is deeper than its stack), and the nest
+    /// is refused with that class BEFORE it is built: a crash of main's as a proper error
+    /// (rust/oracles/mir/listed-differences.tsv). Under it the expansion is main's.
+    fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {
+        let mut q = q;
+        crate::rewriter::rewrite_mut(&mut CanonNest, &mut q)?;
+        crate::rewriter::rewrite_mut(self, &mut q)?;
+        Ok(q)
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
@@ -141,6 +161,74 @@ impl SqlRewriter for DateTimeCanonTextExpansion {
             };
             Ok(Rw::New(canon_of(x)))
         })
+    }
+}
+
+/// The fewest levels of `DATETIME_CANON_TEXT` under one another whose text no Java StringBuilder holds AT ANY DIALECT:
+/// 23. MEASURED (2026-12-29, all twelve dialects, 6 to 12 levels over a literal and over a column; SQL_FUZZ.md round
+/// 6): the text is three times a level's at nine dialects, four times at Databricks, and TWICE at the two where
+/// CommonSubexpressions binds the repeated parts -- SQLite and BigQuery, the least: BigQuery 2,064,790 chars at 12
+/// levels over a column, 504 a copy. So (INFERRED from that growth) BigQuery's text is 2,115 million chars at 22
+/// levels, UNDER [`crate::writer::JAVA_TEXT_MAX_LATIN1`], and 4,230 million at 23, over it: 23 is the first nest no
+/// dialect of main's could answer whatever time it were given.
+pub(crate) const fn canon_nest_max() -> u32 {
+    23
+}
+
+/// Whether `e` holds `need` `DATETIME_CANON_TEXT` calls one under another, each in the FIRST argument of the one
+/// above it (through any expressions between): the argument the composition copies. A call's other arguments are
+/// dropped by the expansion (`arg(args, 0)` alone is read), so a nest through one of them is no nest of copies --
+/// main answers it at any depth, and so does this (the mutation test's ladders `DATETIME_CANON_TEXT of 2, argument 1
+/// nested` and `of 3, argument 2 nested`, cases 3486 and 3488 of the lane).
+fn canon_nests(e: &SqlExpr, need: u32) -> bool {
+    if let SqlExpr::Call {
+        r#fn: SqlFn::DatetimeCanonText,
+        args,
+        ..
+    } = e
+    {
+        return need <= 1 || args.first().is_some_and(|x| canon_nests(x, need - 1));
+    }
+    crate::typing::each_child(e, |c| {
+        if canon_nests(c, need) {
+            std::ops::ControlFlow::Break(())
+        } else {
+            std::ops::ControlFlow::Continue(())
+        }
+    })
+    .is_break()
+}
+
+/// [`DateTimeCanonTextExpansion`]'s bound: a read of the tree that refuses a `DATETIME_CANON_TEXT` call with
+/// [`canon_nest_max`] such calls nested from it, and hands every node back.
+#[derive(Debug)]
+struct CanonNest;
+
+impl SqlRewriter for CanonNest {
+    fn name(&self) -> &'static str {
+        "DateTimeCanonText.Expansion"
+    }
+
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        if !matches!(
+            e,
+            SqlExpr::Call {
+                r#fn: SqlFn::DatetimeCanonText,
+                ..
+            }
+        ) {
+            return Ok(false);
+        }
+        let max = canon_nest_max();
+        if canon_nests(e, max) {
+            return Err(Refusal::out_of_memory(format!(
+                "DATETIME_CANON_TEXT nested {max} deep writes its innermost operand {} times ({} where its repeated parts are bound): longer than the {} chars a Java StringBuilder holds",
+                3u64.pow(max),
+                2u64.pow(max),
+                crate::writer::JAVA_TEXT_MAX_LATIN1
+            )));
+        }
+        Ok(false)
     }
 }
 

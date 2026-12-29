@@ -772,7 +772,7 @@ impl<'a> IntoIterator for &'a mut Whens {
 impl PartialEq for Whens {
     fn eq(&self, other: &Whens) -> bool {
         if let (Whens::Shared(a), Whens::Shared(b)) = (self, other)
-            && std::sync::Arc::ptr_eq(a, b)
+            && lite_base::identity::same(a, b)
         {
             return true;
         }

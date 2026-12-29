@@ -15,7 +15,7 @@
 use crate::ansi;
 use crate::refusal::Refusal;
 use crate::rewriter::SqlRewriter;
-use crate::statement::{RaiseSite, RenderedStatement};
+use crate::statement::RenderedStatement;
 use crate::writer::{Piece, SqlWriter};
 use lite_sql::{
     AggFn, BigDecimal, Bound, Column, ColumnType, Cte, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey,
@@ -66,7 +66,7 @@ pub struct AnsiState {
     /// Java's `raiseSites` (main's phase D Phase 2, merged 2026-11-30): the raise sites the render under way wrote
     /// (`ansi::site`), numbered as written, or none outside a statement's render. One render at a time per dialect
     /// object, as the inline mode is; the outermost render collects (`ansi::collecting_sites`).
-    pub(crate) raise_sites: RefCell<Option<Vec<RaiseSite>>>,
+    pub(crate) raise_sites: RefCell<Option<crate::ansi::Sites>>,
     // (`style`, the style the dialect spelled in -- the product's, the edge's upstream style or the tests' harness's,
     // chosen by the seam's spec: gone 2026-12-08 with `upstream.rs`, the owner's ruling 54)
 }

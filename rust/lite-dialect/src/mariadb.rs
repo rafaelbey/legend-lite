@@ -46,6 +46,7 @@ use crate::statement::RenderedStatement;
 use crate::typing::{self, source_alias, source_outputs};
 use crate::writer::SqlWriter;
 use crate::{build, carrier, passes, shared_passes};
+use lite_base::identity::{Addr, addr_of};
 use lite_sql::{
     AggFn, BigDecimal, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda,
     NameQuoting, NullOrder, Origin, OutputCol, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr,
@@ -78,13 +79,15 @@ pub struct MariaDb {
     mysql: bool,
     /// Java's `laterals`: the markers in scope of each select being written, the innermost last.
     laterals: RefCell<Vec<Scope>>,
-    /// Java's `asText`: root values written as their text, by the address of the node about to be written.
-    as_text: RefCell<Vec<usize>>,
+    /// Java's `asText`: root values written as their text, by the identity of the node about to be written
+    /// ([`address_of`]: why a mark names one node while it is kept).
+    as_text: RefCell<Vec<Addr>>,
     /// Java's `roots`: the labels of each statement being rendered (its root's outputs before the passes).
     roots: RefCell<Vec<Vec<OutputCol>>>,
-    /// Java's `rootSelects`: per statement being rendered, its root's selects by address once its root is written
-    /// (`None` while it is still to come: Java's empty map).
-    root_selects: RefCell<Vec<Option<Vec<usize>>>>,
+    /// Java's `rootSelects`: per statement being rendered, its root's selects by identity once its root is written
+    /// (`None` while it is still to come: Java's empty map). [`address_of_select`]: why a mark names one select
+    /// while it is kept.
+    root_selects: RefCell<Vec<Option<Vec<Addr>>>>,
     /// Java's `modeCounts`: per select being written, each counted MODE in it and its columns.
     mode_counts: RefCell<Vec<Counts>>,
 }
@@ -832,14 +835,14 @@ fn mysql_string_lit(value: &str) -> String {
 // Structure: the statement's root, its selects, the markers, the lateral rows
 // ==================================================================
 
-/// Each select of a root (the root, a union's branches, a WITH's body) by address (Java's `selectsOf`).
-fn selects_of(q: &SqlQuery) -> Vec<usize> {
+/// Each select of a root (the root, a union's branches, a WITH's body) by identity (Java's `selectsOf`).
+fn selects_of(q: &SqlQuery) -> Vec<Addr> {
     let mut out = Vec::new();
     collect_selects(q, &mut out);
     out
 }
 
-fn collect_selects(q: &SqlQuery, into: &mut Vec<usize>) {
+fn collect_selects(q: &SqlQuery, into: &mut Vec<Addr>) {
     match q {
         SqlQuery::Select(s) => into.push(address_of_select(s)),
         SqlQuery::Union(u) => u.branches.iter().for_each(|b| collect_selects(b, into)),
@@ -847,12 +850,29 @@ fn collect_selects(q: &SqlQuery, into: &mut Vec<usize>) {
     }
 }
 
-fn address_of_select(s: &SqlSelect) -> usize {
-    s as *const SqlSelect as usize
+/// A select's mark in `root_selects` (Java's `IdentityHashMap` key; the dialect's state cannot hold the reference
+/// across the writer's calls, so it holds the identity, and what Java's map does by holding its keys is held here by
+/// when a mark is made and dropped). A MARK NAMES ONE SELECT WHILE IT IS KEPT, because the select it was taken of is
+/// neither moved nor freed until the mark is gone, and two selects that live at once have two addresses:
+/// - the root's selects ([`selects_of`]) are marked in `query` at the statement's first call, whose `q` is the
+///   statement AFTER its passes, borrowed shared by the writer (`ansi::write`, `create_table_as`, the DML writers:
+///   `d.query(&mut w, &q, 0)`) for the whole of that call: nothing rewrites a tree while it is written (the passes
+///   ran before; the writer's hooks take `&`), and a select a hook makes in a marked one's stead is another object
+///   (`select` asks `is_root` of the borrowed one FIRST and carries the answer as `rooted`). The list is asked only
+///   under that call and is dropped by `render` / `render_statement` right after it returns (a nested statement
+///   pushes a list of its own);
+/// - `mark_root(&over)` marks a select of `select`'s own frame, and `unmark_root(&over)` drops the mark before
+///   that frame lets `over` go, on the refused path too (the write's result is held, not `?`-returned, between).
+fn address_of_select(s: &SqlSelect) -> Addr {
+    addr_of(s)
 }
 
-fn address_of(e: &SqlExpr) -> usize {
-    e as *const SqlExpr as usize
+/// An expression's mark in `as_text`, as [`address_of_select`]: `select` marks projections of the select it is about
+/// to hand `ansi::select` (`s`, held by that frame, borrowed shared by the write) and drops every mark still there
+/// when that call returns, before `s` is let go; `expr` drops a mark as it meets it. An expression is never stored
+/// inline in another (a child is boxed or in a list), so no two live expressions share an address.
+fn address_of(e: &SqlExpr) -> Addr {
+    addr_of(e)
 }
 
 /// `LinkedHashMap.put`: a key met again keeps its place, its value replaced.
@@ -1827,7 +1847,7 @@ impl AnsiSqlRenderer for MariaDb {
             } else {
                 spelled
             };
-            let addresses: Vec<usize> = as_text.iter().map(|&i| address_of(&s.projections[i].expr)).collect();
+            let addresses: Vec<Addr> = as_text.iter().map(|&i| address_of(&s.projections[i].expr)).collect();
             self.as_text.borrow_mut().extend(addresses.iter().copied());
             let written = ansi::select(self, w, &s, depth);
             // a value not written was never read again (Java's entry left in the set, which no other node matches)
