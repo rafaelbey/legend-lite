@@ -2125,14 +2125,23 @@ impl CarrierStrategies {
 /// always took, allocation for allocation; below it a pick is at most this many arms by value. A shared list is
 /// the same value as an owned one, so the threshold decides memory alone: `LITE_PICK_SHARED_FROM=0` in the
 /// environment (read once) makes every pick share, and the differential, the crash test and the mutation test answer
-/// the same under it (PARITY.md).
+/// the same under it (PARITY.md); `carrier/pick_tests.rs` holds the two paths to one answer on seeded nests.
 pub const PICK_SHARED_FROM: u64 = 4096;
 
-/// The threshold in force: [`PICK_SHARED_FROM`], or `LITE_PICK_SHARED_FROM` of the environment, or what a test set.
+/// The process's threshold: [`PICK_SHARED_FROM`], or `LITE_PICK_SHARED_FROM` of the environment (`u64::MAX`: not
+/// read yet).
 static PICK_SHARED_FROM_NOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
 
-/// [`PICK_SHARED_FROM_NOW`]'s value (the environment read on the first call).
+thread_local! {
+    /// This thread's threshold while [`with_pick_shared_from`] runs.
+    static PICK_SHARED_FROM_HERE: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// The threshold in force on this thread.
 pub fn pick_shared_from() -> u64 {
+    if let Some(here) = PICK_SHARED_FROM_HERE.get() {
+        return here;
+    }
     let now = PICK_SHARED_FROM_NOW.load(std::sync::atomic::Ordering::Relaxed);
     if now != u64::MAX {
         return now;
@@ -2146,9 +2155,13 @@ pub fn pick_shared_from() -> u64 {
     from
 }
 
-/// Sets the threshold for this process (a test's: the shared path against the by-value path).
-pub fn pick_shared_from_set(from: u64) {
-    PICK_SHARED_FROM_NOW.store(from, std::sync::atomic::Ordering::Relaxed);
+/// `f` with the threshold `from` on this thread (a test's: the shared path against the by-value path; `u64::MAX`
+/// shares nothing).
+pub fn with_pick_shared_from<T>(from: u64, f: impl FnOnce() -> T) -> T {
+    let was = PICK_SHARED_FROM_HERE.replace(Some(from));
+    let out = f();
+    PICK_SHARED_FROM_HERE.set(was);
+    out
 }
 
 /// The CASEs of `e` that [`whens_under`] counts (reached through calls, casts, groups and CASEs' arms), each made to
@@ -2835,6 +2848,8 @@ fn filtered_literal_length(a: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
     Ok(Some(sum.unwrap_or_else(|| int_lit(0))))
 }
 
+#[cfg(test)]
+mod pick_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

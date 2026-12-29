@@ -10,10 +10,10 @@ with one projection>}: the args of `query.renderStatement`, read by main's MirJs
                                           a read, D levels; the innermost position is the column ID.   kKdD.json
   pick_inputs.py top KTOP K D OUT [FN]    the nest with ONE more pick of KTOP elements on top: a single pick of
                                           KTOP * (2^(D+1) - 1) arms for K = 2.                         tKTOPkKdD.json
-  pick_inputs.py dropped K D OUT          the nest as the one element of a literal array whose LIST_LENGTH is the
+  pick_inputs.py dropped K D OUT [FN]     the nest as the one element of a literal array whose LIST_LENGTH is the
                                           projection: the carrier rewrite folds the length, the picks are never
                                           written.                                                     dropKdD.json
-  pick_inputs.py many M K D OUT           M projections, each the nest.                                mMkKdD.json
+  pick_inputs.py many M K D OUT [FN]      M projections, each the nest.                                mMkKdD.json
 """
 import copy
 import json
@@ -62,10 +62,10 @@ def main(a):
     elif mode == "dropped":
         k, d, out = int(a[1]), int(a[2]), a[3]
         frame["query"]["projections"][0]["expr"] = {"_type": "call", "type": big(False), "fn": "LIST_LENGTH",
-                                                    "args": [literal([nest(k, d, "LIST_AT")])]}
+                                                    "args": [literal([nest(k, d, a[4] if len(a) > 4 else "LIST_AT")])]}
     elif mode == "many":
         m, k, d, out = int(a[1]), int(a[2]), int(a[3]), a[4]
-        e = nest(k, d, "LIST_AT")
+        e = nest(k, d, a[5] if len(a) > 5 else "LIST_AT")
         frame["query"]["projections"] = [{"expr": e, "alias": "c%d" % i, "out": None} for i in range(m)]
     else:
         raise SystemExit(__doc__)
@@ -74,4 +74,5 @@ def main(a):
 
 
 if __name__ == "__main__":
+    sys.setrecursionlimit(1 << 20)  # a nest of 1,000 levels is 4,000 frames of json.dump
     main(sys.argv[1:])

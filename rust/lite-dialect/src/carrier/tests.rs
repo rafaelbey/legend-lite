@@ -1243,7 +1243,8 @@ fn pick_nest(k: usize, d: usize) -> SqlExpr {
 fn a_pick_whose_position_is_a_pick_holds_the_position_once_an_element_and_the_count_says_so() {
     // 2 elements nested d times: 2^(d+1) - 2 WHEN arms; 3 elements: 3, 12, 39 (k * (1 + the level under))
     for (k, d, arms) in [(2, 1, 2u64), (2, 2, 6), (2, 3, 14), (2, 10, 2046), (3, 1, 3), (3, 2, 12), (3, 3, 39)] {
-        let r = on(H2, pick_nest(k, d)).into_inner();
+        // (at the committed threshold, whatever LITE_PICK_SHARED_FROM says: the count below stops at it)
+        let r = with_pick_shared_from(PICK_SHARED_FROM, || on(H2, pick_nest(k, d))).into_inner();
         assert_eq!(whens_under(&r, u64::MAX), arms, "{k} elements, {d} levels");
         assert_eq!(sql_e(&r).matches(" WHEN ").count() as u64, arms, "every arm is written");
     }
@@ -1275,7 +1276,8 @@ fn a_pick_past_the_threshold_shares_its_arms_and_is_the_tree_the_by_value_pick_i
             _ => {}
         }
     }
-    assert_eq!(pick_shared_from(), PICK_SHARED_FROM, "no test of this binary sets the threshold");
+    // (at the committed threshold, whatever LITE_PICK_SHARED_FROM says)
+    let on = |caps, e| with_pick_shared_from(PICK_SHARED_FROM, || on(caps, e));
     let shared = on(H2, pick_nest(2, 12)).into_inner();
     let mut seen = std::collections::HashSet::new();
     lists(&shared, &mut seen);

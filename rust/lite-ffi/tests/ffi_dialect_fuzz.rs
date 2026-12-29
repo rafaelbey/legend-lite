@@ -375,37 +375,48 @@ fn the_export_answers_or_refuses_every_mutated_input() {
     );
 }
 
-#[test]
-#[ignore = "reads main's deepest answers, named by LITE_DEPTH_ANSWERS"]
-fn the_c_boundary_answers_mains_deepest_answers() {
+/// One call of the export, its answer as the frozen files' checks take it: the answer's JSON, or the refusal's class
+/// and message.
+fn boundary(spec: &str, op: &str, args: &str) -> fuzz::Called {
     // one call at a time: `call` holds the export's count of unfreed answers still before and after, and the count
     // is the process's (MEASURED: asked from four threads at once it failed with "lite_unfreed went from 0 to 1")
     static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    fuzz::depth_answers("ffi-dialect-fuzz", &|spec, op, args| {
-        let text = {
-            let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-            call(
-                &Some(spec.as_bytes().to_vec()),
-                &Some(op.as_bytes().to_vec()),
-                &Some(args.as_bytes().to_vec()),
-            )
-        }
-        .unwrap_or_else(|why| panic!("{why}"));
-        if let Some(json) = text.strip_prefix("OK\n") {
-            return Ok(json.to_owned());
-        }
-        let (kind, rest) = text
-            .strip_prefix("ERR\n")
-            .and_then(|rest| rest.split_once('\n'))
-            .unwrap_or_else(|| panic!("an answer of no documented form: {}", head(&text)));
-        let message = rest
-            .strip_prefix("-\n-\n")
-            .unwrap_or_else(|| panic!("a refusal with a phase or a position: {}", head(&text)));
-        let class = KINDS
-            .iter()
-            .find(|(k, _)| *k == kind)
-            .unwrap_or_else(|| panic!("a refusal of no kind the seam names: {kind}"))
-            .1;
-        Err((class.to_owned(), message.to_owned()))
-    });
+    let text = {
+        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+        call(
+            &Some(spec.as_bytes().to_vec()),
+            &Some(op.as_bytes().to_vec()),
+            &Some(args.as_bytes().to_vec()),
+        )
+    }
+    .unwrap_or_else(|why| panic!("{why}"));
+    if let Some(json) = text.strip_prefix("OK\n") {
+        return Ok(json.to_owned());
+    }
+    let (kind, rest) = text
+        .strip_prefix("ERR\n")
+        .and_then(|rest| rest.split_once('\n'))
+        .unwrap_or_else(|| panic!("an answer of no documented form: {}", head(&text)));
+    let message = rest
+        .strip_prefix("-\n-\n")
+        .unwrap_or_else(|| panic!("a refusal with a phase or a position: {}", head(&text)));
+    let class = KINDS
+        .iter()
+        .find(|(k, _)| *k == kind)
+        .unwrap_or_else(|| panic!("a refusal of no kind the seam names: {kind}"))
+        .1;
+    Err((class.to_owned(), message.to_owned()))
 }
+
+#[test]
+#[ignore = "reads main's deepest answers, named by LITE_DEPTH_ANSWERS"]
+fn the_c_boundary_answers_mains_deepest_answers() {
+    fuzz::depth_answers("ffi-dialect-fuzz", &boundary);
+}
+
+#[test]
+#[ignore = "reads main's answers at the literal pick's nests, named by LITE_PICK_ANSWERS"]
+fn the_c_boundary_answers_the_literal_picks_nests_as_main_does() {
+    fuzz::pick_answers("ffi-dialect-fuzz", &boundary);
+}
+

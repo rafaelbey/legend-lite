@@ -43,6 +43,9 @@ import java.util.Map;
  *                             readDml of the parsed text). -> as probe
  *   handoff ID FILE           the args text the shim hands the library for the tree, written to FILE -> R A <chars> <ms>
  *   answer ID DIALECT OP [FILE]  main's answer on a 1 GiB thread (its SQL written to FILE): -> R A <UTF-8 bytes> <fnv1a64 of them> <ms> | as probe
+ *   hash ID DIALECT OP THREAD   one render as `probe`, and the answer's hash taken char by char WITHOUT a copy of the
+ *                             text (the heap holds main's own work alone: the literal pick's cells at a stated
+ *                             -Xmx, pick-answers.tsv): -> R A <UTF-8 bytes> <fnv1a64 of them> <ms> | as probe
  *   drop ID | quit
  * </pre>
  */
@@ -195,6 +198,43 @@ public class DepthMain {
                             h = (h ^ (b & 0xff)) * 0x100000001b3L;
                         }
                         return sql.getBytes(StandardCharsets.UTF_8).length + " " + String.format("%016x", h);
+                    });
+                }
+                case "hash" -> {
+                    Loaded l = LOADED.get(c[1]);
+                    String dialect = c[2];
+                    String op = c[3];
+                    answer = on(c[4], () -> {
+                        SqlDialect d = (SqlDialect) Class.forName("com.legend.sql.dialect." + dialect)
+                                .getDeclaredConstructor().newInstance();
+                        String sql = switch (op) {
+                            case "query.render" -> d.render((SqlQuery) l.tree());
+                            case "query.renderStatement" -> d.renderStatement((SqlQuery) l.tree()).sql();
+                            case "dml.render" -> d.render((SqlDml) l.tree());
+                            case "dml.renderStatement" -> d.renderStatement((SqlDml) l.tree()).sql();
+                            default -> throw new IllegalArgumentException("op " + op);
+                        };
+                        // the UTF-8 bytes of each code point, hashed as they are made: no second text in the heap
+                        long h = 0xcbf29ce484222325L;
+                        long n = 0;
+                        for (int i = 0; i < sql.length(); ) {
+                            int cp = sql.codePointAt(i);
+                            i += Character.charCount(cp);
+                            if (cp < 0x80) {
+                                h = (h ^ cp) * 0x100000001b3L;
+                                n++;
+                                continue;
+                            }
+                            int[] bytes = cp < 0x800 ? new int[] {0xc0 | cp >> 6, 0x80 | cp & 0x3f}
+                                    : cp < 0x10000 ? new int[] {0xe0 | cp >> 12, 0x80 | cp >> 6 & 0x3f, 0x80 | cp & 0x3f}
+                                    : new int[] {0xf0 | cp >> 18, 0x80 | cp >> 12 & 0x3f, 0x80 | cp >> 6 & 0x3f,
+                                        0x80 | cp & 0x3f};
+                            for (int b : bytes) {
+                                h = (h ^ b) * 0x100000001b3L;
+                                n++;
+                            }
+                        }
+                        return n + " " + String.format("%016x", h);
                     });
                 }
                 case "handoff" -> {
