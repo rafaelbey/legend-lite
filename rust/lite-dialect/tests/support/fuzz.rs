@@ -36,7 +36,7 @@
 //! (default [`BOUND_SECS`]); `LITE_FUZZ_DUMP`, a directory a failing case's calls are written to; `LITE_FUZZ_ONLY`,
 //! one case's index, asked in this process with each call printed; `LITE_FUZZ_UPTO`, a number of cases to stop at (a
 //! look at the first ones, not a run of the size); `LITE_FUZZ_FROM`, the case to begin at (the same: with
-//! `LITE_FUZZ_FROM=<the first later op's case>` the digest printed is the later ops' share alone, which the whole
+//! `LITE_FUZZ_FROM=later`, the first later op's case, the digest printed is the later ops' share alone, which the whole
 //! run's digest is the earlier digest plus); `LITE_FUZZ_LIST`, to print the fixed cases' names and ask nothing;
 //! `LITE_FUZZ_CASES`, a directory each case's share of the digest is written to (a file a job: the case's index, its
 //! hash, what it is; the file named by the test), by which two runs name the cases their digests differ by;
@@ -3894,11 +3894,16 @@ fn resident_mib(pid: u32) -> Option<u64> {
 /// One job's children, supervised: every announcement held to the time bound; a child that dies or goes silent names
 /// its case and call, and another child takes the cases after it.
 /// The case a run begins at (`LITE_FUZZ_FROM`, default 0: a look at the cases from there on, not a run of the size).
-fn first_case() -> usize {
-    std::env::var("LITE_FUZZ_FROM").map_or(0, |n| n.parse().expect("LITE_FUZZ_FROM is a case's number"))
+fn first_case(plan: &Plan) -> usize {
+    match std::env::var("LITE_FUZZ_FROM").as_deref() {
+        Err(_) => 0,
+        // the first of the later ops' cases
+        Ok("later") => plan.before(),
+        Ok(n) => n.parse().expect("LITE_FUZZ_FROM is a case's number, or `later`"),
+    }
 }
 
-fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
+fn supervise(test: &str, job: usize, jobs: usize, bound: Duration, first: usize) -> Totals {
     let mut totals = Totals::default();
     let memory = std::env::var("LITE_FUZZ_MEMORY_MIB")
         .ok()
@@ -3908,7 +3913,7 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(RESIDUE_MIB);
-    let mut from = first_case();
+    let mut from = first;
     loop {
         let mut child = Command::new(std::env::current_exe().expect("the test binary's path"))
             .args(["--ignored", "--exact", test, "--nocapture", "--test-threads=1"])
@@ -4218,10 +4223,11 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
             .map(|s| s.parse().expect("LITE_FUZZ_BOUND_SECS is a number"))
             .unwrap_or(BOUND_SECS),
     );
+    let first = first_case(&plan);
     let started = Instant::now();
     let per_job: Vec<Totals> = std::thread::scope(|scope| {
         let handles: Vec<_> = (0..jobs)
-            .map(|job| scope.spawn(move || supervise(test, job, jobs, bound)))
+            .map(|job| scope.spawn(move || supervise(test, job, jobs, bound, first)))
             .collect();
         handles
             .into_iter()
@@ -4370,7 +4376,7 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
     );
     assert_eq!(
         all.cases as usize,
-        plan.cases().saturating_sub(first_case()),
+        plan.cases().saturating_sub(first),
         "{name}: every input was answered whole"
     );
 }
