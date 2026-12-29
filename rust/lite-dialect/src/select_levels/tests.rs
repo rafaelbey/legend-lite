@@ -871,7 +871,8 @@ fn a_where_that_can_drop_a_row_ends_the_chain() {
 #[test]
 fn a_nan_is_one_key_and_another_shape_another() {
     let nan = build::float_lit(f64::NAN);
-    assert!(nan != nan.clone(), "a NaN is unequal to itself");
+    // (a tree's equality is Java's since lite-sql's `Double` compares by its text: a NaN equals a NaN)
+    assert!(nan == nan.clone(), "a NaN equals a NaN, as Java's record equality has it");
     assert_eq!(super::shape_hash(&nan), super::shape_hash(&build::float_lit(-f64::NAN)));
     assert!(super::same_text(&nan, &nan.clone()));
     let one = build::float_lit(1.0);
