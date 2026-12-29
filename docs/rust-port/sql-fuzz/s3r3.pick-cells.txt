@@ -74,3 +74,11 @@ BigQuery query.renderStatement g2d16.json: PROBE A sql 1941 utf8-bytes fnv1a64 c
 MariaDb query.renderStatement g2d16.json: PROBE A sql 3342326 utf8-bytes fnv1a64 4685129faa2d203b (answer 3604522 bytes) 29.7 ms | wall 0.2 s peak rss 19 MiB
 Postgres query.renderStatement g2d23.json: PROBE A sql 411041780 utf8-bytes fnv1a64 4d7c147eb5ca1ddb (answer 427819046 bytes) 6688.9 ms | wall 7.1 s peak rss 1205 MiB
 # end 2026-12-29 02:50:17 load 3.83 3.52 3.26
+# ---- 27 levels (268,435,454 arms, over the bound's count), 2026-12-29 03:10: main's Java, Rust natively, the swapped JVM (shim)
+main -Xmx512m BigQuery query.renderStatement g2d27.json: R A 3272 434663dcee426687 146138 | wall 146.3 s rss 371 MiB
+BigQuery query.renderStatement g2d27.json: PROBE A sql 3272 utf8-bytes fnv1a64 434663dcee426687 (answer 3318 bytes) 142500.5 ms | wall 142.6 s peak rss 16 MiB
+shim -Xmx512m BigQuery query.renderStatement g2d27.json: R A 3272 434663dcee426687 106122 | wall 106.2 s rss 86 MiB
+SQLite query.renderStatement g2d27.json: PROBE A sql 2898 utf8-bytes fnv1a64 54faf4bc780520b9 (answer 2944 bytes) 171909.2 ms | wall 172.1 s peak rss 16 MiB
+shim -Xmx512m SQLite query.renderStatement g2d27.json: R A 2898 54faf4bc780520b9 124551 | wall 124.6 s rss 86 MiB
+main -Xmx512m SQLite query.renderStatement g2d27.json: R A 2898 54faf4bc780520b9 936286 | wall 936.3 s rss 400 MiB
+main -Xmx8192m H2 query.renderStatement k2d27.json: R E java.lang.OutOfMemoryError: Required array length 2147483644 + 4 is too large 848564 | wall 848.6 s rss 6030 MiB

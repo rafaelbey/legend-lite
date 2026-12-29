@@ -1,4 +1,4 @@
-# THE RECORD'S RUN of rust/oracles/mir/pick-answers.tsv, every row (LITE_PICK_ANSWERS_ARMS=all), release, at d7fa0cb196, 2026-12-29 01:27; the seam, then the C boundary
+# THE RECORD'S RUN of rust/oracles/mir/pick-answers.tsv, every row (LITE_PICK_ANSWERS_ARMS=all), release, at 1ccf308a31, 2026-12-29 04:20; the seam, then the C boundary
 [dialect-fuzz] pick nest 2 16 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 3211252 b2803230b26245bb in 0.1 s
 [dialect-fuzz] pick dropped 2 19 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 31 3cf9086efe5da603 in 0.0 s
 [dialect-fuzz] pick dropped 2 65 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 31 3cf9086efe5da603 in 0.0 s
@@ -6,36 +6,39 @@
 [dialect-fuzz] pick dropped 2 65 LIST_GET at Postgres query.renderStatement (main at -Xmx512m): A 31 98a9ba64ed9d1d63 in 0.0 s
 [dialect-fuzz] pick dropped 2 65 LIST_GET at SQLite query.renderStatement (main at -Xmx512m): A 27 62b3086f9d3ccaf1 in 0.0 s
 [dialect-fuzz] pick dropped 2 65 LIST_GET at MariaDb query.renderStatement (main at -Xmx512m): A 33 00d001d8eaefe843 in 0.0 s
-[dialect-fuzz] pick nest 2 22 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 205520884 a5046c8406190cfb in 8.6 s
+[dialect-fuzz] pick nest 2 22 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 205520884 a5046c8406190cfb in 8.7 s
 [dialect-fuzz] pick nest 2 23 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 411041780 74b03eac4ee7cd7b in 16.9 s
 [dialect-fuzz] pick nest 3 14 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 174578369 5f6c741b666783d9 in 6.8 s
-[dialect-fuzz] pick many 5 2 20 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 256900980 4bd227c47582b18b in 10.1 s
-[dialect-fuzz] pick nest 2 22 LIST_GET at Postgres query.renderStatement (main at -Xmx512m): A 205520884 fbfccbe3efbc241b in 3.4 s
-[dialect-fuzz] pick nest 2 23 LIST_GET at Postgres query.renderStatement (main at -Xmx512m): A 411041780 4d7c147eb5ca1ddb in 6.7 s
+[dialect-fuzz] pick many 5 2 20 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 256900980 4bd227c47582b18b in 10.2 s
+[dialect-fuzz] pick nest 2 22 LIST_GET at Postgres query.renderStatement (main at -Xmx512m): A 205520884 fbfccbe3efbc241b in 3.5 s
+[dialect-fuzz] pick nest 2 23 LIST_GET at Postgres query.renderStatement (main at -Xmx512m): A 411041780 4d7c147eb5ca1ddb in 6.9 s
 [dialect-fuzz] pick nest 2 22 LIST_GET at MariaDb query.renderStatement (main at -Xmx512m): A 213909494 48e88ffbcfc653bb in 1.8 s
 [dialect-fuzz] pick nest 2 22 LIST_GET at MySql query.renderStatement (main at -Xmx512m): A 213909494 48e88ffbcfc653bb in 1.8 s
 [dialect-fuzz] pick nest 2 22 LIST_GET at SQLite query.renderStatement (main at -Xmx512m): A 2363 6a1736ddfe2ea615 in 5.3 s
 [dialect-fuzz] pick many 5 2 20 LIST_GET at SQLite query.renderStatement (main at -Xmx512m): A 10793 2a717f4b99593417 in 6.8 s
-[dialect-fuzz] pick nest 2 22 LIST_GET at BigQuery query.renderStatement (main at -Xmx512m): A 2667 4b7549d63cdb3c5d in 4.4 s
-[dialect-fuzz] pick nest 2 23 LIST_AT at H2 query.renderStatement (main at -Xmx4096m): A 411041780 74b03eac4ee7cd7b in 16.7 s
-[dialect-fuzz] pick nest 2 24 LIST_AT at H2 query.renderStatement (main at -Xmx4096m): A 822083572 19c540668f04ba7b in 33.5 s
-[dialect-fuzz] pick nest 2 25 LIST_AT at H2 query.renderStatement (main at -Xmx4096m): A 1644167156 2d3ee0e46857fffb in 67.9 s
-[dialect-fuzz] pick nest 2 25 LIST_GET at Postgres query.renderStatement (main at -Xmx4096m): A 1644167156 b3fead4d29658f1b in 28.2 s
-[dialect-fuzz] pick nest 2 25 LIST_GET at MariaDb query.renderStatement (main at -Xmx4096m): A 1711276022 c4833d13604fd57b in 15.7 s
+[dialect-fuzz] pick nest 2 22 LIST_GET at BigQuery query.renderStatement (main at -Xmx512m): A 2667 4b7549d63cdb3c5d in 4.5 s
+[dialect-fuzz] pick nest 2 23 LIST_AT at H2 query.renderStatement (main at -Xmx4096m): A 411041780 74b03eac4ee7cd7b in 16.8 s
+[dialect-fuzz] pick nest 2 24 LIST_AT at H2 query.renderStatement (main at -Xmx4096m): A 822083572 19c540668f04ba7b in 33.4 s
+[dialect-fuzz] pick nest 2 25 LIST_AT at H2 query.renderStatement (main at -Xmx4096m): A 1644167156 2d3ee0e46857fffb in 67.8 s
+[dialect-fuzz] pick nest 2 25 LIST_GET at Postgres query.renderStatement (main at -Xmx4096m): A 1644167156 b3fead4d29658f1b in 28.4 s
+[dialect-fuzz] pick nest 2 25 LIST_GET at MariaDb query.renderStatement (main at -Xmx4096m): A 1711276022 c4833d13604fd57b in 15.8 s
 [dialect-fuzz] pick nest 2 25 LIST_GET at SQLite query.renderStatement (main at -Xmx4096m): A 2684 cf0c9f2e35a28caa in 41.2 s
-[dialect-fuzz] pick nest 2 25 LIST_AT at H2 query.renderStatement (main at -Xmx8192m): A 1644167156 2d3ee0e46857fffb in 68.0 s
-[dialect-fuzz] pick nest 2 26 LIST_AT at H2 query.renderStatement (main at -Xmx8192m): E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a in 116.3 s
-[dialect-fuzz] pick nest 2 23 LIST_GET at Postgres query.renderStatement (main at -Xmx4096m): A 411041780 4d7c147eb5ca1ddb in 6.8 s
+[dialect-fuzz] pick nest 2 25 LIST_AT at H2 query.renderStatement (main at -Xmx8192m): A 1644167156 2d3ee0e46857fffb in 67.7 s
+[dialect-fuzz] pick nest 2 26 LIST_AT at H2 query.renderStatement (main at -Xmx8192m): E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a in 116.2 s
+[dialect-fuzz] pick nest 2 23 LIST_GET at Postgres query.renderStatement (main at -Xmx4096m): A 411041780 4d7c147eb5ca1ddb in 6.9 s
 [dialect-fuzz] pick many 5 2 20 LIST_AT at H2 query.renderStatement (main at -Xmx4096m): A 256900980 4bd227c47582b18b in 10.2 s
 [dialect-fuzz] pick nest 2 16 LIST_GET at BigQuery query.renderStatement (main at -Xmx512m): A 1941 c11f5073c4cdd738 in 0.1 s
 [dialect-fuzz] pick nest 2 16 LIST_GET at MariaDb query.renderStatement (main at -Xmx512m): A 3342326 4685129faa2d203b in 0.0 s
 [dialect-fuzz] pick nest 2 16 LIST_GET at SQLite query.renderStatement (main at -Xmx512m): A 1721 049e80dabf96408e in 0.1 s
 [dialect-fuzz] pick nest 2 16 LIST_GET at Postgres query.renderStatement (main at -Xmx512m): A 3211252 c05127d7f5da439b in 0.1 s
 [dialect-fuzz] pick nest 2 16 LIST_GET at MySql query.renderStatement (main at -Xmx512m): A 3342326 4685129faa2d203b in 0.0 s
-[dialect-fuzz] main's answers at the literal pick's nests: 33 rows: 29 the same, 3 answered where main's heap ended it, 1 ended where main's writer ends, 0 not asked (a nest of more than 18446744073709551615 arms: LITE_PICK_ANSWERS_ARMS=all asks them), 0 different
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 477.72s
-      477.75 real       474.49 user         3.18 sys
-          7964606464  maximum resident set size
+[dialect-fuzz] pick nest 2 27 LIST_GET at BigQuery query.renderStatement (main at -Xmx512m): A 3272 434663dcee426687 in 136.9 s
+[dialect-fuzz] pick nest 2 27 LIST_GET at SQLite query.renderStatement (main at -Xmx512m): A 2898 54faf4bc780520b9 in 162.6 s
+[dialect-fuzz] pick nest 2 27 LIST_AT at H2 query.renderStatement (main at -Xmx8192m): E java.lang.OutOfMemoryError: a CASE of 268435454 WHEN arms (a literal array rea in 0.0 s
+[dialect-fuzz] main's answers at the literal pick's nests: 36 rows: 31 the same, 3 answered where main's heap ended it, 2 ended where main's writer ends, 0 not asked (a nest of more than 18446744073709551615 arms: LITE_PICK_ANSWERS_ARMS=all asks them), 0 different
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 777.59s
+      777.63 real       773.02 user         4.51 sys
+          8031862784  maximum resident set size
 [ffi-dialect-fuzz] pick nest 2 16 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 3211252 b2803230b26245bb in 0.1 s
 [ffi-dialect-fuzz] pick dropped 2 19 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 31 3cf9086efe5da603 in 0.0 s
 [ffi-dialect-fuzz] pick dropped 2 65 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 31 3cf9086efe5da603 in 0.0 s
@@ -44,17 +47,17 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; fini
 [ffi-dialect-fuzz] pick dropped 2 65 LIST_GET at SQLite query.renderStatement (main at -Xmx512m): A 27 62b3086f9d3ccaf1 in 0.0 s
 [ffi-dialect-fuzz] pick dropped 2 65 LIST_GET at MariaDb query.renderStatement (main at -Xmx512m): A 33 00d001d8eaefe843 in 0.0 s
 [ffi-dialect-fuzz] pick nest 2 22 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 205520884 a5046c8406190cfb in 6.0 s
-[ffi-dialect-fuzz] pick nest 2 23 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 411041780 74b03eac4ee7cd7b in 12.0 s
+[ffi-dialect-fuzz] pick nest 2 23 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 411041780 74b03eac4ee7cd7b in 11.9 s
 [ffi-dialect-fuzz] pick nest 3 14 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 174578369 5f6c741b666783d9 in 5.1 s
 [ffi-dialect-fuzz] pick many 5 2 20 LIST_AT at H2 query.renderStatement (main at -Xmx512m): A 256900980 4bd227c47582b18b in 7.5 s
 [ffi-dialect-fuzz] pick nest 2 22 LIST_GET at Postgres query.renderStatement (main at -Xmx512m): A 205520884 fbfccbe3efbc241b in 2.5 s
-[ffi-dialect-fuzz] pick nest 2 23 LIST_GET at Postgres query.renderStatement (main at -Xmx512m): A 411041780 4d7c147eb5ca1ddb in 5.0 s
+[ffi-dialect-fuzz] pick nest 2 23 LIST_GET at Postgres query.renderStatement (main at -Xmx512m): A 411041780 4d7c147eb5ca1ddb in 4.9 s
 [ffi-dialect-fuzz] pick nest 2 22 LIST_GET at MariaDb query.renderStatement (main at -Xmx512m): A 213909494 48e88ffbcfc653bb in 1.5 s
 [ffi-dialect-fuzz] pick nest 2 22 LIST_GET at MySql query.renderStatement (main at -Xmx512m): A 213909494 48e88ffbcfc653bb in 1.5 s
 [ffi-dialect-fuzz] pick nest 2 22 LIST_GET at SQLite query.renderStatement (main at -Xmx512m): A 2363 6a1736ddfe2ea615 in 4.0 s
 [ffi-dialect-fuzz] pick many 5 2 20 LIST_GET at SQLite query.renderStatement (main at -Xmx512m): A 10793 2a717f4b99593417 in 5.2 s
 [ffi-dialect-fuzz] pick nest 2 22 LIST_GET at BigQuery query.renderStatement (main at -Xmx512m): A 2667 4b7549d63cdb3c5d in 3.4 s
-[ffi-dialect-fuzz] pick nest 2 23 LIST_AT at H2 query.renderStatement (main at -Xmx4096m): A 411041780 74b03eac4ee7cd7b in 12.0 s
+[ffi-dialect-fuzz] pick nest 2 23 LIST_AT at H2 query.renderStatement (main at -Xmx4096m): A 411041780 74b03eac4ee7cd7b in 11.9 s
 [ffi-dialect-fuzz] pick nest 2 24 LIST_AT at H2 query.renderStatement (main at -Xmx4096m): A 822083572 19c540668f04ba7b in 24.0 s
 [ffi-dialect-fuzz] pick nest 2 25 LIST_AT at H2 query.renderStatement (main at -Xmx4096m): A 1644167156 2d3ee0e46857fffb in 49.5 s
 [ffi-dialect-fuzz] pick nest 2 25 LIST_GET at Postgres query.renderStatement (main at -Xmx4096m): A 1644167156 b3fead4d29658f1b in 21.3 s
@@ -69,7 +72,10 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; fini
 [ffi-dialect-fuzz] pick nest 2 16 LIST_GET at SQLite query.renderStatement (main at -Xmx512m): A 1721 049e80dabf96408e in 0.1 s
 [ffi-dialect-fuzz] pick nest 2 16 LIST_GET at Postgres query.renderStatement (main at -Xmx512m): A 3211252 c05127d7f5da439b in 0.0 s
 [ffi-dialect-fuzz] pick nest 2 16 LIST_GET at MySql query.renderStatement (main at -Xmx512m): A 3342326 4685129faa2d203b in 0.0 s
-[ffi-dialect-fuzz] main's answers at the literal pick's nests: 33 rows: 29 the same, 3 answered where main's heap ended it, 1 ended where main's writer ends, 0 not asked (a nest of more than 18446744073709551615 arms: LITE_PICK_ANSWERS_ARMS=all asks them), 0 different
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 23 filtered out; finished in 352.08s
-      352.18 real       348.05 user         4.01 sys
-          7884685312  maximum resident set size
+[ffi-dialect-fuzz] pick nest 2 27 LIST_GET at BigQuery query.renderStatement (main at -Xmx512m): A 3272 434663dcee426687 in 106.1 s
+[ffi-dialect-fuzz] pick nest 2 27 LIST_GET at SQLite query.renderStatement (main at -Xmx512m): A 2898 54faf4bc780520b9 in 124.8 s
+[ffi-dialect-fuzz] pick nest 2 27 LIST_AT at H2 query.renderStatement (main at -Xmx8192m): E java.lang.OutOfMemoryError: a CASE of 268435454 WHEN arms (a literal array rea in 0.0 s
+[ffi-dialect-fuzz] main's answers at the literal pick's nests: 36 rows: 31 the same, 3 answered where main's heap ended it, 2 ended where main's writer ends, 0 not asked (a nest of more than 18446744073709551615 arms: LITE_PICK_ANSWERS_ARMS=all asks them), 0 different
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 23 filtered out; finished in 582.90s
+      582.95 real       577.89 user         4.98 sys
+          7884701696  maximum resident set size
