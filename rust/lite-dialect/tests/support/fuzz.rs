@@ -35,7 +35,10 @@
 //! look at the first ones, not a run of the size); `LITE_FUZZ_LIST`, to print the fixed cases' names and ask nothing;
 //! `LITE_FUZZ_CASES`, a directory each case's share of the digest is written to (a file a job: the case's index, its
 //! hash, what it is; the file named by the test), by which two runs name the cases their digests differ by;
-//! `LITE_FUZZ_MEMORY_MIB`, the resident memory a child may hold (default [`MEMORY_MIB`]); `LITE_FUZZ_SHAPE` = `<a deep or wide shape's name>@<levels>,<levels>,...` (with `LITE_FUZZ_DIALECT`, `LITE_FUZZ_OP`),
+//! `LITE_FUZZ_MEMORY_MIB`, the resident memory a child may hold (default [`MEMORY_MIB`]);
+//! `LITE_FUZZ_RESIDUE_MIB`, the resident memory a child may still hold between two cases (default [`RESIDUE_MIB`]: past
+//! it the next case begins in a new child);
+//! `LITE_FUZZ_SHAPE` = `<a deep or wide shape's name>@<levels>,<levels>,...` (with `LITE_FUZZ_DIALECT`, `LITE_FUZZ_OP`),
 //! to ask one shape at those levels with each call's time printed (a growth table) and nothing else; with
 //! `LITE_FUZZ_SHAPE_TEXT=<dir>` beside it the shape's args are written there as `<shape>@<levels>.json` and nothing
 //! is asked.
@@ -71,6 +74,16 @@ pub const BOUND_SECS: u64 = 120;
 /// time bound alone would let it take 120 s of it (docs/rust-port/SQL_FUZZ.md, "The memory bound"). Read with `ps`;
 /// where there is none (Windows) only the time bound holds.
 pub const MEMORY_MIB: u64 = 24_576;
+/// The resident memory a child may still hold BETWEEN two cases, in MiB (`LITE_FUZZ_RESIDUE_MIB`): a child the
+/// parent saw past it is read again when its case is told, and where it still holds as much the parent ends it
+/// there and the next case begins in a new child. What `ps` reads is the PROCESS's, and the allocator gives the
+/// pages of a freed tree back to the host late or never: MEASURED (stage S step S4, one child of the full size's
+/// job 1 from case 0, on battery: direction only) the child was 2,785 MiB resident when case 114159 began and
+/// 13,161 MiB when case 118959 began -- cases of 79 and 80 MiB in a process of their own -- so [`MEMORY_MIB`] was
+/// charging a case its neighbours' memory. The case is not asked twice and no verdict is taken back: the child is
+/// ended BETWEEN cases, each case is asked once, and a case past [`MEMORY_MIB`] fails wherever it stands. The
+/// restarts are counted and printed (growth across cases shows there).
+pub const RESIDUE_MIB: u64 = 3_072;
 /// The mutation kinds ([`mutate`]).
 pub const KINDS: usize = 20;
 /// The words the seam's refusal of a MIR nested past a limit begins with (class `java.lang.StackOverflowError`, the
@@ -3579,10 +3592,9 @@ struct Totals {
     /// the most resident memory a child was seen with, in MiB, and the case and the call it was at (printed;
     /// [`MEMORY_MIB`] judges)
     resident: (u64, usize, String),
-    /// the cases asked again in a child of their own (case, MiB, call): the child was past the memory bound there
-    /// AFTER other cases of its own, whose memory the allocator had not yet given back (printed; the case's verdict
-    /// is its second asking's, alone)
-    again: Vec<(usize, u64, String)>,
+    /// the children ended between two cases for what they still held ([`RESIDUE_MIB`]): how many, the most one
+    /// held in MiB and the case it had just told (printed)
+    restarted: (u64, u64, usize),
 }
 
 /// A process's resident memory in MiB, as `ps` reports it; `None` where there is no `ps` or no such process.
@@ -3604,6 +3616,10 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(MEMORY_MIB);
+    let residue = std::env::var("LITE_FUZZ_RESIDUE_MIB")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(RESIDUE_MIB);
     let mut from = 0usize;
     loop {
         let mut child = Command::new(std::env::current_exe().expect("the test binary's path"))
@@ -3632,8 +3648,8 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
         });
         let (mut last_case, mut last_call, mut done, mut silent) = (None::<usize>, String::new(), false, false);
         let mut heavy = None::<u64>;
-        // what the case under way has added to the printed lists, should it be asked again
-        let (mut first_case, mut lists) = (None::<usize>, (0usize, 0usize, 0usize));
+        // (seen past the residue at a tick; still past it when its case was told)
+        let (mut held, mut left) = (false, None::<u64>);
         // the oracles are read through before the first case, and between a job's cases
         let mut wait = bound.max(Duration::from_secs(600));
         let mut deadline = Instant::now() + wait;
@@ -3647,8 +3663,6 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
                     match f[0] {
                         "@@c" => {
                             last_case = f[1].parse().ok();
-                            first_case = first_case.or(last_case);
-                            lists = (totals.scales.len(), totals.ladders.len(), totals.grown.len());
                             last_call = "(before its first call)".to_owned();
                             wait = bound;
                         }
@@ -3717,6 +3731,17 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
                             totals.slowest.truncate(8);
                             last_call = "(after its last call)".to_owned();
                             wait = bound.max(Duration::from_secs(600));
+                            // the case is told: a child seen holding more than the residue is read again, and
+                            // one that still does is ended here, BETWEEN cases -- the next case begins in a new
+                            // child, charged nothing of this one's (no line of the next case has been read)
+                            if held {
+                                held = false;
+                                if let Some(mib) = resident_mib(child.id()).filter(|mib| *mib > residue) {
+                                    left = Some(mib);
+                                    let _ = child.kill();
+                                    break;
+                                }
+                            }
                         }
                         "@@done" => done = true,
                         _ => {}
@@ -3738,6 +3763,7 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
                             let _ = child.kill();
                             break;
                         }
+                        held |= mib > residue;
                     }
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -3749,6 +3775,14 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
         if done && status.success() {
             return totals;
         }
+        if let (Some(mib), Some(case)) = (left, last_case) {
+            totals.restarted.0 += 1;
+            if mib > totals.restarted.1 {
+                (totals.restarted.1, totals.restarted.2) = (mib, case);
+            }
+            from = case + 1;
+            continue;
+        }
         let Some(case) = last_case else {
             totals.failures.push((
                 usize::MAX,
@@ -3756,23 +3790,6 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
             ));
             return totals;
         };
-        // THE MEMORY BOUND IS A CALL'S, and `ps` reads a process: a child past the bound at a case that is not its
-        // first may hold what its earlier cases left (a 20 GB answer under the bound, freed, not yet given back to
-        // the host). Such a case is asked again as the first of a child of its own, and that asking is its verdict
-        // (MEASURED: case 546259, a DuckDb call of 50 MiB and 1.2 s alone, was stopped at 24,585 MiB in round 4's
-        // full-size run, in the child of job 3 that had asked every eighth case before it since case 0).
-        if let Some(mib) = heavy
-            && first_case != Some(case)
-        {
-            eprintln!("  case {case}: {mib} MiB resident at call {last_call}, after other cases of its child: asked again alone");
-            totals.scales.truncate(lists.0);
-            totals.ladders.truncate(lists.1);
-            totals.grown.truncate(lists.2);
-            totals.slow_calls.retain(|c| c.1 != case);
-            totals.again.push((case, mib, last_call.clone()));
-            from = case;
-            continue;
-        }
         let why = if let Some(mib) = heavy {
             format!("MEMORY {mib} MiB resident, more than the {memory} MiB a child may hold, at call {last_call}")
         } else if silent {
@@ -3948,14 +3965,10 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
         if t.resident.0 > all.resident.0 {
             all.resident = t.resident;
         }
-        all.again.extend(t.again);
-    }
-    all.again.sort_unstable();
-    for (case, mib, call) in &all.again {
-        println!(
-            "[{name}]   asked again alone: case {case} ({mib} MiB resident in a child that had asked other cases, at call {})",
-            head(call, 120)
-        );
+        all.restarted.0 += t.restarted.0;
+        if t.restarted.1 > all.restarted.1 {
+            (all.restarted.1, all.restarted.2) = (t.restarted.1, t.restarted.2);
+        }
     }
     all.slow_calls.sort_unstable_by(|a, b| b.cmp(a));
     for (micros, index, bytes, what) in all.slow_calls.iter().take(12) {
@@ -4016,7 +4029,7 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
         println!("[{name}]   refusals of class {class}: {n} ({read} of an input the reader read){note}");
     }
     println!(
-        "[{name}] panics {panics}, aborts (stack overflows) {aborts}, hangs {hangs}, calls past the memory bound {heavy}, other failures {}; digest {:016x}; {} inputs answered whole; {:.1} s on {jobs} jobs; the time bound {} s a call; the children's most resident memory seen {} MiB (at case {}, call {})",
+        "[{name}] panics {panics}, aborts (stack overflows) {aborts}, hangs {hangs}, calls past the memory bound {heavy}, other failures {}; digest {:016x}; {} inputs answered whole; {:.1} s on {jobs} jobs; the time bound {} s a call; the children's most resident memory seen {} MiB (at case {}, call {}); children ended between two cases for the memory they still held {} (the most {} MiB, after case {})",
         all.failures.len() - panics - aborts - hangs - heavy,
         all.hash,
         all.cases,
@@ -4024,7 +4037,10 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
         bound.as_secs(),
         all.resident.0,
         all.resident.1,
-        head(&all.resident.2, 120)
+        head(&all.resident.2, 120),
+        all.restarted.0,
+        all.restarted.1,
+        if all.restarted.0 == 0 { "-".to_owned() } else { all.restarted.2.to_string() }
     );
     let dir = std::env::var("LITE_FUZZ_DUMP").ok();
     for (index, why) in all.failures.iter().take(60) {

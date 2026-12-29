@@ -589,6 +589,12 @@ pub(crate) fn walks_bound(bound: bool) -> WalksBound {
     WalksBound(WALKS_BOUND.replace(bound))
 }
 
+/// Whether no CommonSubexpressions of the dialect's is still to run on this thread ([`walks_bound`]; `true` where no
+/// pipeline said otherwise): where one is, a repeated part is bound to a name and its text is written once.
+pub(crate) fn walks_bound_now() -> bool {
+    WALKS_BOUND.get()
+}
+
 /// A pass made a shared list of arms on this thread (`carrier`'s literal pick past its threshold).
 pub(crate) fn shared_arms_made() {
     SHARED_ARMS_MADE.set(SHARED_ARMS_MADE.get().wrapping_add(1));

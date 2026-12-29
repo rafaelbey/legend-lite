@@ -267,13 +267,28 @@ impl DuckDb {
                 parts: parts.to_vec(),
                 r#type: TypeFact::Unknown,
             };
+            // `w.function(self, "strftime", &[x, format])` with the operand written where it stands: a copy of it
+            // into a list of two was a copy of the rest of the nest at every level of a nest of these calls, the
+            // square of the nest (MEASURED, stage S step S4, DATETIME_TO_TEXT nested through its operand, DuckDb
+            // query.render natively: 29, 111, 434, 1,722, 6,861 MiB at 250, 500, 1,000, 2,000, 4,000 levels; the
+            // mutation test's case 118919, x5,000: 10,748 MiB in 13 s)
+            let strftime = |w: &mut SqlWriter, format: &SqlExpr| -> Result<(), Refusal> {
+                w.append("strftime(");
+                w.within()?;
+                self.expr(w, &args[0], 0)?;
+                w.append(", ");
+                w.within()?;
+                self.expr(w, format, 0)?;
+                w.append(")");
+                Ok(())
+            };
             w.append("(");
-            w.function(self, "strftime", &[args[0].clone(), format(&parts[..=nano])])?;
+            strftime(w, &format(&parts[..=nano]))?;
             w.append(" || ");
             if tail.iter().all(|p| matches!(p, DateFmt::Text { .. })) {
                 w.expr(self, &format(tail), 0)?;
             } else {
-                w.function(self, "strftime", &[args[0].clone(), format(tail)])?;
+                strftime(w, &format(tail))?;
             }
             w.append(")");
             return Ok(());

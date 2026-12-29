@@ -730,7 +730,16 @@ tree is linear in the nesting. Knobs of the tests alone: `LITE_PICK_SHARED_FROM=
 every pick on the shared path), `LITE_PICK_BOUND_AUDIT` (the text a shared CASE is written in is asserted to be 14
 chars an arm or more).
 
-And it refuses, BEFORE the copies are made, `DATETIME_CANON_TEXT` nested 23 deep or more through its first argument
+And it refuses, BEFORE the copies are made, a nest of `DATETIME_CANON_TEXT` whose text is PROVED longer than the
+limit above (2026-12-29, stage S step S4; `texts::canon_text_refused`): a column of the statement's own select
+that is 16 calls or more each directly the first argument of the one above, at every dialect whose passes bind no
+repeated part (all but SQLite and BigQuery; a nest anywhere else may be left out of the statement by a later
+pass, and is walked as main walks it) --
+a level is its operand's text three times and 98 chars of its own at the least, so 16 levels are 2,152,336,001
+chars at the least whatever the operand -- with the cap's own refusal (`the SQL text is longer than the 2147483645
+chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char)`); 15 levels are never refused before
+they are written. Where no such count is held it refuses `DATETIME_CANON_TEXT` nested 23 deep or more through its
+first argument
 (2026-12-29, stage S, S3 round 4's close; `texts::CanonNest`: `DATETIME_CANON_TEXT nested 23 deep writes its
 innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars a
 Java StringBuilder holds`). The expansion writes its operand three times, and the text grows by a constant factor a

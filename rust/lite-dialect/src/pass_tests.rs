@@ -1167,8 +1167,11 @@ fn canon_nest(levels: u32) -> SqlQuery {
     ))
 }
 
-/// The composition writes its operand three times: a nest whose text no Java StringBuilder holds at any dialect (23
-/// levels) is refused with main's class before one copy is made; a nest under it is expanded as before.
+/// The composition writes its operand three times. A nest of 16 calls each directly in the one above has no text a
+/// Java StringBuilder holds (`texts::canon_text_least`: 2,152,336,001 chars at the least) and is refused with the
+/// writer's own refusal before one copy is made; 15 are expanded. Where the dialect's CommonSubexpressions is still
+/// to run (the text twice a level's or less) and through other expressions, the nest is refused from 23 levels, as
+/// before.
 #[test]
 fn a_canon_text_nest_past_a_java_text_is_refused_before_it_is_built() {
     // (a nest of hundreds of calls is walked by recursion: on the seam's deep stack, as `dispatch` walks one)
@@ -1180,29 +1183,59 @@ fn canon_text_nests() {
     let max = canon_nest_max();
     assert_eq!(max, 23, "the slowest dialect's text doubles a level: 504 chars a copy, past 2,147,483,645 at 2^23");
     let started = std::time::Instant::now();
-    for levels in [max, max + 1, 5_000] {
+    // THE LEAST TEXT: 16 direct levels and more, the cap's refusal, word for word
+    for levels in [16, 17, max, max + 1, 5_000] {
         let refused = DateTimeCanonTextExpansion.rewrite_root(canon_nest(levels)).unwrap_err();
         assert_eq!(refused.class, Refusal::OUT_OF_MEMORY, "{levels} levels");
         assert_eq!(
             refused.message,
-            "DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its \
-             repeated parts are bound): longer than the 2147483645 chars a Java StringBuilder holds"
+            "the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a \
+             byte a char)",
+            "{levels} levels"
         );
     }
-    assert!(started.elapsed().as_secs() < 20, "refused before it is built");
-    // through other nodes between the calls: the copies multiply all the same
-    let mut e = col("t0", "ts", Scalar::Timestamp);
-    for _ in 0..max {
-        e = call(SqlFn::Upper, vec![call(SqlFn::DatetimeCanonText, vec![e])]);
-    }
-    let between = q(sel(
-        vec![proj(e, "v", Scalar::Varchar)],
-        table("t", "t0", vec![out("ts", Scalar::Timestamp, Origin::Physical)], vec![]),
-    ));
+    // the words are the writer's own, of a text written to its cap (`SqlWriter::within` says them through the same
+    // function)
     assert_eq!(
-        DateTimeCanonTextExpansion.rewrite_root(between).unwrap_err().class,
-        Refusal::OUT_OF_MEMORY
+        crate::writer::text_past_the_cap(crate::writer::JAVA_TEXT_MAX_LATIN1, false).message,
+        DateTimeCanonTextExpansion.rewrite_root(canon_nest(16)).unwrap_err().message
     );
+    // where a CommonSubexpressions is still to run, no count is held: 16 to 22 levels are not refused by this read
+    // (the nest read alone, not expanded: `texts::canon_nest_refused`), 23 are, in the old words
+    {
+        let _binding = crate::rewriter::walks_bound(false);
+        for levels in [16, 22] {
+            assert!(crate::texts::canon_nest_refused(&canon_nest(levels)).is_none(), "{levels} levels");
+        }
+        for levels in [max, max + 1, 5_000] {
+            let refused = DateTimeCanonTextExpansion.rewrite_root(canon_nest(levels)).unwrap_err();
+            assert_eq!(refused.class, Refusal::OUT_OF_MEMORY, "{levels} levels");
+            assert_eq!(
+                refused.message,
+                "DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its \
+                 repeated parts are bound): longer than the 2147483645 chars a Java StringBuilder holds"
+            );
+        }
+    }
+    assert!(crate::texts::canon_nest_refused(&canon_nest(15)).is_none());
+    assert!(crate::texts::canon_nest_refused(&canon_nest(16)).is_some());
+    assert!(started.elapsed().as_secs() < 20, "refused before it is built");
+    // through other nodes between the calls: no count (what stands between may write its operand in another form);
+    // 22 levels are not refused by the read, 23 are, in the old words
+    let between = |levels: u32| {
+        let mut e = col("t0", "ts", Scalar::Timestamp);
+        for _ in 0..levels {
+            e = call(SqlFn::Upper, vec![call(SqlFn::DatetimeCanonText, vec![e])]);
+        }
+        q(sel(
+            vec![proj(e, "v", Scalar::Varchar)],
+            table("t", "t0", vec![out("ts", Scalar::Timestamp, Origin::Physical)], vec![]),
+        ))
+    };
+    assert!(crate::texts::canon_nest_refused(&between(max - 1)).is_none());
+    let refused = DateTimeCanonTextExpansion.rewrite_root(between(max)).unwrap_err();
+    assert_eq!(refused.class, Refusal::OUT_OF_MEMORY);
+    assert!(refused.message.starts_with("DATETIME_CANON_TEXT nested 23 deep"), "{}", refused.message);
     // under the bound: main's composition, three copies a level (7 levels: 3^7 = 2,187 innermost columns)
     let expanded = DateTimeCanonTextExpansion.rewrite_root(canon_nest(7)).unwrap();
     let text = format!("{:?}", select_of(&expanded).projections[0].expr);
@@ -1334,6 +1367,370 @@ fn shared_canon_nests() {
             }
         }
     }
+}
+
+/// THE LEAST TEXT'S LEMMA, HELD TO EVERY DIALECT'S WRITER (stage S step S4; `texts::canon_text_least`): at each
+/// dialect whose passes bind no repeated part, a level of `DATETIME_CANON_TEXT` is written as its operand's text
+/// `texts::CANON_COPIES` times or more and `texts::CANON_LEVEL_CHARS` chars of its own or more -- measured here on
+/// the real text, through the seam, 0 to 6 levels, two operands, two positions, two ops: the copies counted, the
+/// text exactly `A k^n + B`, the level's own chars read off it -- so the nest's text is never under the count, and
+/// with the count held to a text a test can write (1,300 chars) the bound refuses exactly the levels whose text is
+/// longer, with the cap's own refusal, and no level under it. SQLite and BigQuery, whose CommonSubexpressions binds
+/// the repeated parts, are held to no count: the same answers, bound or not.
+#[test]
+fn the_canon_nests_least_text_is_under_every_dialects_text() {
+    std::thread::Builder::new()
+        .stack_size(crate::stack::FAST_BYTES)
+        .spawn(|| {
+            crate::stack::declare(crate::stack::FAST_BYTES);
+            canon_least_texts()
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn canon_least_texts() {
+    use crate::texts::{CANON_COPIES, CANON_LEVEL_CHARS, canon_text_least, with_canon_text_cap};
+    let args = |name: &str, levels: u32, filtered: bool| {
+        let mut e = format!(
+            r#"{{"_type":"column","type":{{"_type":"typed","sqlType":{{"_type":"scalar","name":"TIMESTAMP"}},"nullable":true}},"table":"t0","name":"{name}","origin":"PHYSICAL"}}"#
+        );
+        for _ in 0..levels {
+            e = format!(
+                r#"{{"_type":"call","type":{{"_type":"typed","sqlType":{{"_type":"scalar","name":"VARCHAR"}},"nullable":false}},"fn":"DATETIME_CANON_TEXT","args":[{e}]}}"#
+            );
+        }
+        let lit = r#"{"_type":"column","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"INTEGER"},"nullable":true},"table":"t0","name":"n","origin":"PHYSICAL"}"#;
+        // the nest as the projection, or under a call in the filter
+        let (projected, filter) = if filtered {
+            (
+                lit.to_owned(),
+                format!(
+                    r#"{{"_type":"call","type":{{"_type":"typed","sqlType":{{"_type":"scalar","name":"BOOLEAN"}},"nullable":true}},"fn":"IS_NULL","args":[{e}]}}"#
+                ),
+            )
+        } else {
+            (e, "null".to_owned())
+        };
+        format!(
+            r#"{{"query":{{"_type":"select","projections":[{{"expr":{projected},"alias":"v","out":null}}],"distinct":false,"from":{{"_type":"table","name":"t","alias":"t0","outputs":[],"call":false,"storedTypes":{{}},"quoting":{{"schema":false,"table":false}}}},"where":{filter},"groupBy":[],"orderBy":[],"limit":null,"outputs":[]}}}}"#
+        )
+    };
+    // the answer's SQL text
+    let sql = |answer: &str| -> String {
+        let node = lite_json::parse_with_depth(answer, 64).unwrap();
+        // (in one case: a dialect may fold a name's, and the operand is found by its name)
+        match node.as_str() {
+            Ok(s) => s.to_lowercase(),
+            Err(_) => node.as_obj().unwrap().str("sql").unwrap().to_lowercase(),
+        }
+    };
+    let chars = |text: &str| text.encode_utf16().count() as u64;
+    // the operand's own text in a statement: the run around its name between two delimiters
+    let token = |text: &str, name: &str| -> u64 {
+        let at = text.find(name).unwrap_or_else(|| panic!("no {name} in {text}"));
+        let delimiter = |c: char| " \n(),[]{}:".contains(c);
+        let from = text[..at].rfind(delimiter).map_or(0, |i| i + 1);
+        let to = text[at..].find(delimiter).map_or(text.len(), |i| at + i);
+        chars(&text[from..to])
+    };
+    const NAMES: [&str; 2] = ["zq", "zqzqzqzqzq"];
+    let binding = ["SQLite", "BigQuery"];
+    // the count held to a text of 1,300 chars: three levels are the first past it (50 * 27 - 49 = 1,301)
+    let small = canon_text_least(3, u64::MAX) - 1;
+    assert_eq!((canon_text_least(2, u64::MAX), small), (50 * 9 - 49, 1_300));
+    let mut least_level_chars = u64::MAX;
+    for dialect in [
+        "DuckDb", "H2", "Postgres", "MariaDb", "MySql", "MongoDb", "ClickHouse", "Snowflake", "Trino", "Databricks", "SQLite",
+        "BigQuery",
+    ] {
+        let spec = format!(r#"{{"dialect":"{dialect}","server":null}}"#);
+        for op in ["query.render", "query.renderStatement"] {
+            for filtered in [false, true] {
+                for name in NAMES {
+                    let asked = |levels: u32, cap: u64| {
+                        with_canon_text_cap(cap, || crate::dispatch(&spec, op, &args(name, levels, filtered)))
+                            .map_err(|r| (r.class, r.message))
+                    };
+                    let here = format!("{dialect} {op} {name} filtered={filtered}");
+                    let texts: Vec<String> = (0..=6)
+                        .map(|n| sql(&asked(n, u64::MAX).unwrap_or_else(|r| panic!("{here} {n} levels: {r:?}"))))
+                        .collect();
+                    if binding.contains(&dialect) {
+                        // no count is held where the repeated parts are bound: the same answers under the small cap
+                        for n in 0..=6u32 {
+                            assert_eq!(sql(&asked(n, small).unwrap()), texts[n as usize], "{here} {n} levels");
+                        }
+                        continue;
+                    }
+                    let len: Vec<u64> = texts.iter().map(|t| chars(t)).collect();
+                    let operand = token(&texts[0], name);
+                    let copies = texts[1].matches(name).count() as u64;
+                    assert!(copies >= CANON_COPIES, "{here}: {copies} copies a level");
+                    // len(n) = W + t(n), t(n + 1) = copies * t(n) + own. The first level's own chars, over the
+                    // column, and a level's over a level (a dialect that casts a text operand to a date-time
+                    // writes the cast with each copy: more), read off the text
+                    let outside = len[0] - operand;
+                    let first = len[1] - len[0] - (copies - 1) * operand;
+                    let own = len[2] - outside - copies * (len[1] - outside);
+                    assert!(first >= CANON_LEVEL_CHARS, "{here}: {first} chars the first level besides the copies");
+                    assert!(own >= CANON_LEVEL_CHARS, "{here}: {own} chars a level besides the copies");
+                    least_level_chars = least_level_chars.min(own).min(first);
+                    for n in 1..=6u32 {
+                        let i = n as usize;
+                        assert_eq!(texts[i].matches(name).count() as u64, copies.pow(n), "{here} {n} levels: the copies");
+                        if n < 6 {
+                            assert_eq!(len[i + 1] - outside, copies * (len[i] - outside) + own, "{here} {n} levels: exact");
+                        }
+                        // the nest's own text is never under the count
+                        assert!(len[i] - outside >= canon_text_least(n, u64::MAX), "{here} {n} levels");
+                        // and the bound, held to 1,300 chars, refuses the levels whose text is longer and no other
+                        match asked(n, small) {
+                            Ok(answer) => {
+                                // (in the filter the nest is no column of the statement's own select: not counted)
+                                assert!(n < 3 || filtered, "{here} {n} levels answered under a cap of {small}");
+                                assert_eq!(sql(&answer), texts[i], "{here} {n} levels");
+                            }
+                            Err((class, message)) => {
+                                assert!(n >= 3 && !filtered && len[i] - outside > small, "{here} {n} levels refused: {message}");
+                                assert_eq!(class, Refusal::OUT_OF_MEMORY);
+                                assert_eq!(
+                                    message,
+                                    "the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of \
+                                     Latin-1 alone: a byte a char)"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // the least any dialect writes a level in besides the copies (DuckDb's): the constant is under it
+    assert_eq!(least_level_chars, 148);
+    // WHAT THE BOUND DOES NOT KNOW (listed: rust/oracles/mir/listed-differences.tsv, the bound's row): it reads the
+    // nest before any pass or writer reads its operand, so an operand the dialect itself refuses is refused as a
+    // text past the cap where the nest is past the count -- the class main's writer would end in had the operand
+    // been written, not the refusal main gives after walking the nest. Postgres over a date-time of nine fraction
+    // digits, the count held to 1,300 chars:
+    let literal = |levels: u32| {
+        let mut e = r#"{"_type":"timestampLit","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"TIMESTAMP"},"nullable":false},"iso":"2024-01-02T03:04:05.123456789"}"#.to_owned();
+        for _ in 0..levels {
+            e = format!(
+                r#"{{"_type":"call","type":{{"_type":"typed","sqlType":{{"_type":"scalar","name":"VARCHAR"}},"nullable":false}},"fn":"DATETIME_CANON_TEXT","args":[{e}]}}"#
+            );
+        }
+        format!(
+            r#"{{"query":{{"_type":"select","projections":[{{"expr":{e},"alias":"v","out":null}}],"distinct":false,"from":{{"_type":"table","name":"t","alias":"t0","outputs":[],"call":false,"storedTypes":{{}},"quoting":{{"schema":false,"table":false}}}},"where":null,"groupBy":[],"orderBy":[],"limit":null,"outputs":[]}}}}"#
+        )
+    };
+    let postgres = r#"{"dialect":"Postgres","server":null}"#;
+    for (levels, cap, class) in [
+        (2u32, small, Refusal::DIALECT_CAPABILITY),
+        (3, u64::MAX, Refusal::DIALECT_CAPABILITY),
+        (3, small, Refusal::OUT_OF_MEMORY),
+    ] {
+        let refused = with_canon_text_cap(cap, || crate::dispatch(postgres, "query.render", &literal(levels))).unwrap_err();
+        assert_eq!(refused.class, class, "{levels} levels held to {cap}: {}", refused.message);
+    }
+    // THE EDGE at a Java StringBuilder's size: 15 levels are under it whatever the operand, 16 over it
+    let cap = crate::writer::JAVA_TEXT_MAX_LATIN1 as u64;
+    assert_eq!(canon_text_least(15, cap), 717_445_301);
+    assert_eq!(canon_text_least(16, cap), 2_152_336_001);
+    assert!(canon_text_least(15, cap) <= cap && canon_text_least(16, cap) > cap);
+    // (saturating: a nest of any depth is counted to just past the cap)
+    assert!(canon_text_least(5_000, cap) > cap && canon_text_least(u32::MAX, u64::MAX - 1) >= u64::MAX - 1);
+}
+
+/// A NEST THE COUNT REFUSES IS WRITTEN (stage S step S4): the count reads the tree before any pass, so a nest a
+/// later pass leaves out of the statement must not be counted -- its statement is short, and main answers it. The
+/// count is held to a column of the statement's own select alone; held here at the places a query holds an
+/// expression the dialects' passes move, merge or drop: with the count at 1,300 chars, a statement the bound
+/// refuses is, asked with no such count, a text longer than 1,300 chars -- and a subselect's column the outer
+/// select never reads, which SelectMerge drops (MEASURED: counted, it was refused at five dialects whose statement
+/// is `SELECT t0.n AS a FROM t AS t0`), is not refused.
+#[test]
+fn a_canon_nest_the_count_refuses_is_written_wherever_it_stands() {
+    use crate::texts::{canon_text_least, with_canon_text_cap};
+    let ts = || col("t0", "ts", Scalar::Timestamp);
+    let n = || col("t0", "n", Scalar::Integer);
+    let nest = || {
+        let mut e = ts();
+        for _ in 0..3 {
+            e = call(SqlFn::DatetimeCanonText, vec![e]);
+        }
+        e
+    };
+    let t0 = || {
+        table(
+            "t",
+            "t0",
+            vec![out("ts", Scalar::Timestamp, Origin::Physical), out("n", Scalar::Integer, Origin::Physical)],
+            vec![],
+        )
+    };
+    let sub = |inner: SqlSelect| SqlSource::Subselect {
+        inner: Box::new(q(inner)),
+        alias: "s".to_owned(),
+        frame_name: None,
+    };
+    let key = |e: SqlExpr| build::sort_key(e, true, None, None);
+    let is_null = |e: SqlExpr| call(SqlFn::IsNull, vec![e]);
+    let places: Vec<(&str, SqlQuery)> = vec![
+        ("the projection", q(sel(vec![proj(nest(), "v", Scalar::Varchar)], t0()))),
+        (
+            "a subselect's column the outer select never reads",
+            q(sel(
+                vec![proj(col("s", "a", Scalar::Integer), "a", Scalar::Integer)],
+                sub(sel(vec![proj(n(), "a", Scalar::Integer), proj(nest(), "b", Scalar::Varchar)], t0())),
+            )),
+        ),
+        (
+            "a subselect's column the outer select reads",
+            q(sel(
+                vec![proj(col("s", "b", Scalar::Varchar), "b", Scalar::Varchar)],
+                sub(sel(vec![proj(n(), "a", Scalar::Integer), proj(nest(), "b", Scalar::Varchar)], t0())),
+            )),
+        ),
+        (
+            "a subselect's order key",
+            q(sel(
+                vec![proj(col("s", "a", Scalar::Integer), "a", Scalar::Integer)],
+                sub(build::with_order_by(sel(vec![proj(n(), "a", Scalar::Integer)], t0()), vec![key(nest())]).unwrap()),
+            )),
+        ),
+        (
+            "a subselect's filter",
+            q(sel(
+                vec![proj(col("s", "a", Scalar::Integer), "a", Scalar::Integer)],
+                sub(build::with_where(sel(vec![proj(n(), "a", Scalar::Integer)], t0()), Some(is_null(nest()))).unwrap()),
+            )),
+        ),
+        (
+            "the order key",
+            q(build::with_order_by(sel(vec![proj(n(), "a", Scalar::Integer)], t0()), vec![key(nest())]).unwrap()),
+        ),
+        (
+            "the group key",
+            q(build::with_group_by(sel(vec![proj(nest(), "v", Scalar::Varchar)], t0()), vec![nest()]).unwrap()),
+        ),
+        (
+            "an EXISTS subquery's projection",
+            q(build::with_where(
+                sel(vec![proj(n(), "a", Scalar::Integer)], t0()),
+                Some(build::exists(q(sel(vec![proj(nest(), "v", Scalar::Varchar)], t0())))),
+            )
+            .unwrap()),
+        ),
+        (
+            "a scalar subquery",
+            q(sel(
+                vec![proj(
+                    build::scalar_subquery(q(sel(vec![proj(nest(), "v", Scalar::Varchar)], t0()))),
+                    "v",
+                    Scalar::Varchar,
+                )],
+                t0(),
+            )),
+        ),
+        (
+            "a CASE's arm",
+            q(sel(
+                vec![proj(
+                    build::case(vec![build::when(is_null(n()), nest())], Some(string_lit("x"))),
+                    "v",
+                    Scalar::Varchar,
+                )],
+                t0(),
+            )),
+        ),
+        (
+            "a limited select's projection under a select",
+            q(sel(
+                vec![proj(col("s", "a", Scalar::Integer), "a", Scalar::Integer)],
+                sub(build::with_limit(
+                    sel(vec![proj(n(), "a", Scalar::Integer), proj(nest(), "b", Scalar::Varchar)], t0()),
+                    Some(3),
+                )
+                .unwrap()),
+            )),
+        ),
+    ];
+    let small = canon_text_least(3, u64::MAX) - 1;
+    let words = crate::writer::text_past_the_cap(crate::writer::JAVA_TEXT_MAX_LATIN1, false);
+    let (mut refused, mut asked) = (0, 0);
+    for dialect in ["DuckDb", "H2", "Postgres", "MariaDb", "MySql", "MongoDb", "ClickHouse", "Snowflake", "Trino", "Databricks"] {
+        let spec = format!(r#"{{"dialect":"{dialect}","server":null}}"#);
+        for (place, query) in &places {
+            let args = format!(r#"{{"query":{}}}"#, lite_json::to_compact(&lite_sql::write_query(query)));
+            for op in ["query.render", "query.renderStatement"] {
+                asked += 1;
+                let held = with_canon_text_cap(small, || crate::dispatch(&spec, op, &args));
+                let Err(r) = held else { continue };
+                if (r.class, &r.message) != (words.class, &words.message) {
+                    continue;
+                }
+                refused += 1;
+                let here = format!("{dialect} {op}, the nest at {place}");
+                let answer = crate::dispatch(&spec, op, &args).unwrap_or_else(|r| panic!("{here}: {}", r.message));
+                assert!(
+                    answer.encode_utf16().count() as u64 > small + 64,
+                    "{here}: refused by the count, and its statement is {answer}"
+                );
+            }
+        }
+    }
+    // (the projection and the group key's own column, at ten dialects and two ops: the count is asked)
+    assert_eq!((refused, asked), (40, 220));
+}
+
+/// ARGS NESTED PAST WHAT AN ORDINARY THREAD HOLDS ARE READ WITH SHARED LISTS WHEREVER THEY ARE ANSWERED (stage S step
+/// S4): a thread that declared the worker's stack answers them itself up to `stack::FAST_LEVELS`, and by value a
+/// writer's copy a level (`ansi::raised`'s `args.to_vec()`, a split part's) was the square of the nest there --
+/// MEASURED 1,381 MiB at 2,000 levels of ERROR, against 21 MiB for the same input on the deep thread. The answer is
+/// the deep thread's and the plain one's, byte for byte; the flag is the one call's.
+#[test]
+fn a_declared_thread_reads_deep_args_with_shared_lists() {
+    let args = |levels: usize| {
+        let mut e = r#"{"_type":"column","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"VARCHAR"},"nullable":true},"table":"t0","name":"s","origin":"PHYSICAL"}"#.to_owned();
+        for _ in 0..levels {
+            e = format!(
+                r#"{{"_type":"call","type":{{"_type":"typed","sqlType":{{"_type":"scalar","name":"VARCHAR"}},"nullable":true}},"fn":"UPPER","args":[{e}]}}"#
+            );
+        }
+        format!(
+            r#"{{"query":{{"_type":"select","projections":[{{"expr":{e},"alias":"v","out":null}}],"distinct":false,"from":{{"_type":"table","name":"t","alias":"t0","outputs":[],"call":false,"storedTypes":{{}},"quoting":{{"schema":false,"table":false}}}},"where":null,"groupBy":[],"orderBy":[],"limit":null,"outputs":[]}}}}"#
+        )
+    };
+    let spec = r#"{"dialect":"DuckDb","server":null}"#;
+    let plain = crate::stack::levels_undeclared();
+    // a nest an ordinary thread holds, and one it does not that the worker's stack does (two levels of JSON a call)
+    let (shallow, deep) = (args(2), args(plain));
+    assert!(plain * 2 + 16 < crate::stack::FAST_LEVELS);
+    let on_the_deep_thread = crate::dispatch(spec, "query.render", &deep).unwrap();
+    assert_eq!(on_the_deep_thread.matches("upper(").count(), plain);
+    let declared = std::thread::Builder::new()
+        .stack_size(crate::stack::FAST_BYTES)
+        .spawn(move || {
+            crate::stack::declare(crate::stack::FAST_BYTES);
+            let first = crate::dispatch(spec, "query.render", &shallow).unwrap();
+            assert_eq!(crate::seam::DEEP_HERE.get(), 0, "a nest an ordinary thread holds is read as it was");
+            let answer = crate::dispatch(spec, "query.render", &deep).unwrap();
+            assert_eq!(crate::seam::DEEP_HERE.get(), 1, "the deep nest was answered here, its lists shared");
+            assert!(!crate::seam::deep_args_now(), "the flag is the one call's");
+            assert_eq!(crate::dispatch(spec, "query.render", &shallow).unwrap(), first);
+            assert_eq!(crate::seam::DEEP_HERE.get(), 1);
+            // a refusal leaves the flag as it was, too
+            let refused = crate::dispatch(r#"{"dialect":"H2","server":null}"#, "query.render", &deep.replace("UPPER", "NO_SUCH_FN"));
+            assert!(refused.is_err());
+            assert!(!crate::seam::deep_args_now());
+            answer
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    assert_eq!(declared, on_the_deep_thread);
 }
 
 /// A deep tree's calls made to hold their arguments as shared lists (`rewriter::CallListsShared`, the seam's for args

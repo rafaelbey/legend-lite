@@ -24,6 +24,21 @@ pub type Piece<'a> = &'a dyn Fn(&mut SqlWriter) -> Result<(), Refusal>;
 pub const JAVA_TEXT_MAX_LATIN1: usize = 2_147_483_645;
 pub const JAVA_TEXT_MAX_UTF16: usize = 1_073_741_822;
 
+/// THE CAP'S REFUSAL: main's `java.lang.OutOfMemoryError` where its `StringBuilder` holds no more, in this writer's
+/// words -- `most` chars, of a text `wide` (a character above U+00FF) or of Latin-1 alone. [`SqlWriter::within`]'s
+/// once the text has grown there; also a bound's that proves, before a text is written, that it is longer than the
+/// larger limit (`texts::CanonNest`: the same class and the same words as the text written to the cap would end in).
+pub(crate) fn text_past_the_cap(most: usize, wide: bool) -> Refusal {
+    Refusal::out_of_memory(format!(
+        "the SQL text is longer than the {most} chars a Java StringBuilder holds{}",
+        if wide {
+            " (a text with a character above U+00FF: two bytes a char)"
+        } else {
+            " (a text of Latin-1 alone: a byte a char)"
+        }
+    ))
+}
+
 /// A statement being written.
 #[derive(Debug)]
 pub struct SqlWriter {
@@ -170,19 +185,14 @@ impl SqlWriter {
     /// wherever the writer hands back a `Result` and at the renderer's `expr`, so that the walk ends with the text.
     pub fn within(&self) -> Result<(), Refusal> {
         if self.over {
-            return Err(Refusal::out_of_memory(format!(
-                "the SQL text is longer than the {} chars a Java StringBuilder holds{}",
+            return Err(text_past_the_cap(
                 if self.wide {
                     self.most_utf16
                 } else {
                     self.most_latin1
                 },
-                if self.wide {
-                    " (a text with a character above U+00FF: two bytes a char)"
-                } else {
-                    " (a text of Latin-1 alone: a byte a char)"
-                }
-            )));
+                self.wide,
+            ));
         }
         Ok(())
     }
