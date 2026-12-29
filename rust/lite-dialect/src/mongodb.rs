@@ -67,6 +67,14 @@ pub fn text<'a>(s: impl Into<String>) -> Pc<'a> {
     })
 }
 
+/// A piece of fixed text made once for the process ([`text`] with no copy of it a call).
+pub fn fixed<'a>(s: &'static str) -> Pc<'a> {
+    pc(move |_, w| {
+        w.append(s);
+        Ok(())
+    })
+}
+
 /// A piece writing `e` (Java's `MongoJson.of`, `x -> x.expr(e, 0)`).
 pub fn of(e: &SqlExpr) -> Pc<'_> {
     pc(move |d, w| {

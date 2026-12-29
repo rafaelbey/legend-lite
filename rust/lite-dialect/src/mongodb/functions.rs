@@ -16,7 +16,8 @@ use crate::renderer::AnsiSqlRenderer;
 use crate::writer::SqlWriter;
 use lite_sql::{AggFn, DatePart, Lambda, Scalar, SqlExpr, SqlFn, SqlType, TypeFact};
 
-use super::Pc;
+use super::{Pc, fixed};
+use std::sync::LazyLock;
 use super::aggregates::{array_reduction, non_null};
 
 /// The day names `$dayOfWeek` numbers from Sunday.
@@ -50,6 +51,47 @@ fn ascii() -> String {
     let table: String = (0u8..128).map(char::from).collect();
     json::string(&table)
 }
+
+// The texts below hold no argument: each is made once for the process and written as it stands (made a call, the
+// table escaped and the pieces joined each time, they were the three costliest of the bench's small MongoDb
+// statements with Jaro-Winkler's -- MEASURED 1,667 ns each against the class's median 583 -- and so its p99 row).
+
+/// `ascii`'s body over `$$g0`: the first character's position in the table, a character beyond it raised.
+static ASCII_CODE: LazyLock<String> = LazyLock::new(|| {
+    [
+        "{\"$let\": {\"vars\": {\"c\":",
+        " {\"$indexOfCP\": [",
+        &ascii(),
+        ", {\"$substrCP\": [",
+        G0,
+        ", 0, 1]}]}}, \"in\": {\"$cond\":",
+        " [{\"$lt\": [\"$$c\", 0]}, ",
+        &texts::raise_text("a character beyond ASCII reached ascii on MongoDb, which has no character-code operator"),
+        ", \"$$c\"]}}}",
+    ]
+    .concat()
+});
+
+/// `char`'s body over `$$g0`: the table's character at the code, a code beyond it raised.
+static CHR: LazyLock<String> = LazyLock::new(|| {
+    [
+        "{\"$cond\": [{\"$or\": [{\"$lt\": [",
+        G0,
+        ", 0]}, {\"$gte\": [",
+        G0,
+        ", 128]}]}, ",
+        &texts::raise_text("a code beyond ASCII reached char on MongoDb, which has no code-to-character operator"),
+        ", {\"$substrCP\": [",
+        &ascii(),
+        ", ",
+        G0,
+        ", 1]}]}",
+    ]
+    .concat()
+});
+
+static LEVENSHTEIN: LazyLock<String> = LazyLock::new(texts::levenshtein);
+static JARO_WINKLER: LazyLock<String> = LazyLock::new(texts::jaro_winkler);
 
 /// Java's `call(writer, c, parentPrec)`: every function, each by name.
 pub fn call(
@@ -353,50 +395,8 @@ pub fn call(
             ),
         ),
         // MongoDB has no character-code operator: the ASCII table spelled as text, a code its position in it
-        SqlFn::AsciiCode => guarded(
-            d,
-            w,
-            a,
-            &text(
-                [
-                    "{\"$let\": {\"vars\": {\"c\":",
-                    " {\"$indexOfCP\": [",
-                    &ascii(),
-                    ", {\"$substrCP\": [",
-                    G0,
-                    ", 0, 1]}]}}, \"in\": {\"$cond\":",
-                    " [{\"$lt\": [\"$$c\", 0]}, ",
-                    &texts::raise_text(
-                        "a character beyond ASCII reached ascii on MongoDb, which has no character-code operator",
-                    ),
-                    ", \"$$c\"]}}}",
-                ]
-                .concat(),
-            ),
-        ),
-        SqlFn::Chr => guarded(
-            d,
-            w,
-            a,
-            &text(
-                [
-                    "{\"$cond\": [{\"$or\": [{\"$lt\": [",
-                    G0,
-                    ", 0]}, {\"$gte\": [",
-                    G0,
-                    ", 128]}]}, ",
-                    &texts::raise_text(
-                        "a code beyond ASCII reached char on MongoDb, which has no code-to-character operator",
-                    ),
-                    ", {\"$substrCP\": [",
-                    &ascii(),
-                    ", ",
-                    G0,
-                    ", 1]}]}",
-                ]
-                .concat(),
-            ),
-        ),
+        SqlFn::AsciiCode => guarded(d, w, a, &fixed(&ASCII_CODE)),
+        SqlFn::Chr => guarded(d, w, a, &fixed(&CHR)),
         SqlFn::UcFirst => first_cased(d, w, a, "$toUpper"),
         SqlFn::LcFirst => first_cased(d, w, a, "$toLower"),
         SqlFn::RepeatStr => guarded(
@@ -452,8 +452,8 @@ pub fn call(
             ),
         ),
         // no string-distance operator: the distances composed over the characters, as folds
-        SqlFn::Levenshtein => guarded(d, w, a, &text(texts::levenshtein())),
-        SqlFn::JaroWinkler => guarded(d, w, a, &text(texts::jaro_winkler())),
+        SqlFn::Levenshtein => guarded(d, w, a, &fixed(&LEVENSHTEIN)),
+        SqlFn::JaroWinkler => guarded(d, w, a, &fixed(&JARO_WINKLER)),
         // the database's draw in [0, 1), per document it is spelled for
         SqlFn::Random => {
             w.append("{\"$rand\": {}}");

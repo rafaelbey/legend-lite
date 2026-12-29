@@ -201,89 +201,154 @@ impl Snowflake {
 
     /// Jaro-Winkler similarity, exactly DuckDB's, as three REDUCEs over OBJECT states (Java's `jaroWinkler`).
     pub(super) fn jaro_winkler<'a>(&'a self, p: &'a SqlExpr, t: &'a SqlExpr) -> P<'a> {
-        let o = self.delimited(&self.fresh_name("o"));
-        let s = self.delimited(&self.fresh_name("s"));
-        let u = self.delimited(&self.fresh_name("u"));
-        let v = self.delimited(&self.fresh_name("v"));
-        let q = self.delimited(&self.fresh_name("q"));
-        let j = self.delimited(&self.fresh_name("j"));
-        let i = self.delimited(&self.fresh_name("i"));
-        let op = field_of(&o, "p", "STRING");
-        let ot = field_of(&o, "t", "STRING");
-        // t's j-th character takes the first unmatched equal character of p in its window
-        let b = field_of(&s, "b", "INTEGER");
-        let take = with_field(
-            &with_field(
-                &with_field(&u, "k", "1"),
-                "f",
-                &format!("INSERT({}, {i}, 1, '1')", field_of(&u, "f", "STRING")),
-            ),
-            "tm",
-            &format!("{} || {}", field_of(&u, "tm", "STRING"), field_of(&u, "c", "STRING")),
-        );
-        let window = format!(
-            "REDUCE(ARRAY_GENERATE_RANGE(GREATEST(1, {j} - {b}), {j} + {b} + 1), {}, ({u} OBJECT, {i} INTEGER) -> \
-             IFF({} = 0 AND SUBSTR({}, {i}, 1) = '0' AND SUBSTR({}, {i}, 1) = {}, {take}, {u}))",
-            with_field(
-                &with_field(&s, "c", &format!("SUBSTR({}, {j}, 1)", field_of(&s, "t", "STRING"))),
-                "k",
-                "0"
-            ),
-            field_of(&u, "k", "INTEGER"),
-            field_of(&u, "f", "STRING"),
-            field_of(&u, "p", "STRING"),
-            field_of(&u, "c", "STRING")
-        );
-        let matched = format!(
-            "REDUCE(ARRAY_GENERATE_RANGE(1, LENGTH({ot}) + 1), OBJECT_CONSTRUCT_KEEP_NULL('p', {op}, 't', {ot}, 'b', \
-             GREATEST(0, FLOOR(GREATEST(LENGTH({op}), LENGTH({ot})) / 2) - 1), 'f', REPEAT('0', LENGTH({op})), 'tm', \
-             ''), ({s} OBJECT, {j} INTEGER) -> {window})"
-        );
-        // along p: 'n' matched characters so far, 'x' of them unequal to t's matched character in the same place
-        let n = field_of(&v, "n", "INTEGER");
-        let counted = format!(
-            "REDUCE(ARRAY_GENERATE_RANGE(1, LENGTH({op}) + 1), {}, ({v} OBJECT, {i} INTEGER) -> IFF(SUBSTR({}, {i}, \
-             1) = '1', {}, {v}))",
-            with_field(&with_field(&matched, "n", "0"), "x", "0"),
-            field_of(&v, "f", "STRING"),
-            with_field(
-                &with_field(&v, "n", &format!("{n} + 1")),
-                "x",
-                &format!(
-                    "{} + IFF(SUBSTR({}, {i}, 1) = SUBSTR({}, {n} + 1, 1), 0, 1)",
-                    field_of(&v, "x", "INTEGER"),
-                    field_of(&v, "p", "STRING"),
-                    field_of(&v, "tm", "STRING")
-                )
-            )
-        );
-        let qp = field_of(&q, "p", "STRING");
-        let qt = field_of(&q, "t", "STRING");
-        let m = format!("CAST({} AS DOUBLE)", field_of(&q, "n", "INTEGER"));
-        let jaro = format!(
-            "(({m} / CAST(LENGTH({qp}) AS DOUBLE) + {m} / CAST(LENGTH({qt}) AS DOUBLE) + ({m} - CAST(FLOOR({} / 2) AS \
-             DOUBLE)) / {m}) / CAST(3 AS DOUBLE))",
-            field_of(&q, "x", "INTEGER")
-        );
-        let prefix: Vec<String> = (1..=4)
-            .map(|k| {
-                format!("IFF({k} <= LEAST(LENGTH({qp}), LENGTH({qt})) AND LEFT({qp}, {k}) = LEFT({qt}, {k}), 1, 0)")
-            })
-            .collect();
-        let score = format!(
-            "IFF({qp} IS NULL OR {qt} IS NULL, NULL, IFF({} = 0, CAST(0 AS DOUBLE), IFF({jaro} > CAST(0.7 AS DOUBLE), \
-             {jaro} + CAST({} AS DOUBLE) * CAST(0.1 AS DOUBLE) * (CAST(1 AS DOUBLE) - {jaro}), {jaro})))",
-            field_of(&q, "n", "INTEGER"),
-            prefix.join(" + ")
-        );
-        let body = format!("GET(TRANSFORM(ARRAY_CONSTRUCT({counted}), {q} OBJECT -> {score}), 0)");
+        let names = ["o", "s", "u", "v", "q", "j", "i"].map(|n| self.delimited(&self.fresh_name(n)));
+        let after = JARO_WINKLER.written(&names);
         pc(move |w| {
             w.append("CAST(GET(TRANSFORM(ARRAY_CONSTRUCT(OBJECT_CONSTRUCT_KEEP_NULL('p', ")
                 .expr(self, p, 0)?;
-            w.append(", 't', ")
-                .expr(self, t, 0)?
-                .append(&format!(")), {o} OBJECT -> {body}), 0) AS DOUBLE)"));
+            w.append(", 't', ").expr(self, t, 0)?.append(&after);
             Ok(())
         })
+    }
+}
+
+/// [`Snowflake::jaro_winkler`]'s text after its two values, over its seven fresh names (the outer state, the three
+/// REDUCEs' states, the score's, and the two indexes): Java's `jaroWinkler`, piece for piece.
+fn jaro_winkler_after(names: &[&str; 7]) -> String {
+    let [o, s, u, v, q, j, i] = *names;
+    let op = field_of(&o, "p", "STRING");
+    let ot = field_of(&o, "t", "STRING");
+    // t's j-th character takes the first unmatched equal character of p in its window
+    let b = field_of(&s, "b", "INTEGER");
+    let take = with_field(
+        &with_field(
+            &with_field(&u, "k", "1"),
+            "f",
+            &format!("INSERT({}, {i}, 1, '1')", field_of(&u, "f", "STRING")),
+        ),
+        "tm",
+        &format!("{} || {}", field_of(&u, "tm", "STRING"), field_of(&u, "c", "STRING")),
+    );
+    let window = format!(
+        "REDUCE(ARRAY_GENERATE_RANGE(GREATEST(1, {j} - {b}), {j} + {b} + 1), {}, ({u} OBJECT, {i} INTEGER) -> \
+         IFF({} = 0 AND SUBSTR({}, {i}, 1) = '0' AND SUBSTR({}, {i}, 1) = {}, {take}, {u}))",
+        with_field(
+            &with_field(&s, "c", &format!("SUBSTR({}, {j}, 1)", field_of(&s, "t", "STRING"))),
+            "k",
+            "0"
+        ),
+        field_of(&u, "k", "INTEGER"),
+        field_of(&u, "f", "STRING"),
+        field_of(&u, "p", "STRING"),
+        field_of(&u, "c", "STRING")
+    );
+    let matched = format!(
+        "REDUCE(ARRAY_GENERATE_RANGE(1, LENGTH({ot}) + 1), OBJECT_CONSTRUCT_KEEP_NULL('p', {op}, 't', {ot}, 'b', \
+         GREATEST(0, FLOOR(GREATEST(LENGTH({op}), LENGTH({ot})) / 2) - 1), 'f', REPEAT('0', LENGTH({op})), 'tm', \
+         ''), ({s} OBJECT, {j} INTEGER) -> {window})"
+    );
+    // along p: 'n' matched characters so far, 'x' of them unequal to t's matched character in the same place
+    let n = field_of(&v, "n", "INTEGER");
+    let counted = format!(
+        "REDUCE(ARRAY_GENERATE_RANGE(1, LENGTH({op}) + 1), {}, ({v} OBJECT, {i} INTEGER) -> IFF(SUBSTR({}, {i}, \
+         1) = '1', {}, {v}))",
+        with_field(&with_field(&matched, "n", "0"), "x", "0"),
+        field_of(&v, "f", "STRING"),
+        with_field(
+            &with_field(&v, "n", &format!("{n} + 1")),
+            "x",
+            &format!(
+                "{} + IFF(SUBSTR({}, {i}, 1) = SUBSTR({}, {n} + 1, 1), 0, 1)",
+                field_of(&v, "x", "INTEGER"),
+                field_of(&v, "p", "STRING"),
+                field_of(&v, "tm", "STRING")
+            )
+        )
+    );
+    let qp = field_of(&q, "p", "STRING");
+    let qt = field_of(&q, "t", "STRING");
+    let m = format!("CAST({} AS DOUBLE)", field_of(&q, "n", "INTEGER"));
+    let jaro = format!(
+        "(({m} / CAST(LENGTH({qp}) AS DOUBLE) + {m} / CAST(LENGTH({qt}) AS DOUBLE) + ({m} - CAST(FLOOR({} / 2) AS \
+         DOUBLE)) / {m}) / CAST(3 AS DOUBLE))",
+        field_of(&q, "x", "INTEGER")
+    );
+    let prefix: Vec<String> = (1..=4)
+        .map(|k| {
+            format!("IFF({k} <= LEAST(LENGTH({qp}), LENGTH({qt})) AND LEFT({qp}, {k}) = LEFT({qt}, {k}), 1, 0)")
+        })
+        .collect();
+    let score = format!(
+        "IFF({qp} IS NULL OR {qt} IS NULL, NULL, IFF({} = 0, CAST(0 AS DOUBLE), IFF({jaro} > CAST(0.7 AS DOUBLE), \
+         {jaro} + CAST({} AS DOUBLE) * CAST(0.1 AS DOUBLE) * (CAST(1 AS DOUBLE) - {jaro}), {jaro})))",
+        field_of(&q, "n", "INTEGER"),
+        prefix.join(" + ")
+    );
+    let body = format!("GET(TRANSFORM(ARRAY_CONSTRUCT({counted}), {q} OBJECT -> {score}), 0)");
+    format!(")), {o} OBJECT -> {body}), 0) AS DOUBLE)")
+}
+
+/// [`jaro_winkler_after`] as a text of its names: made once, written with a render's names.
+static JARO_WINKLER: std::sync::LazyLock<NamedText<7>> = std::sync::LazyLock::new(|| NamedText::of(jaro_winkler_after));
+
+/// A TEXT OF N NAMES, MADE ONCE: what a function of N names alone writes, kept as its literal pieces and the name
+/// that follows each, so that a render writes it with its own names in one pass and one allocation. The function is
+/// run once with a mark for each name (a text no piece holds: `\u{0}`, the name's index, `\u{0}`) and its answer
+/// cut at the marks; written with any names it is, byte for byte, what the function answers for them, since the
+/// function only places its names (`a_text_of_names_is_its_function`). Why: Snowflake's Jaro-Winkler is some sixty
+/// `format!`s of one fixed text of 4.4 KB around seven fresh names -- MEASURED 5,292 ns a render of the bench's
+/// small Snowflake statement 20 against 750 ns for the class's median statement, the statement the record's p99
+/// row (Rust 4,958 ns, Java 3,042) is.
+struct NamedText<const N: usize> {
+    /// each literal piece and the index of the name after it
+    pieces: Vec<(Box<str>, usize)>,
+    /// the text after the last name
+    last: Box<str>,
+}
+
+impl<const N: usize> NamedText<N> {
+    fn of(text: impl Fn(&[&str; N]) -> String) -> NamedText<N> {
+        let marks: [String; N] = std::array::from_fn(|k| format!("\u{0}{k}\u{0}"));
+        let marks: [&str; N] = std::array::from_fn(|k| marks[k].as_str());
+        let whole = text(&marks);
+        let mut cut = whole.split('\u{0}');
+        let mut pieces = Vec::new();
+        let mut piece = cut.next().expect("a split has a first piece");
+        while let Some(name) = cut.next() {
+            pieces.push((piece.into(), name.parse().expect("a mark holds its name's index")));
+            piece = cut.next().expect("a mark closes");
+        }
+        NamedText {
+            pieces,
+            last: piece.into(),
+        }
+    }
+
+    fn written(&self, names: &[String; N]) -> String {
+        let n = self.last.len() + self.pieces.iter().map(|(p, k)| p.len() + names[*k].len()).sum::<usize>();
+        let mut out = String::with_capacity(n);
+        for (piece, k) in &self.pieces {
+            out.push_str(piece);
+            out.push_str(&names[*k]);
+        }
+        out.push_str(&self.last);
+        out
+    }
+}
+
+#[cfg(test)]
+mod named_text_tests {
+    use super::*;
+
+    #[test]
+    fn a_text_of_names_is_its_function() {
+        for names in [
+            ["\"__o0\"", "\"__s1\"", "\"__u2\"", "\"__v3\"", "\"__q4\"", "\"__j5\"", "\"__i6\""],
+            ["A", "", "\"a \"\" b\"", "__v123456", "q", "\"j\"", "\"__i99\""],
+        ] {
+            let owned = names.map(str::to_owned);
+            assert_eq!(JARO_WINKLER.written(&owned), jaro_winkler_after(&names));
+        }
+        assert!(JARO_WINKLER.pieces.len() >= 7 && !jaro_winkler_after(&["a"; 7]).contains('\u{0}'));
     }
 }
