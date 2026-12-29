@@ -102,9 +102,39 @@ public final class CatalogModel {
     }
 
     /** The library's dialect behind {@code dialect}: a shadow's own, or the dialect itself (the provider refuses one
-     *  that is not the library's). */
+     *  that is not the library's). A subclass of a shadow that answers {@code catalogType} or {@code bareNameReaches}
+     *  itself is refused by name: main's class would ask THAT object, and the library can only ask its own dialect. */
     private static SqlDialect rust(SqlDialect dialect) {
         Objects.requireNonNull(dialect, "dialect");
-        return dialect instanceof AnsiSqlRenderer shadow ? shadow.delegate() : dialect;
+        if (dialect instanceof AnsiSqlRenderer shadow) {
+            if (!THE_LAYERS_OWN.computeIfAbsent(dialect.getClass(), CatalogModel::layersOwn)) {
+                throw new IllegalStateException("CatalogModel's Database writer is the Rust library's, asked of the"
+                        + " library's dialects: " + dialect.getClass().getName() + " answers catalogType or"
+                        + " bareNameReaches itself");
+            }
+            return shadow.delegate();
+        }
+        return dialect;
+    }
+
+    /** Whether a class's {@code catalogType} and {@code bareNameReaches} are a shadow's (declared by a class of the
+     *  jar this class is in), read once a class (no nested class of this one holds it: main's has a
+     *  {@code CatalogModel$1} of its own, which the reach tables name not loaded). */
+    private static final java.util.concurrent.ConcurrentHashMap<Class<?>, Boolean> THE_LAYERS_OWN =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean layersOwn(Class<?> type) {
+        try {
+            return ours(type.getMethod("catalogType", Column.class).getDeclaringClass())
+                    && ours(type.getMethod("bareNameReaches", String.class).getDeclaringClass());
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static boolean ours(Class<?> declaring) {
+        java.security.CodeSource mine = CatalogModel.class.getProtectionDomain().getCodeSource();
+        java.security.CodeSource its = declaring.getProtectionDomain().getCodeSource();
+        return mine != null && its != null && Objects.equals(mine.getLocation(), its.getLocation());
     }
 }

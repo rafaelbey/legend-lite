@@ -271,36 +271,41 @@ used; seam `catalogModel.copyConversions`), as are the package-private `ident` (
 main's `CatalogModel` entered from product code by `planner.Boundary` alone, 14,554 times in one JVM (`database`,
 both forms), and from the tests `CatalogModelTest` 169, `PostgresCatalogTest` 51, `HostOperationsTest` 13,
 `TsReplayTest` 220, `TsGsquantParityTest` 99. (2) The arguments, captured under MAIN'S Java with the flag unset
-(an agent that swaps main's class for a copy that writes each call's arguments; `//core:core_tests_sql` and
-`//core:core_edge_tests` over the six classes that call it; battery): 3,111 calls, 1,661 distinct. Through
-`planner.Boundary.databaseFromCatalog` / `tableModel` / `tablesModel`: **DuckDb 2,346 calls; BigQuery, ClickHouse,
-Databricks, H2, MariaDb, MySql, Postgres, SQLite, Snowflake and Trino 7 each** (the request-field tests' refusal
-paths); MongoDb none. From tests directly: DuckDb and Postgres. `copyConversions`: 665 from main's
-`DuckDbHostOperations.columns`, 2 from `HostOperationsTest`. Not captured: `TsReplayTest`, `TsGsquantParityTest`
-(size large, live backends): READ, their one call is the several-tables form over a backend's dialect.
-(3) Which dialects ANSWER: main's class answers `database` / `several` on **DuckDb and Postgres only** (4,577 of the
-oracle's 15,839 lines are answers); the other ten have no catalog and refuse the first column
+(an agent that swaps main's class for a copy that writes each call's arguments; the whole of `//core:core_tests_sql`,
+`//core:core_edge_tests` and `//core:core_tests_planner`, 1,238 test cases, no filter; battery): 3,131 calls, 1,662
+distinct. Through `planner.Boundary`'s `databaseFromCatalog` 300, `tableModel` 481, `tablesModel` 1,635 (2,416):
+**DuckDb 2,346 calls; BigQuery, ClickHouse, Databricks, H2, MariaDb, MySql, Postgres, SQLite, Snowflake and Trino 7
+each** (the request-field tests' refusal paths); MongoDb none. From tests directly (`CatalogModelTest` 25,
+`PostgresCatalogTest` 2, `HostOperationsTest` 3): DuckDb and Postgres. `copyConversions`: 685 from main's
+`DuckDbHostOperations.columns`, 2 from `HostOperationsTest`. Not captured: the suite's other targets (the reach run
+names two more callers, `TsReplayTest` and `TsGsquantParityTest`: size large, live backends; READ, their one call is
+the several-tables form over `Databases.dialect(type)` of a backend).
+(3) Which dialects ANSWER: main's class answers `database` / `several` on **DuckDb and Postgres only** (4,578 of the
+oracle's 15,840 lines are answers); the other ten have no catalog and refuse the first column
 (`DialectCapability`, 8,557 lines; `IllegalArgumentException` 2,705 for the writer's own refusals).
 
 **The twin.** The overlay's `core_rust/src/main/java/com/legend/sql/dialect/CatalogModel.java` (in `libsql_doors.jar`:
 the five records as main declares them; the statics through `RustDialects.provider()` to the seam's five
 `catalogModel.*` ops, `rust/lite-dialect/SEAM.md`), `rust/lite-dialect/src/catalog_model.rs` (`database`,
 `database_several`, `ident`, with main's refusals in main's order). **The oracle**:
-`rust/oracles/mir/ops-catalog.jsonl.zst` (`OpsArms.java catalog`; `MANIFEST.tsv`): 15,839 lines answered by main's
-class = 14,179 constructed (13 configurations) + 1,660 of the suite's captured calls. **The differential**
+`rust/oracles/mir/ops-catalog.jsonl.zst` (`OpsArms.java catalog`; `MANIFEST.tsv`): 15,840 lines answered by main's
+class = 14,179 constructed (13 configurations) + 1,661 of the suite's captured calls. **The differential**
 (`dialect_differential.rs`, `every_op_with_no_render_oracle_answers_as_java_does`; `tests/ops-counts.tsv`):
-**15,839 of 15,839 identical called directly, 15,839 of 15,839 identical through the seam, 0 different** (text and
-refusal class + message); no other row of the ops counts moved (200,018 -> 215,857 lines). Main's own
+**15,840 of 15,840 identical called directly, 15,840 of 15,840 identical through the seam, 0 different** (text and
+refusal class + message); no other row of the ops counts moved (200,018 -> 215,858 lines). Main's own
 `CatalogModelTest`, `PostgresCatalogTest`, `HostOperationsTest` and the three `Boundary` test classes run against the
 shadow under the swap (the runs are named in `port-scratch/stageS/s4/catalog/RESUME.md`).
 
-**What the shadow does not reproduce (listed, error-only).** (i) A null argument: the shadow refuses a null
-`table`, `columns`, `tables`, `dialect` or `name` with a `NullPointerException` BEFORE the seam; main's class throws
-one where it first reads the argument, after its earlier refusals (an empty column list, an accessor name), with the
-JVM's message. A null `path` is written `null` by both. No caller passes one: `Boundary` reads every field with
-`getString` (READ). (ii) A `SqlDialect` that is not one of the layer's (not a shadow, not the library's dialect) is
-refused (`IllegalStateException`, by name): main's class would call that object's `catalogType` /
-`bareNameReaches`. No product code has one (the dialects are `database.Databases`'s, READ).
+**What the shadow does not reproduce (listed: `rust/oracles/mir/listed-differences.tsv`, the S4 rows).**
+(i) *error-only*: a null argument. The shadow refuses a null `table`, `columns`, `tables`, `dialect` or `name` with a
+`NullPointerException` BEFORE the seam; main's class throws one where it first reads the argument, after its earlier
+refusals (an empty column list, an accessor name), with the JVM's message. A null `path` is written `null` by both.
+No caller passes one: `Boundary` reads every field with `getString` (READ). (ii) *behaviour through the hand-off,
+NOT RULED, 0 saved or suite inputs*: a `SqlDialect` that is not one of the layer's -- not a shadow, not the library's
+dialect, or a subclass of a shadow that declares `catalogType` or `bareNameReaches` itself -- is refused by name
+(`IllegalStateException`); main's class would ask that object and answer. No product code has one (`Boundary.dialectOf`
+is `database.Databases`'s; the test backends' is `Databases.dialect(type)`; no test's subclass of a dialect declares
+either method: READ).
 
 **The tables.** `entry_points.py` no longer lists `CatalogModel` shared; `SQL_ENTRY_POINTS.tsv` gives its 4 public
 statics and the records' members `twin`, `SQL_REACH.tsv` its six public classes `shadow` (21 shadows; 71 shared

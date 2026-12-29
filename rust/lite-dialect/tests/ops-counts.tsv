@@ -11,12 +11,12 @@
 # many of the lines are Java's refusals (held as refusals: class and message). Every line is one or the other or both:
 # direct identical + no Rust twin = lines; a line that differs fails the test.
 # The five `catalogModel.*` rows (stage S step S4, 2026-12-29): main's CatalogModel statics, which the overlay's shadow of
-# the class asks; ops-catalog's 15,839 lines (mir/MANIFEST.tsv). No other row moved: the TOTAL was 200018 199855 199999
+# the class asks; ops-catalog's 15,840 lines (mir/MANIFEST.tsv). No other row moved: the TOTAL was 200018 199855 199999
 # 163 19 88288 and is that plus the five rows.
 # op	lines	direct identical	seam identical	no Rust twin	no seam op	Java's refusals
 bareNameReaches	1916	1916	1916	0	0	1050
 catalogColumnsQuery	857	857	857	0	0	432
-catalogModel.copyConversions	2194	2194	2194	0	0	1675
+catalogModel.copyConversions	2195	2195	2195	0	0	1675
 catalogModel.database	9468	9468	9468	0	0	7469
 catalogModel.ident	1586	1586	1586	0	0	370
 catalogModel.several	2469	2469	2469	0	0	1748
@@ -54,7 +54,7 @@ storedName	29039	29039	29039	0	0	0
 tableName	5461	5461	5461	0	0	0
 typingWireName	1972	1972	1972	0	0	0
 wireTypeName	1912	1912	1912	0	0	0
-TOTAL	215857	215694	215838	163	19	99550
+TOTAL	215858	215695	215839	163	19	99550
 # ROWS `query.renderInline <Dialect> ...`: per dialect, the DISTINCT (configuration, input) of the 71 render oracle
 # files' queries; how many renderInline answers as main's Java does (inline-answers.tsv: the SQL text or the refusal,
 # by hash); Java's JDK crashes answered by the class's refusal; inputs in the seam's tagged form, which main's own

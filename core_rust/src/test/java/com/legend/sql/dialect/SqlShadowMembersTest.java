@@ -103,6 +103,19 @@ class SqlShadowMembersTest {
         assertTrue(assertThrows(IllegalStateException.class,
                 () -> CatalogModel.database("t::DB", null, "T", one, foreign, true)).getMessage()
                 .contains("is not one"));
+        // ... and so is a subclass of a shadow that answers catalogType itself (main's class would ask that object)
+        SqlDialect overriding = new DuckDb() {
+            @Override
+            public CatalogType catalogType(CatalogModel.Column column) {
+                return CatalogType.asStored("Integer");
+            }
+        };
+        assertTrue(assertThrows(IllegalStateException.class,
+                () -> CatalogModel.database("t::DB", null, "T", one, overriding, true)).getMessage()
+                .contains("answers catalogType or bareNameReaches itself"));
+        // a subclass that overrides neither is the shadow it extends
+        assertEquals(CatalogModel.database("t::DB", null, "T", one, new DuckDb(), true),
+                CatalogModel.database("t::DB", null, "T", one, new DuckDb() { }, true));
         assertThrows(NullPointerException.class, () -> CatalogModel.database("t::DB", null, "T", null, new DuckDb(), true));
     }
 
