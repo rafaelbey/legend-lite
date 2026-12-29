@@ -76,8 +76,13 @@ rust_test(
         "tests/ffi_fuzz.rs",
         "//rust/lite-front:tests/support/fuzz.rs",
     ],
+    # --skip lite_ffi::tests:: -- the crate's unit tests are built into this test (src/lib.rs is a module of it) and
+    # :lite_ffi_test runs them; some lower the process's answer limits for a moment under a lock of their own
+    # (`Limits::lowered`), which a test of this file asking through the exports in the same process does not take
     args = [
         "--include-ignored",
+        "--skip",
+        "lite_ffi::tests::",
         "--nocapture",
     ],
     crate_root = "tests/ffi_fuzz.rs",
@@ -109,8 +114,13 @@ rust_test(
     ],
     # --include-ignored (stage S step S4): the file's tests that read no oracle are not ignored -- the lists of
     # dialects and ops held to the seam's among them -- and run here too (with --ignored alone no lane ran them)
+    # --skip lite_ffi::tests:: -- the crate's unit tests are built into this test (src/lib.rs is a module of it) and
+    # :lite_ffi_test runs them; some lower the process's answer limits for a moment under a lock of their own
+    # (`Limits::lowered`), which a test of this file asking through the exports in the same process does not take
     args = [
         "--include-ignored",
+        "--skip",
+        "lite_ffi::tests::",
         "--nocapture",
     ],
     crate_root = "tests/ffi_dialect_fuzz.rs",
