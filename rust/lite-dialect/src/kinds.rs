@@ -23,6 +23,19 @@ use lite_sql::{AggFn, Bound, JoinKind, Reducer, SortKey, SqlAgg, SqlExpr, SqlFn,
 const FN_WORDS: usize = SqlFn::ALL.len().div_ceil(64);
 const AGG_WORDS: usize = AggFn::ALL.len().div_ceil(64);
 
+thread_local! {
+    /// The shared lists of arms ([`lite_sql::Whens::Shared`]) the walk of [`Kinds::of`] on this thread has read, by
+    /// address: empty between walks.
+    static SEEN: std::cell::RefCell<std::collections::HashSet<*const lite_sql::When>> =
+        std::cell::RefCell::new(std::collections::HashSet::new());
+}
+
+/// Whether the shared list at `list` is read for the first time in this thread's walk.
+#[cold]
+fn first_seen(list: *const lite_sql::When) -> bool {
+    SEEN.with_borrow_mut(|seen| seen.insert(list))
+}
+
 /// The kinds of node a statement holds (or, as a pass's [`Scope::Kinds`], the kinds the pass acts on).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Kinds {
@@ -134,7 +147,11 @@ impl Kinds {
     /// The kinds of `q`: one read-only walk.
     pub fn of(q: &SqlQuery) -> Kinds {
         let mut k = Kinds::NONE;
+        // (nothing of a walk that unwound is left)
+        SEEN.with_borrow_mut(|seen| seen.clear());
         k.query(q);
+        // (the shared lists this walk read: addresses that mean nothing once `q` is let go)
+        SEEN.with_borrow_mut(|seen| seen.clear());
         k
     }
 
@@ -355,9 +372,13 @@ impl Kinds {
                 self.exprs_of(args);
             }
             SqlExpr::Case { whens, otherwise, .. } => {
-                for w in whens {
-                    self.expr(&w.condition);
-                    self.expr(&w.then);
+                // a list of arms several CASEs hold (a literal pick's nest: a graph, linear in its depth) is read
+                // under the first: the kinds are a union, and the same nodes add nothing to it a second time
+                if !matches!(whens, lite_sql::Whens::Shared(_)) || first_seen(whens.as_slice().as_ptr()) {
+                    for w in whens {
+                        self.expr(&w.condition);
+                        self.expr(&w.then);
+                    }
                 }
                 self.opt(otherwise.as_deref());
             }

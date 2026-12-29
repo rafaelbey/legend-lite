@@ -2081,6 +2081,7 @@ impl CarrierStrategies {
         // VALUE as an owned one (`lite_sql::Whens`): what the hook is handed, and what every later pass and the
         // writer read, is equal either way.
         let shared_position = (arms > from).then(|| {
+            crate::rewriter::shared_arms_made();
             let mut p = position.clone();
             share_whens(&mut p);
             p

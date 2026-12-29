@@ -256,3 +256,79 @@ fn a_shared_pick_answers_as_the_by_value_pick_on_seeded_nests_at_every_dialect()
     }
     assert!(arms > 100_000, "{arms} WHEN arms written in all");
 }
+
+/// `depth` levels of a pick of two elements (`rust/oracles/mir/pick_inputs.py nest 2 <depth> <f>`), or that nest as the
+/// one element of a literal whose LIST_LENGTH is the projection (`dropped`).
+fn nest_args(f: &str, depth: usize, dropped: bool) -> String {
+    let mut e = column("ID");
+    for _ in 0..depth {
+        e = call(
+            f,
+            &big(true),
+            &[
+                format!(
+                    r#"{{"_type":"arrayLit","type":{},"elements":[{},{}]}}"#,
+                    fact(&array_type(), false),
+                    int(1),
+                    int(2)
+                ),
+                e,
+            ],
+        );
+    }
+    if dropped {
+        e = call(
+            "LIST_LENGTH",
+            &big(false),
+            &[format!(
+                r#"{{"_type":"arrayLit","type":{},"elements":[{e}]}}"#,
+                fact(&array_type(), false)
+            )],
+        );
+    }
+    format!(r#"{{"query":{}}}"#, select(&[e], &table(), None))
+}
+
+/// A nest of 65 levels is 2^66 arms: its tree is 65 shared lists, and no Java text holds its SQL (14 chars an arm at
+/// the least against a `StringBuilder`'s 2,147,483,645), so it is refused with main's class BEFORE a char of it is
+/// written -- where a dialect writes the pick. The same nest under a fold that drops it is answered, as main answers
+/// it (main's Java: 31 chars in 48 ms at 512 MB), and a dialect with lists of its own never writes the pick.
+#[test]
+fn a_nest_no_java_text_holds_is_refused_before_it_is_written_and_answered_where_it_is_not_written() {
+    let started = std::time::Instant::now();
+    for (dialect, f) in [("H2", "LIST_AT"), ("H2", "LIST_GET"), ("Postgres", "LIST_GET"), ("MariaDb", "LIST_GET")] {
+        let refused = asked(dialect, "query.renderStatement", &nest_args(f, 65, false), super::PICK_SHARED_FROM)
+            .expect_err("a nest of 2^66 arms");
+        assert_eq!(refused.0, "java.lang.OutOfMemoryError", "{dialect}: {}", refused.1);
+        assert!(
+            refused.1.starts_with("a CASE of 18446744073709551615 WHEN arms")
+                && refused.1.ends_with("is longer than the 2147483645 chars a Java StringBuilder holds"),
+            "{dialect}: {}",
+            refused.1
+        );
+    }
+    for (dialect, f) in [("H2", "LIST_AT"), ("Postgres", "LIST_GET"), ("SQLite", "LIST_GET"), ("MariaDb", "LIST_GET")] {
+        for depth in [65, 1000] {
+            let answer = asked(dialect, "query.renderStatement", &nest_args(f, depth, true), super::PICK_SHARED_FROM)
+                .unwrap_or_else(|r| panic!("{dialect} x{depth}: {} {}", r.0, r.1));
+            assert!(answer.len() < 200 && answer.contains("SELECT 1"), "{dialect} x{depth}: {answer}");
+        }
+    }
+    // every dialect: the refusal, or an answer or a refusal of a dialect that writes no pick of it
+    let mut refused = 0;
+    for dialect in DIALECTS {
+        match asked(dialect, "query.render", &nest_args("LIST_GET", 65, false), super::PICK_SHARED_FROM) {
+            Err((class, message)) if message.starts_with("a CASE of ") => {
+                assert_eq!(class, "java.lang.OutOfMemoryError", "{dialect}: {message}");
+                refused += 1;
+            }
+            Err((_, message)) => assert!(message.len() < 1000, "{dialect}: {message}"),
+            Ok(answer) => assert!(!answer.contains(" WHEN "), "{dialect}: {}", &answer[..answer.len().min(300)]),
+        }
+    }
+    assert!(refused >= 5, "{refused} dialects write the pick");
+    let answer = asked("DuckDb", "query.renderStatement", &nest_args("LIST_GET", 65, false), super::PICK_SHARED_FROM)
+        .expect("DuckDb reads its own list");
+    assert!(!answer.contains(" WHEN "), "{answer}");
+    assert!(started.elapsed().as_secs() < 60, "{:?}: none of these writes a nest", started.elapsed());
+}
