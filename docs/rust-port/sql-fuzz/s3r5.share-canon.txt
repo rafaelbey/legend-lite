@@ -1,0 +1,346 @@
+# S3 ROUND 5, helper share: DATETIME_CANON_TEXT nested through its first argument, main's Java to its end at three heaps and Rust beside it (2026-12-29; scratch port-scratch/stageS/s3/share/runs).
+# Main: DepthMain `hash` on main's jars (s3/depth/jars), one render a fresh JVM, the default 2 MB platform thread: R A <chars> <fnv1a64> <ms> | R E <error> <ms> | wall, resident | load at its end.
+#   Three heaps ran BESIDE EACH OTHER and beside Bazel checks (the load is on each line): chars, fnv and the error are exact, seconds are a direction.
+# Rust: release, natively, one call a process (PROBE lines: SQL bytes, fnv1a64, the call's ms | wall, peak RSS), at 2819abe0e0, taken WHILE main's three column-leaf JVMs ran: seconds a direction.
+# dcN = N levels over a timestamp literal of 9 fraction digits (refused by Databricks, BigQuery, Postgres, MariaDb, MySql, MongoDb: DialectCapability); dkN = N levels over a column.
+
+## main.canon.512m.txt (literal leaf)
+# 2026-12-29 09:19:23 -Xmx512m Now drawing from 'AC Power' load 29.56 18.58 10.70
+-Xmx512m DuckDb query.renderStatement dc10.json: R A 6967733 536b7985727a8853 772 | wall 0.9 s rss 406 MiB | load 29.56 18.58 10.70
+-Xmx512m DuckDb query.renderStatement dc11.json: R A 20903297 a591b826aeaaacf6 1892 | wall 2.0 s rss 462 MiB | load 29.56 18.58 10.70
+-Xmx512m DuckDb query.renderStatement dc12.json: R A 62709989 68454094c6d24885 5259 | wall 5.4 s rss 537 MiB | load 28.32 18.51 10.72
+-Xmx512m DuckDb query.renderStatement dc13.json: R A 188130065 0479de4a10ec13b0 17674 | wall 17.8 s rss 604 MiB | load 23.85 18.12 10.76
+-Xmx512m DuckDb query.renderStatement dc14.json: R E java.lang.OutOfMemoryError: Java heap space 52131 | wall 52.3 s rss 601 MiB | load 17.60 17.35 10.90
+-Xmx512m Databricks query.renderStatement dc8.json: R E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; Databricks keeps 6: refused, never cut (S181) 43 | wall 0.1 s rss 70 MiB | load 17.60 17.35 10.90
+-Xmx512m SQLite query.renderStatement dc10.json: R A 3500332 960b9668fb2afa42 699 | wall 0.8 s rss 418 MiB | load 17.60 17.35 10.90
+-Xmx512m SQLite query.renderStatement dc11.json: R A 7012864 a8e618123173320f 1748 | wall 1.8 s rss 431 MiB | load 16.99 17.22 10.89
+-Xmx512m SQLite query.renderStatement dc12.json: R A 14038389 6c66359f10ec6f56 5471 | wall 5.5 s rss 480 MiB | load 16.43 17.10 10.89
+-Xmx512m SQLite query.renderStatement dc13.json: R A 28096581 e0d768abd6d00833 16660 | wall 16.7 s rss 489 MiB | load 14.92 16.74 10.87
+-Xmx512m SQLite query.renderStatement dc14.json: R A 56213269 25eff14770f8f8fc 49907 | wall 50.0 s rss 567 MiB | load 10.56 15.28 10.66
+-Xmx512m SQLite query.renderStatement dc15.json: R A 112446949 82060926e81d169b 165236 | wall 165.3 s rss 595 MiB | load 5.71 11.17 9.77
+-Xmx512m SQLite query.renderStatement dc16.json: R E java.lang.OutOfMemoryError: Java heap space 540727 | wall 540.8 s rss 627 MiB | load 6.94 8.29 8.84
+-Xmx512m BigQuery query.renderStatement dc10.json: R E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; BigQuery keeps 6: refused, never cut (S181) 167 | wall 0.2 s rss 107 MiB | load 6.94 8.29 8.84
+# end 2026-12-29 09:33:43
+
+## main.canon.4096m.txt (literal leaf)
+# 2026-12-29 09:19:23 -Xmx4096m Now drawing from 'AC Power' load 29.56 18.58 10.70
+-Xmx4096m DuckDb query.renderStatement dc10.json: R A 6967733 536b7985727a8853 827 | wall 0.9 s rss 716 MiB | load 29.56 18.58 10.70
+-Xmx4096m DuckDb query.renderStatement dc11.json: R A 20903297 a591b826aeaaacf6 1856 | wall 2.0 s rss 786 MiB | load 29.56 18.58 10.70
+-Xmx4096m DuckDb query.renderStatement dc12.json: R A 62709989 68454094c6d24885 5462 | wall 5.6 s rss 847 MiB | load 28.32 18.51 10.72
+-Xmx4096m DuckDb query.renderStatement dc13.json: R A 188130065 0479de4a10ec13b0 16433 | wall 16.5 s rss 1281 MiB | load 23.85 18.12 10.76
+-Xmx4096m DuckDb query.renderStatement dc14.json: R A 564390293 e72458dd886a42e3 54319 | wall 54.5 s rss 1952 MiB | load 17.60 17.35 10.90
+-Xmx4096m DuckDb query.renderStatement dc15.json: R A 1693170977 cf4a99c7d4b5d706 152645 | wall 152.7 s rss 4259 MiB | load 7.27 13.15 10.26
+-Xmx4096m DuckDb query.renderStatement dc16.json: R E java.lang.OutOfMemoryError: Required array length 2147483639 + 10 is too large 490991 | wall 491.1 s rss 4256 MiB | load 7.66 8.69 9.03
+-Xmx4096m Databricks query.renderStatement dc8.json: R E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; Databricks keeps 6: refused, never cut (S181) 40 | wall 0.1 s rss 71 MiB | load 7.66 8.69 9.03
+-Xmx4096m SQLite query.renderStatement dc10.json: R A 3500332 960b9668fb2afa42 981 | wall 1.1 s rss 724 MiB | load 7.66 8.69 9.03
+-Xmx4096m SQLite query.renderStatement dc11.json: R A 7012864 a8e618123173320f 2336 | wall 2.5 s rss 749 MiB | load 8.65 8.88 9.09
+-Xmx4096m SQLite query.renderStatement dc12.json: R A 14038389 6c66359f10ec6f56 8769 | wall 8.9 s rss 791 MiB | load 10.37 9.25 9.22
+-Xmx4096m SQLite query.renderStatement dc13.json: R A 28096581 e0d768abd6d00833 16277 | wall 16.4 s rss 820 MiB | load 9.60 9.14 9.18
+-Xmx4096m SQLite query.renderStatement dc14.json: R A 56213269 25eff14770f8f8fc 50153 | wall 50.2 s rss 917 MiB | load 7.53 8.65 9.00
+-Xmx4096m SQLite query.renderStatement dc15.json: R A 112446949 82060926e81d169b 288943 | wall 289.0 s rss 1177 MiB | load 34.88 22.98 15.10
+-Xmx4096m SQLite query.renderStatement dc16.json: R A 224959294 d423cfd942cd51bd 556077 | wall 556.2 s rss 1127 MiB | load 11.62 12.52 12.95
+main -Xmx4096m SQLite query.renderStatement dc17.json: NO ANSWER in 1800 s (stopped by the runner) | load 32.79 27.33 24.87
+-Xmx4096m BigQuery query.renderStatement dc10.json: R E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; BigQuery keeps 6: refused, never cut (S181) 188 | wall 0.3 s rss 104 MiB | load 32.79 27.33 24.87
+# end 2026-12-29 10:16:52
+
+## main.canon.8192m.txt (literal leaf)
+# 2026-12-29 09:19:23 -Xmx8192m Now drawing from 'AC Power' load 29.56 18.58 10.70
+-Xmx8192m DuckDb query.renderStatement dc10.json: R A 6967733 536b7985727a8853 742 | wall 0.9 s rss 711 MiB | load 29.56 18.58 10.70
+-Xmx8192m DuckDb query.renderStatement dc11.json: R A 20903297 a591b826aeaaacf6 1757 | wall 1.9 s rss 790 MiB | load 29.56 18.58 10.70
+-Xmx8192m DuckDb query.renderStatement dc12.json: R A 62709989 68454094c6d24885 5195 | wall 5.3 s rss 849 MiB | load 28.32 18.51 10.72
+-Xmx8192m DuckDb query.renderStatement dc13.json: R A 188130065 0479de4a10ec13b0 16801 | wall 16.9 s rss 1092 MiB | load 23.85 18.12 10.76
+-Xmx8192m DuckDb query.renderStatement dc14.json: R A 564390293 e72458dd886a42e3 53950 | wall 54.1 s rss 1940 MiB | load 17.60 17.35 10.90
+-Xmx8192m DuckDb query.renderStatement dc15.json: R A 1693170977 cf4a99c7d4b5d706 165929 | wall 166.0 s rss 5538 MiB | load 6.61 12.71 10.16
+-Xmx8192m DuckDb query.renderStatement dc16.json: R E java.lang.OutOfMemoryError: Required array length 2147483639 + 10 is too large 495828 | wall 495.9 s rss 5049 MiB | load 10.34 9.26 9.22
+-Xmx8192m Databricks query.renderStatement dc8.json: R E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; Databricks keeps 6: refused, never cut (S181) 39 | wall 0.1 s rss 71 MiB | load 10.34 9.26 9.22
+-Xmx8192m SQLite query.renderStatement dc10.json: R A 3500332 960b9668fb2afa42 637 | wall 0.7 s rss 716 MiB | load 10.34 9.26 9.22
+-Xmx8192m SQLite query.renderStatement dc11.json: R A 7012864 a8e618123173320f 1718 | wall 1.8 s rss 747 MiB | load 10.34 9.26 9.22
+-Xmx8192m SQLite query.renderStatement dc12.json: R A 14038389 6c66359f10ec6f56 5074 | wall 5.1 s rss 783 MiB | load 9.91 9.19 9.20
+-Xmx8192m SQLite query.renderStatement dc13.json: R A 28096581 e0d768abd6d00833 16126 | wall 16.2 s rss 816 MiB | load 8.88 9.00 9.13
+-Xmx8192m SQLite query.renderStatement dc14.json: R A 56213269 25eff14770f8f8fc 54166 | wall 54.2 s rss 918 MiB | load 7.34 8.55 8.96
+-Xmx8192m SQLite query.renderStatement dc15.json: R A 112446949 82060926e81d169b 300914 | wall 301.0 s rss 1472 MiB | load 26.44 22.11 15.06
+-Xmx8192m SQLite query.renderStatement dc16.json: R A 224959294 d423cfd942cd51bd 556597 | wall 556.7 s rss 1798 MiB | load 11.04 12.27 12.84
+main -Xmx8192m SQLite query.renderStatement dc17.json: NO ANSWER in 1800 s (stopped by the runner) | load 36.31 28.66 25.44
+-Xmx8192m BigQuery query.renderStatement dc10.json: R E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; BigQuery keeps 6: refused, never cut (S181) 542 | wall 0.8 s rss 104 MiB | load 36.31 28.66 25.44
+# end 2026-12-29 10:17:22
+
+## main.canon.dk.512m.txt (column leaf)
+# 2026-12-29 10:17:26 -Xmx512m Now drawing from 'AC Power' load 37.00 28.93 25.55
+-Xmx512m Databricks query.renderStatement dk8.json: R A 7012285 1ae034b613224d54 297 | wall 0.5 s rss 163 MiB | load 37.00 28.93 25.55
+-Xmx512m Databricks query.renderStatement dk9.json: R A 28049341 53b182e4f2009814 905 | wall 1.0 s rss 400 MiB | load 37.00 28.93 25.55
+-Xmx512m Databricks query.renderStatement dk10.json: R A 112197565 c5d183c06f866dd4 2002 | wall 2.2 s rss 590 MiB | load 37.56 29.18 25.66
+-Xmx512m Databricks query.renderStatement dk11.json: R E java.lang.OutOfMemoryError: Java heap space 3986 | wall 4.2 s rss 635 MiB | load 37.56 29.18 25.66
+-Xmx512m BigQuery query.renderStatement dk12.json: R A 2064790 450bb32d904c332b 2933 | wall 3.1 s rss 385 MiB | load 37.12 29.23 25.70
+-Xmx512m BigQuery query.renderStatement dk13.json: R A 4133270 7704abebc4f1dae6 8570 | wall 8.8 s rss 431 MiB | load 38.80 29.85 25.96
+-Xmx512m BigQuery query.renderStatement dk14.json: R A 8270230 75a0a3adc1448511 25039 | wall 25.2 s rss 427 MiB | load 41.84 31.26 26.58
+-Xmx512m BigQuery query.renderStatement dk15.json: R A 16544150 e8a7f7a6ba0027fa 49322 | wall 49.5 s rss 463 MiB | load 37.42 31.61 26.97
+-Xmx512m BigQuery query.renderStatement dk16.json: R A 33111139 8ae795c5acb20568 81452 | wall 81.7 s rss 517 MiB | load 16.87 26.70 25.52
+-Xmx512m BigQuery query.renderStatement dk17.json: R A 66255971 b8b4dd4c8f2fdd96 231840 | wall 231.9 s rss 609 MiB | load 7.57 16.07 21.09
+-Xmx512m BigQuery query.renderStatement dk18.json: R A 132545635 e6d450734361ddef 979490 | wall 979.6 s rss 629 MiB | load 8.74 17.62 20.64
+main -Xmx512m BigQuery query.renderStatement dk19.json: NO ANSWER in 1800 s (stopped by the runner) | load 5.23 5.77 8.20
+# end 2026-12-29 11:10:35
+
+## main.canon.dk.4096m.txt (column leaf)
+# 2026-12-29 10:17:26 -Xmx4096m Now drawing from 'AC Power' load 37.00 28.93 25.55
+-Xmx4096m Databricks query.renderStatement dk8.json: R A 7012285 1ae034b613224d54 324 | wall 0.5 s rss 149 MiB | load 37.00 28.93 25.55
+-Xmx4096m Databricks query.renderStatement dk9.json: R A 28049341 53b182e4f2009814 715 | wall 1.1 s rss 464 MiB | load 37.00 28.93 25.55
+-Xmx4096m Databricks query.renderStatement dk10.json: R A 112197565 c5d183c06f866dd4 1926 | wall 2.2 s rss 1022 MiB | load 37.56 29.18 25.66
+-Xmx4096m Databricks query.renderStatement dk11.json: R A 448790461 05b1eac18ea1de54 6344 | wall 6.6 s rss 1826 MiB | load 37.12 29.23 25.70
+-Xmx4096m Databricks query.renderStatement dk12.json: R A 1795162045 5e198d34e5d37754 26220 | wall 26.5 s rss 4291 MiB | load 40.35 30.62 26.30
+-Xmx4096m Databricks query.renderStatement dk13.json: R E java.lang.OutOfMemoryError: Java heap space 25294 | wall 25.6 s rss 4260 MiB | load 39.66 31.30 26.67
+-Xmx4096m BigQuery query.renderStatement dk12.json: R A 2064790 450bb32d904c332b 2015 | wall 2.2 s rss 506 MiB | load 39.36 31.37 26.72
+-Xmx4096m BigQuery query.renderStatement dk13.json: R A 4133270 7704abebc4f1dae6 5575 | wall 5.7 s rss 743 MiB | load 37.89 31.20 26.69
+-Xmx4096m BigQuery query.renderStatement dk14.json: R A 8270230 75a0a3adc1448511 14164 | wall 14.4 s rss 749 MiB | load 36.97 31.34 26.82
+-Xmx4096m BigQuery query.renderStatement dk15.json: R A 16544150 e8a7f7a6ba0027fa 34268 | wall 34.5 s rss 789 MiB | load 30.08 30.39 26.66
+-Xmx4096m BigQuery query.renderStatement dk16.json: R A 33111139 8ae795c5acb20568 78541 | wall 78.6 s rss 830 MiB | load 13.29 25.08 24.98
+-Xmx4096m BigQuery query.renderStatement dk17.json: R A 66255971 b8b4dd4c8f2fdd96 236196 | wall 236.3 s rss 918 MiB | load 7.57 15.39 20.70
+-Xmx4096m BigQuery query.renderStatement dk18.json: R A 132545635 e6d450734361ddef 989378 | wall 989.5 s rss 1083 MiB | load 7.55 16.22 19.99
+main -Xmx4096m BigQuery query.renderStatement dk19.json: NO ANSWER in 1800 s (stopped by the runner) | load 4.33 5.47 7.99
+# end 2026-12-29 11:11:11
+
+## main.canon.dk.8192m.txt (column leaf)
+# 2026-12-29 10:17:26 -Xmx8192m Now drawing from 'AC Power' load 37.00 28.93 25.55
+-Xmx8192m Databricks query.renderStatement dk8.json: R A 7012285 1ae034b613224d54 271 | wall 0.5 s rss 171 MiB | load 37.00 28.93 25.55
+-Xmx8192m Databricks query.renderStatement dk9.json: R A 28049341 53b182e4f2009814 691 | wall 0.8 s rss 462 MiB | load 37.00 28.93 25.55
+-Xmx8192m Databricks query.renderStatement dk10.json: R A 112197565 c5d183c06f866dd4 2082 | wall 2.3 s rss 995 MiB | load 37.56 29.18 25.66
+-Xmx8192m Databricks query.renderStatement dk11.json: R A 448790461 05b1eac18ea1de54 7048 | wall 7.3 s rss 1534 MiB | load 37.12 29.23 25.70
+-Xmx8192m Databricks query.renderStatement dk12.json: R A 1795162045 5e198d34e5d37754 26304 | wall 26.7 s rss 5190 MiB | load 40.35 30.62 26.30
+-Xmx8192m Databricks query.renderStatement dk13.json: R E java.lang.OutOfMemoryError: Required array length 2147483642 + 6 is too large 25787 | wall 26.2 s rss 6401 MiB | load 39.36 31.37 26.72
+-Xmx8192m BigQuery query.renderStatement dk12.json: R A 2064790 450bb32d904c332b 2249 | wall 2.4 s rss 171 MiB | load 39.36 31.37 26.72
+-Xmx8192m BigQuery query.renderStatement dk13.json: R A 4133270 7704abebc4f1dae6 5345 | wall 5.5 s rss 731 MiB | load 37.89 31.20 26.69
+-Xmx8192m BigQuery query.renderStatement dk14.json: R A 8270230 75a0a3adc1448511 12194 | wall 12.5 s rss 592 MiB | load 36.97 31.34 26.82
+-Xmx8192m BigQuery query.renderStatement dk15.json: R A 16544150 e8a7f7a6ba0027fa 31120 | wall 31.3 s rss 782 MiB | load 31.92 30.75 26.77
+-Xmx8192m BigQuery query.renderStatement dk16.json: R A 33111139 8ae795c5acb20568 69122 | wall 69.2 s rss 844 MiB | load 15.49 26.08 25.32
+-Xmx8192m BigQuery query.renderStatement dk17.json: R A 66255971 b8b4dd4c8f2fdd96 232942 | wall 233.0 s rss 915 MiB | load 7.65 15.81 20.94
+-Xmx8192m BigQuery query.renderStatement dk18.json: R A 132545635 e6d450734361ddef 969949 | wall 970.0 s rss 1097 MiB | load 8.74 17.62 20.64
+main -Xmx8192m BigQuery query.renderStatement dk19.json: NO ANSWER in 1800 s (stopped by the runner) | load 5.23 5.77 8.20
+# end 2026-12-29 11:10:35
+
+## rust.canon.b3.txt (Rust at 2819abe0e0, alone but for main's column-leaf streams: the load is on each line)
+# 2026-12-29 10:41:23 probe.b3 LITE_CANON_SHARED_FROM=default load 7.40 15.90 19.83
+DuckDb query.renderStatement dc10.json: PROBE A sql 6967733 utf8-bytes fnv1a64 536b7985727a8853 (answer 6967779 bytes) 109.5 ms | wall 0.2 s peak rss 26 MiB | load 7.40 15.90 19.83
+DuckDb query.renderStatement dc11.json: PROBE A sql 20903297 utf8-bytes fnv1a64 a591b826aeaaacf6 (answer 20903343 bytes) 335.0 ms | wall 0.4 s peak rss 66 MiB | load 7.40 15.90 19.83
+DuckDb query.renderStatement dc12.json: PROBE A sql 62709989 utf8-bytes fnv1a64 68454094c6d24885 (answer 62710035 bytes) 951.4 ms | wall 1.1 s peak rss 186 MiB | load 7.40 15.90 19.83
+DuckDb query.renderStatement dc13.json: PROBE A sql 188130065 utf8-bytes fnv1a64 0479de4a10ec13b0 (answer 188130111 bytes) 2891.2 ms | wall 3.3 s peak rss 547 MiB | load 7.77 15.83 19.79
+DuckDb query.renderStatement dc14.json: PROBE A sql 564390293 utf8-bytes fnv1a64 e72458dd886a42e3 (answer 564390339 bytes) 8713.1 ms | wall 9.4 s peak rss 1623 MiB | load 8.10 15.64 19.67
+DuckDb query.renderStatement dc15.json: PROBE A sql 1693170977 utf8-bytes fnv1a64 cf4a99c7d4b5d706 (answer 1693171023 bytes) 27279.6 ms | wall 29.3 s peak rss 4853 MiB | load 8.06 14.91 19.27
+DuckDb query.renderStatement dc16.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 51705.1 ms | wall 51.7 s peak rss 2054 MiB | load 8.80 14.03 18.69
+Databricks query.renderStatement dk6.json: PROBE A sql 438205 utf8-bytes fnv1a64 f9afd1e7163a79d4 (answer 457361 bytes) 4.7 ms | wall 0.2 s peak rss 5 MiB | load 8.80 14.03 18.69
+Databricks query.renderStatement dk7.json: PROBE A sql 1753021 utf8-bytes fnv1a64 8d89f7f036eb0294 (answer 1829521 bytes) 18.5 ms | wall 0.2 s peak rss 8 MiB | load 8.80 14.03 18.69
+Databricks query.renderStatement dk8.json: PROBE A sql 7012285 utf8-bytes fnv1a64 1ae034b613224d54 (answer 7318161 bytes) 75.3 ms | wall 0.2 s peak rss 26 MiB | load 8.80 14.03 18.69
+Databricks query.renderStatement dk9.json: PROBE A sql 28049341 utf8-bytes fnv1a64 53b182e4f2009814 (answer 29272721 bytes) 285.1 ms | wall 0.4 s peak rss 88 MiB | load 8.80 14.03 18.69
+Databricks query.renderStatement dk10.json: PROBE A sql 112197565 utf8-bytes fnv1a64 c5d183c06f866dd4 (answer 117090961 bytes) 1102.4 ms | wall 1.3 s peak rss 332 MiB | load 8.74 13.93 18.63
+Databricks query.renderStatement dk11.json: PROBE A sql 448790461 utf8-bytes fnv1a64 05b1eac18ea1de54 (answer 468363921 bytes) 4414.2 ms | wall 5.0 s peak rss 1311 MiB | load 8.44 13.78 18.55
+Databricks query.renderStatement dk12.json: PROBE A sql 1795162045 utf8-bytes fnv1a64 5e198d34e5d37754 (answer 1873455761 bytes) 19007.9 ms | wall 21.0 s peak rss 5217 MiB | load 7.78 13.29 18.26
+Databricks query.renderStatement dk13.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 18488.9 ms | wall 18.6 s peak rss 2054 MiB | load 8.17 13.03 18.05
+SQLite query.renderStatement dc10.json: PROBE A sql 3500332 utf8-bytes fnv1a64 960b9668fb2afa42 (answer 3500378 bytes) 183.3 ms | wall 0.2 s peak rss 16 MiB | load 8.17 13.03 18.05
+SQLite query.renderStatement dc11.json: PROBE A sql 7012864 utf8-bytes fnv1a64 a8e618123173320f (answer 7012910 bytes) 505.3 ms | wall 0.7 s peak rss 31 MiB | load 8.17 13.03 18.05
+SQLite query.renderStatement dc12.json: PROBE A sql 14038389 utf8-bytes fnv1a64 6c66359f10ec6f56 (answer 14038435 bytes) 1461.3 ms | wall 1.5 s peak rss 57 MiB | load 8.17 13.03 18.05
+SQLite query.renderStatement dc13.json: PROBE A sql 28096581 utf8-bytes fnv1a64 e0d768abd6d00833 (answer 28096627 bytes) 4113.1 ms | wall 4.2 s peak rss 102 MiB | load 8.15 12.94 17.99
+SQLite query.renderStatement dc14.json: PROBE A sql 56213269 utf8-bytes fnv1a64 25eff14770f8f8fc (answer 56213315 bytes) 11995.3 ms | wall 12.2 s peak rss 195 MiB | load 8.43 12.85 17.90
+SQLite query.renderStatement dc15.json: PROBE A sql 112446949 utf8-bytes fnv1a64 82060926e81d169b (answer 112446995 bytes) 35006.7 ms | wall 35.3 s peak rss 382 MiB | load 8.27 12.31 17.50
+SQLite query.renderStatement dc16.json: PROBE A sql 224959294 utf8-bytes fnv1a64 d423cfd942cd51bd (answer 224959340 bytes) 103434.4 ms | wall 103.7 s peak rss 759 MiB | load 9.03 11.36 16.52
+SQLite query.renderStatement dc17.json: PROBE A sql 450009614 utf8-bytes fnv1a64 b019f888e43ba8e5 (answer 450009660 bytes) 308575.5 ms | wall 309.2 s peak rss 1506 MiB | load 6.67 8.88 13.82
+BigQuery query.renderStatement dk12.json: PROBE A sql 2064790 utf8-bytes fnv1a64 450bb32d904c332b (answer 2064836 bytes) 1146.0 ms | wall 1.3 s peak rss 16 MiB | load 6.67 8.88 13.82
+BigQuery query.renderStatement dk13.json: PROBE A sql 4133270 utf8-bytes fnv1a64 7704abebc4f1dae6 (answer 4133316 bytes) 3343.5 ms | wall 3.6 s peak rss 29 MiB | load 6.78 8.87 13.79
+BigQuery query.renderStatement dk14.json: PROBE A sql 8270230 utf8-bytes fnv1a64 75a0a3adc1448511 (answer 8270276 bytes) 9804.0 ms | wall 9.8 s peak rss 58 MiB | load 6.96 8.84 13.72
+BigQuery query.renderStatement dk15.json: PROBE A sql 16544150 utf8-bytes fnv1a64 e8a7f7a6ba0027fa (answer 16544196 bytes) 28723.6 ms | wall 28.8 s peak rss 108 MiB | load 7.18 8.71 13.50
+BigQuery query.renderStatement dk16.json: PROBE A sql 33111139 utf8-bytes fnv1a64 8ae795c5acb20568 (answer 33111185 bytes) 86984.3 ms | wall 87.1 s peak rss 208 MiB | load 6.72 8.21 12.86
+BigQuery query.renderStatement dk17.json: PROBE A sql 66255971 utf8-bytes fnv1a64 b8b4dd4c8f2fdd96 (answer 66256017 bytes) 255376.2 ms | wall 255.6 s peak rss 408 MiB | load 7.06 7.85 11.52
+BigQuery query.renderStatement dk18.json: PROBE A sql 132545635 utf8-bytes fnv1a64 e6d450734361ddef (answer 132545681 bytes) 986254.7 ms | wall 986.5 s peak rss 808 MiB | load 2.29 4.04 6.87
+# end 2026-12-29 11:14:26
+
+## rust.canon.c1.txt (Rust at c0419c65ac, before CommonSubexpressions interned a shared list once: SQLite's time; stopped at SQLite 14)
+# 2026-12-29 10:19:35 probe.c1 LITE_CANON_SHARED_FROM=default load 27.32 29.78 26.49
+DuckDb query.renderStatement dc10.json: PROBE A sql 6967733 utf8-bytes fnv1a64 536b7985727a8853 (answer 6967779 bytes) 113.5 ms | wall 0.2 s peak rss 26 MiB | load 27.32 29.78 26.49
+DuckDb query.renderStatement dc11.json: PROBE A sql 20903297 utf8-bytes fnv1a64 a591b826aeaaacf6 (answer 20903343 bytes) 317.1 ms | wall 0.4 s peak rss 66 MiB | load 27.32 29.78 26.49
+DuckDb query.renderStatement dc12.json: PROBE A sql 62709989 utf8-bytes fnv1a64 68454094c6d24885 (answer 62710035 bytes) 950.0 ms | wall 1.1 s peak rss 186 MiB | load 27.32 29.78 26.49
+DuckDb query.renderStatement dc13.json: PROBE A sql 188130065 utf8-bytes fnv1a64 0479de4a10ec13b0 (answer 188130111 bytes) 2895.7 ms | wall 3.3 s peak rss 545 MiB | load 26.17 29.50 26.41
+DuckDb query.renderStatement dc14.json: PROBE A sql 564390293 utf8-bytes fnv1a64 e72458dd886a42e3 (answer 564390339 bytes) 8503.0 ms | wall 9.2 s peak rss 1621 MiB | load 23.22 28.76 26.19
+DuckDb query.renderStatement dc15.json: PROBE A sql 1693170977 utf8-bytes fnv1a64 cf4a99c7d4b5d706 (answer 1693171023 bytes) 26373.7 ms | wall 28.3 s peak rss 5109 MiB | load 17.99 27.08 25.65
+DuckDb query.renderStatement dc16.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 50531.1 ms | wall 50.7 s peak rss 3078 MiB | load 11.50 23.91 24.56
+Databricks query.renderStatement dk6.json: PROBE A sql 438205 utf8-bytes fnv1a64 f9afd1e7163a79d4 (answer 457361 bytes) 5.6 ms | wall 0.2 s peak rss 5 MiB | load 11.50 23.91 24.56
+Databricks query.renderStatement dk7.json: PROBE A sql 1753021 utf8-bytes fnv1a64 8d89f7f036eb0294 (answer 1829521 bytes) 18.5 ms | wall 0.2 s peak rss 8 MiB | load 11.50 23.91 24.56
+Databricks query.renderStatement dk8.json: PROBE A sql 7012285 utf8-bytes fnv1a64 1ae034b613224d54 (answer 7318161 bytes) 65.0 ms | wall 0.2 s peak rss 26 MiB | load 11.50 23.91 24.56
+Databricks query.renderStatement dk9.json: PROBE A sql 28049341 utf8-bytes fnv1a64 53b182e4f2009814 (answer 29272721 bytes) 285.6 ms | wall 0.4 s peak rss 88 MiB | load 11.38 23.68 24.47
+Databricks query.renderStatement dk10.json: PROBE A sql 112197565 utf8-bytes fnv1a64 c5d183c06f866dd4 (answer 117090961 bytes) 1051.4 ms | wall 1.3 s peak rss 332 MiB | load 11.38 23.68 24.47
+Databricks query.renderStatement dk11.json: PROBE A sql 448790461 utf8-bytes fnv1a64 05b1eac18ea1de54 (answer 468363921 bytes) 4162.8 ms | wall 4.8 s peak rss 1309 MiB | load 11.03 23.40 24.37
+Databricks query.renderStatement dk12.json: PROBE A sql 1795162045 utf8-bytes fnv1a64 5e198d34e5d37754 (answer 1873455761 bytes) 17758.2 ms | wall 19.7 s peak rss 5731 MiB | load 10.19 22.40 23.99
+Databricks query.renderStatement dk13.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 17125.8 ms | wall 17.3 s peak rss 2054 MiB | load 9.71 21.70 23.71
+SQLite query.renderStatement dc10.json: PROBE A sql 3500332 utf8-bytes fnv1a64 960b9668fb2afa42 (answer 3500378 bytes) 1062.8 ms | wall 1.1 s peak rss 16 MiB | load 9.71 21.70 23.71
+SQLite query.renderStatement dc11.json: PROBE A sql 7012864 utf8-bytes fnv1a64 a8e618123173320f (answer 7012910 bytes) 3279.4 ms | wall 3.5 s peak rss 31 MiB | load 9.50 21.45 23.61
+SQLite query.renderStatement dc12.json: PROBE A sql 14038389 utf8-bytes fnv1a64 6c66359f10ec6f56 (answer 14038435 bytes) 9802.6 ms | wall 9.9 s peak rss 55 MiB | load 9.36 21.03 23.43
+SQLite query.renderStatement dc13.json: PROBE A sql 28096581 utf8-bytes fnv1a64 e0d768abd6d00833 (answer 28096627 bytes) 29245.4 ms | wall 29.4 s peak rss 102 MiB | load 8.21 19.64 22.84
+SQLite query.renderStatement dc14.json: PROBE A sql 56213269 utf8-bytes fnv1a64 25eff14770f8f8fc (answer 56213315 bytes) 86940.8 ms | wall 87.1 s peak rss 195 MiB | load 7.31 16.47 21.32
+
+## sizes.d1.txt: Rust's text at 5 to 8 levels, every dialect, both leaves (the fit len = A*k^levels + B is exact: the differences triple, quadruple or double)
+DuckDb dk 5 PROBE A sql 19148 utf8-bytes fnv1a64 6eb8a7994ebba6c7 
+DuckDb dk 6 PROBE A sql 57542 utf8-bytes fnv1a64 8cdb0b1eb4d7a7be 
+DuckDb dk 7 PROBE A sql 172724 utf8-bytes fnv1a64 b7071a8b7c537b93 
+DuckDb dk 8 PROBE A sql 518270 utf8-bytes fnv1a64 141db1d5137cdd1a 
+DuckDb dc 5 PROBE A sql 28625 utf8-bytes fnv1a64 ab9fca35912bdfb0 
+DuckDb dc 6 PROBE A sql 85973 utf8-bytes fnv1a64 95ebdec3cf2bd843 
+DuckDb dc 7 PROBE A sql 258017 utf8-bytes fnv1a64 fa96d3457a125a46 
+DuckDb dc 8 PROBE A sql 774149 utf8-bytes fnv1a64 b02fd2fe0138fbdd 
+H2 dk 5 PROBE A sql 26172 utf8-bytes fnv1a64 f6dd98657ed9d8e9 
+H2 dk 6 PROBE A sql 78660 utf8-bytes fnv1a64 947f42b56bb25ee8 
+H2 dk 7 PROBE A sql 236124 utf8-bytes fnv1a64 7b7d0d7b249d063f 
+H2 dk 8 PROBE A sql 708516 utf8-bytes fnv1a64 4af32804d9e580b2 
+H2 dc 5 PROBE A sql 34434 utf8-bytes fnv1a64 2291e2c1f64297c0 
+H2 dc 6 PROBE A sql 103446 utf8-bytes fnv1a64 717dd3c67c4271f7 
+H2 dc 7 PROBE A sql 310482 utf8-bytes fnv1a64 2fe12a14ecf1127a 
+H2 dc 8 PROBE A sql 931590 utf8-bytes fnv1a64 85b2ecb5536ef921 
+Postgres dk 5 PROBE A sql 24459 utf8-bytes fnv1a64 240ffcea9a2350e5 
+Postgres dk 6 PROBE A sql 73545 utf8-bytes fnv1a64 407353a67b2cc29e 
+Postgres dk 7 PROBE A sql 220803 utf8-bytes fnv1a64 ad83c17e40b1385d 
+Postgres dk 8 PROBE A sql 662577 utf8-bytes fnv1a64 2dc734f5015be326 
+MariaDb dk 5 PROBE A sql 32831 utf8-bytes fnv1a64 d4fc0e7ecbd198b9 
+MariaDb dk 6 PROBE A sql 98684 utf8-bytes fnv1a64 c768d2f706b0d708 
+MariaDb dk 7 PROBE A sql 296243 utf8-bytes fnv1a64 001ae1d4fca314d1 
+MariaDb dk 8 PROBE A sql 888920 utf8-bytes fnv1a64 7041afbcc0734aec 
+MySql dk 5 PROBE A sql 32831 utf8-bytes fnv1a64 d4fc0e7ecbd198b9 
+MySql dk 6 PROBE A sql 98684 utf8-bytes fnv1a64 c768d2f706b0d708 
+MySql dk 7 PROBE A sql 296243 utf8-bytes fnv1a64 001ae1d4fca314d1 
+MySql dk 8 PROBE A sql 888920 utf8-bytes fnv1a64 7041afbcc0734aec 
+MongoDb dk 5 PROBE A sql 82557 utf8-bytes fnv1a64 69ec3fa55524698a 
+MongoDb dk 6 PROBE A sql 247635 utf8-bytes fnv1a64 d0130cc99ce1bfa2 
+MongoDb dk 7 PROBE A sql 742869 utf8-bytes fnv1a64 4008a3cb041a97a2 
+MongoDb dk 8 PROBE A sql 2228571 utf8-bytes fnv1a64 53499c00b212d992 
+ClickHouse dk 5 PROBE A sql 40758 utf8-bytes fnv1a64 9aab22dd0a4a6008 
+ClickHouse dk 6 PROBE A sql 121920 utf8-bytes fnv1a64 ca45152904a44a52 
+ClickHouse dk 7 PROBE A sql 365406 utf8-bytes fnv1a64 762cd08da562b0fc 
+ClickHouse dk 8 PROBE A sql 1095864 utf8-bytes fnv1a64 a6e1f06f63694c56 
+ClickHouse dc 5 PROBE A sql 51936 utf8-bytes fnv1a64 6aacfa3b905eb18b 
+ClickHouse dc 6 PROBE A sql 155454 utf8-bytes fnv1a64 c8cc0a2f2b1a8827 
+ClickHouse dc 7 PROBE A sql 466008 utf8-bytes fnv1a64 c426c70b2ab2f107 
+ClickHouse dc 8 PROBE A sql 1397670 utf8-bytes fnv1a64 2d14a11874d5f4e3 
+Snowflake dk 5 PROBE A sql 29541 utf8-bytes fnv1a64 c90c6cca7358fd14 
+Snowflake dk 6 PROBE A sql 88833 utf8-bytes fnv1a64 31d62db16a0b21ff 
+Snowflake dk 7 PROBE A sql 266709 utf8-bytes fnv1a64 54aeb9b1561d3a0e 
+Snowflake dk 8 PROBE A sql 800337 utf8-bytes fnv1a64 674479c11337074d 
+Snowflake dc 5 PROBE A sql 37317 utf8-bytes fnv1a64 cdd552750882e4db 
+Snowflake dc 6 PROBE A sql 112161 utf8-bytes fnv1a64 475c5d1df7680026 
+Snowflake dc 7 PROBE A sql 336693 utf8-bytes fnv1a64 19096ec5ffa94749 
+Snowflake dc 8 PROBE A sql 1010289 utf8-bytes fnv1a64 6faee4a51d371308 
+Trino dk 5 PROBE A sql 33799 utf8-bytes fnv1a64 dd66ea3815485ea8 
+Trino dk 6 PROBE A sql 101596 utf8-bytes fnv1a64 b11bbedefa384ff6 
+Trino dk 7 PROBE A sql 304987 utf8-bytes fnv1a64 29452daca01d94a6 
+Trino dk 8 PROBE A sql 915160 utf8-bytes fnv1a64 6931d7af4e7a4f24 
+Trino dc 5 PROBE A sql 41575 utf8-bytes fnv1a64 482e185b6e6a6897 
+Trino dc 6 PROBE A sql 124924 utf8-bytes fnv1a64 1788d0aa49131075 
+Trino dc 7 PROBE A sql 374971 utf8-bytes fnv1a64 9bc6c118e8adfd17 
+Trino dc 8 PROBE A sql 1125112 utf8-bytes fnv1a64 852c77c4e06e8ef5 
+Databricks dk 5 PROBE A sql 109501 utf8-bytes fnv1a64 fad3e08368283414 
+Databricks dk 6 PROBE A sql 438205 utf8-bytes fnv1a64 f9afd1e7163a79d4 
+Databricks dk 7 PROBE A sql 1753021 utf8-bytes fnv1a64 8d89f7f036eb0294 
+Databricks dk 8 PROBE A sql 7012285 utf8-bytes fnv1a64 1ae034b613224d54 
+SQLite dk 5 PROBE A sql 71420 utf8-bytes fnv1a64 de2cef31a9b5d89b 
+SQLite dk 6 PROBE A sql 150243 utf8-bytes fnv1a64 3b21772c731c2a34 
+SQLite dk 7 PROBE A sql 308231 utf8-bytes fnv1a64 5ad3b0fead5ea6d0 
+SQLite dk 8 PROBE A sql 624507 utf8-bytes fnv1a64 2efee08e64af5d51 
+SQLite dc 5 PROBE A sql 99448 utf8-bytes fnv1a64 a7eb3bda58c5f439 
+SQLite dc 6 PROBE A sql 208847 utf8-bytes fnv1a64 2d2d2c2e66005f0e 
+SQLite dc 7 PROBE A sql 427987 utf8-bytes fnv1a64 25fdd529aef35a12 
+SQLite dc 8 PROBE A sql 866567 utf8-bytes fnv1a64 0a74a615f9ccffcb 
+BigQuery dk 5 PROBE A sql 15737 utf8-bytes fnv1a64 681961f616feb55c 
+BigQuery dk 6 PROBE A sql 31840 utf8-bytes fnv1a64 dca4afad92b0f793 
+BigQuery dk 7 PROBE A sql 64064 utf8-bytes fnv1a64 c035e7338b7add0d 
+BigQuery dk 8 PROBE A sql 128512 utf8-bytes fnv1a64 7a82481e4e71ced8 
+
+## both.b3.txt: the by-value composition (LITE_CANON_SHARED_FROM=99) beside the shared one (=0), 12 dialects, 3, 6, 9, 10 levels, both leaves: 96 SAME
+dc3 DuckDb SAME | by value: A sql 3137 utf8-bytes fnv1a64 25c3b67cc253f7f6 | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc3 H2 SAME | by value: A sql 3762 utf8-bytes fnv1a64 26b921657f63efaa | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc3 Postgres SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; Postgre | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc3 Trino SAME | by value: A sql 4531 utf8-bytes fnv1a64 8146ec0e4e3d8d67 | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc3 Databricks SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; Databri | wall 0.2 s peak rss 3 MiB | shared: wall 0.2 s peak rss 3 MiB
+dc3 MariaDb SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; MariaDb | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc3 MySql SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; MySql k | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc3 MongoDb SAME | by value: E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has n | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc3 Snowflake SAME | by value: A sql 4053 utf8-bytes fnv1a64 5d906e1ceb37fbd1 | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc3 ClickHouse SAME | by value: A sql 5928 utf8-bytes fnv1a64 85455074c1b16acf | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc3 SQLite SAME | by value: A sql 17800 utf8-bytes fnv1a64 ceb0dc173e7c672e | wall 0.2 s peak rss 5 MiB | shared: wall 0.2 s peak rss 5 MiB
+dc3 BigQuery SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; BigQuer | wall 0.2 s peak rss 5 MiB | shared: wall 0.2 s peak rss 5 MiB
+dk3 DuckDb SAME | by value: A sql 2084 utf8-bytes fnv1a64 97270b1986ca069b | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dk3 H2 SAME | by value: A sql 2844 utf8-bytes fnv1a64 5d0942ec3fd0b2ef | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dk3 Postgres SAME | by value: A sql 2643 utf8-bytes fnv1a64 1181a273ea3bbd35 | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dk3 Trino SAME | by value: A sql 3667 utf8-bytes fnv1a64 643c8e205cc45b8a | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dk3 Databricks SAME | by value: A sql 6781 utf8-bytes fnv1a64 7e635f094e71172c | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dk3 MariaDb SAME | by value: A sql 3563 utf8-bytes fnv1a64 9c29df6485a3ceb5 | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dk3 MySql SAME | by value: A sql 3563 utf8-bytes fnv1a64 9c29df6485a3ceb5 | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dk3 MongoDb SAME | by value: A sql 9189 utf8-bytes fnv1a64 ae34374a60ed9912 | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dk3 Snowflake SAME | by value: A sql 3189 utf8-bytes fnv1a64 cbbbf603851c3356 | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dk3 ClickHouse SAME | by value: A sql 4686 utf8-bytes fnv1a64 4984630de90960c4 | wall 0.2 s peak rss 4 MiB | shared: wall 0.2 s peak rss 4 MiB
+dk3 SQLite SAME | by value: A sql 12704 utf8-bytes fnv1a64 c08db2a2153c2280 | wall 0.2 s peak rss 5 MiB | shared: wall 0.2 s peak rss 5 MiB
+dk3 BigQuery SAME | by value: A sql 3671 utf8-bytes fnv1a64 126e4ee802597355 | wall 0.2 s peak rss 5 MiB | shared: wall 0.2 s peak rss 5 MiB
+dc6 DuckDb SAME | by value: A sql 85973 utf8-bytes fnv1a64 95ebdec3cf2bd843 | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc6 H2 SAME | by value: A sql 103446 utf8-bytes fnv1a64 717dd3c67c4271f7 | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 5 MiB
+dc6 Postgres SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; Postgre | wall 0.2 s peak rss 6 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc6 Trino SAME | by value: A sql 124924 utf8-bytes fnv1a64 1788d0aa49131075 | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 5 MiB
+dc6 Databricks SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; Databri | wall 0.2 s peak rss 6 MiB | shared: wall 0.2 s peak rss 3 MiB
+dc6 MariaDb SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; MariaDb | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc6 MySql SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; MySql k | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc6 MongoDb SAME | by value: E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has n | wall 0.2 s peak rss 6 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc6 Snowflake SAME | by value: A sql 112161 utf8-bytes fnv1a64 475c5d1df7680026 | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 5 MiB
+dc6 ClickHouse SAME | by value: A sql 155454 utf8-bytes fnv1a64 c8cc0a2f2b1a8827 | wall 0.2 s peak rss 8 MiB | shared: wall 0.2 s peak rss 5 MiB
+dc6 SQLite SAME | by value: A sql 208847 utf8-bytes fnv1a64 2d2d2c2e66005f0e | wall 0.2 s peak rss 10 MiB | shared: wall 0.2 s peak rss 6 MiB
+dc6 BigQuery SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; BigQuer | wall 0.2 s peak rss 8 MiB | shared: wall 0.2 s peak rss 5 MiB
+dk6 DuckDb SAME | by value: A sql 57542 utf8-bytes fnv1a64 8cdb0b1eb4d7a7be | wall 0.2 s peak rss 6 MiB | shared: wall 0.2 s peak rss 4 MiB
+dk6 H2 SAME | by value: A sql 78660 utf8-bytes fnv1a64 947f42b56bb25ee8 | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 5 MiB
+dk6 Postgres SAME | by value: A sql 73545 utf8-bytes fnv1a64 407353a67b2cc29e | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 5 MiB
+dk6 Trino SAME | by value: A sql 101596 utf8-bytes fnv1a64 b11bbedefa384ff6 | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 4 MiB
+dk6 Databricks SAME | by value: A sql 438205 utf8-bytes fnv1a64 f9afd1e7163a79d4 | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 6 MiB
+dk6 MariaDb SAME | by value: A sql 98684 utf8-bytes fnv1a64 c768d2f706b0d708 | wall 0.2 s peak rss 8 MiB | shared: wall 0.2 s peak rss 5 MiB
+dk6 MySql SAME | by value: A sql 98684 utf8-bytes fnv1a64 c768d2f706b0d708 | wall 0.2 s peak rss 8 MiB | shared: wall 0.2 s peak rss 5 MiB
+dk6 MongoDb SAME | by value: A sql 247635 utf8-bytes fnv1a64 d0130cc99ce1bfa2 | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 5 MiB
+dk6 Snowflake SAME | by value: A sql 88833 utf8-bytes fnv1a64 31d62db16a0b21ff | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 5 MiB
+dk6 ClickHouse SAME | by value: A sql 121920 utf8-bytes fnv1a64 ca45152904a44a52 | wall 0.2 s peak rss 7 MiB | shared: wall 0.2 s peak rss 5 MiB
+dk6 SQLite SAME | by value: A sql 150243 utf8-bytes fnv1a64 3b21772c731c2a34 | wall 0.2 s peak rss 9 MiB | shared: wall 0.2 s peak rss 6 MiB
+dk6 BigQuery SAME | by value: A sql 31840 utf8-bytes fnv1a64 dca4afad92b0f793 | wall 0.2 s peak rss 9 MiB | shared: wall 0.2 s peak rss 5 MiB
+dc9 DuckDb SAME | by value: A sql 2322545 utf8-bytes fnv1a64 9200b15e99817aa8 | wall 0.2 s peak rss 74 MiB | shared: wall 0.2 s peak rss 15 MiB
+dc9 H2 SAME | by value: A sql 2794914 utf8-bytes fnv1a64 ef5a228ba4d945d8 | wall 0.2 s peak rss 74 MiB | shared: wall 0.2 s peak rss 15 MiB
+dc9 Postgres SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; Postgre | wall 0.2 s peak rss 63 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc9 Trino SAME | by value: A sql 3375535 utf8-bytes fnv1a64 f94387b1594495e7 | wall 0.2 s peak rss 77 MiB | shared: wall 0.2 s peak rss 18 MiB
+dc9 Databricks SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; Databri | wall 0.2 s peak rss 62 MiB | shared: wall 0.2 s peak rss 3 MiB
+dc9 MariaDb SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; MariaDb | wall 0.2 s peak rss 92 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc9 MySql SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; MySql k | wall 0.2 s peak rss 92 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc9 MongoDb SAME | by value: E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has n | wall 0.2 s peak rss 63 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc9 Snowflake SAME | by value: A sql 3031077 utf8-bytes fnv1a64 b62fa0744c34300b | wall 0.2 s peak rss 76 MiB | shared: wall 0.2 s peak rss 15 MiB
+dc9 ClickHouse SAME | by value: A sql 4192656 utf8-bytes fnv1a64 558d57241a4d7613 | wall 0.2 s peak rss 85 MiB | shared: wall 0.2 s peak rss 19 MiB
+dc9 SQLite SAME | by value: A sql 1744216 utf8-bytes fnv1a64 2e2262d43e310be0 | wall 0.4 s peak rss 102 MiB | shared: wall 0.2 s peak rss 12 MiB
+dc9 BigQuery SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; BigQuer | wall 0.2 s peak rss 97 MiB | shared: wall 0.2 s peak rss 6 MiB
+dk9 DuckDb SAME | by value: A sql 1554908 utf8-bytes fnv1a64 34f1cd57f17e023f | wall 0.2 s peak rss 69 MiB | shared: wall 0.2 s peak rss 9 MiB
+dk9 H2 SAME | by value: A sql 2125692 utf8-bytes fnv1a64 dc1570a7eccb51a1 | wall 0.2 s peak rss 72 MiB | shared: wall 0.2 s peak rss 15 MiB
+dk9 Postgres SAME | by value: A sql 1987899 utf8-bytes fnv1a64 52febf5d473e856d | wall 0.2 s peak rss 73 MiB | shared: wall 0.2 s peak rss 10 MiB
+dk9 Trino SAME | by value: A sql 2745679 utf8-bytes fnv1a64 b118ee088f808794 | wall 0.2 s peak rss 73 MiB | shared: wall 0.2 s peak rss 16 MiB
+dk9 Databricks SAME | by value: A sql 28049341 utf8-bytes fnv1a64 53b182e4f2009814 | wall 0.4 s peak rss 175 MiB | shared: wall 0.4 s peak rss 116 MiB
+dk9 MariaDb SAME | by value: A sql 2666951 utf8-bytes fnv1a64 0011e5ca466fea2d | wall 0.2 s peak rss 104 MiB | shared: wall 0.2 s peak rss 16 MiB
+dk9 MySql SAME | by value: A sql 2666951 utf8-bytes fnv1a64 0011e5ca466fea2d | wall 0.2 s peak rss 104 MiB | shared: wall 0.2 s peak rss 14 MiB
+dk9 MongoDb SAME | by value: A sql 6685677 utf8-bytes fnv1a64 71ccf246945a0d9a | wall 0.2 s peak rss 87 MiB | shared: wall 0.2 s peak rss 26 MiB
+dk9 Snowflake SAME | by value: A sql 2401221 utf8-bytes fnv1a64 e307eda6d7bb7b94 | wall 0.2 s peak rss 74 MiB | shared: wall 0.2 s peak rss 16 MiB
+dk9 ClickHouse SAME | by value: A sql 3287238 utf8-bytes fnv1a64 cbc64b4d8b192370 | wall 0.2 s peak rss 84 MiB | shared: wall 0.2 s peak rss 16 MiB
+dk9 SQLite SAME | by value: A sql 1257548 utf8-bytes fnv1a64 213a86104498be76 | wall 0.4 s peak rss 101 MiB | shared: wall 0.2 s peak rss 10 MiB
+dk9 BigQuery SAME | by value: A sql 257489 utf8-bytes fnv1a64 9bed08f187a78789 | wall 0.4 s peak rss 98 MiB | shared: wall 0.2 s peak rss 7 MiB
+dc10 DuckDb SAME | by value: A sql 6967733 utf8-bytes fnv1a64 536b7985727a8853 | wall 0.2 s peak rss 205 MiB | shared: wall 0.2 s peak rss 26 MiB
+dc10 H2 SAME | by value: A sql 8384886 utf8-bytes fnv1a64 b1a7da9a51cdc1af | wall 0.4 s peak rss 215 MiB | shared: wall 0.4 s peak rss 39 MiB
+dc10 Postgres SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; Postgre | wall 0.2 s peak rss 180 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc10 Trino SAME | by value: A sql 10126804 utf8-bytes fnv1a64 b9658b2335408065 | wall 0.2 s peak rss 222 MiB | shared: wall 0.2 s peak rss 45 MiB
+dc10 Databricks SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; Databri | wall 0.2 s peak rss 180 MiB | shared: wall 0.2 s peak rss 3 MiB
+dc10 MariaDb SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; MariaDb | wall 0.2 s peak rss 269 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc10 MySql SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; MySql k | wall 0.2 s peak rss 269 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc10 MongoDb SAME | by value: E com.legend.sql.DialectCapability: a date-time finer than a millisecond (2024-01-02T03:04:05.123456789) has n | wall 0.2 s peak rss 180 MiB | shared: wall 0.2 s peak rss 4 MiB
+dc10 Snowflake SAME | by value: A sql 9093441 utf8-bytes fnv1a64 dd6c35cf9d0311de | wall 0.4 s peak rss 220 MiB | shared: wall 0.2 s peak rss 44 MiB
+dc10 ClickHouse SAME | by value: A sql 12577614 utf8-bytes fnv1a64 26c98ab5fb6b6b2f | wall 0.4 s peak rss 253 MiB | shared: wall 0.4 s peak rss 55 MiB
+dc10 SQLite SAME | by value: A sql 3500332 utf8-bytes fnv1a64 960b9668fb2afa42 | wall 0.9 s peak rss 289 MiB | shared: wall 0.2 s peak rss 21 MiB
+dc10 BigQuery SAME | by value: E com.legend.sql.DialectCapability: the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; BigQuer | wall 0.9 s peak rss 276 MiB | shared: wall 0.2 s peak rss 7 MiB
+dk10 DuckDb SAME | by value: A sql 4664822 utf8-bytes fnv1a64 55a0680280841786 | wall 0.2 s peak rss 198 MiB | shared: wall 0.2 s peak rss 20 MiB
+dk10 H2 SAME | by value: A sql 6377220 utf8-bytes fnv1a64 7b7754e9f48f76a8 | wall 0.2 s peak rss 202 MiB | shared: wall 0.4 s peak rss 27 MiB
+dk10 Postgres SAME | by value: A sql 5963865 utf8-bytes fnv1a64 8193d88ad30b4d26 | wall 0.2 s peak rss 201 MiB | shared: wall 0.2 s peak rss 26 MiB
+dk10 Trino SAME | by value: A sql 8237236 utf8-bytes fnv1a64 9e6a711f98e6d412 | wall 0.2 s peak rss 209 MiB | shared: wall 0.2 s peak rss 30 MiB
+dk10 Databricks SAME | by value: A sql 112197565 utf8-bytes fnv1a64 c5d183c06f866dd4 | wall 1.5 s peak rss 615 MiB | shared: wall 1.5 s peak rss 441 MiB
+dk10 MariaDb SAME | by value: A sql 8001044 utf8-bytes fnv1a64 15bb73a7d2feb564 | wall 0.4 s peak rss 297 MiB | shared: wall 0.2 s peak rss 30 MiB
+dk10 MySql SAME | by value: A sql 8001044 utf8-bytes fnv1a64 15bb73a7d2feb564 | wall 0.2 s peak rss 297 MiB | shared: wall 0.2 s peak rss 32 MiB
+dk10 MongoDb SAME | by value: A sql 20056995 utf8-bytes fnv1a64 15c8aa0eea11ab02 | wall 0.2 s peak rss 263 MiB | shared: wall 0.2 s peak rss 88 MiB
+dk10 Snowflake SAME | by value: A sql 7203873 utf8-bytes fnv1a64 f4e25ba5546b2adf | wall 0.2 s peak rss 206 MiB | shared: wall 0.2 s peak rss 28 MiB
+dk10 ClickHouse SAME | by value: A sql 9861360 utf8-bytes fnv1a64 ae2ed674ac26aaea | wall 0.4 s peak rss 243 MiB | shared: wall 0.4 s peak rss 45 MiB
+dk10 SQLite SAME | by value: A sql 2524448 utf8-bytes fnv1a64 1cafd4c920729748 | wall 0.9 s peak rss 286 MiB | shared: wall 0.2 s peak rss 18 MiB
+dk10 BigQuery SAME | by value: A sql 515665 utf8-bytes fnv1a64 53b925d1e314fea9 | wall 0.9 s peak rss 278 MiB | shared: wall 0.2 s peak rss 9 MiB

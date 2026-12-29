@@ -144,7 +144,7 @@ fn a_parent_is_rebuilt_only_where_a_child_changed_and_its_fact_recomputed() {
     // two stale facts Java's constructors would never store: the walk recomputes the changed branch's parent alone
     let stale = |f: SqlFn, args: Vec<SqlExpr>| SqlExpr::Call {
         r#fn: f,
-        args,
+        args: args.into(),
         r#type: TypeFact::Unknown,
     };
     let clamped = stale(SqlFn::Substring, vec![string_lit("abc"), int_lit(0), int_lit(2)]);
@@ -1236,6 +1236,144 @@ fn canon_text_nests() {
         table("t", "t0", vec![out("ts", Scalar::Timestamp, Origin::Physical)], vec![]),
     ));
     assert!(DateTimeCanonTextExpansion.rewrite_root(side).is_ok());
+}
+
+/// THE SHARED COMPOSITION IS THE BY-VALUE COMPOSITION (stage S, S3 round 5): from `texts::CANON_SHARED_FROM` levels a
+/// nest's compositions hold their root's arguments as one shared list (main's one operand object under three
+/// parents), so the nest is linear in its depth; the tree is equal, printed alike and answered alike at every
+/// dialect, and a pass that changes nothing leaves the lists shared.
+#[test]
+fn a_shared_canon_nest_is_the_by_value_nest() {
+    crate::stack::on_deep_stack(shared_canon_nests).unwrap();
+}
+
+fn shared_canon_nests() {
+    use crate::texts::{CANON_SHARED_FROM, DateTimeCanonTextExpansion, with_canon_shared_from};
+    fn shared_lists(e: &SqlExpr) -> usize {
+        let mut n = usize::from(matches!(e, SqlExpr::Call { args: lite_sql::Args::Shared(_), .. }));
+        let _ = crate::typing::each_child(e, |c| {
+            n += shared_lists(c);
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        n
+    }
+    for levels in 1..=9u32 {
+        let by_value = with_canon_shared_from(u32::MAX, || DateTimeCanonTextExpansion.rewrite_root(canon_nest(levels)).unwrap());
+        let shared = with_canon_shared_from(0, || DateTimeCanonTextExpansion.rewrite_root(canon_nest(levels)).unwrap());
+        let committed =
+            with_canon_shared_from(CANON_SHARED_FROM, || DateTimeCanonTextExpansion.rewrite_root(canon_nest(levels)).unwrap());
+        assert_eq!(shared, by_value, "{levels} levels");
+        assert_eq!(committed, by_value, "{levels} levels");
+        assert_eq!(format!("{shared:?}"), format!("{by_value:?}"), "{levels} levels");
+        let (v, s, c) = (
+            shared_lists(&select_of(&by_value).projections[0].expr),
+            shared_lists(&select_of(&shared).projections[0].expr),
+            shared_lists(&select_of(&committed).projections[0].expr),
+        );
+        assert_eq!(v, 0, "by value under the threshold: no list is shared");
+        // every composition's root, once a holder: 1 + 3 + ... + 3^(levels - 1)
+        assert_eq!(s, (3usize.pow(levels) - 1) / 2, "{levels} levels shared");
+        assert_eq!(c, if levels >= CANON_SHARED_FROM { s } else { 0 }, "{levels} levels at the committed threshold");
+    }
+    // a pass that rewrites the innermost operand under every holder: the rewritten nest is the by-value walk's, and
+    // equal rewrites of one list are one list again (every composition's root still a shared list)
+    struct Renames;
+    impl SqlRewriter for Renames {
+        fn name(&self) -> &'static str {
+            "Renames"
+        }
+        fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+            crate::rewriter::expr_replaced(e, |e| {
+                Ok(match e {
+                    SqlExpr::Column(c) if c.name == "ts" => Some(col("t0", "renamed", Scalar::Timestamp)),
+                    _ => None,
+                })
+            })
+        }
+    }
+    for levels in [1u32, 4, 9] {
+        let by_value = with_canon_shared_from(u32::MAX, || DateTimeCanonTextExpansion.rewrite_root(canon_nest(levels)).unwrap());
+        let shared = with_canon_shared_from(0, || DateTimeCanonTextExpansion.rewrite_root(canon_nest(levels)).unwrap());
+        let (by_value, shared) = (Renames.rewrite_root(by_value).unwrap(), Renames.rewrite_root(shared).unwrap());
+        crate::rewriter::reshared_cleared();
+        assert_eq!(shared, by_value, "{levels} levels renamed");
+        let text = format!("{:?}", select_of(&shared).projections[0].expr);
+        assert_eq!(text.matches("name: \"renamed\"").count(), 3usize.pow(levels));
+        assert!(!text.contains("name: \"ts\""));
+        assert_eq!(
+            shared_lists(&select_of(&shared).projections[0].expr),
+            (3usize.pow(levels) - 1) / 2,
+            "{levels} levels renamed: the lists are shared again"
+        );
+    }
+    // the same answer at dialects of each growth class, whichever path wrote the tree; a walk that changes nothing
+    // (every pass after the expansion at DuckDb) leaves the lists shared, so the answer costs the nest's memory
+    let args = |levels: u32| {
+        let mut e = r#"{"_type":"column","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"TIMESTAMP"},"nullable":true},"table":"t0","name":"ts","origin":"PHYSICAL"}"#.to_owned();
+        for _ in 0..levels {
+            e = format!(
+                r#"{{"_type":"call","type":{{"_type":"typed","sqlType":{{"_type":"scalar","name":"VARCHAR"}},"nullable":false}},"fn":"DATETIME_CANON_TEXT","args":[{e}]}}"#
+            );
+        }
+        format!(
+            r#"{{"query":{{"_type":"select","projections":[{{"expr":{e},"alias":"v","out":null}}],"distinct":false,"from":{{"_type":"table","name":"t","alias":"t0","outputs":[],"call":false,"storedTypes":{{}},"quoting":{{"schema":false,"table":false}}}},"where":null,"groupBy":[],"orderBy":[],"limit":null,"outputs":[]}}}}"#
+        )
+    };
+    for dialect in ["DuckDb", "Databricks", "MongoDb", "SQLite", "BigQuery", "Postgres", "ClickHouse"] {
+        let spec = format!(r#"{{"dialect":"{dialect}","server":null}}"#);
+        for levels in [1u32, 2, 3, 4, 5, 6] {
+            for op in ["query.renderStatement", "query.render"] {
+                let asked = |from: u32| {
+                    with_canon_shared_from(from, || crate::dispatch(&spec, op, &args(levels)))
+                        .map_err(|r| (r.class, r.message))
+                };
+                let by_value = asked(u32::MAX);
+                assert!(by_value.is_ok(), "{dialect} {op} {levels}: {by_value:?}");
+                assert_eq!(asked(0), by_value, "{dialect} {op} {levels} levels, every composition shared");
+                assert_eq!(asked(CANON_SHARED_FROM), by_value, "{dialect} {op} {levels} levels, the committed threshold");
+            }
+        }
+    }
+}
+
+/// A deep tree's calls made to hold their arguments as shared lists (`rewriter::CallListsShared`, the seam's for args
+/// nested past an ordinary thread's stack): the tree is the value it was, every call's list is shared, and a copy of
+/// a nested call is a count -- a second holder of the same list, not a second list.
+#[test]
+fn a_deep_trees_call_lists_are_shared_and_the_tree_is_the_same() {
+    use crate::rewriter::CallListsShared;
+    let mut e = col("t0", "s", Scalar::Varchar);
+    for _ in 0..40 {
+        e = call(SqlFn::Upper, vec![call(SqlFn::Concat, vec![e, build::string_lit("x")])]);
+    }
+    let was = q(sel(
+        vec![proj(e, "v", Scalar::Varchar)],
+        table("t", "t0", vec![out("s", Scalar::Varchar, Origin::Physical)], vec![]),
+    ));
+    let mut shared = was.clone();
+    assert!(!crate::rewriter::rewrite_mut(&mut CallListsShared, &mut shared).unwrap(), "no node is another node");
+    assert_eq!(shared, was);
+    assert_eq!(format!("{shared:?}"), format!("{was:?}"));
+    fn lists(e: &SqlExpr, own: &mut usize, held: &mut usize) {
+        match e {
+            SqlExpr::Call { args: lite_sql::Args::Own(_), .. } => *own += 1,
+            SqlExpr::Call { args: lite_sql::Args::Shared(_), .. } => *held += 1,
+            _ => {}
+        }
+        let _ = crate::typing::each_child(e, |c| {
+            lists(c, own, held);
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+    }
+    let (mut own, mut held) = (0, 0);
+    lists(&select_of(&shared).projections[0].expr, &mut own, &mut held);
+    assert_eq!((own, held), (0, 80));
+    let top = &select_of(&shared).projections[0].expr;
+    let copy = top.clone();
+    let (SqlExpr::Call { args: a, .. }, SqlExpr::Call { args: b, .. }) = (top, &copy) else {
+        panic!("a call")
+    };
+    assert!(a.is_shared() && lite_base::identity::same(&a.as_slice(), &b.as_slice()), "a copy holds the very list");
 }
 
 /// A statement's raise sites are found by their content's identity: the numbers are the scan's (the first site of an

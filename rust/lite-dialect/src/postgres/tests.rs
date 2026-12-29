@@ -1087,7 +1087,7 @@ fn a_projection_labels_from_its_output_and_types_its_nulls_and_raises() {
     // a raise whose value is a list carries an empty volatile term
     let raise_list = SqlExpr::Call {
         r#fn: SqlFn::Error,
-        args: vec![string_lit("e"), string_lit("1:2")],
+        args: vec![string_lit("e"), string_lit("1:2")].into(),
         r#type: TypeFact::Typed {
             r#type: list_of_type(Scalar::Bigint),
             nullable: true,

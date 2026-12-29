@@ -2315,23 +2315,14 @@ fn heavy_at_the_limit(shape: &str, dialect: &str) -> bool {
 /// What a call gave, for [`depth_answers`]: the answer's JSON, or the refusal's class and message.
 pub type Called = Result<String, (String, String)>;
 
-/// THE CELLS OF MAIN'S DEEPEST ANSWERS THIS LIBRARY DOES NOT ANSWER IN THE TEST'S MEMORY: main's Java answers each
-/// (it holds one tree, by reference); here a pass or a renderer holds a COPY of each nested select while the selects
-/// under it are worked, so the memory grows as the square of the nesting -- more than 8 GiB at main's depth
-/// (MEASURED natively, release, 2026-12-24, `docs/rust-port/sql-fuzz/s3.main-cells.tsv`; BigQuery's `select` over
-/// `modes_counted`'s copy, MongoDb's `Subqueries::marker`). A behaviour difference in the memory an answer costs,
-/// listed open (`rust/oracles/mir/listed-differences.tsv`, docs/rust-port/SQL_FUZZ.md round 4). The test counts
-/// them: a cell here that the file does not hold fails it.
-pub const OVER_MEMORY_AT_MAINS_DEPTH: &[(&str, &str)] = &[
-    ("selects in FROM", "BigQuery"),
-    ("scalar subqueries", "BigQuery"),
-    ("scalar subqueries", "MongoDb"),
-    ("EXISTS in a filter", "BigQuery"),
-    ("EXISTS in a filter", "MongoDb"),
-    ("IN subqueries", "BigQuery"),
-    ("IN subqueries", "MongoDb"),
-    ("lambdas", "BigQuery"),
-];
+/// THE CELLS OF MAIN'S DEEPEST ANSWERS THIS LIBRARY DOES NOT ANSWER IN THE TEST'S MEMORY: NONE (stage S step S3,
+/// round 5). There were eight (nested subqueries, lambdas and selects in FROM at BigQuery and MongoDb: a copy of each
+/// nested select, subquery or lambda body was held while the ones under it were worked, so the memory grew as the
+/// square of the nesting, 8.5 to 27 GiB at main's depth). The copies are gone (BigQuery's `modes_counted` and
+/// `lambda_body` read the tree where it stands, MongoDb's `Subqueries` reads its subqueries where they stand): each
+/// of the eight is asked and is main's answer, at 60 to 278 MiB natively (MEASURED, release, 2026-12-29). The test
+/// still counts the list: a cell put here that the file does not hold fails it.
+pub const OVER_MEMORY_AT_MAINS_DEPTH: &[(&str, &str)] = &[];
 
 /// MAIN'S DEEPEST ANSWERS ARE THE SEAM'S (stage S step S3, round 2): `rust/oracles/mir/depth-answers.tsv.zst`
 /// (`LITE_DEPTH_ANSWERS` names it decompressed) holds, for each deep shape and each dialect, the args the JVM's shim

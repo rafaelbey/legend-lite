@@ -538,7 +538,7 @@ pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
         },
         "call" => SqlExpr::Call {
             r#fn: named(SqlFn::from_name, o.str("fn")?, "function")?,
-            args: exprs(o.arr("args")?)?,
+            args: exprs(o.arr("args")?)?.into(),
             r#type,
         },
         "caseExpr" => SqlExpr::Case {
@@ -725,11 +725,11 @@ pub fn read_agg(o: &Obj) -> Result<SqlAgg, Error> {
         "reducer" => SqlAgg::Reducer(reducer(o, read_fact(o.obj("type")?)?)?),
         "rankingFn" => SqlAgg::RankingFn {
             r#fn: r#fn()?,
-            args: exprs(o.arr("args")?)?,
+            args: exprs(o.arr("args")?)?.into(),
         },
         "valueFn" => SqlAgg::ValueFn {
             r#fn: r#fn()?,
-            args: exprs(o.arr("args")?)?,
+            args: exprs(o.arr("args")?)?.into(),
         },
         other => return Err(unknown_tag("aggregate", other)),
     })

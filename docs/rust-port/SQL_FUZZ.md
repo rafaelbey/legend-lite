@@ -1272,6 +1272,159 @@ bazel test //rust/lite-dialect:dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full 
    pumps of x4,096 and more): under the bound alone, not profiled.
 6. The cause of the residue (which earlier cases leave 9 to 13 GB resident in a child) was not looked for.
 
+## Round 7 (2026-12-29; stage S step S3 round 5, helper `share`, branch `stageS-share`): Rust answers wherever main answers -- the shared operand, the eight cells, the three cases
+
+Round 6 left three things where main's Java answers (or ends properly) and Rust needed the host's memory: eight
+cells at main's own depth, `DATETIME_CANON_TEXT` nested 13 to 22 deep, and three cases the full size asked again
+alone. This round measures main to its end on each, removes the copies, and moves no answer. Earlier sections'
+numbers are as they were written; this section's are its own. Evidence: `sql-fuzz/s3r5.share-cases.txt`,
+`sql-fuzz/s3r5.share-canon.txt`; "inferred" is said where it is. Main is `DepthMain` on main's jars, a fresh JVM a
+call, the default 2 MB platform thread; Rust is release, natively, one call a process.
+
+### A. The eight cells at main's depth: 8 to 27 GB were copies of what was only read
+
+Round 4 listed eight cells of main's deepest answers that Rust was not asked (`OVER_MEMORY_AT_MAINS_DEPTH`).
+Re-measured at the base (`c4820345ec`), each alone: four BigQuery cells were already linear (74 to 280 MiB:
+`CommonSubexpressions`' memo no longer keeps a select); four were not.
+
+| cell (nested, dialect) | main's answer | Rust at the base | after `7a847b27a3` |
+|---|---|---|---|
+| `EXISTS` in a filter x5,600, MongoDb | 1,249,085 chars `11b7323ca8d7d88e` | 4.2 s, 15,180 MiB | 0.03 s, 60 MiB |
+| `IN` subqueries x5,594, MongoDb | 2,165,160 chars `bc3b1c2de45992db` | 7.2 s, 24,085 MiB | 0.05 s, 94 MiB |
+| scalar subqueries x6,490, MongoDb | 1,395,469 chars `332af189b04e8128` | 9.1 s, 27,199 MiB | 0.04 s, 90 MiB |
+| lambdas x5,136, BigQuery | 1,006,696 chars `6d3806f1d30f6d6d` | 18.2 s, 8,460 MiB | 15.8 s, 93 MiB (10.2 s at `ff1be37529`) |
+
+The same bytes as main's at every one of the eight, before and after. Two causes, both a copy a level of a nest
+that was only read: MongoDb's pipeline collected the subqueries of a select by cloning the expression each was
+found in (`mongodb/pipeline.rs`: now gathered by reference, in the order they were marked, the count held to the
+marks'); BigQuery's lambda body was cloned to substitute a parameter that mostly is not there
+(`bigquery.rs::lambda_body`: a `Cow`, copied only where a parameter is substituted). The list
+`OVER_MEMORY_AT_MAINS_DEPTH` is empty and its listed row is gone: the frozen deep answers are 330 the same, **0 not
+asked**, 18 refused for their depth, 0 different, at the seam and at the C boundary.
+
+### B. `DATETIME_CANON_TEXT`: main measured to its end, and the operand held once
+
+**Main, per level, at three heaps** (`-Xmx512m`, `-Xmx4096m`, `-Xmx8192m`: the suite passes `-Xmx<memory_mb>m` and
+no `-Xss`; `tools/junit/defs.bzl`, read). The three heaps ran beside each other and beside Bazel checks, so chars,
+fnv and the error are exact and seconds are a direction. Rust beside it at `2819abe0e0`, taken while main's three
+column-leaf JVMs ran (bytes, fnv and resident memory exact; its seconds and the ratios below a direction).
+`query.renderStatement`;
+the leaf is a timestamp literal where the dialect takes one, a column where it refuses 9 fraction digits.
+
+| dialect (growth a level) | main at 512 MB | main at 4,096 MB | main at 8,192 MB | Rust |
+|---|---|---|---|---|
+| DuckDb (x3) | answers 13 (188,130,065 chars); 14: `Java heap space` after 52 s | answers 15: 1,693,170,977 chars `cf4a99c7d4b5d706`, 153 s, 4,259 MiB; 16: `OutOfMemoryError: Required array length 2147483639 + 10 is too large` after 491 s | 15: 166 s, 5,538 MiB; 16: the same error after 496 s | the same bytes to 15 (27 s, 4,853 MiB); 16: the writer's cap's `OutOfMemoryError` after 52 s |
+| Databricks (x4) | answers 10; 11: `Java heap space` | answers 12: 1,795,162,045 chars `5e198d34e5d37754`, 26.5 s, 4,291 MiB; 13: `Java heap space` | 12: 26.7 s, 5,190 MiB; 13: `Required array length 2147483642 + 6 is too large` | the same bytes to 12 (19 s, 5,217 MiB); 13: the cap after 18 s |
+| SQLite (x2) | answers 15 (112,446,949 chars, 165 s); 16: `Java heap space` after 541 s | answers 16: 224,959,294 chars `d423cfd942cd51bd`, 556 s, 1,127 MiB; 17: no answer in 1,800 s | 16: 557 s, 1,798 MiB; 17: no answer in 1,800 s | the same bytes to 16 (103 s, 759 MiB); 17: 450,009,614 chars in 309 s, 1,506 MiB |
+| BigQuery (x2) | answers 18: 132,545,635 chars `e6d450734361ddef`, 980 s, 629 MiB; 19: no answer in 1,800 s | 18: 990 s; 19: no answer in 1,800 s | 18: 970 s; 19: no answer in 1,800 s | the same bytes to 18 (986 s, 808 MiB); 19 not taken |
+
+So main's end under 23 levels is its text's size, or its heap where that is smaller: its StringBuilder at DuckDb 16
+and Databricks 13 (`Required array length ...`), `Java heap space` one to two levels sooner at 512 MB, and time
+alone at SQLite and BigQuery, where "no answer in 1,800 s" is the measurement's end, not main's (SQLite 17 was
+taken beside other work: about 1,700 s alone, inferred from three times 556 s). The text is exactly
+`A*k^levels + B` a dialect and a leaf (Rust's text at 5 to 8 levels, all twelve dialects; main's bytes wherever
+both were taken), so the first level past a StringBuilder's 2,147,483,645 chars is 13 at Databricks, 15 or 16 at
+the nine dialects of factor three **by the operand** (Snowflake and Trino pass it at 15 over the literal and at
+16 over a column; 16 at all nine whatever the operand), 20 at SQLite, 23 at BigQuery. No depth a growth class is main's end for every
+operand: the bound stays where it is, at 23, the one depth that refuses nothing main could answer, and under it
+the end is what it is on main, the writer's cap.
+
+**The copies.** Rust held the composition by value: three trees a level, 16,476 MiB at DuckDb 14 levels and the
+host's memory from 16. Now (`9aa140d86a`, `b3e768eb57`): a call's arguments are `lite_sql::Args`, an owned list or
+a list several calls share (`Args::Shared`, an `Arc`; the same 24 bytes, equal, hashed and printed as the owned
+list; a write through a shared list copies it), as `Whens` is for the literal pick's arms. Where a tree holds a
+nest of four levels or more (`texts::CANON_SHARED_FROM`; the deepest nest of any saved or suite input is 2, which
+the differential prints and holds), every composition's root holds its arguments as a shared list, so the three
+copies of an operand that is itself a composition are three headers over one list: main's one object under three
+parents. The rewriter walks a shared list in a copy that lives for the walk (the pass sees the nodes it would see
+in place, once a holder, as main's rewriter does) and, where a pass changes it, gives equal results back to the
+holders as one list again (found by the list they were, held to `==`). `CommonSubexpressions` interns a shared
+list once (`2819abe0e0`: SQLite 12 levels 12.1 s -> 1.6 s, main 5.1 s).
+
+- Memory is the nest's and the text's: DuckDb 14 levels 16,476 MiB -> 1,623 MiB (the answer is 564 MB), SQLite 16
+  levels 759 MiB against main's 1,127 to 1,798 MiB.
+- No answer moved: the by-value path beside the shared one at twelve dialects, 3, 6, 9 and 10 levels, two leaves:
+  96 cells the same bytes (unit test `a_shared_canon_nest_is_the_by_value_nest` holds the trees equal to 9
+  levels); the whole check set green with every composition shared (`LITE_CANON_SHARED_FROM=0`) as at the
+  committed threshold, the same lane digests; `sql_bench_alloc mem` byte-identical on all 72 doors at the
+  committed threshold (below it the composition is by value, allocation for allocation).
+- Time is three times a level on both sides (every holder is walked, as on main). Rust is 5 to 6 times faster
+  than main at DuckDb, 1.4 times at Databricks, 5 times at SQLite, and **the same as main at BigQuery** (16 levels
+  87 s against 69 to 82 s; 18 levels 986 s against 970 to 990 s): what is left there is the passes' walks of every
+  holder through the copy.
+
+Listed (`rust/oracles/mir/listed-differences.tsv`): the bound's row carries these measurements; the row "memory:
+13 to 22 deep, Rust exhausts the host" is closed. What stands in its place is a heap row, NOT RULED: at a level
+main's own heap ends (`-Xmx512m`: DuckDb 14, Databricks 11, SQLite 16) Rust answers natively. Through the JVM's
+hand-off a 1.7 GB answer crosses into the caller's heap: that is the existing hand-off heap row (any answer of
+that size) and was **not measured** for this shape.
+
+### C. The three cases the full size asked again alone (358679, 502659, 671199)
+
+| case | input | main's Java, every full call it has (`-Xmx512m`, `-Xmx4096m`, `-Xmx8192m`) | Rust before (`7a847b27a3`) | Rust after (`c0419c65ac`) |
+|---|---|---|---|---|
+| 358679 | `ERROR` nested 4,097 deep; Postgres, DuckDb `query.renderStatement` | `StackOverflowError` in 12 to 17 ms | 820,663 / 692,300 bytes, 1.6 s, 5,742 / 5,740 MiB | the same bytes, 0.36 s, 44 / 42 MiB |
+| 502659 | `PURE_SPLIT_PART` nested 4,091 deep; H2, DuckDb `query.render` | `StackOverflowError` in 11 to 16 ms | H2 refuses (`DialectCapability`, 38 MiB); DuckDb 265,941 bytes, 1.9 s, 6,571 MiB | the same; DuckDb 0.02 s, 63 MiB |
+| 671199 | `ERROR` nested 5,002 deep; DuckDb, SQLite `query.renderStatement` | `StackOverflowError` in 11 to 15 ms | 1,016,833 / 1,212,274 bytes, 2.4 s, 8,953 / 8,965 MiB | the same bytes, 0.5 s, 50 / 54 MiB |
+
+Main answers none of them (its stack ends; `query.renderInline` and `passed` are not ops of the kept runner: not
+measured), so these are the listed row "the seam's depth limit": Rust answers between main's overflow and its own
+limit. The memory was again a copy a level: a sample of the Postgres call is 888 of 1,130 samples under
+`Postgres::raise_on_row` <- `ansi::raised`, which writes a raise's message into a copy of the call's arguments --
+the rest of the nest, at every level. Removed for every such copy at once: args nested past what an ordinary
+thread's stack holds (`seam::deep`) have each call's list made `Args::Shared` where it stands when the query is
+read (`rewriter::CallListsShared`: the list moved, nothing copied), so a copy of a nested call is a count.
+**Bounded, not removed everywhere**: a tree an ordinary thread holds (4,096 levels of JSON on the FFI worker) is
+read as it was, so `ansi::raised` still copies there -- about 2,000 nested raises at most, 1.4 GB (inferred from
+the square).
+
+### D. The three bench rows the record of 2026-12-29 loses
+
+| row | record: Rust / Java | cause (measured) | after |
+|---|---|---|---|
+| large BigQuery/`query.renderStatement` bytes a call | 175,134 / 117,057 | by allocation site on the class's 20 statements, `CommonSubexpressions` holds 78,883 of the 85,905 bytes made under the render: `typing::children`'s list a node in `size` (21,040) and in the DAG's intern (12,530), a node's own text made anew for every node MET and grown by doubling (about 33,000), the key's list copied again (9,225) | **81,438.4** (0.70 of Java's; 760.6 allocations, was 1,334.6): `ff1be37529` -- children handed one by one, one text and one stack kept, a node found by hash and `==`, made once a DISTINCT node |
+| small Snowflake/`query.render` p99 | 4,958 / 3,042 ns | the class's p99 is its costliest statement: statement 20, `JARO_WINKLER`, 4,563 bytes of SQL made by some sixty `format!`s around seven fresh names: 5,292 ns against the class's median 750 | statement 20 **2,000 ns**, the class's p99 2,500 (`2b42f89640`: the text made once as its pieces and names, written in one allocation) |
+| small MongoDb/`query.render` p99 | 1,625 / 1,583 ns | statements 64 (`ASCII_CODE`), 63 (`CHR`), 58 (`JARO_WINKLER`): 1,667 ns each against the median 583 -- the 128-character table escaped and the texts joined from their pieces every call | the three under **800 ns**, the class's p99 1,084 (`2b42f89640`: the four texts that hold no argument are statics) |
+
+The bytes are exact counters. The two p99 rows are per-statement medians of 2,001 renders taken beside other work
+(`sql-fuzz/s3r5.share-cases.txt`): the ratios are the finding, the nanoseconds are not a record's. The exact survey
+(`sql_bench_alloc mem`, the record's inputs, 72 doors x 2 counters) from the base to `2819abe0e0`: 30 rows moved,
+**0 worse**; every BigQuery and SQLite door is smaller (large SQLite/`query.render` 103,923 -> 51,866 bytes).
+
+### No answer moved (the checks, a commit at a time)
+
+COMMON_S3's Bazel set in a pinned check worktree, through `heavy.sh` on AC, at each source commit `7a847b27a3`,
+`9aa140d86a`, `b3e768eb57`, `c0419c65ac`, `ff1be37529`, `2b42f89640` (the guards with five of them, all but `ff1be37529`):
+rc 0 every time; the differential 699,035 identical + 6 listed, 0 unlisted, at all twelve dialects; the crash test
+green; the lane digests `130d11290dccf83b` (the seam) and `96c566906da48780` (the C boundary), unchanged; main's
+deepest answers 330 the same, 0 not asked, 18 refused for their depth, 0 different; the literal pick's 12 asked
+rows the same. `b3e768eb57` and `c0419c65ac` also with `--test_env=LITE_CANON_SHARED_FROM=0` (every composition
+shared): the same counts and digests.
+
+### The record: NOT TAKEN
+
+The Mac went to battery at 11:15 on 2026-12-29, before the last three runs; `heavy.sh` starts nothing on battery.
+**Not run**: the check set at `2819abe0e0` and at the tip (their library tests pass: 461 of 461; the exact survey
+is byte-identical; the 96 by-value-against-shared cells are the same at `2819abe0e0`); the full size at both
+targets; the lane five times; the narrow re-take of the touched doors and the record's thin wins, Java beside
+Rust on a quiet machine (so the two p99 rows above are per-statement ratios, not re-taken rows, and the suspected
++3% of `b3e768eb57` on H2 and MongoDb `query.render`, seen twice in A/B runs under load, is neither confirmed nor
+excluded: small H2/`query.renderStatement` calls_per_s_1t wins by 1.035 in the record). The number of cases the
+full size asks again alone is therefore **not counted** (expected 0, inferred: the three it re-asked need 42 to 63
+MiB now), and the re-ask rule (`d8c58915df`) is not reverted. Scratch `port-scratch/stageS/s3/share/RESUME.md`
+lists the runs owed, in order, with their commands.
+
+### Not closed / not done
+
+1. Everything under "The record: NOT TAKEN".
+2. BigQuery's canon nests take main's time, not less (the passes' walk of every holder through a copy of the
+   shared list). A pass that leaves a shared list as it was could be told so once a list, not once a holder; that
+   needs each pass's word that its walk of a subtree depends on the subtree alone. Not done.
+3. `ansi::raised` still copies a raise's arguments in a tree an ordinary thread holds (C, above): about 2,000
+   nested raises, 1.4 GB, inferred. The copy itself (a list made to replace one element) is not removed.
+4. Through the JVM's hand-off the canon nest's large answers were not measured (the hand-off heap row).
+5. Main's `query.renderInline` and `passed` on the three cases were not measured (the kept runner has neither op).
+
 ## Open
 
 1. **No bound on the text (the owner's decision).** The oracle line
@@ -1339,6 +1492,10 @@ bazel test //rust/lite-dialect:dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full 
    site found by a scan of deep equals: the cube of a nest of raises, now its square; `DATETIME_CANON_TEXT`'s three
    copies a level: refused from 23 levels); the copies' memory from 13 to 22 levels is listed, NOT RULED. Both
    targets pass at the full size, the seam with three cases asked again alone (round 6's section).*
+   *Round 7: the copies are gone where main answers: the eight cells at main's depth need 60 to 280 MiB (0 not
+   asked), `DATETIME_CANON_TEXT`'s operand is held once (the memory row is closed; Rust answers every level main
+   was measured to answer and ends where main's StringBuilder ends), and the three re-asked cases need 42 to 63
+   MiB. The full size and the lane were NOT re-run at that tip (battery): round 7's section.*
 5. **`java.lang.StackOverflowError` is not a class SEAM.md section 5 names** (the ClickHouse guard of `04c51ff4e8`;
    section 6 has it for SQLite). A line there is the lead's.
    *Round 2: closed. The kind `STACK_OVERFLOW`; the JVM rethrows a `StackOverflowError`.*

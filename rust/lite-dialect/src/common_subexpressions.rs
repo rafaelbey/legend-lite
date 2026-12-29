@@ -465,9 +465,12 @@ fn own_size(e: &SqlExpr) -> u64 {
 /// Java's `size`, over a tree (a bind's expressions are not in the DAG).
 fn size(e: &SqlExpr) -> u64 {
     let mut n = own_size(e);
-    for k in children(e) {
-        n = (u64::MAX / 4).min(n + size(&k));
-    }
+    // (the children handed one by one: `children`'s list a node was 21,040 bytes a call of the bench's large
+    // BigQuery statements, MEASURED by allocation site)
+    let _ = crate::typing::each_child(e, |k| {
+        n = (u64::MAX / 4).min(n + size(k));
+        std::ops::ControlFlow::<()>::Continue(())
+    });
     n
 }
 
@@ -561,6 +564,10 @@ fn plain(s: &SqlSelect) -> bool {
 /// One distinct subtree: its children's nodes, and what the pass asks of it.
 #[derive(Debug)]
 struct Node {
+    /// its own fields ([`shallow_into`]'s text): with `kids`, its identity
+    own: Box<str>,
+    /// the next node of this node's hash in [`Dag::heads`], if any
+    next: Option<usize>,
     kids: Vec<usize>,
     size: u64,
     movable: bool,
@@ -573,8 +580,15 @@ struct Node {
 /// An expression's hash-consed DAG (Java's tree after `canonical`, where equal subtrees are one object).
 #[derive(Debug, Default)]
 struct Dag {
-    ids: HashMap<(String, Vec<usize>), usize>,
+    /// By the hash of a node's own fields and its children's nodes: the last node made of that hash; the others of
+    /// it follow by `Node::next`. A node is found by `==` of both ([`Dag::held`]): the hash only narrows. (A map
+    /// keyed by the text and the children themselves made both for every node MET -- a text grown by doubling and a
+    /// list -- where a node met again needs neither: MEASURED, by allocation site on the bench's large BigQuery
+    /// statements, as the largest part of the pass's 78,883 bytes a call.)
+    heads: HashMap<u64, usize>,
     nodes: Vec<Node>,
+    /// the children's nodes of the nodes being interned, innermost last: a node's are the tail from its base
+    kids: Vec<usize>,
     /// The nodes of the arms of each list of arms several CASEs hold (`lite_sql::Whens::Shared`: a literal pick's
     /// nest), by the list's address, in `children`'s order (an arm's condition, then its branch): a node is its
     /// subtree's alone, so the list met under another CASE has these nodes again and is not read again -- a nest
@@ -582,15 +596,38 @@ struct Dag {
     /// identity: the map holds each list, as Java's `IdentityHashMap` its keys, so a list a child made for the
     /// call holds cannot lend its address to another while this lives.)
     lists: IdMap<SharedArms, Vec<usize>>,
+    /// The nodes of the arguments of each list of arguments several calls hold (`lite_sql::Args::Shared`: a nest of
+    /// DATETIME_CANON_TEXT, whose composition holds its operand three times), by the list's address, as `lists` for
+    /// arms: the nest is interned in the time of its distinct lists, where it has three holders a level to read --
+    /// 3^levels nodes, each its own text made and hashed (MEASURED at SQLite, where this pass binds the nest: Rust
+    /// 12.1 s at 12 levels and 28.3 s at 13 against main's Java 5.1 s and 16.2 s, a sample of it this text and its
+    /// hash).
+    args: IdMap<SharedArgs, Vec<usize>>,
 }
+
+/// A list of arguments several calls hold, as [`lite_sql::Args::Shared`] holds it.
+type SharedArgs = std::sync::Arc<Vec<SqlExpr>>;
 
 /// A list of arms several CASEs hold, as [`lite_sql::Whens::Shared`] holds it.
 type SharedArms = std::sync::Arc<Vec<lite_sql::When>>;
 
 impl Dag {
+    /// The node of `own` and `kids`, if it is made.
+    fn held(&self, hash: u64, own: &str, kids: &[usize]) -> Option<usize> {
+        let mut at = self.heads.get(&hash).copied();
+        while let Some(id) = at {
+            let node = &self.nodes[id];
+            if &*node.own == own && node.kids == kids {
+                return Some(id);
+            }
+            at = node.next;
+        }
+        None
+    }
+
     /// The node of `e`'s subtree, made on its first meeting.
     fn intern(&mut self, e: &SqlExpr) -> Result<usize, Refusal> {
-        let mut kids = Vec::new();
+        let base = self.kids.len();
         if let SqlExpr::Case {
             whens: lite_sql::Whens::Shared(list),
             otherwise,
@@ -599,52 +636,92 @@ impl Dag {
         {
             // `children`'s order: each arm's condition and branch, then the ELSE
             match self.lists.get(list) {
-                Some(arms) => kids.extend_from_slice(arms),
+                Some(arms) => self.kids.extend_from_slice(arms),
                 None => {
                     for w in list.iter() {
-                        kids.push(self.intern(&w.condition)?);
-                        kids.push(self.intern(&w.then)?);
+                        let id = self.intern(&w.condition)?;
+                        self.kids.push(id);
+                        let id = self.intern(&w.then)?;
+                        self.kids.push(id);
                     }
-                    self.lists.insert(SharedArms::clone(list), kids.clone());
+                    self.lists.insert(SharedArms::clone(list), self.kids[base..].to_vec());
                 }
             }
             if let Some(o) = otherwise {
-                kids.push(self.intern(o)?);
+                let id = self.intern(o)?;
+                self.kids.push(id);
+            }
+        } else if let SqlExpr::Call {
+            args: lite_sql::Args::Shared(list),
+            ..
+        } = e
+        {
+            // `children`'s order: the arguments
+            match self.args.get(list) {
+                Some(nodes) => self.kids.extend_from_slice(nodes),
+                None => {
+                    for a in list.iter() {
+                        let id = self.intern(a)?;
+                        self.kids.push(id);
+                    }
+                    self.args.insert(SharedArgs::clone(list), self.kids[base..].to_vec());
+                }
             }
         } else {
-            for k in children(e) {
-                kids.push(self.intern(&k)?);
+            let mut refused = None;
+            let _ = crate::typing::each_child(e, |k| match self.intern(k) {
+                Ok(id) => {
+                    self.kids.push(id);
+                    std::ops::ControlFlow::Continue(())
+                }
+                Err(r) => {
+                    refused = Some(r);
+                    std::ops::ControlFlow::Break(())
+                }
+            });
+            if let Some(r) = refused {
+                return Err(r);
             }
         }
-        let key = (shallow(e), kids);
-        if let Some(id) = self.ids.get(&key) {
-            return Ok(*id);
-        }
-        let kids = key.1.clone();
-        let mut size = own_size(e);
-        let mut movable = own_movable(e);
-        let name = match e {
-            SqlExpr::Column(c) if c.table.is_none() => Some(c.name.clone()),
-            _ => None,
+        let mut own = OWN.take();
+        own.clear();
+        shallow_into(e, &mut own);
+        let hash = hash_of(&own, &self.kids[base..]);
+        let id = match self.held(hash, &own, &self.kids[base..]) {
+            Some(id) => id,
+            None => {
+                let kids = self.kids[base..].to_vec();
+                let mut size = own_size(e);
+                let mut movable = own_movable(e);
+                let name = match e {
+                    SqlExpr::Column(c) if c.table.is_none() => Some(c.name.clone()),
+                    _ => None,
+                };
+                for k in &kids {
+                    let kid = &self.nodes[*k];
+                    size = (u64::MAX / 4).min(size + kid.size);
+                    movable &= kid.movable;
+                }
+                let params = match e {
+                    SqlExpr::Lambda(l) => l.params.clone(),
+                    _ => Vec::new(),
+                };
+                let id = self.nodes.len();
+                let next = self.heads.insert(hash, id);
+                self.nodes.push(Node {
+                    own: own.as_str().into(),
+                    next,
+                    kids,
+                    size,
+                    movable,
+                    name,
+                    params,
+                });
+                id
+            }
         };
-        for k in &kids {
-            let kid = &self.nodes[*k];
-            size = (u64::MAX / 4).min(size + kid.size);
-            movable &= kid.movable;
-        }
-        let params = match e {
-            SqlExpr::Lambda(l) => l.params.clone(),
-            _ => Vec::new(),
-        };
-        let id = self.nodes.len();
-        self.nodes.push(Node {
-            kids,
-            size,
-            movable,
-            name,
-            params,
-        });
-        self.ids.insert(key, id);
+        self.kids.truncate(base);
+        own_kept(own);
         Ok(id)
     }
 
@@ -681,6 +758,7 @@ impl Dag {
             target: usize,
             found: &mut Option<SqlExpr>,
             read: &mut IdSet<SharedArms>,
+            read_args: &mut IdSet<SharedArgs>,
         ) -> Option<usize> {
             let mut kids = Vec::new();
             if let SqlExpr::Case {
@@ -694,7 +772,7 @@ impl Dag {
                     _ => {
                         for w in list.iter() {
                             for k in [&w.condition, &w.then] {
-                                kids.push(find(dag, k, target, found, read)?);
+                                kids.push(find(dag, k, target, found, read, read_args)?);
                                 if found.is_some() {
                                     return None;
                                 }
@@ -704,20 +782,42 @@ impl Dag {
                     }
                 }
                 if let Some(o) = otherwise {
-                    kids.push(find(dag, o, target, found, read)?);
+                    kids.push(find(dag, o, target, found, read, read_args)?);
                     if found.is_some() {
                         return None;
                     }
                 }
+            } else if let SqlExpr::Call {
+                args: lite_sql::Args::Shared(list),
+                ..
+            } = e
+            {
+                match dag.args.get(list) {
+                    Some(nodes) if read_args.contains(list) => kids.extend_from_slice(nodes),
+                    _ => {
+                        for a in list.iter() {
+                            kids.push(find(dag, a, target, found, read, read_args)?);
+                            if found.is_some() {
+                                return None;
+                            }
+                        }
+                        read_args.insert(SharedArgs::clone(list));
+                    }
+                }
             } else {
                 for k in children(e) {
-                    kids.push(find(dag, &k, target, found, read)?);
+                    kids.push(find(dag, &k, target, found, read, read_args)?);
                     if found.is_some() {
                         return None;
                     }
                 }
             }
-            let id = *dag.ids.get(&(shallow(e), kids))?;
+            let mut own = OWN.take();
+            own.clear();
+            shallow_into(e, &mut own);
+            let held = dag.held(hash_of(&own, &kids), &own, &kids);
+            own_kept(own);
+            let id = held?;
             if id == target {
                 *found = Some(e.clone());
                 return None;
@@ -725,7 +825,7 @@ impl Dag {
             Some(id)
         }
         let mut found = None;
-        find(self, e, target, &mut found, &mut IdSet::new());
+        find(self, e, target, &mut found, &mut IdSet::new(), &mut IdSet::new());
         found.ok_or_else(|| Refusal::illegal_state("a bound node is no subtree of its expression"))
     }
 
@@ -745,42 +845,47 @@ impl Dag {
     }
 }
 
-/// A node's own fields, its children aside: with its children's nodes, its identity in the DAG (two nodes are equal
-/// exactly when these and their children are).
-fn shallow(e: &SqlExpr) -> String {
+/// A node's own fields, its children aside, written onto `out`: with its children's nodes, its identity in the DAG
+/// (two nodes are equal exactly when these and their children are).
+fn shallow_into(e: &SqlExpr, out: &mut String) {
     use SqlExpr as E;
+    use std::fmt::Write;
+    // (a write into a `String` does not fail)
+    macro_rules! put {
+        ($($t:tt)*) => {{ let _ = write!(out, $($t)*); }};
+    }
     match e {
-        E::StoredRead { stored, r#type, .. } => format!("StoredRead {stored:?} {type:?}"),
+        E::StoredRead { stored, r#type, .. } => put!("StoredRead {stored:?} {type:?}"),
         E::ReduceCollection {
             reducer,
             extras,
             r#type,
             ..
         } => {
-            format!("ReduceCollection {reducer:?} {} {type:?}", extras.len())
+            put!("ReduceCollection {reducer:?} {} {type:?}", extras.len())
         }
-        E::Membership { rows, r#type, .. } => format!("Membership {} {type:?}", rows.is_some()),
-        E::Group { r#type, .. } => format!("Group {type:?}"),
-        E::ArrayLit { elements, r#type } => format!("ArrayLit {} {type:?}", elements.len()),
-        E::OrderedListAgg { r#type, .. } => format!("OrderedListAgg {type:?}"),
+        E::Membership { rows, r#type, .. } => put!("Membership {} {type:?}", rows.is_some()),
+        E::Group { r#type, .. } => put!("Group {type:?}"),
+        E::ArrayLit { elements, r#type } => put!("ArrayLit {} {type:?}", elements.len()),
+        E::OrderedListAgg { r#type, .. } => put!("OrderedListAgg {type:?}"),
         E::StructLit { fields, r#type } => {
             let own: Vec<(&String, &Option<SqlType>)> = fields.iter().map(|f| (&f.name, &f.declared)).collect();
-            format!("StructLit {own:?} {type:?}")
+            put!("StructLit {own:?} {type:?}")
         }
-        E::StructGet { field, r#type, .. } => format!("StructGet {field:?} {type:?}"),
-        E::Call { r#fn, args, r#type } => format!("Call {fn:?} {} {type:?}", args.len()),
+        E::StructGet { field, r#type, .. } => put!("StructGet {field:?} {type:?}"),
+        E::Call { r#fn, args, r#type } => put!("Call {fn:?} {} {type:?}", args.len()),
         E::Case {
             whens,
             otherwise,
             reason,
             r#type,
-        } => format!("Case {} {} {reason:?} {type:?}", whens.len(), otherwise.is_some()),
-        E::InSubquery { subquery, r#type, .. } => format!("InSubquery {subquery:?} {type:?}"),
+        } => put!("Case {} {} {reason:?} {type:?}", whens.len(), otherwise.is_some()),
+        E::InSubquery { subquery, r#type, .. } => put!("InSubquery {subquery:?} {type:?}"),
         E::CheckedDefects { hoists, r#type, .. } => {
             let own: Vec<(&Vec<String>, bool)> = hoists.iter().map(|h| (&h.path, h.to_many)).collect();
-            format!("CheckedDefects {own:?} {type:?}")
+            put!("CheckedDefects {own:?} {type:?}")
         }
-        E::CheckedChildValue { to_many, r#type, .. } => format!("CheckedChildValue {to_many} {type:?}"),
+        E::CheckedChildValue { to_many, r#type, .. } => put!("CheckedChildValue {to_many} {type:?}"),
         E::Quantified {
             comparison,
             quantifier,
@@ -788,7 +893,7 @@ fn shallow(e: &SqlExpr) -> String {
             r#type,
             ..
         } => {
-            format!("Quantified {comparison:?} {quantifier:?} {subquery:?} {type:?}")
+            put!("Quantified {comparison:?} {quantifier:?} {subquery:?} {type:?}")
         }
         E::CheckedOne {
             scalar_carrier,
@@ -797,13 +902,13 @@ fn shallow(e: &SqlExpr) -> String {
             r#type,
             ..
         } => {
-            format!("CheckedOne {scalar_carrier} {at_least_only} {stated_size:?} {type:?}")
+            put!("CheckedOne {scalar_carrier} {at_least_only} {stated_size:?} {type:?}")
         }
-        E::RaiseText { kind, operands } => format!("RaiseText {kind:?} {}", operands.len()),
+        E::RaiseText { kind, operands } => put!("RaiseText {kind:?} {}", operands.len()),
         // a tagged value's or list's kinds and slots (the seam's form of 2026-11-30); its values are its children
         E::Tagged { candidates, r#type, .. } => {
             let own: Vec<(&String, &SqlType)> = candidates.iter().map(|c| (&c.kind, &c.slot)).collect();
-            format!("Tagged {own:?} {type:?}")
+            put!("Tagged {own:?} {type:?}")
         }
         E::TaggedList {
             channels,
@@ -813,9 +918,9 @@ fn shallow(e: &SqlExpr) -> String {
             ..
         } => {
             let own: Vec<(&String, &SqlType)> = channels.iter().map(|c| (&c.kind, &c.slot)).collect();
-            format!("TaggedList {own:?} {} {order:?} {type:?}", rows.is_some())
+            put!("TaggedList {own:?} {} {order:?} {type:?}", rows.is_some())
         }
-        E::CompactList { r#type, .. } => format!("CompactList {type:?}"),
+        E::CompactList { r#type, .. } => put!("CompactList {type:?}"),
         E::WindowCall {
             r#fn,
             partition_by,
@@ -831,25 +936,25 @@ fn shallow(e: &SqlExpr) -> String {
                 .iter()
                 .map(|k| (k.ascending, &k.null_order, &k.output_name))
                 .collect();
-            format!("WindowCall {f} {} {keys:?} {frame:?} {type:?}", partition_by.len())
+            put!("WindowCall {f} {} {keys:?} {frame:?} {type:?}", partition_by.len())
         }
-        E::Lambda(l) => format!("Lambda {:?} {:?}", l.params, l.r#type),
+        E::Lambda(l) => put!("Lambda {:?} {:?}", l.params, l.r#type),
         E::Cast {
             target, reason, r#type, ..
-        } => format!("Cast {target:?} {reason:?} {type:?}"),
+        } => put!("Cast {target:?} {reason:?} {type:?}"),
         E::FoldCall {
             acc_is_list,
             homogeneous,
             r#type,
             ..
         } => {
-            format!("FoldCall {acc_is_list} {homogeneous} {type:?}")
+            put!("FoldCall {acc_is_list} {homogeneous} {type:?}")
         }
-        E::JsonObject { kv, r#type } => format!("JsonObject {} {type:?}", kv.len()),
-        E::JsonArray { elements, r#type } => format!("JsonArray {} {type:?}", elements.len()),
+        E::JsonObject { kv, r#type } => put!("JsonObject {} {type:?}", kv.len()),
+        E::JsonArray { elements, r#type } => put!("JsonArray {} {type:?}", elements.len()),
         E::JsonArrayAgg { order_keys, r#type, .. } => {
             let own: Vec<bool> = order_keys.iter().map(|k| k.desc).collect();
-            format!("JsonArrayAgg {own:?} {type:?}")
+            put!("JsonArrayAgg {own:?} {type:?}")
         }
         E::Reducer(r) => {
             let keys: Vec<(bool, &Option<lite_sql::NullOrder>, &Option<String>)> = r
@@ -857,7 +962,7 @@ fn shallow(e: &SqlExpr) -> String {
                 .iter()
                 .map(|k| (k.ascending, &k.null_order, &k.output_name))
                 .collect();
-            format!(
+            put!(
                 "Reducer {:?} {} {} {keys:?} {:?}",
                 r.r#fn,
                 r.args.len(),
@@ -886,8 +991,33 @@ fn shallow(e: &SqlExpr) -> String {
         | E::TimestampLit { .. }
         | E::TimeLit { .. }
         | E::Exists { .. }
-        | E::ScalarSubquery { .. } => format!("{e:?}"),
+        | E::ScalarSubquery { .. } => put!("{e:?}"),
     }
+}
+
+thread_local! {
+    /// The text [`shallow_into`] writes a node's own fields onto, kept from node to node (a node met again is found
+    /// by it and keeps none of it).
+    static OWN: std::cell::Cell<String> = const { std::cell::Cell::new(String::new()) };
+}
+
+/// The most of [`OWN`]'s text a thread keeps between nodes.
+const OWN_KEPT: usize = 1 << 16;
+
+/// [`OWN`]'s text handed back for the next node (a text grown past [`OWN_KEPT`] is not kept).
+fn own_kept(own: String) {
+    if own.capacity() <= OWN_KEPT {
+        OWN.set(own);
+    }
+}
+
+/// The hash a node of these fields and children is found by ([`Dag::heads`]).
+fn hash_of(own: &str, kids: &[usize]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    own.hash(&mut h);
+    kids.hash(&mut h);
+    h.finish()
 }
 
 #[cfg(test)]

@@ -117,20 +117,33 @@ impl SqlRewriter for DateTimeCanonTextExpansion {
 
     /// THE NEST'S BOUND, then the plain walk. The composition writes its operand three times ([`composed`]), so a
     /// call nested d deep under such calls is its innermost operand 3^d times: main's Java builds that as one object
-    /// under three parents (its memory is the nest's), then every pass after it and its writer walk every copy --
-    /// MEASURED at MongoDb (docs/rust-port/SQL_FUZZ.md, round 6): 0.5 s at 12 levels, 4.1 s at 14, 48 s at 16, three
-    /// times a level and more -- and the text is 3^d operands (2^d where CommonSubexpressions binds the
-    /// repeated parts: SQLite and BigQuery, MEASURED twice a level). This tree holds its children by
-    /// value: 3^d nodes in memory before any pass or the writer's cap can end it (MEASURED 1.6 GB at 12 levels,
-    /// 14.3 GB at 14, the host's memory from 16). From [`canon_nest_max`] levels the text is longer than a Java
-    /// StringBuilder holds at every dialect, main's own end there is no answer (its walk alone is
-    /// hours; then `OutOfMemoryError`, or `StackOverflowError` where the nest is deeper than its stack), and the nest
-    /// is refused with that class BEFORE it is built: a crash of main's as a proper error
-    /// (rust/oracles/mir/listed-differences.tsv). Under it the expansion is main's.
+    /// under three parents (its memory is the nest's), then every pass after it and its writer walk every copy,
+    /// three times a level, and the text is 3^d operands (4^d at Databricks; 2^d where CommonSubexpressions binds
+    /// the repeated parts: SQLite and BigQuery). MAIN'S END UNDER THE BOUND IS ITS TEXT'S SIZE, MEASURED
+    /// (docs/rust-port/SQL_FUZZ.md, round 7): it answers DuckDb to 15 levels (1,693,170,977 chars) and ends 16 in
+    /// its StringBuilder's `OutOfMemoryError`, Databricks to 12 and ends 13 the same way, and at a heap of 512 MB
+    /// its heap ends it one to two levels sooner. This side's end is the same one: the composition is shared
+    /// (below), so the nest's memory is the nest's, the same bytes are written at every level main answers, and
+    /// the writer's cap refuses the level main's StringBuilder ends at, with its class. From [`canon_nest_max`]
+    /// levels the text is longer than a Java StringBuilder holds at EVERY dialect whatever the operand, main's walk
+    /// to that end is days (or `StackOverflowError` at once where the nest is deeper than its stack), and the nest
+    /// is refused with that class BEFORE it is walked: a crash of main's as a proper error
+    /// (rust/oracles/mir/listed-differences.tsv).
+    ///
+    /// THE NEST'S SHARING: where the tree holds a nest of [`canon_shared_from`] levels or more, every composition
+    /// this walk writes holds its root call's arguments as a shared list ([`lite_sql::Args::Shared`]), so the three
+    /// copies of an operand that is itself a composition are three headers over ONE list -- main's one object under
+    /// three parents -- and the nest's memory is linear in its depth, as main's. The value is the by-value
+    /// composition's (equal, hashed, printed and written alike).
     fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {
         let mut q = q;
-        crate::rewriter::rewrite_mut(&mut CanonNest, &mut q)?;
-        crate::rewriter::rewrite_mut(self, &mut q)?;
+        let mut nest = CanonNest { deepest: 0 };
+        crate::rewriter::rewrite_mut(&mut nest, &mut q)?;
+        CANON_NEST_MOST.fetch_max(nest.deepest, std::sync::atomic::Ordering::Relaxed);
+        let was = CANON_SHARES.replace(nest.deepest >= canon_shared_from());
+        let walked = crate::rewriter::rewrite_mut(self, &mut q);
+        CANON_SHARES.set(was);
+        walked?;
         Ok(q)
     }
 
@@ -159,8 +172,79 @@ impl SqlRewriter for DateTimeCanonTextExpansion {
                 self.expr(&mut x)?;
                 x
             };
-            Ok(Rw::New(canon_of(x)))
+            Ok(Rw::New(if CANON_SHARES.get() {
+                shared_root(canon_of(x))
+            } else {
+                canon_of(x)
+            }))
         })
+    }
+}
+
+thread_local! {
+    /// Whether the compositions this thread's walk writes hold their root's arguments shared (set by
+    /// [`DateTimeCanonTextExpansion`]'s `rewrite_root` for its own walk).
+    static CANON_SHARES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// This thread's threshold while [`with_canon_shared_from`] runs.
+    static CANON_SHARED_FROM_HERE: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+}
+
+/// The nest (in levels of `DATETIME_CANON_TEXT`, each in the first argument of the one above) from which a tree's
+/// compositions are shared. Under it the composition is by value, as it always was, allocation for allocation: at
+/// most 3^(this - 1) copies of the innermost operand. The threshold is above every saved and suite input
+/// (`tests/dialect_differential.rs` holds the deepest nest any of them asks for under it). A shared list is the
+/// same value as an owned one, so the threshold decides memory alone: `LITE_CANON_SHARED_FROM=0` in the environment
+/// (read once) shares every composition, and the differential, the crash test and the mutation test answer the same
+/// under it.
+pub const CANON_SHARED_FROM: u32 = 4;
+
+/// The process's threshold: [`CANON_SHARED_FROM`], or `LITE_CANON_SHARED_FROM` of the environment (`u32::MAX`: not
+/// read yet).
+static CANON_SHARED_FROM_NOW: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+
+/// The deepest nest of `DATETIME_CANON_TEXT` any tree this process expanded held (capped at [`canon_nest_max`]).
+static CANON_NEST_MOST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// The threshold in force on this thread.
+pub fn canon_shared_from() -> u32 {
+    if let Some(here) = CANON_SHARED_FROM_HERE.get() {
+        return here;
+    }
+    let now = CANON_SHARED_FROM_NOW.load(std::sync::atomic::Ordering::Relaxed);
+    if now != u32::MAX {
+        return now;
+    }
+    let from = std::env::var("LITE_CANON_SHARED_FROM")
+        .ok()
+        .and_then(|v| v.parse::<u32>().ok())
+        .filter(|v| *v != u32::MAX)
+        .unwrap_or(CANON_SHARED_FROM);
+    CANON_SHARED_FROM_NOW.store(from, std::sync::atomic::Ordering::Relaxed);
+    from
+}
+
+/// `f` with the threshold `from` on this thread (a test's: the shared path against the by-value path).
+pub fn with_canon_shared_from<T>(from: u32, f: impl FnOnce() -> T) -> T {
+    let was = CANON_SHARED_FROM_HERE.replace(Some(from));
+    let out = f();
+    CANON_SHARED_FROM_HERE.set(was);
+    out
+}
+
+/// The deepest nest of `DATETIME_CANON_TEXT` any tree this process expanded held so far.
+pub fn canon_nest_most() -> u32 {
+    CANON_NEST_MOST.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// A composition with its root call's arguments as a shared list: a clone of it is a header and a count.
+fn shared_root(e: SqlExpr) -> SqlExpr {
+    match e {
+        SqlExpr::Call { r#fn, args, r#type } => SqlExpr::Call {
+            r#fn,
+            args: args.shared(),
+            r#type,
+        },
+        other => other,
     }
 }
 
@@ -175,34 +259,41 @@ pub(crate) const fn canon_nest_max() -> u32 {
     23
 }
 
-/// Whether `e` holds `need` `DATETIME_CANON_TEXT` calls one under another, each in the FIRST argument of the one
-/// above it (through any expressions between): the argument the composition copies. A call's other arguments are
-/// dropped by the expansion (`arg(args, 0)` alone is read), so a nest through one of them is no nest of copies --
-/// main answers it at any depth, and so does this (the mutation test's ladders `DATETIME_CANON_TEXT of 2, argument 1
-/// nested` and `of 3, argument 2 nested`, cases 3486 and 3488 of the lane).
-fn canon_nests(e: &SqlExpr, need: u32) -> bool {
+/// The most `DATETIME_CANON_TEXT` calls `e` holds one under another, each in the FIRST argument of the one above it
+/// (through any expressions between), counted to `cap`: the argument the composition copies. A call's other
+/// arguments are dropped by the expansion (`arg(args, 0)` alone is read), so a nest through one of them is no nest of
+/// copies -- main answers it at any depth, and so does this (the mutation test's ladders `DATETIME_CANON_TEXT of 2,
+/// argument 1 nested` and `of 3, argument 2 nested`, cases 3486 and 3488 of the lane).
+fn canon_depth(e: &SqlExpr, cap: u32) -> u32 {
+    if cap == 0 {
+        return 0;
+    }
     if let SqlExpr::Call {
         r#fn: SqlFn::DatetimeCanonText,
         args,
         ..
     } = e
     {
-        return need <= 1 || args.first().is_some_and(|x| canon_nests(x, need - 1));
+        return 1 + args.first().map_or(0, |x| canon_depth(x, cap - 1));
     }
-    crate::typing::each_child(e, |c| {
-        if canon_nests(c, need) {
+    let mut most = 0;
+    let _ = crate::typing::each_child(e, |c| {
+        most = most.max(canon_depth(c, cap));
+        if most >= cap {
             std::ops::ControlFlow::Break(())
         } else {
             std::ops::ControlFlow::Continue(())
         }
-    })
-    .is_break()
+    });
+    most
 }
 
 /// [`DateTimeCanonTextExpansion`]'s bound: a read of the tree that refuses a `DATETIME_CANON_TEXT` call with
-/// [`canon_nest_max`] such calls nested from it, and hands every node back.
+/// [`canon_nest_max`] such calls nested from it, hands every node back, and keeps the deepest nest it met.
 #[derive(Debug)]
-struct CanonNest;
+struct CanonNest {
+    deepest: u32,
+}
 
 impl SqlRewriter for CanonNest {
     fn name(&self) -> &'static str {
@@ -220,7 +311,8 @@ impl SqlRewriter for CanonNest {
             return Ok(false);
         }
         let max = canon_nest_max();
-        if canon_nests(e, max) {
+        let depth = canon_depth(e, max);
+        if depth >= max {
             return Err(Refusal::out_of_memory(format!(
                 "DATETIME_CANON_TEXT nested {max} deep writes its innermost operand {} times ({} where its repeated parts are bound): longer than the {} chars a Java StringBuilder holds",
                 3u64.pow(max),
@@ -228,6 +320,7 @@ impl SqlRewriter for CanonNest {
                 crate::writer::JAVA_TEXT_MAX_LATIN1
             )));
         }
+        self.deepest = self.deepest.max(depth);
         Ok(false)
     }
 }

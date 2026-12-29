@@ -737,10 +737,15 @@ Java StringBuilder holds`). The expansion writes its operand three times, and th
 level at every dialect (MEASURED, twelve dialects: twice at the least, BigQuery and SQLite; 504 chars a copy at
 BigQuery), so 23 levels is the first nest whose text is past the limit above at all of them; main's end there was
 not measured (no answer in 300 s at 20 levels; `StackOverflowError` at once where the nest is deeper than its
-stack). Under 23 the expansion is main's, by value: three trees a level, a memory main does not need. From about
-13 levels that is gigabytes and from about 16 the host's; a nest of 13 to 22 levels is therefore NOT refused
-properly where its text is past the limit above (15 levels and up at most dialects), and not answered where main
-would answer: listed, not ruled (`rust/oracles/mir/listed-differences.tsv`; `docs/rust-port/SQL_FUZZ.md`, round 6).
+stack). Under 23 the expansion is main's and so is its end (2026-12-29, S3 round 5; `docs/rust-port/SQL_FUZZ.md`,
+round 7): where the nest is 4 levels or more the composition's operand is ONE shared list
+(`lite_sql::Args::Shared`, `texts::CANON_SHARED_FROM`), as main's Java holds the one operand object under three
+parents, so the nest's memory is linear in its depth; the same bytes are written at every level main was measured
+to answer (DuckDb 15 levels, Databricks 12, SQLite 16, BigQuery 18), and the writer's cap refuses the level main's
+StringBuilder ends at, with its class (DuckDb 16, Databricks 13). Knob of the tests alone:
+`LITE_CANON_SHARED_FROM=<levels>` (the threshold; `0` shares every composition). The same shared lists hold the
+arguments of every call of a tree nested past what an ordinary thread's stack holds (`rewriter::CallListsShared`),
+so a copy of a nested call there is a count.
 
 **A message that holds a NUL** (a refusal quotes a string of its input, and a string of the MIR may hold U+0000)
 cannot stand in a C string as it is. `lite_dialect` answers it as `ERR\n<kind>\nNUL_ESCAPED\n-\n<escaped>`: the

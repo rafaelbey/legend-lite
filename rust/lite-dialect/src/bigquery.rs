@@ -434,10 +434,6 @@ fn substitute(e: &SqlExpr, name: &str, with: &SqlExpr) -> Result<Option<SqlExpr>
     carrier::map_children(e, &mut |k| substitute(k, name, with))
 }
 
-fn substituted(e: SqlExpr, name: &str, with: &SqlExpr) -> Result<SqlExpr, Refusal> {
-    Ok(substitute(&e, name, with)?.unwrap_or(e))
-}
-
 /// A lambda as Java's `lambdaOf(e, fn)` takes it: one with a parameter, else refused by name.
 fn lambda_of(e: &SqlExpr, f: SqlFn) -> Result<&Lambda, Refusal> {
     match e {
@@ -452,21 +448,27 @@ fn offset_of(l: &Lambda) -> String {
 }
 
 /// A lambda's body over the elements of `xs` (Java's `lambdaBody`).
-fn lambda_body(xs: &SqlExpr, l: &Lambda) -> Result<SqlExpr, Refusal> {
-    let body = l.body.as_ref().clone();
+///
+/// The body is READ where it stands unless a parameter is replaced in it: a copy of each nested lambda's body, alive
+/// while the lambdas under it are written, made a nest's memory and time the square of its depth (8,460 MiB and
+/// 18.2 s at main's deepest answer, 5,136 nested).
+fn lambda_body<'l>(xs: &SqlExpr, l: &'l Lambda) -> Result<Cow<'l, SqlExpr>, Refusal> {
+    let body: &'l SqlExpr = l.body.as_ref();
     // the empty list [] has no element to apply the body to: the body is a NULL of its own type
     if null_list(xs) && list_element(xs).is_none() && bottom(xs) {
-        let Some(t) = type_of(&body) else {
+        let Some(t) = type_of(body) else {
             return Err(Refusal::capability(
                 "a lambda of no known type over the empty list reached BigQuery",
             ));
         };
-        return Ok(build::cast(build::null_lit(), t.clone()));
+        return Ok(Cow::Owned(build::cast(build::null_lit(), t.clone())));
     }
-    let mut body = body;
+    let mut body = Cow::Borrowed(body);
     if is_type(list_element(xs), Scalar::Json) {
         let json = build::typed_column(None, &l.params[0], SqlType::Scalar(Scalar::Json), true, Origin::Derived);
-        body = substituted(body, &l.params[0], &json)?;
+        if let Some(replaced) = substitute(&body, &l.params[0], &json)? {
+            body = Cow::Owned(replaced);
+        }
     }
     if l.params.len() < 2 {
         return Ok(body);
@@ -475,7 +477,10 @@ fn lambda_body(xs: &SqlExpr, l: &Lambda) -> Result<SqlExpr, Refusal> {
         SqlFn::Plus,
         vec![build::derived(None, &offset_of(l)), build::int_lit(1)],
     );
-    substituted(body, &l.params[1], &index)
+    if let Some(replaced) = substitute(&body, &l.params[1], &index)? {
+        body = Cow::Owned(replaced);
+    }
+    Ok(body)
 }
 
 // ==================================================================

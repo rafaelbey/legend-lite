@@ -141,6 +141,7 @@ fn nested_past(e: &lite_json::Error) -> bool {
 /// opened there, the args parsed to the seam's limits, and the tree, the answer and their drops all on that thread.
 fn deep(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
     let on_its_thread = crate::stack::on_deep_stack(|| {
+        DEEP_ARGS.set(true);
         let dialect = open(spec)?;
         let args = match parse_with_depth(args, MAX_JSON_DEPTH + 1) {
             Ok(args) => args,
@@ -612,7 +613,16 @@ fn payload(a: &Obj, op: &str) -> Result<crate::dialect::DataPayload, Refusal> {
 }
 
 fn query(a: &Obj) -> Result<SqlQuery, Refusal> {
-    read_query(a.obj("query").map_err(json)?).map_err(json)
+    let mut q = read_query(a.obj("query").map_err(json)?).map_err(json)?;
+    if DEEP_ARGS.get() {
+        crate::rewriter::rewrite_mut(&mut crate::rewriter::CallListsShared, &mut q)?;
+    }
+    Ok(q)
+}
+
+thread_local! {
+    /// Whether this thread answers args nested past what an ordinary thread holds ([`deep`]'s own thread).
+    static DEEP_ARGS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 // ---- the records' JSON forms

@@ -1282,7 +1282,7 @@ impl BigQuery {
                 let x = l.params[0].clone();
                 let select = text(self.param(&x));
                 let r#where: P<'_> = pc(move |w| {
-                    w.expr(self, &lambda_body(xs, l)?, 0)?;
+                    w.expr(self, &*lambda_body(xs, l)?, 0)?;
                     Ok(())
                 });
                 w.piece(&*self.over_elements(xs, x, offset_of(l), select, Some(r#where)))?;
@@ -1295,7 +1295,7 @@ impl BigQuery {
                 let l = lambda_of(a1()?, f)?;
                 let xs = a0()?;
                 let select: P<'_> = pc(move |w| {
-                    w.expr(self, &lambda_body(xs, l)?, 0)?;
+                    w.expr(self, &*lambda_body(xs, l)?, 0)?;
                     Ok(())
                 });
                 w.piece(&*self.over_elements(xs, l.params[0].clone(), offset_of(l), select, None))?;

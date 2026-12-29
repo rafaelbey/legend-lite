@@ -291,10 +291,13 @@ struct Clauses<'s> {
     order_by: Vec<Cow<'s, SortKey>>,
 }
 
-/// The subqueries of a select's expressions, each replaced by its marker.
+/// The subqueries of a select's expressions, each replaced by its marker: counted as the markers are made, and READ
+/// where they stand in the select afterwards ([`Subqueries::gather`]). Keeping a copy of each as it was met (every
+/// subquery holds the whole nest under it) made a nest's memory the square of its depth: 15,180 to 27,199 MiB at
+/// main's deepest answers (5,594 to 6,490 nested), where main holds the one tree by reference.
 #[derive(Default)]
 struct Subqueries {
-    found: Vec<SqlExpr>,
+    found: usize,
 }
 
 impl Subqueries {
@@ -314,7 +317,7 @@ impl Subqueries {
             } => {
                 let v = self.applied(value)?;
                 let rows = self.marker(e);
-                let row = format!("__q{}", self.found.len() - 1);
+                let row = format!("__q{}", self.found - 1);
                 let compared = build::call(*comparison, vec![v, build::derived(None, &row)]);
                 let f = if *quantifier == Quantifier::Any {
                     SqlFn::ListExists
@@ -331,9 +334,35 @@ impl Subqueries {
         Ok(self.apply(e)?.unwrap_or_else(|| e.clone()))
     }
 
-    fn marker(&mut self, subquery: &SqlExpr) -> SqlExpr {
-        self.found.push(subquery.clone());
-        build::derived(None, &format!("{SUBQUERY_MARKER}{}", self.found.len() - 1))
+    fn marker(&mut self, _subquery: &SqlExpr) -> SqlExpr {
+        self.found += 1;
+        build::derived(None, &format!("{SUBQUERY_MARKER}{}", self.found - 1))
+    }
+
+    /// The subqueries [`Subqueries::apply`] gave markers to under `e`, in its order (a subquery's value before the
+    /// subquery, a node's children in `children`'s order, nothing under a subquery's own query): each read where it
+    /// stands in the select; a subquery under a child that `children` MAKES for the call (a stored read's column, a
+    /// reducer, a lambda held as its narrow record) is kept as that made child's own.
+    fn gather<'s>(e: &'s SqlExpr, out: &mut Vec<Cow<'s, SqlExpr>>) {
+        match e {
+            SqlExpr::ScalarSubquery { .. } | SqlExpr::Exists { .. } => out.push(Cow::Borrowed(e)),
+            SqlExpr::InSubquery { value, .. } | SqlExpr::Quantified { value, .. } => {
+                Self::gather(value, out);
+                out.push(Cow::Borrowed(e));
+            }
+            _ => {
+                for child in crate::typing::children(e) {
+                    match child {
+                        Cow::Borrowed(c) => Self::gather(c, out),
+                        Cow::Owned(made) => {
+                            let mut under = Vec::new();
+                            Self::gather(&made, &mut under);
+                            out.extend(under.into_iter().map(|s| Cow::Owned(s.into_owned())));
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -358,10 +387,26 @@ fn subqueries<'s>(d: &MongoDb, w: &mut SqlWriter, s: &'s SqlSelect, st: &mut Sta
     for k in &s.order_by {
         keys.push(rekeyed(k, sub.apply(&k.expr)?));
     }
-    if !sub.found.is_empty() {
+    if sub.found > 0 {
+        let mut found: Vec<Cow<'s, SqlExpr>> = Vec::with_capacity(sub.found);
+        let roots = (s.r#where.iter())
+            .chain(s.projections.iter().map(|p| &p.expr))
+            .chain(s.having.iter())
+            .chain(s.order_by.iter().map(|k| &k.expr));
+        for root in roots {
+            Subqueries::gather(root, &mut found);
+        }
+        if found.len() != sub.found {
+            return Err(Refusal::illegal_state(format!(
+                "{} subqueries read where {} markers were made",
+                found.len(),
+                sub.found
+            )));
+        }
         let outer = aliases(&s.from)?;
         let mut reads: Vec<(String, Pc<'static>)> = Vec::new();
-        for (i, found) in sub.found.iter().enumerate() {
+        for (i, found) in found.iter().enumerate() {
+            let found: &SqlExpr = found;
             let field = format!("{SUBQUERY_MARKER}{i}");
             let inner: &SqlQuery = match found {
                 SqlExpr::ScalarSubquery { subquery, .. }

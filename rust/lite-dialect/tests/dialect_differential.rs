@@ -534,6 +534,23 @@ fn renders_as_java_does(dialect: &'static str) {
             "{dialect}: a saved or suite input asks for a literal pick of {most} arms, within a tenth of the threshold"
         );
     }
+    // THE CANON NEST'S SHARING THRESHOLD (texts::CANON_SHARED_FROM) is above every saved and suite input too: the
+    // deepest nest of DATETIME_CANON_TEXT any statement expanded so far in this process is held under it, so every one
+    // of them takes the by-value composition. (Run with LITE_CANON_SHARED_FROM=0 -- every composition shared, the
+    // same answers owed -- the depth is logged alone.)
+    let deepest = lite_dialect::texts::canon_nest_most();
+    let from = lite_dialect::texts::canon_shared_from();
+    log(&format!(
+        "[dialect-differential] {dialect}: the deepest canon nest so far in this process: {deepest} levels of \
+         DATETIME_CANON_TEXT (compositions are shared from {from}; the committed threshold: {})\n",
+        lite_dialect::texts::CANON_SHARED_FROM
+    ));
+    if from == lite_dialect::texts::CANON_SHARED_FROM {
+        assert!(
+            deepest < from,
+            "{dialect}: a saved or suite input nests DATETIME_CANON_TEXT {deepest} deep, at the sharing threshold"
+        );
+    }
 }
 
 /// A line of the test's log that a passing test shows too.
