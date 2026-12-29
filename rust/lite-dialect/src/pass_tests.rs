@@ -1488,11 +1488,12 @@ fn canon_least_texts() {
                         // and the bound, held to 1,300 chars, refuses the levels whose text is longer and no other
                         match asked(n, small) {
                             Ok(answer) => {
-                                assert!(n < 3, "{here} {n} levels answered under a cap of {small}");
+                                // (in the filter the nest is no column of the statement's own select: not counted)
+                                assert!(n < 3 || filtered, "{here} {n} levels answered under a cap of {small}");
                                 assert_eq!(sql(&answer), texts[i], "{here} {n} levels");
                             }
                             Err((class, message)) => {
-                                assert!(n >= 3 && len[i] - outside > small, "{here} {n} levels refused: {message}");
+                                assert!(n >= 3 && !filtered && len[i] - outside > small, "{here} {n} levels refused: {message}");
                                 assert_eq!(class, Refusal::OUT_OF_MEMORY);
                                 assert_eq!(
                                     message,
@@ -1540,6 +1541,148 @@ fn canon_least_texts() {
     assert!(canon_text_least(15, cap) <= cap && canon_text_least(16, cap) > cap);
     // (saturating: a nest of any depth is counted to just past the cap)
     assert!(canon_text_least(5_000, cap) > cap && canon_text_least(u32::MAX, u64::MAX - 1) >= u64::MAX - 1);
+}
+
+/// A NEST THE COUNT REFUSES IS WRITTEN (stage S step S4): the count reads the tree before any pass, so a nest a
+/// later pass leaves out of the statement must not be counted -- its statement is short, and main answers it. The
+/// count is held to a column of the statement's own select alone; held here at the places a query holds an
+/// expression the dialects' passes move, merge or drop: with the count at 1,300 chars, a statement the bound
+/// refuses is, asked with no such count, a text longer than 1,300 chars -- and a subselect's column the outer
+/// select never reads, which SelectMerge drops (MEASURED: counted, it was refused at five dialects whose statement
+/// is `SELECT t0.n AS a FROM t AS t0`), is not refused.
+#[test]
+fn a_canon_nest_the_count_refuses_is_written_wherever_it_stands() {
+    use crate::texts::{canon_text_least, with_canon_text_cap};
+    let ts = || col("t0", "ts", Scalar::Timestamp);
+    let n = || col("t0", "n", Scalar::Integer);
+    let nest = || {
+        let mut e = ts();
+        for _ in 0..3 {
+            e = call(SqlFn::DatetimeCanonText, vec![e]);
+        }
+        e
+    };
+    let t0 = || {
+        table(
+            "t",
+            "t0",
+            vec![out("ts", Scalar::Timestamp, Origin::Physical), out("n", Scalar::Integer, Origin::Physical)],
+            vec![],
+        )
+    };
+    let sub = |inner: SqlSelect| SqlSource::Subselect {
+        inner: Box::new(q(inner)),
+        alias: "s".to_owned(),
+        frame_name: None,
+    };
+    let key = |e: SqlExpr| build::sort_key(e, true, None, None);
+    let is_null = |e: SqlExpr| call(SqlFn::IsNull, vec![e]);
+    let places: Vec<(&str, SqlQuery)> = vec![
+        ("the projection", q(sel(vec![proj(nest(), "v", Scalar::Varchar)], t0()))),
+        (
+            "a subselect's column the outer select never reads",
+            q(sel(
+                vec![proj(col("s", "a", Scalar::Integer), "a", Scalar::Integer)],
+                sub(sel(vec![proj(n(), "a", Scalar::Integer), proj(nest(), "b", Scalar::Varchar)], t0())),
+            )),
+        ),
+        (
+            "a subselect's column the outer select reads",
+            q(sel(
+                vec![proj(col("s", "b", Scalar::Varchar), "b", Scalar::Varchar)],
+                sub(sel(vec![proj(n(), "a", Scalar::Integer), proj(nest(), "b", Scalar::Varchar)], t0())),
+            )),
+        ),
+        (
+            "a subselect's order key",
+            q(sel(
+                vec![proj(col("s", "a", Scalar::Integer), "a", Scalar::Integer)],
+                sub(build::with_order_by(sel(vec![proj(n(), "a", Scalar::Integer)], t0()), vec![key(nest())]).unwrap()),
+            )),
+        ),
+        (
+            "a subselect's filter",
+            q(sel(
+                vec![proj(col("s", "a", Scalar::Integer), "a", Scalar::Integer)],
+                sub(build::with_where(sel(vec![proj(n(), "a", Scalar::Integer)], t0()), Some(is_null(nest()))).unwrap()),
+            )),
+        ),
+        (
+            "the order key",
+            q(build::with_order_by(sel(vec![proj(n(), "a", Scalar::Integer)], t0()), vec![key(nest())]).unwrap()),
+        ),
+        (
+            "the group key",
+            q(build::with_group_by(sel(vec![proj(nest(), "v", Scalar::Varchar)], t0()), vec![nest()]).unwrap()),
+        ),
+        (
+            "an EXISTS subquery's projection",
+            q(build::with_where(
+                sel(vec![proj(n(), "a", Scalar::Integer)], t0()),
+                Some(build::exists(q(sel(vec![proj(nest(), "v", Scalar::Varchar)], t0())))),
+            )
+            .unwrap()),
+        ),
+        (
+            "a scalar subquery",
+            q(sel(
+                vec![proj(
+                    build::scalar_subquery(q(sel(vec![proj(nest(), "v", Scalar::Varchar)], t0()))),
+                    "v",
+                    Scalar::Varchar,
+                )],
+                t0(),
+            )),
+        ),
+        (
+            "a CASE's arm",
+            q(sel(
+                vec![proj(
+                    build::case(vec![build::when(is_null(n()), nest())], Some(string_lit("x"))),
+                    "v",
+                    Scalar::Varchar,
+                )],
+                t0(),
+            )),
+        ),
+        (
+            "a limited select's projection under a select",
+            q(sel(
+                vec![proj(col("s", "a", Scalar::Integer), "a", Scalar::Integer)],
+                sub(build::with_limit(
+                    sel(vec![proj(n(), "a", Scalar::Integer), proj(nest(), "b", Scalar::Varchar)], t0()),
+                    Some(3),
+                )
+                .unwrap()),
+            )),
+        ),
+    ];
+    let small = canon_text_least(3, u64::MAX) - 1;
+    let words = crate::writer::text_past_the_cap(crate::writer::JAVA_TEXT_MAX_LATIN1, false);
+    let (mut refused, mut asked) = (0, 0);
+    for dialect in ["DuckDb", "H2", "Postgres", "MariaDb", "MySql", "MongoDb", "ClickHouse", "Snowflake", "Trino", "Databricks"] {
+        let spec = format!(r#"{{"dialect":"{dialect}","server":null}}"#);
+        for (place, query) in &places {
+            let args = format!(r#"{{"query":{}}}"#, lite_json::to_compact(&lite_sql::write_query(query)));
+            for op in ["query.render", "query.renderStatement"] {
+                asked += 1;
+                let held = with_canon_text_cap(small, || crate::dispatch(&spec, op, &args));
+                let Err(r) = held else { continue };
+                if (r.class, &r.message) != (words.class, &words.message) {
+                    continue;
+                }
+                refused += 1;
+                let here = format!("{dialect} {op}, the nest at {place}");
+                let answer = crate::dispatch(&spec, op, &args).unwrap_or_else(|r| panic!("{here}: {}", r.message));
+                assert!(
+                    answer.encode_utf16().count() as u64 > small + 64,
+                    "{here}: refused by the count, and its statement is {answer}"
+                );
+            }
+        }
+    }
+    // (the projection and the group key's own column, at ten dialects and two ops: the count is asked)
+    assert_eq!((refused, asked), (40, 220));
 }
 
 /// ARGS NESTED PAST WHAT AN ORDINARY THREAD HOLDS ARE READ WITH SHARED LISTS WHEREVER THEY ARE ANSWERED (stage S step

@@ -731,8 +731,10 @@ every pick on the shared path), `LITE_PICK_BOUND_AUDIT` (the text a shared CASE 
 chars an arm or more).
 
 And it refuses, BEFORE the copies are made, a nest of `DATETIME_CANON_TEXT` whose text is PROVED longer than the
-limit above (2026-12-29, stage S step S4; `texts::canon_text_least`): 16 calls or more each directly the first
-argument of the one above, at every dialect whose passes bind no repeated part (all but SQLite and BigQuery) --
+limit above (2026-12-29, stage S step S4; `texts::canon_text_refused`): a column of the statement's own select
+that is 16 calls or more each directly the first argument of the one above, at every dialect whose passes bind no
+repeated part (all but SQLite and BigQuery; a nest anywhere else may be left out of the statement by a later
+pass, and is walked as main walks it) --
 a level is its operand's text three times and 98 chars of its own at the least, so 16 levels are 2,152,336,001
 chars at the least whatever the operand -- with the cap's own refusal (`the SQL text is longer than the 2147483645
 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char)`); 15 levels are never refused before

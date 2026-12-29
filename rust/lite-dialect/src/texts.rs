@@ -126,11 +126,12 @@ impl SqlRewriter for DateTimeCanonTextExpansion {
     /// (below), so the nest's memory is the nest's, the same bytes are written at every level main answers, and
     /// the writer's cap refuses the level main's StringBuilder ends at, with its class. A NEST WHOSE TEXT IS PROVED
     /// LONGER THAN A JAVA STRINGBUILDER HOLDS IS REFUSED BEFORE IT IS WALKED, with the cap's own refusal
-    /// ([`canon_text_least`], stage S step S4: 16 calls each directly in the one above, at every dialect whose
-    /// passes bind no repeated part, whatever the operand) -- main walks it three times a level to the same
-    /// `OutOfMemoryError` (491 to 496 s at 16 levels, MEASURED; hours past it), and this side walked it too until
-    /// then. Where no such count is held -- a dialect whose CommonSubexpressions binds the repeated parts, a nest
-    /// through other expressions -- the nest is refused from [`canon_nest_max`] levels, where the text is longer
+    /// ([`canon_text_refused`], stage S step S4: a column of the statement's own select that is 16 calls each
+    /// directly in the one above, at every dialect whose passes bind no repeated part, whatever the operand) --
+    /// main walks it three times a level to the same `OutOfMemoryError` (491 to 496 s at 16 levels, MEASURED; hours
+    /// past it), and this side walked it too until then. Where no such count is held -- a dialect whose
+    /// CommonSubexpressions binds the repeated parts, a nest anywhere but a column of the statement's own select
+    /// (a later pass may leave it out of the statement) -- the nest is refused from [`canon_nest_max`] levels, where the text is longer
     /// than a Java StringBuilder holds at EVERY dialect by the measured growth, main's walk to that end is days
     /// (or `StackOverflowError` at once where the nest is deeper than its stack): a crash of main's as a proper
     /// error (rust/oracles/mir/listed-differences.tsv).
@@ -142,6 +143,9 @@ impl SqlRewriter for DateTimeCanonTextExpansion {
     /// composition's (equal, hashed, printed and written alike).
     fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {
         let mut q = q;
+        if let Some(refused) = canon_text_refused(&q) {
+            return Err(refused);
+        }
         let mut nest = CanonNest { deepest: 0 };
         crate::rewriter::rewrite_mut(&mut nest, &mut q)?;
         CANON_NEST_MOST.fetch_max(nest.deepest, std::sync::atomic::Ordering::Relaxed);
@@ -323,6 +327,26 @@ fn canon_direct(e: &SqlExpr) -> u32 {
     levels
 }
 
+/// THE LEAST TEXT'S REFUSAL: `q` refused as the writer's cap would refuse its statement, before a nest is expanded
+/// and walked, where the statement is PROVED longer than a Java StringBuilder holds -- where a column of the
+/// STATEMENT'S OWN select is itself a nest past the count ([`canon_text_least`]). Such a column is written, whatever
+/// the passes after this one do: it is the statement's value, and no pass of a dialect counted here binds or
+/// drops a part of the composition (the unit test reads the real text). A NEST ANYWHERE ELSE IS NOT COUNTED: a
+/// later pass may leave it out of the statement -- MEASURED, a subselect's column the outer select never reads is
+/// gone from the text at DuckDb, H2, Postgres, ClickHouse and Snowflake (SelectMerge), where main answers a short
+/// statement after its walk -- so there the nest is walked as main walks it, to [`canon_nest_max`].
+fn canon_text_refused(q: &SqlQuery) -> Option<Refusal> {
+    if !crate::rewriter::walks_bound_now() {
+        return None;
+    }
+    let SqlQuery::Select(s) = q else { return None };
+    let most = canon_text_cap();
+    s.projections
+        .iter()
+        .any(|p| canon_text_least(canon_direct(&p.expr), most) > most)
+        .then(|| crate::writer::text_past_the_cap(crate::writer::JAVA_TEXT_MAX_LATIN1, false))
+}
+
 thread_local! {
     /// This thread's cap while [`with_canon_text_cap`] runs (a unit test's: the bound held to texts it can write).
     static CANON_TEXT_CAP_HERE: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
@@ -377,6 +401,9 @@ fn canon_depth(e: &SqlExpr, cap: u32) -> u32 {
 /// What [`CanonNest`] refuses `q` with, the tree read and nothing expanded (a unit test's).
 #[cfg(test)]
 pub(crate) fn canon_nest_refused(q: &SqlQuery) -> Option<Refusal> {
+    if let Some(refused) = canon_text_refused(q) {
+        return Some(refused);
+    }
     let mut q = q.clone();
     crate::rewriter::rewrite_mut(&mut CanonNest { deepest: 0 }, &mut q).err()
 }
@@ -402,17 +429,6 @@ impl SqlRewriter for CanonNest {
             }
         ) {
             return Ok(false);
-        }
-        // THE LEAST TEXT: a nest whose text is proved longer than a Java StringBuilder holds is refused as the
-        // writer's cap would refuse it, before it is expanded and walked ([`canon_text_least`])
-        if crate::rewriter::walks_bound_now() {
-            let most = canon_text_cap();
-            if canon_text_least(canon_direct(e), most) > most {
-                return Err(crate::writer::text_past_the_cap(
-                    crate::writer::JAVA_TEXT_MAX_LATIN1,
-                    false,
-                ));
-            }
         }
         let max = canon_nest_max();
         let depth = canon_depth(e, max);
