@@ -1,0 +1,76 @@
+# THE LITERAL PICK'S CELLS (stage S step S3 round 3, 2026-12-28/29; SQL_FUZZ.md round 5). main's Java: DepthMain hash, a fresh JVM a cell at its -Xmx (R A <chars> <fnv1a64> <ms> | R E <error> <ms>; wall, the JVM's resident set).
+# ---- main's Java (and Rust at be210f53eb, superseded by the next part)
+# 2026-12-28 23:52:08 Now drawing from 'AC Power' load 5.32 12.70 12.18
+# rust: be210f53ebc2b372f05a9437bc46d3686548c1d8 1 modified files; main's jars: s3/depth/jars (jars.sha256)
+main -Xmx512m H2 query.renderStatement k2d16.json: R A 3211252 b2803230b26245bb 367 | wall 0.5 s rss 400 MiB
+main -Xmx512m H2 query.renderStatement drop2d19.json: R A 31 3cf9086efe5da603 18 | wall 0.1 s rss 67 MiB
+main -Xmx512m H2 query.renderStatement drop2d65.json: R A 31 3cf9086efe5da603 19 | wall 0.1 s rss 69 MiB
+main -Xmx512m H2 query.renderStatement drop2d1000.json: R A 31 3cf9086efe5da603 27 | wall 0.1 s rss 102 MiB
+main -Xmx512m Postgres query.renderStatement dropg2d65.json: R A 31 98a9ba64ed9d1d63 20 | wall 0.1 s rss 68 MiB
+main -Xmx512m SQLite query.renderStatement dropg2d65.json: R A 27 62b3086f9d3ccaf1 25 | wall 0.1 s rss 69 MiB
+main -Xmx512m MariaDb query.renderStatement dropg2d65.json: R A 33 00d001d8eaefe843 19 | wall 0.1 s rss 68 MiB
+main -Xmx512m H2 query.renderStatement k2d22.json: R A 205520884 a5046c8406190cfb 22464 | wall 22.5 s rss 606 MiB
+main -Xmx512m H2 query.renderStatement k2d23.json: R E java.lang.OutOfMemoryError: Java heap space 46530 | wall 46.6 s rss 605 MiB
+main -Xmx512m H2 query.renderStatement k3d14.json: R A 174578369 5f6c741b666783d9 13738 | wall 13.8 s rss 636 MiB
+main -Xmx512m H2 query.renderStatement m5k2d20.json: R E java.lang.OutOfMemoryError: Java heap space 26638 | wall 26.7 s rss 606 MiB
+main -Xmx512m Postgres query.renderStatement g2d22.json: R A 205520884 fbfccbe3efbc241b 23563 | wall 23.6 s rss 614 MiB
+main -Xmx512m Postgres query.renderStatement g2d23.json: R E java.lang.OutOfMemoryError: Java heap space 47150 | wall 47.2 s rss 617 MiB
+main -Xmx512m MariaDb query.renderStatement g2d22.json: R A 213909494 48e88ffbcfc653bb 4868 | wall 4.9 s rss 601 MiB
+main -Xmx512m MySql query.renderStatement g2d22.json: R A 213909494 48e88ffbcfc653bb 5663 | wall 5.7 s rss 599 MiB
+main -Xmx512m SQLite query.renderStatement g2d22.json: R A 2363 6a1736ddfe2ea615 23925 | wall 24.0 s rss 402 MiB
+main -Xmx512m SQLite query.renderStatement m5g2d20.json: R A 10793 2a717f4b99593417 27575 | wall 27.6 s rss 403 MiB
+main -Xmx512m BigQuery query.renderStatement g2d22.json: R A 2667 4b7549d63cdb3c5d 4153 | wall 4.2 s rss 370 MiB
+main -Xmx4096m H2 query.renderStatement k2d23.json: R A 411041780 74b03eac4ee7cd7b 48527 | wall 48.6 s rss 1404 MiB
+main -Xmx4096m H2 query.renderStatement k2d24.json: R A 822083572 19c540668f04ba7b 99963 | wall 100.0 s rss 3032 MiB
+main -Xmx4096m H2 query.renderStatement k2d25.json: R A 1644167156 2d3ee0e46857fffb 209650 | wall 209.7 s rss 4257 MiB
+main -Xmx4096m Postgres query.renderStatement g2d25.json: R A 1644167156 b3fead4d29658f1b 204034 | wall 204.1 s rss 4263 MiB
+main -Xmx4096m MariaDb query.renderStatement g2d25.json: R A 1711276022 c4833d13604fd57b 41125 | wall 41.2 s rss 4251 MiB
+main -Xmx4096m SQLite query.renderStatement g2d25.json: R A 2684 cf0c9f2e35a28caa 212685 | wall 212.7 s rss 711 MiB
+main -Xmx8192m H2 query.renderStatement k2d25.json: R A 1644167156 2d3ee0e46857fffb 207780 | wall 207.9 s rss 5574 MiB
+main -Xmx8192m H2 query.renderStatement k2d26.json: R E java.lang.OutOfMemoryError: Required array length 2147483644 + 7 is too large 411844 | wall 411.9 s rss 5572 MiB
+main -Xmx8192m H2 query.renderStatement k2d27.json: NO ANSWER in 300 s (stopped by the runner)
+main -Xmx512m H2 query.renderStatement k2d65.json: NO ANSWER in 120 s (stopped by the runner)
+main -Xmx512m SQLite query.renderStatement g2d65.json: NO ANSWER in 120 s (stopped by the runner)
+# end 2026-12-29 00:46:02 load 3.89 3.68 3.92
+# ---- main's Java, more rows (2026-12-29 00:51)
+main -Xmx4096m Postgres query.renderStatement g2d23.json: R A 411041780 4d7c147eb5ca1ddb 47790 | wall 47.9 s rss 1624 MiB
+main -Xmx4096m H2 query.renderStatement m5k2d20.json: R A 256900980 4bd227c47582b18b 26981 | wall 27.0 s rss 1113 MiB
+main -Xmx512m BigQuery query.renderStatement g2d16.json: R A 1941 c11f5073c4cdd738 106 | wall 0.2 s rss 93 MiB
+main -Xmx512m MariaDb query.renderStatement g2d16.json: R A 3342326 4685129faa2d203b 136 | wall 0.2 s rss 147 MiB
+main -Xmx512m H2 query.renderStatement k2d27.json: R E java.lang.OutOfMemoryError: Java heap space 836826 | wall 836.9 s rss 605 MiB
+# ---- Rust natively at d7fa0cb196 (release, one call a process: PROBE A sql <bytes> ... <ms> | PROBE E <refusal> <ms>; wall, peak resident set by /usr/bin/time -l)
+# 2026-12-29 02:40:04 Now drawing from 'AC Power' load 3.35 3.08 3.00
+# rust: d7fa0cb1967742be9343e6408a96e364cdedb305 1 modified files; main's jars: s3/depth/jars (jars.sha256)
+H2 query.renderStatement k2d16.json: PROBE A sql 3211252 utf8-bytes fnv1a64 b2803230b26245bb (answer 3342374 bytes) 139.9 ms | wall 0.2 s peak rss 19 MiB
+H2 query.renderStatement drop2d19.json: PROBE A sql 31 utf8-bytes fnv1a64 3cf9086efe5da603 (answer 81 bytes) 2.4 ms | wall 0.2 s peak rss 10 MiB
+H2 query.renderStatement drop2d65.json: PROBE A sql 31 utf8-bytes fnv1a64 3cf9086efe5da603 (answer 81 bytes) 5.1 ms | wall 0.2 s peak rss 11 MiB
+H2 query.renderStatement drop2d1000.json: PROBE A sql 31 utf8-bytes fnv1a64 3cf9086efe5da603 (answer 81 bytes) 46.7 ms | wall 0.2 s peak rss 21 MiB
+Postgres query.renderStatement dropg2d65.json: PROBE A sql 31 utf8-bytes fnv1a64 98a9ba64ed9d1d63 (answer 81 bytes) 5.3 ms | wall 0.2 s peak rss 11 MiB
+SQLite query.renderStatement dropg2d65.json: PROBE A sql 27 utf8-bytes fnv1a64 62b3086f9d3ccaf1 (answer 73 bytes) 6.5 ms | wall 0.2 s peak rss 11 MiB
+MariaDb query.renderStatement dropg2d65.json: PROBE A sql 33 utf8-bytes fnv1a64 00d001d8eaefe843 (answer 85 bytes) 5.7 ms | wall 0.2 s peak rss 11 MiB
+H2 query.renderStatement k2d22.json: PROBE A sql 205520884 utf8-bytes fnv1a64 a5046c8406190cfb (answer 213909542 bytes) 8201.2 ms | wall 8.4 s peak rss 609 MiB
+H2 query.renderStatement k2d23.json: PROBE A sql 411041780 utf8-bytes fnv1a64 74b03eac4ee7cd7b (answer 427819046 bytes) 17057.6 ms | wall 17.5 s peak rss 1205 MiB
+H2 query.renderStatement k3d14.json: PROBE A sql 174578369 utf8-bytes fnv1a64 5f6c741b666783d9 (answer 184144357 bytes) 6920.2 ms | wall 7.1 s peak rss 523 MiB
+H2 query.renderStatement m5k2d20.json: PROBE A sql 256900980 utf8-bytes fnv1a64 4bd227c47582b18b (answer 267386798 bytes) 10525.5 ms | wall 10.8 s peak rss 772 MiB
+Postgres query.renderStatement g2d22.json: PROBE A sql 205520884 utf8-bytes fnv1a64 fbfccbe3efbc241b (answer 213909542 bytes) 3258.7 ms | wall 3.5 s peak rss 609 MiB
+Postgres query.renderStatement g2d23.json: PROBE A sql 411041780 utf8-bytes fnv1a64 4d7c147eb5ca1ddb (answer 427819046 bytes) 6410.9 ms | wall 6.9 s peak rss 1205 MiB
+MariaDb query.renderStatement g2d22.json: PROBE A sql 213909494 utf8-bytes fnv1a64 48e88ffbcfc653bb (answer 230686762 bytes) 1659.2 ms | wall 2.0 s peak rss 641 MiB
+MySql query.renderStatement g2d22.json: PROBE A sql 213909494 utf8-bytes fnv1a64 48e88ffbcfc653bb (answer 230686762 bytes) 1716.5 ms | wall 2.0 s peak rss 641 MiB
+SQLite query.renderStatement g2d22.json: PROBE A sql 2363 utf8-bytes fnv1a64 6a1736ddfe2ea615 (answer 2409 bytes) 5442.2 ms | wall 5.6 s peak rss 14 MiB
+SQLite query.renderStatement m5g2d20.json: PROBE A sql 10793 utf8-bytes fnv1a64 2a717f4b99593417 (answer 10839 bytes) 6960.0 ms | wall 7.1 s peak rss 29 MiB
+BigQuery query.renderStatement g2d22.json: PROBE A sql 2667 utf8-bytes fnv1a64 4b7549d63cdb3c5d (answer 2713 bytes) 4583.8 ms | wall 4.8 s peak rss 14 MiB
+H2 query.renderStatement k2d23.json: PROBE A sql 411041780 utf8-bytes fnv1a64 74b03eac4ee7cd7b (answer 427819046 bytes) 17244.9 ms | wall 17.7 s peak rss 1205 MiB
+H2 query.renderStatement k2d24.json: PROBE A sql 822083572 utf8-bytes fnv1a64 19c540668f04ba7b (answer 855638054 bytes) 33074.3 ms | wall 34.0 s peak rss 2127 MiB
+H2 query.renderStatement k2d25.json: PROBE A sql 1644167156 utf8-bytes fnv1a64 2d3ee0e46857fffb (answer 1711276070 bytes) 69536.1 ms | wall 71.2 s peak rss 4781 MiB
+Postgres query.renderStatement g2d25.json: PROBE A sql 1644167156 utf8-bytes fnv1a64 b3fead4d29658f1b (answer 1711276070 bytes) 27946.7 ms | wall 29.7 s peak rss 4781 MiB
+MariaDb query.renderStatement g2d25.json: PROBE A sql 1711276022 utf8-bytes fnv1a64 c4833d13604fd57b (answer 1845493802 bytes) 14963.5 ms | wall 16.7 s peak rss 5037 MiB
+SQLite query.renderStatement g2d25.json: PROBE A sql 2684 utf8-bytes fnv1a64 cf0c9f2e35a28caa (answer 2730 bytes) 43659.6 ms | wall 43.7 s peak rss 15 MiB
+H2 query.renderStatement k2d25.json: PROBE A sql 1644167156 utf8-bytes fnv1a64 2d3ee0e46857fffb (answer 1711276070 bytes) 69299.9 ms | wall 71.0 s peak rss 4783 MiB
+H2 query.renderStatement k2d26.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 122418.0 ms | wall 122.6 s peak rss 2061 MiB
+H2 query.renderStatement k2d27.json: PROBE E java.lang.OutOfMemoryError: a CASE of 268435454 WHEN arms (a literal array read at a computed position, nested) is longer than the 2147483645 chars a Java StringBuilder holds 3.3 ms | wall 0.2 s peak rss 10 MiB
+H2 query.renderStatement k2d65.json: PROBE E java.lang.OutOfMemoryError: a CASE of 2^64 WHEN arms or more (a literal array read at a computed position, nested) is longer than the 2147483645 chars a Java StringBuilder holds 5.3 ms | wall 0.2 s peak rss 11 MiB
+SQLite query.renderStatement g2d65.json: STOPPED BY THE RUNNER (TIME) after 120 s | wall 120.2 s peak rss 11 MiB
+BigQuery query.renderStatement g2d16.json: PROBE A sql 1941 utf8-bytes fnv1a64 c11f5073c4cdd738 (answer 1987 bytes) 129.8 ms | wall 0.2 s peak rss 13 MiB
+MariaDb query.renderStatement g2d16.json: PROBE A sql 3342326 utf8-bytes fnv1a64 4685129faa2d203b (answer 3604522 bytes) 29.7 ms | wall 0.2 s peak rss 19 MiB
+Postgres query.renderStatement g2d23.json: PROBE A sql 411041780 utf8-bytes fnv1a64 4d7c147eb5ca1ddb (answer 427819046 bytes) 6688.9 ms | wall 7.1 s peak rss 1205 MiB
+# end 2026-12-29 02:50:17 load 3.83 3.52 3.26

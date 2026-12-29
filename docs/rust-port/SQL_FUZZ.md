@@ -840,6 +840,221 @@ C boundary, against 182 s and 92 s before).
 
 @@RECORD@@
 
+## Round 5 (2026-12-28/29; stage S step S3 round 3, helper `pick`, branch `stageS-pick`): the literal pick shares its arms, as main's Java does
+
+Round 3 bounded the pick (`carrier::PICK_ARMS_MAX`), round 4 measured why the bound could not go while lite-sql's
+tree holds its children by value. This round changes the tree: **`PICK_ARMS_MAX` is gone**, Rust answers every cell
+main's Java was measured to answer, with main's bytes, and what is still refused is refused where main cannot
+answer at any heap. Earlier sections' numbers are as they were written; this section's are its own.
+
+### The design, and why no saved answer can move
+
+- **A list of arms that several CASEs hold.** `SqlExpr::Case.whens` is `lite_sql::Whens`: `Own(Vec<When>)` or
+  `Shared(Arc<Vec<When>>)`. It dereferences to `[When]`; `==`, `Hash` and `Debug` are the slice's; a clone of a
+  shared list is a count; a write through it copies it (`Arc::make_mut`). There is no new `SqlExpr` variant: every
+  pass, the typing, `identity`, the codec and every dialect's writer read the same VALUE through the same type, so
+  a shared CASE is, to all of them, the CASE it would be by value (the compiler checks the readers; brief's option
+  (a)).
+- **Only `literal_pick` makes one, and only past 4,096 arms** (`carrier::PICK_SHARED_FROM`; brief's option (c)). The
+  largest pick of any saved or suite statement is 42 arms (counted by `dialect_differential_test`, asserted under a
+  tenth of the threshold), so every saved and suite input takes the by-value path as before, allocation for
+  allocation: `sql_bench_alloc mem` on all 84 input files of the tuning set (468 rows, bytes and allocations a call)
+  is byte-identical to the base `0b252ac87b` (taken four times as the work went, the tip included).
+- **The walk** (`rewriter::shared_whens`) hands a pass the arms of a shared list in a transient copy of the list
+  (the arms' own nodes; the lists under them a count each): a walk that changes none drops the copy, one that
+  changes an arm puts the copy in that CASE alone. A list is walked once a HOLDER, as main's rewriter walks its one
+  position object under every arm: the same nodes in the same order, so a stateful pass (CommonSubexpressions'
+  names, numbered raises, labels) sees what it would see by value.
+- **Two readers take a shared list once**: the pre-scan (`Kinds::of`: a union) and CommonSubexpressions' pooled tree
+  (`Dag::intern`, `subtree::find`: a node is its subtree's alone). Both are value-preserving by their definition;
+  the second is why SQLite and BigQuery are faster than main here (below).
+- **Held by**: (1) a seeded property test in the crate (`carrier/pick_tests.rs`: 600 statements of nested picks x 12
+  dialects x `query.render` and `query.renderStatement`, every pick shared against none shared: 14,400 calls,
+  14,002 answers and 398 refusals, each the same on both paths); (2) the whole differential, the crash test and both
+  lane runs of the mutation test with `LITE_PICK_SHARED_FROM=0`, i.e. EVERY pick of every saved and suite input on
+  the shared path: 699,041 = 699,035 identical + 6 listed, 0 unlisted, the lane digests the same two values
+  (`130d11290dccf83b`, `96c566906da48780`); (3) main's frozen answers, next.
+
+### Main's answers at the pick's nests, frozen (`rust/oracles/mir/pick-answers.tsv`)
+
+33 cells, each main's Java (`rust/oracles/mir/DepthMain.java` `hash`: the render, then FNV-1a 64 of the text's
+UTF-8 with no copy of it; main's jars by cquery, the flag `//core_rust:swap` unset, JDK 25.0.4) in a fresh JVM at
+the cell's `-Xmx`, alone under `heavy.sh` on AC (2026-12-28 23:52 to 2026-12-29 01:10, load under 6). Rust beside it:
+natively, release, one call a process, `/usr/bin/time -l` (the seam's entry on a 256 MB thread), at `d7fa0cb196`
+(2026-12-29 02:40, load 3.4). The test
+(`fuzz::pick_answers`, at the seam and at the C boundary) asks the 12 rows of at most 200,000 arms in the lane and
+every row with `LITE_PICK_ANSWERS_ARMS=all`: **33 rows: 29 the same, 3 answered where main's heap ended it (with the
+chars main answers at a larger heap), 1 ended where main's writer ends, 0 different, at both** (478 s and 352 s,
+release; `sql-fuzz/s3r3.pick-record.txt`). The cells, main's lines and Rust's:
+`sql-fuzz/s3r3.pick-cells.txt`.
+
+| main's heap | dialect | nest | arms | main's Java: end | s | RSS MiB | Rust: end | s | peak RSS MiB |
+|---|---|---|---|---|---|---|---|---|---|
+| 512 MB | H2 | 2 elements x 16 levels | 131,070 | 3,211,252 chars `b2803230b26245bb` | 0.5 | 400 | the same bytes | 0.1 | 19 |
+| 512 MB | H2 | folded away, 2 x 19 levels | 0 | 31 chars `3cf9086efe5da603` | 0.1 | 67 | the same bytes | 0.002 | 10 |
+| 512 MB | H2 | folded away, 2 x 65 levels | 0 | 31 chars `3cf9086efe5da603` | 0.1 | 69 | the same bytes | 0.005 | 11 |
+| 512 MB | H2 | folded away, 2 x 1,000 levels | 0 | 31 chars `3cf9086efe5da603` | 0.1 | 102 | the same bytes | 0.047 | 21 |
+| 512 MB | Postgres | folded away, 2 x 65 levels | 0 | 31 chars `98a9ba64ed9d1d63` | 0.1 | 68 | the same bytes | 0.005 | 11 |
+| 512 MB | SQLite | folded away, 2 x 65 levels | 0 | 27 chars `62b3086f9d3ccaf1` | 0.1 | 69 | the same bytes | 0.006 | 11 |
+| 512 MB | MariaDb | folded away, 2 x 65 levels | 0 | 33 chars `00d001d8eaefe843` | 0.1 | 68 | the same bytes | 0.006 | 11 |
+| 512 MB | H2 | 2 elements x 22 levels | 8,388,606 | 205,520,884 chars `a5046c8406190cfb` | 22.5 | 606 | the same bytes | 8.2 | 609 |
+| 512 MB | H2 | 2 elements x 23 levels | 16,777,214 | `OutOfMemoryError: Java heap space` | 46.6 | 605 | ANSWERED: 411,041,780 chars | 17.2 | 1205 |
+| 512 MB | H2 | 3 elements x 14 levels | 7,174,452 | 174,578,369 chars `5f6c741b666783d9` | 13.8 | 636 | the same bytes | 6.9 | 523 |
+| 512 MB | H2 | 5 nests of 2 x 20 levels in one statement | 10,485,750 | `OutOfMemoryError: Java heap space` | 26.7 | 606 | ANSWERED: 256,900,980 chars | 10.5 | 772 |
+| 512 MB | Postgres | 2 elements x 22 levels | 8,388,606 | 205,520,884 chars `fbfccbe3efbc241b` | 23.6 | 614 | the same bytes | 3.3 | 609 |
+| 512 MB | Postgres | 2 elements x 23 levels | 16,777,214 | `OutOfMemoryError: Java heap space` | 47.2 | 617 | ANSWERED: 411,041,780 chars | 6.7 | 1205 |
+| 512 MB | MariaDb | 2 elements x 22 levels | 8,388,606 | 213,909,494 chars `48e88ffbcfc653bb` | 4.9 | 601 | the same bytes | 1.7 | 641 |
+| 512 MB | MySql | 2 elements x 22 levels | 8,388,606 | 213,909,494 chars `48e88ffbcfc653bb` | 5.7 | 599 | the same bytes | 1.7 | 641 |
+| 512 MB | SQLite | 2 elements x 22 levels | 8,388,606 | 2,363 chars `6a1736ddfe2ea615` | 24.0 | 402 | the same bytes | 5.4 | 14 |
+| 512 MB | SQLite | 5 nests of 2 x 20 levels in one statement | 10,485,750 | 10,793 chars `2a717f4b99593417` | 27.6 | 403 | the same bytes | 7.0 | 29 |
+| 512 MB | BigQuery | 2 elements x 22 levels | 8,388,606 | 2,667 chars `4b7549d63cdb3c5d` | 4.2 | 370 | the same bytes | 4.6 | 14 |
+| 4096 MB | H2 | 2 elements x 23 levels | 16,777,214 | 411,041,780 chars `74b03eac4ee7cd7b` | 48.6 | 1404 | the same bytes | 17.2 | 1205 |
+| 4096 MB | H2 | 2 elements x 24 levels | 33,554,430 | 822,083,572 chars `19c540668f04ba7b` | 100.0 | 3032 | the same bytes | 33.1 | 2127 |
+| 4096 MB | H2 | 2 elements x 25 levels | 67,108,862 | 1,644,167,156 chars `2d3ee0e46857fffb` | 209.7 | 4257 | the same bytes | 69.3 | 4783 |
+| 4096 MB | Postgres | 2 elements x 25 levels | 67,108,862 | 1,644,167,156 chars `b3fead4d29658f1b` | 204.1 | 4263 | the same bytes | 27.9 | 4781 |
+| 4096 MB | MariaDb | 2 elements x 25 levels | 67,108,862 | 1,711,276,022 chars `c4833d13604fd57b` | 41.2 | 4251 | the same bytes | 15.0 | 5037 |
+| 4096 MB | SQLite | 2 elements x 25 levels | 67,108,862 | 2,684 chars `cf0c9f2e35a28caa` | 212.7 | 711 | the same bytes | 43.7 | 15 |
+| 8192 MB | H2 | 2 elements x 25 levels | 67,108,862 | 1,644,167,156 chars `2d3ee0e46857fffb` | 207.9 | 5574 | the same bytes | 69.3 | 4783 |
+| 8192 MB | H2 | 2 elements x 26 levels | 134,217,726 | `OutOfMemoryError: Required array length 2147483644 + 7 is too large` | 411.9 | 5572 | refused, `OutOfMemoryError`: the writer's cap | 122.4 | 2061 |
+| 8192 MB | H2 | 2 elements x 27 levels | 268,435,454 | no answer in 300 s | - | - | refused, `OutOfMemoryError`: the bound | 0.003 | 10 |
+| 512 MB | H2 | 2 elements x 65 levels | 2^66 - 2 | no answer in 120 s | - | - | refused, `OutOfMemoryError`: the bound | 0.005 | 11 |
+| 512 MB | SQLite | 2 elements x 65 levels | 2^66 - 2 | no answer in 120 s | - | - | no answer in 120 s | - | 11 |
+| 4096 MB | Postgres | 2 elements x 23 levels | 16,777,214 | 411,041,780 chars `4d7c147eb5ca1ddb` | 47.9 | 1624 | the same bytes | 6.7 | 1205 |
+| 4096 MB | H2 | 5 nests of 2 x 20 levels in one statement | 10,485,750 | 256,900,980 chars `4bd227c47582b18b` | 27.0 | 1113 | the same bytes | 10.5 | 772 |
+| 512 MB | BigQuery | 2 elements x 16 levels | 131,070 | 1,941 chars `c11f5073c4cdd738` | 0.2 | 93 | the same bytes | 0.1 | 13 |
+| 512 MB | MariaDb | 2 elements x 16 levels | 131,070 | 3,342,326 chars `4685129faa2d203b` | 0.2 | 147 | the same bytes | 0.030 | 19 |
+| 512 MB | H2 | 2 elements x 27 levels | 268,435,454 | `OutOfMemoryError: Java heap space` | 836.9 | 605 | refused, `OutOfMemoryError`: the bound | 0.003 | 10 |
+
+Read across the settings (H2, 2 elements, `query.renderStatement`; the other dialects in the table):
+
+| JVM setting | main's Java answers to | main's end one level on | Rust, natively |
+|---|---|---|---|
+| `-Xmx512m` (core's own tests) | 22 levels: 205,520,884 chars, 22.5 s | 23 levels: `Java heap space`, 46.6 s | the same bytes to 22 (8.2 s, 609 MiB); 23 to 25 answered too |
+| `-Xmx4096m` (30 of the suite's targets) | 25 levels: 1,644,167,156 chars, 209.7 s, 4,257 MiB | (26: the next row) | the same bytes at 23, 24, 25 (17.2 s, 33.1 s, 69.3 s; 1,205, 2,127, 4,783 MiB) |
+| `-Xmx8192m` (the suite's largest) | 25 levels, 207.9 s, 5,574 MiB | 26 levels: its StringBuilder, `Required array length 2147483644 + 7 is too large`, 411.9 s | 25: the same bytes; 26: the writer's cap, `OutOfMemoryError`, 122 s, 2,061 MiB |
+| any | 27 levels: no answer in 300 s at 8 GB; `Java heap space` after 836.9 s at 512 MB. 65 levels (fuzz case 366259): no answer in 120 s here, in 1,800 s in round 2 | | refused before the nest is walked (the bound, below): 3 ms and 5 ms, 11 MiB |
+
+**Memory.** Rust's peak is the tree (linear in the nesting: 10 to 21 MiB for a nest that is folded away or bound, at
+any depth measured) plus the text it writes and the answer's JSON that holds it: 2.7 to 3.1 times the text's bytes
+at the cells written in full (609 MiB for 206 MB of text, 4,781 to 5,037 MiB for 1.64 to 1.71 GB), against main's
+resident set of 606 MiB and 4,251 to 4,263 MiB at the same cells with `-Xmx512m` and `-Xmx4096m`. So: main's order,
+and 12% to 18% over main's resident set at the 25-level cells, where the answer is held twice (the SQL, and the answer's JSON with the
+SQL escaped in it: 1,711,276,070 bytes) while the writer's own buffer is let go. Not reduced here: the second copy
+is the seam's answer format, not the pick's.
+
+**Time.** Rust is 2.0 to 7.3 times faster than main at the cells written in full and 3.9 to 4.9 times at SQLite
+(22 levels: 5.4 s against 24.0 s; 25 levels: 43.7 s against 212.7 s); at BigQuery it is main's (4.6 s against 4.2 s). Before the
+pooled tree read a shared list once, SQLite and BigQuery took 32.5 s and 32.4 s at 22 levels (`sample(1)`:
+`Dag::intern`'s and `subtree::find`'s `shallow` texts, made an arm a holder).
+
+### Re-run
+
+```
+# the lane (the 12 frozen rows of at most 200,000 arms are asked in both fuzz targets)
+bazel test //rust/lite-dialect:all //rust/lite-ffi:all //rust/lite-sql:all //core_rust:seam_tests
+# every pick of every saved and suite input on the shared path, the written text held to the bound's 14 chars an arm
+bazel test //rust/lite-dialect:all //rust/lite-ffi:all --test_env=LITE_PICK_SHARED_FROM=0 --test_env=LITE_PICK_BOUND_AUDIT=1
+# the record: every frozen row (release; 8 GB, 8 minutes, alone)
+cd rust && LITE_PICK_ANSWERS=$PWD/oracles/mir/pick-answers.tsv LITE_PICK_ANSWERS_ARMS=all \
+  cargo test --release -p lite-dialect --test dialect_fuzz the_seam_answers_the_literal -- --ignored --nocapture
+# main's side of a row: rust/oracles/mir/pick_inputs.py (the input), DepthMain.java `hash` on main's jars at the row's -Xmx
+```
+
+### What is still refused, and where main stands there
+
+1. **The writer's cap** (round 3; unchanged): a text past a Java StringBuilder's chars. 26 levels of 2 elements at
+   H2 end there in 122 s here and in 412 s on main, the same class.
+2. **THE BOUND, now at a count main provably cannot answer**: every dialect's `case_expr` writes an arm in 14 chars
+   at the least (` WHEN ` c ` THEN ` b), so a nest of more than 2,147,483,645 / 14 = **153,391,688 arms** has no
+   text a Java StringBuilder holds: main ends it with `OutOfMemoryError` at any heap, or does not end (measured at
+   26 levels, 134,217,726 arms: still UNDER the count, ended by the cap; at 27 and 65 levels: the table). Rust
+   refuses it with that class (crash-to-error) BEFORE walking it:
+   - at the first walk of a pass that meets a shared list (`rewriter::shared_whens`), counting the arms over the
+     DISTINCT lists (`arms_written`: a memo by list address; only the children every dialect writes in full are
+     entered: an arm's condition and branch, an ELSE, an equality's sides, a cast's value, a group's inner: a
+     lower bound of what is written);
+   - on the tree the passes leave (`ansi::passed`, where a pass made a shared list on that thread: two
+     thread-local reads a statement otherwise), so that no renderer scan is handed such a nest;
+   - where a shared CASE is written (`ansi::expr`); with `LITE_PICK_BOUND_AUDIT` set (and in unit tests) the text
+     it then wrote is asserted to be 14 chars an arm or more: green over the differential and the lane with every
+     pick shared.
+   Why a bound at all: without it the 65-level case gave no answer in 13 minutes at 4.7 GB resident and growing
+   (`e8a63b89f1`, case 366259 asked alone); a shared list is walked once a holder, 2^66 arm visits. And why at the
+   first meeting whoever holds the list: at `be210f53eb` 27 levels were refused only after 216 s (a pick's own
+   list has one holder; the walk took it for unshared and walked the 26-level position under it).
+3. **Not bounded: SQLite and BigQuery up to their CommonSubexpressions.** That pass binds the repeated position to a
+   name, so the text is linear in the nesting (2,684 chars at 25 levels) and main ANSWERS at any heap, in the time
+   of its walks (doubling a level). The passes of such a dialect up to and including that pass walk unbound
+   (`rewriter::walks_bound`), as main's do; the tree it leaves is held to the bound as any other. At 65 levels main
+   gives no answer in 120 s and neither does Rust (11 MiB, flat): the same end, a walk of 2^66 arms. (`be210f53eb`
+   refused these nests past the count with a message about a long text: wrong, undone in `d7fa0cb196`.)
+4. ClickHouse, Snowflake, Databricks and Trino write their own list read with the position twice: 65 levels end at
+   the writer's cap after 2 GB of text, seconds each, as before this round (not the pick; not changed).
+
+INFERRED, not measured: that no pass after the carrier's drops, unwalked, a nest of more than 153,391,688 arms
+that main would then answer. (The fold that drops a nest, the `LIST_LENGTH` of a one-element literal, runs inside
+the carrier's pass, before any walk meets the nest: measured at 65 and 1,000 levels, four dialects.)
+
+### Through the JVM's hand-off: one level under main at 512 MB and at 4,096 MB (NOT RULED: a decision)
+
+The same cells through the swapped product (`//core_rust:sql`'s overlay ahead of main's jars, by cquery, at
+`d7fa0cb196`; the release library by `-Dlegend.lite.library`; `DepthMain` `hash`, a fresh JVM a cell;
+`sql-fuzz/s3r3.pick-shim.txt`):
+
+| JVM setting | main's Java answers to | the swapped product answers to | its end one level on |
+|---|---|---|---|
+| `-Xmx512m` | 22 levels (205,520,884 chars) | **21 levels** (102,760,436 chars, 3.4 s, 817 MiB resident) | 22 levels: `OutOfMemoryError: Java heap space` after 6.1 s (answered at `-Xmx1024m`) |
+| `-Xmx4096m` | 25 levels (1,644,167,156 chars) | **24 levels** (822,083,572 chars, 26.0 s, 6,673 MiB) | 25 levels: `Java heap space` after 50.8 s (answered at `-Xmx6144m` and `-Xmx8192m`, 53.4 s, 8.2 and 9.3 GB) |
+| `-Xmx8192m` | 25 levels; 26: its StringBuilder | 25 levels, the same bytes; 26: the writer's cap, `OutOfMemoryError` (84.3 s) | 27: the bound (6 ms) |
+
+Every answer through the hand-off is main's, byte for byte (the hashes), and SQLite's and BigQuery's nests and the
+folded-away nests are answered at every setting (84 to 141 MiB). The level lost is the hand-off's alone: the library
+holds the text natively, and the JVM then holds the answer's bytes, the answer's JSON as a String and the SQL read
+out of it at once -- about three texts in the heap where main's StringBuilder and its `toString` are two
+(`com.legend.ffi.Lite` `take`/`answer`; read, not profiled). It is the class of the owner's ruling 66 (an answer the
+hand-off cannot carry), but that ruling names the hand-off's byte limits, not the heap: listed as
+`behaviour-through-the-hand-off`, NOT RULED (`rust/oracles/mir/listed-differences.tsv`). What would close it is a
+hand-off that decodes the SQL out of the native answer without a second whole copy in the heap; that is
+`core_rust`'s Java, not this round's.
+
+### The mutation test
+
+Lane size (Bazel, the four target groups, 10 of 10 pass at `d7fa0cb196`, as committed and again with
+`LITE_PICK_SHARED_FROM=0 LITE_PICK_BOUND_AUDIT=1`): the differential 699,041 = 699,035 identical + 6 listed, 0
+unlisted; the crash test and the ops counts exact; the lane digests UNCHANGED, seam `130d11290dccf83b`, C boundary
+`96c566906da48780`. No lane case moved.
+
+The cases that the removed `PICK_ARMS_MAX` refused, each asked alone at the full size (`LITE_FUZZ_ONLY`, at
+`be210f53eb`; `sql-fuzz/s3r3.pick-full.txt`):
+
+| case | input | before (round 3) | now |
+|---|---|---|---|
+| 366259 | a pick nested 65 times, H2 `query.renderStatement` | the pick's bound, 10.8 s, 14.3 GB | THE BOUND, 5.6 ms (the pilots of 2 to 5 as before) |
+| 705427 | LIST_TRANSFORM nested 14 deep, Postgres | the writer's cap | a refusal in 6.1 s (not looked at further: no pick) |
+| 632276 | the decimal `1.01E+2147483647` | the writer's cap | the writer's cap, 1.2 s (no pick) |
+
+Full size, a helper's TRIAL at `d7fa0cb196` (the seam only; not a record; `sql-fuzz/s3r3.pick-full.txt`): **RED, 6 failures,
+none of them a pick**: four calls with no answer in 120 s and one past the memory bound at MongoDb (cases 114159,
+443199, 449159, 464799; 118959: `PARSE_INT` and other calls pumped 4,096 and 5,000 deep), one at DuckDb (case 546259,
+24,585 MiB against the 24,576 a child may hold; a CASE pumped 4,096 deep through a condition). Asked natively in
+release at the base `0b252ac87b` and at the tip, each of the three MongoDb calls probed ends the same way on both (case 114159:
+133.5 s and 133.0 s, 3,128 and 3,127 MiB, the same answer; 118959: stopped at 40 GB after 7 s on both; 443199: no
+answer in 200 s on both); the DuckDb call answers in 1.3 s at 50 MiB on both and passes alone under Bazel, so its
+memory was the child's from an earlier case (not reproduced). They are depths the round-4 limit (65,536) lets
+through and round 3's (4,096) did not: round 4's "What is NOT closed", item 3. The C boundary's full run was not
+taken. Digest of the red run: `4b2142d0345a4916` (no green full run exists at this base to compare it with).
+
+### Not closed / not done
+
+1. The hand-off's heap (above): a decision.
+2. The full-size mutation test is red at the base for reasons that are not the pick's (above): the lead's.
+3. Rust's memory at a nest written in full is about three times the text (the writer's buffer, grown by doubling,
+   and the answer's JSON): main's order, 12% to 18% over main's resident set at 25 levels; not reduced.
+4. 26 levels at H2 take 122 s to reach the writer's cap (main: 412 s): past the mutation test's 120 s on this
+   machine if such a case is ever drawn (none is, at either size).
+5. `arms_written`'s 14 chars an arm is a floor (H2 writes 24.5); a nest between 87,000,000 arms (the cap at 24.5
+   chars) and 153,391,688 is refused by the cap after it was walked and written, not before.
+
 ## Open
 
 1. **No bound on the text (the owner's decision).** The oracle line
@@ -880,6 +1095,11 @@ C boundary, against 182 s and 92 s before).
    *Round 4: the bound stays (the brief's item 4 stopped with measurements: no pass after the carrier rewrite
    changes the pick's tree at H2, Postgres or MariaDb; sharing the position needs a tree that holds one node
    under many parents and does not shorten a pick that is written; round 4's section).*
+   *Round 5: closed natively. The pick's arms are shared lists past 4,096 arms, the tree is linear in the nesting as
+   main's, and Rust answers every cell main was measured to answer, with main's bytes (33 frozen cells); the bound
+   is gone, and a nest of more than 153,391,688 arms -- no Java StringBuilder holds its text -- is refused before
+   it is walked (crash-to-error). Open: through the JVM's hand-off the swapped product answers one level less than
+   main at 512 MB and at 4,096 MB (its heap; not ruled). Round 5's section.*
 3. **A refusal whose message holds a NUL is `ERR INTERNAL` at the C boundary** (`an answer held a NUL character`,
    as SEAM.md section 5 says): the message quotes a string of the input. 109 at the lane size, 5,097 at the full
    size, 25 of them of an input the reader read (16 at MongoDb). At the seam the same refusals keep their class

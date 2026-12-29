@@ -1,0 +1,42 @@
+# THE CELLS THROUGH THE SWAPPED JVM (//core_rust:sql's overlay ahead of main's jars at d7fa0cb196, by cquery; the release library by -Dlegend.lite.library; DepthMain hash, a fresh JVM a cell)
+# 2026-12-29 02:32:46 Now drawing from 'AC Power' load 2.18 1.78 2.69
+# STAGE S3 pick SWAPPED JARS 2026-12-29 01:35:55
+# worktree ~/.local/legend-lite/wtS-pick-chk head d7fa0cb1967742be9343e6408a96e364cdedb305
+# targets //core_rust:sql //core:sql_dialect //core:execution_plan //core:database
+# power Now drawing from 'AC Power'
+# build exit 0
+# codesource com.legend.sql.dialect.SqlDialect core_libsql_dialect.jar
+# codesource com.legend.sql.dialect.H2 core_rust_libsql_doors.jar
+# codesource com.legend.sql.dialect.CarrierStrategies core_libsql_dialect.jar
+# codesource com.legend.ffi.Lite core_rust_libffi.jar
+# codesource com.legend.sql.dialect.RustDialects core_rust_librust_dialect.jar
+# codesource com.legend.executionplan.SeamMirJson core_rust_librust_dialect.jar
+# services-dir core_rust_librust_dialect.jar
+# services-dirs 1
+# jars 14
+# b54e14d97d37069ae77db67786b02cbd2cb5bb4ca945bf709bbca8885491184c  ~/.local/legend-lite/port-scratch/stageS/s3/pick/../../../../wtS-pick/rust/target/release/liblite_ffi.dylib
+shim -Xmx512m H2 query.renderStatement k2d16.json: R A 3211252 b2803230b26245bb 122 | wall 0.2 s rss 117 MiB
+shim -Xmx512m H2 query.renderStatement drop2d1000.json: R A 31 3cf9086efe5da603 56 | wall 0.2 s rss 141 MiB
+shim -Xmx512m SQLite query.renderStatement dropg2d65.json: R A 27 62b3086f9d3ccaf1 10 | wall 0.1 s rss 84 MiB
+shim -Xmx512m H2 query.renderStatement k2d22.json: R E java.lang.OutOfMemoryError: Java heap space 5968 | wall 6.1 s rss 1314 MiB
+shim -Xmx512m Postgres query.renderStatement g2d22.json: R E java.lang.OutOfMemoryError: Java heap space 2553 | wall 2.6 s rss 1313 MiB
+shim -Xmx512m MariaDb query.renderStatement g2d22.json: R E java.lang.OutOfMemoryError: Java heap space 1549 | wall 1.6 s rss 1354 MiB
+shim -Xmx512m H2 query.renderStatement k3d14.json: R E java.lang.OutOfMemoryError: Java heap space 5257 | wall 5.4 s rss 1214 MiB
+shim -Xmx512m SQLite query.renderStatement g2d22.json: R A 2363 6a1736ddfe2ea615 3913 | wall 4.0 s rss 84 MiB
+shim -Xmx512m SQLite query.renderStatement m5g2d20.json: R A 10793 2a717f4b99593417 5072 | wall 5.2 s rss 101 MiB
+shim -Xmx512m BigQuery query.renderStatement g2d22.json: R A 2667 4b7549d63cdb3c5d 3373 | wall 3.5 s rss 84 MiB
+shim -Xmx512m H2 query.renderStatement k2d23.json: R E java.lang.OutOfMemoryError: Java heap space 11441 | wall 11.5 s rss 1953 MiB
+shim -Xmx4096m H2 query.renderStatement k2d23.json: R A 411041780 74b03eac4ee7cd7b 12822 | wall 12.9 s rss 3377 MiB
+shim -Xmx4096m H2 query.renderStatement k2d24.json: R A 822083572 19c540668f04ba7b 25880 | wall 26.0 s rss 6673 MiB
+shim -Xmx4096m H2 query.renderStatement k2d25.json: R E java.lang.OutOfMemoryError: Java heap space 50637 | wall 50.8 s rss 7710 MiB
+shim -Xmx4096m Postgres query.renderStatement g2d25.json: R E java.lang.OutOfMemoryError: Java heap space 22760 | wall 22.9 s rss 7707 MiB
+shim -Xmx4096m MariaDb query.renderStatement g2d25.json: R E java.lang.OutOfMemoryError: Java heap space 14653 | wall 14.8 s rss 8221 MiB
+shim -Xmx4096m SQLite query.renderStatement g2d25.json: R A 2684 cf0c9f2e35a28caa 31535 | wall 31.6 s rss 87 MiB
+shim -Xmx8192m H2 query.renderStatement k2d25.json: R A 1644167156 2d3ee0e46857fffb 53300 | wall 53.4 s rss 9309 MiB
+shim -Xmx8192m H2 query.renderStatement k2d26.json: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 84154 | wall 84.3 s rss 5202 MiB
+shim -Xmx8192m H2 query.renderStatement k2d27.json: R E java.lang.OutOfMemoryError: a CASE of 268435454 WHEN arms (a literal array read at a computed position, nested) is longer than the 2147483645 chars a Java StringBuilder holds 6 | wall 0.1 s rss 82 MiB
+shim -Xmx512m H2 query.renderStatement k2d21.json: R A 102760436 92ae77021f616f3b 3310 | wall 3.4 s rss 817 MiB
+shim -Xmx512m H2 query.renderStatement k2d20.json: R A 51380212 f6a6d6e6cebf323b 1626 | wall 1.7 s rss 540 MiB
+main -Xmx512m H2 query.renderStatement k2d21.json: R A 102760436 92ae77021f616f3b 10954 | wall 11.0 s rss 596 MiB
+shim -Xmx1024m H2 query.renderStatement k2d22.json: R A 205520884 a5046c8406190cfb 6547 | wall 6.6 s rss 1522 MiB
+shim -Xmx6144m H2 query.renderStatement k2d25.json: R A 1644167156 2d3ee0e46857fffb 53224 | wall 53.4 s rss 8215 MiB
