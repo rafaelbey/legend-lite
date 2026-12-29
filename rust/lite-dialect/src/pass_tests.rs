@@ -1336,6 +1336,46 @@ fn shared_canon_nests() {
     }
 }
 
+/// A deep tree's calls made to hold their arguments as shared lists (`rewriter::CallListsShared`, the seam's for args
+/// nested past an ordinary thread's stack): the tree is the value it was, every call's list is shared, and a copy of
+/// a nested call is a count -- a second holder of the same list, not a second list.
+#[test]
+fn a_deep_trees_call_lists_are_shared_and_the_tree_is_the_same() {
+    use crate::rewriter::CallListsShared;
+    let mut e = col("t0", "s", Scalar::Varchar);
+    for _ in 0..40 {
+        e = call(SqlFn::Upper, vec![call(SqlFn::Concat, vec![e, build::string_lit("x")])]);
+    }
+    let was = q(sel(
+        vec![proj(e, "v", Scalar::Varchar)],
+        table("t", "t0", vec![out("s", Scalar::Varchar, Origin::Physical)], vec![]),
+    ));
+    let mut shared = was.clone();
+    assert!(!crate::rewriter::rewrite_mut(&mut CallListsShared, &mut shared).unwrap(), "no node is another node");
+    assert_eq!(shared, was);
+    assert_eq!(format!("{shared:?}"), format!("{was:?}"));
+    fn lists(e: &SqlExpr, own: &mut usize, held: &mut usize) {
+        match e {
+            SqlExpr::Call { args: lite_sql::Args::Own(_), .. } => *own += 1,
+            SqlExpr::Call { args: lite_sql::Args::Shared(_), .. } => *held += 1,
+            _ => {}
+        }
+        let _ = crate::typing::each_child(e, |c| {
+            lists(c, own, held);
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+    }
+    let (mut own, mut held) = (0, 0);
+    lists(&select_of(&shared).projections[0].expr, &mut own, &mut held);
+    assert_eq!((own, held), (0, 80));
+    let top = &select_of(&shared).projections[0].expr;
+    let copy = top.clone();
+    let (SqlExpr::Call { args: a, .. }, SqlExpr::Call { args: b, .. }) = (top, &copy) else {
+        panic!("a call")
+    };
+    assert!(a.is_shared() && lite_base::identity::same(&a.as_slice(), &b.as_slice()), "a copy holds the very list");
+}
+
 /// A statement's raise sites are found by their content's identity: the numbers are the scan's (the first site of an
 /// equal raise, else the next), a statement's sites hold their operands, a text's render holds none.
 #[test]

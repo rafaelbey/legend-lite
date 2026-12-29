@@ -678,6 +678,31 @@ pub(crate) fn arms_written(e: &SqlExpr, seen: &mut ArmsSeen) -> u64 {
     }
 }
 
+/// A DEEP TREE'S CALLS HOLD THEIR ARGUMENTS AS SHARED LISTS (the seam's, for args nested past what an ordinary thread
+/// holds: `seam::deep`): a read of the tree that makes each call's list a `lite_sql::Args::Shared` where it stands
+/// (the list moved, nothing copied) and hands every node back. The value is the one it was. What it changes is the
+/// cost of a COPY of a nested call: a renderer or a pass that copies a call's arguments at every level of a nest of
+/// n calls (`ansi::raised` writes a raise's message into a copy of its arguments; a statement's raise sites hold
+/// their operands) made the square of n in bytes -- MEASURED 5.7 to 9.0 GB at nests of 4,097 and 5,002 raises, the
+/// mutation test's cases 358679 and 671199 -- where main's Java copies a list of references. A copy of a shared
+/// list is a count.
+pub(crate) struct CallListsShared;
+
+impl SqlRewriter for CallListsShared {
+    fn name(&self) -> &'static str {
+        "CallListsShared"
+    }
+
+    fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
+        if let SqlExpr::Call { args, .. } = e
+            && matches!(args, lite_sql::Args::Own(_))
+        {
+            *args = std::mem::replace(args, lite_sql::Args::Own(Vec::new())).shared();
+        }
+        Ok(false)
+    }
+}
+
 thread_local! {
     /// The shared argument lists this thread's walks rewrote, by the list they were: what each became, once a
     /// distinct value ([`shared_args`]). Emptied when a render's passes begin and end ([`reshared_cleared`]).
