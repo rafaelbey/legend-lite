@@ -75,6 +75,13 @@ pub trait SqlRewriter {
     /// The Java class the pass is.
     fn name(&self) -> &'static str;
 
+    /// Whether this walk only holds shared lists of arms to THE BOUND (`shared_whens`) and reads none of them
+    /// ([`shared_arms_bound`]'s walk alone).
+    #[doc(hidden)]
+    fn bound_only(&self) -> bool {
+        false
+    }
+
     /// The renderer's entry: sees the statement root before the deep walk. Default: the plain deep rewrite.
     fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {
         let mut q = q;
@@ -492,6 +499,179 @@ fn pivot_usings<R: SqlRewriter + ?Sized>(
     Ok(())
 }
 
+/// A CASE's arms that another CASE holds too (`lite_sql::Whens::Shared`: Java's one list object under several
+/// CASEs, the literal pick's position): walked in a copy of the list -- the arms' own nodes, their shared lists a
+/// count each -- so the pass sees, arm by arm and in the same order, exactly the nodes it would be handed in place.
+/// A walk that changes none (Java's `==` on every child) drops the copy and the list stays the one object; one that
+/// changes an arm puts the copy in this CASE's place, by value, and no other holder sees it. (Walking the list
+/// itself in place would copy it on the first write access, and a nest of picks would be a tree again.)
+#[inline(never)]
+fn shared_whens<R: SqlRewriter + ?Sized>(r: &mut R, whens: &mut lite_sql::Whens, c: &mut bool) -> Result<(), Refusal> {
+    thread_local! {
+        /// how many shared lists this thread's walk is inside
+        static INSIDE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
+    struct Inside;
+    impl Drop for Inside {
+        fn drop(&mut self) {
+            INSIDE.set(INSIDE.get() - 1);
+        }
+    }
+    // THE BOUND, at the outermost shared list of a walk: a walk hands the pass every arm under it, once a holder
+    // (main's too: its rewriter walks the one list object under each CASE that holds it), and its SQL is 14 chars an
+    // arm at the least (CASE_ARM_CHARS). More arms than a Java StringBuilder's chars / 14 are a nest main cannot
+    // answer at any heap: its walk alone is minutes to years, and its writer ends in java.lang.OutOfMemoryError
+    // (MEASURED at 26 levels of 2 elements: 492 s at 8 GB, "Required array length 2147483644 + 7 is too large";
+    // docs/rust-port/SQL_FUZZ.md). Refused with that class before the walk (a crash of main's as a proper error:
+    // rust/oracles/mir/listed-differences.tsv). A nest under the bound is walked, and written, as main's.
+    if INSIDE.get() == 0 && (WALKS_BOUND.get() || r.bound_only()) {
+        let mut seen = std::collections::HashMap::new();
+        let mut arms = whens.len() as u64;
+        for w in whens.iter() {
+            arms = arms
+                .saturating_add(arms_written(&w.condition, &mut seen))
+                .saturating_add(arms_written(&w.then, &mut seen));
+        }
+        if arms.saturating_mul(CASE_ARM_CHARS) > crate::writer::JAVA_TEXT_MAX_LATIN1 as u64 {
+            return Err(Refusal::out_of_memory(format!(
+                "{} is longer than the {} chars a Java StringBuilder holds",
+                arms_named(arms),
+                crate::writer::JAVA_TEXT_MAX_LATIN1
+            )));
+        }
+    }
+    if r.bound_only() {
+        return Ok(());
+    }
+    INSIDE.set(INSIDE.get() + 1);
+    let _inside = Inside;
+    let mut copy: Vec<lite_sql::When> = whens.to_vec();
+    let mut ch = false;
+    for w in &mut copy {
+        ch |= rewrite_expr_mut(r, &mut w.condition)?;
+        ch |= rewrite_expr_mut(r, &mut w.then)?;
+    }
+    if ch {
+        *whens = lite_sql::Whens::Own(copy);
+        *c = true;
+    }
+    Ok(())
+}
+
+thread_local! {
+    /// how many shared lists of arms the passes on this thread have made
+    static SHARED_ARMS_MADE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+thread_local! {
+    /// whether a pass's walk on this thread holds a shared list to THE BOUND (`shared_whens`): not while a
+    /// dialect's CommonSubexpressions is still to run ([`walks_bound`])
+    static WALKS_BOUND: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+/// What [`walks_bound`] hands back: the thread's setting as it was, put back when this is let go.
+pub(crate) struct WalksBound(bool);
+
+impl Drop for WalksBound {
+    fn drop(&mut self) {
+        WALKS_BOUND.set(self.0);
+    }
+}
+
+/// Whether the passes' walks on this thread hold a shared list of arms to THE BOUND, from here until the value
+/// handed back is let go. `false` for the passes of a dialect that run BEFORE its CommonSubexpressions (SQLite,
+/// BigQuery): that pass binds the repeated position of a pick to a name, so the nest's TEXT is linear in its depth
+/// and main ANSWERS it at any heap, in the time its walks take (MEASURED, main's Java at SQLite: 22 levels of 2
+/// elements, 8,388,606 arms, 2,363 chars in 25 s at 512 MB) -- the count of arms says nothing of that text, and the
+/// walks here take main's course. The tree CommonSubexpressions leaves is held to the bound as any other
+/// ([`shared_arms_bound`], the writer).
+pub(crate) fn walks_bound(bound: bool) -> WalksBound {
+    WalksBound(WALKS_BOUND.replace(bound))
+}
+
+/// A pass made a shared list of arms on this thread (`carrier`'s literal pick past its threshold).
+pub(crate) fn shared_arms_made() {
+    SHARED_ARMS_MADE.set(SHARED_ARMS_MADE.get().wrapping_add(1));
+}
+
+/// How many shared lists of arms the passes on this thread have made: what [`shared_arms_bound`] is handed.
+pub(crate) fn shared_arms_so_far() -> u64 {
+    SHARED_ARMS_MADE.get()
+}
+
+/// THE BOUND (`shared_whens`) held to `q` after a dialect's passes, where one of them made a shared list since
+/// `before` (no walk otherwise: two thread-local reads a statement; a statement rendered inside another's passes
+/// counts for both): the writer and the readers a renderer runs over the tree (a dialect's own scans, the common
+/// subexpressions') visit a shared list once a holder, as main's do, and none of them is handed a nest main cannot
+/// answer. The walk reads no shared list: the count is of its distinct lists.
+pub(crate) fn shared_arms_bound(q: &mut SqlQuery, before: u64) -> Result<(), Refusal> {
+    struct Bound;
+    impl SqlRewriter for Bound {
+        fn name(&self) -> &'static str {
+            "SharedArmsBound"
+        }
+        fn bound_only(&self) -> bool {
+            true
+        }
+    }
+    if SHARED_ARMS_MADE.get() != before {
+        rewrite_mut(&mut Bound, q)?;
+    }
+    Ok(())
+}
+
+/// The chars a CASE's arm is written in at the least, in every dialect's `case_expr`: ` WHEN `, a condition of a char
+/// or more, ` THEN `, a branch of a char or more.
+pub(crate) const CASE_ARM_CHARS: u64 = 14;
+
+/// How a refusal names a nest of `arms` arms.
+pub(crate) fn arms_named(arms: u64) -> String {
+    if arms == u64::MAX {
+        return "a CASE of 2^64 WHEN arms or more (a literal array read at a computed position, nested)".to_owned();
+    }
+    format!("a CASE of {arms} WHEN arms (a literal array read at a computed position, nested)")
+}
+
+/// The WHEN arms written with the CASE `e`, at the least (saturating): its own, and those of the CASEs every
+/// dialect writes in full with it -- an arm's condition and branch and the ELSE (every `case_expr` writes each),
+/// the two sides of an equality, a cast's value, a group's inner. Any other node is not entered (a call may write
+/// an argument in another form, or not at all): its arms are written too and left uncounted. A shared list is
+/// counted once and remembered (`seen`: by its address, which lives as long as `e`).
+pub(crate) fn arms_written(e: &SqlExpr, seen: &mut std::collections::HashMap<*const lite_sql::When, u64>) -> u64 {
+    match e {
+        SqlExpr::Case { whens, otherwise, .. } => {
+            let key = whens.as_slice().as_ptr();
+            let under = match seen.get(&key) {
+                Some(n) => *n,
+                None => {
+                    let mut n = whens.len() as u64;
+                    for wh in whens {
+                        n = n
+                            .saturating_add(arms_written(&wh.condition, seen))
+                            .saturating_add(arms_written(&wh.then, seen));
+                    }
+                    if matches!(whens, lite_sql::Whens::Shared(_)) {
+                        seen.insert(key, n);
+                    }
+                    n
+                }
+            };
+            match otherwise {
+                Some(o) => under.saturating_add(arms_written(o, seen)),
+                None => under,
+            }
+        }
+        SqlExpr::Call {
+            r#fn: lite_sql::SqlFn::Equal,
+            args,
+            ..
+        } => args.iter().fold(0u64, |n, a| n.saturating_add(arms_written(a, seen))),
+        SqlExpr::Cast { value, .. } => arms_written(value, seen),
+        SqlExpr::Group { inner, .. } => arms_written(inner, seen),
+        _ => 0,
+    }
+}
+
 /// Java's `rewriteExpr`, in place: whether `e` is now another node.
 pub fn rewrite_expr_mut<R: SqlRewriter + ?Sized>(r: &mut R, e: &mut SqlExpr) -> Result<bool, Refusal> {
     let mut ch = false;
@@ -528,9 +708,14 @@ pub fn rewrite_expr_mut<R: SqlRewriter + ?Sized>(r: &mut R, e: &mut SqlExpr) -> 
         SqlExpr::StructGet { source, .. } => *c |= rewrite_expr_mut(r, source)?,
         SqlExpr::Call { args, .. } => exprs(r, args, c)?,
         SqlExpr::Case { whens, otherwise, .. } => {
-            for w in whens {
-                *c |= rewrite_expr_mut(r, &mut w.condition)?;
-                *c |= rewrite_expr_mut(r, &mut w.then)?;
+            // (a list made shared, whether or not another CASE still holds it: its arms are counted from here)
+            if matches!(whens, lite_sql::Whens::Shared(_)) {
+                shared_whens(r, whens, c)?;
+            } else {
+                for w in whens {
+                    *c |= rewrite_expr_mut(r, &mut w.condition)?;
+                    *c |= rewrite_expr_mut(r, &mut w.then)?;
+                }
             }
             opt_boxed(r, otherwise, c)?;
         }
@@ -732,7 +917,7 @@ fn rebuilt_expr(e: &mut SqlExpr) -> Result<(), Refusal> {
             otherwise,
             reason,
             ..
-        } => build::case_reason(whens, otherwise.map(|o| *o), reason),
+        } => build::case_reason(whens.into_vec(), otherwise.map(|o| *o), reason),
         SqlExpr::Exists { subquery, .. } => build::exists(*subquery),
         SqlExpr::InSubquery { value, subquery, .. } => build::in_subquery(*value, *subquery),
         SqlExpr::Quantified {

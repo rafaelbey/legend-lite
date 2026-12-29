@@ -187,6 +187,30 @@ impl SqlWriter {
         Ok(())
     }
 
+    /// A text of `chars` chars at the least is about to be written here (`what` says of what): refused, before any of
+    /// it is written, where no Java `StringBuilder` holds as much -- the refusal [`SqlWriter::within`] would give
+    /// once the text had grown there, main's `java.lang.OutOfMemoryError` at any heap.
+    pub fn holds(&self, chars: u64, what: impl FnOnce() -> String) -> Result<(), Refusal> {
+        if chars > self.most_latin1 as u64 {
+            return Err(Refusal::out_of_memory(format!(
+                "{} is longer than the {} chars a Java StringBuilder holds",
+                what(),
+                self.most_latin1
+            )));
+        }
+        Ok(())
+    }
+
+    /// The text's bytes so far, and whether it is still all kept (the cap not met): a span's ends.
+    pub fn span(&self) -> (usize, bool) {
+        (self.sql.len(), !self.over)
+    }
+
+    /// The UTF-16 units written since `from` bytes (Java's chars of that span).
+    pub fn units_since(&self, from: usize) -> usize {
+        utf16_len(&self.sql[from..])
+    }
+
     /// Writes `e` here, in `d`'s spelling, at `parent_prec` (Java's `writer.expr(e, parentPrec)`).
     pub fn expr<D: AnsiSqlRenderer>(
         &mut self,

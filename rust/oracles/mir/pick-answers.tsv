@@ -1,0 +1,40 @@
+# MAIN'S ANSWERS AT NESTS OF THE LITERAL PICK (stage S step S3 round 3, 2026-12-28/29; rust/oracles/mir/MANIFEST.tsv).
+# input (rust/oracles/mir/pick_inputs.py's arguments)	dialect	op	main's heap (-Xmx)	main's end: `A <chars> <fnv1a64 of the UTF-8>` or `E <class>: <message>`	the nest's WHEN arms (0: a fold drops it unwalked)	[the chars main answers with the heap for it]
+# Taken by rust/oracles/mir/DepthMain.java `hash` on main's jars (flag //core_rust:swap unset, JDK 25.0.4), a fresh JVM a row.
+# Read by //rust/lite-dialect:dialect_fuzz_test and //rust/lite-ffi:ffi_dialect_fuzz_test (LITE_PICK_ANSWERS).
+nest 2 16 LIST_AT	H2	query.renderStatement	512m	A 3211252 b2803230b26245bb	131070
+dropped 2 19 LIST_AT	H2	query.renderStatement	512m	A 31 3cf9086efe5da603	0
+dropped 2 65 LIST_AT	H2	query.renderStatement	512m	A 31 3cf9086efe5da603	0
+dropped 2 1000 LIST_AT	H2	query.renderStatement	512m	A 31 3cf9086efe5da603	0
+dropped 2 65 LIST_GET	Postgres	query.renderStatement	512m	A 31 98a9ba64ed9d1d63	0
+dropped 2 65 LIST_GET	SQLite	query.renderStatement	512m	A 27 62b3086f9d3ccaf1	0
+dropped 2 65 LIST_GET	MariaDb	query.renderStatement	512m	A 33 00d001d8eaefe843	0
+nest 2 22 LIST_AT	H2	query.renderStatement	512m	A 205520884 a5046c8406190cfb	8388606
+nest 2 23 LIST_AT	H2	query.renderStatement	512m	E java.lang.OutOfMemoryError: Java heap space	16777214	411041780
+nest 3 14 LIST_AT	H2	query.renderStatement	512m	A 174578369 5f6c741b666783d9	7174452
+many 5 2 20 LIST_AT	H2	query.renderStatement	512m	E java.lang.OutOfMemoryError: Java heap space	10485750	256900980
+nest 2 22 LIST_GET	Postgres	query.renderStatement	512m	A 205520884 fbfccbe3efbc241b	8388606
+nest 2 23 LIST_GET	Postgres	query.renderStatement	512m	E java.lang.OutOfMemoryError: Java heap space	16777214	411041780
+nest 2 22 LIST_GET	MariaDb	query.renderStatement	512m	A 213909494 48e88ffbcfc653bb	8388606
+nest 2 22 LIST_GET	MySql	query.renderStatement	512m	A 213909494 48e88ffbcfc653bb	8388606
+nest 2 22 LIST_GET	SQLite	query.renderStatement	512m	A 2363 6a1736ddfe2ea615	8388606
+many 5 2 20 LIST_GET	SQLite	query.renderStatement	512m	A 10793 2a717f4b99593417	10485750
+nest 2 22 LIST_GET	BigQuery	query.renderStatement	512m	A 2667 4b7549d63cdb3c5d	8388606
+nest 2 23 LIST_AT	H2	query.renderStatement	4096m	A 411041780 74b03eac4ee7cd7b	16777214
+nest 2 24 LIST_AT	H2	query.renderStatement	4096m	A 822083572 19c540668f04ba7b	33554430
+nest 2 25 LIST_AT	H2	query.renderStatement	4096m	A 1644167156 2d3ee0e46857fffb	67108862
+nest 2 25 LIST_GET	Postgres	query.renderStatement	4096m	A 1644167156 b3fead4d29658f1b	67108862
+nest 2 25 LIST_GET	MariaDb	query.renderStatement	4096m	A 1711276022 c4833d13604fd57b	67108862
+nest 2 25 LIST_GET	SQLite	query.renderStatement	4096m	A 2684 cf0c9f2e35a28caa	67108862
+nest 2 25 LIST_AT	H2	query.renderStatement	8192m	A 1644167156 2d3ee0e46857fffb	67108862
+nest 2 26 LIST_AT	H2	query.renderStatement	8192m	E java.lang.OutOfMemoryError: Required array length 2147483644 + 7 is too large	134217726
+nest 2 23 LIST_GET	Postgres	query.renderStatement	4096m	A 411041780 4d7c147eb5ca1ddb	16777214
+many 5 2 20 LIST_AT	H2	query.renderStatement	4096m	A 256900980 4bd227c47582b18b	10485750
+nest 2 16 LIST_GET	BigQuery	query.renderStatement	512m	A 1941 c11f5073c4cdd738	131070
+nest 2 16 LIST_GET	MariaDb	query.renderStatement	512m	A 3342326 4685129faa2d203b	131070
+nest 2 16 LIST_GET	SQLite	query.renderStatement	512m	A 1721 049e80dabf96408e	131070
+nest 2 16 LIST_GET	Postgres	query.renderStatement	512m	A 3211252 c05127d7f5da439b	131070
+nest 2 16 LIST_GET	MySql	query.renderStatement	512m	A 3342326 4685129faa2d203b	131070
+nest 2 27 LIST_GET	BigQuery	query.renderStatement	512m	A 3272 434663dcee426687	268435454
+nest 2 27 LIST_GET	SQLite	query.renderStatement	512m	A 2898 54faf4bc780520b9	268435454
+nest 2 27 LIST_AT	H2	query.renderStatement	8192m	E java.lang.OutOfMemoryError: Required array length 2147483644 + 4 is too large	268435454

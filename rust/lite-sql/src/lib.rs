@@ -37,7 +37,7 @@ pub use mir::{
     BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, ListElements,
     NULL_CELL_WIRE, NameQuoting, Offset, OutputCol, PIVOT_SEPARATOR, PivotUsing, Projection, Reducer, SortKey,
     SourceUrl, SqlAgg, SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlType, SqlUnion, SqlWith, StructField,
-    StructLitField, TaggedCandidate, TaggedChannel, TaggedSlot, TypeFact, When, pivot_presented,
+    StructLitField, TaggedCandidate, TaggedChannel, TaggedSlot, TypeFact, When, Whens, pivot_presented,
 };
 pub use names::{
     AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FloatLitKind, FrameKind, GridReportPart,

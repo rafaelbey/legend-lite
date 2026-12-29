@@ -137,10 +137,12 @@ rust_test(
         "//rust/oracles:stagee_arms",
         "//rust/oracles:crashes",
         "//rust/oracles:depth_answers",
+        "//rust/oracles:mir/pick-answers.tsv",
     ],
     edition = "2024",
     env = {
         "LITE_DEPTH_ANSWERS": "$(rootpath //rust/oracles:depth_answers)",
+        "LITE_PICK_ANSWERS": "$(rootpath //rust/oracles:mir/pick-answers.tsv)",
         "LITE_ORACLES": " ".join([
             "$(rootpath //rust/oracles:mir_dump)",
             "$(rootpath //rust/oracles:h2_dump)",

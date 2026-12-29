@@ -1,0 +1,41 @@
+# FULL SIZE, a helper's trial at d7fa0cb196 (the seam; Bazel; 2026-12-29 01:36): the failures, and the same calls natively at the base 0b252ac87b and at the tip
+[dialect-fuzz] seed 0x4c49544553320004, size full: 716068 oracle lines x 1 mutations + 16406 fixed cases = 732474 inputs (304733678243 bytes of args)
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 4, calls past the memory bound 2, other failures 0; digest 4b2142d0345a4916; 732468 inputs answered whole; 1752.7 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 29200 MiB (at case 118959, call MongoDb query.renderStatement)
+[dialect-fuzz]   case 114159: HANG no answer within 120 s at call MongoDb query.render
+[dialect-fuzz]   case 118959: MEMORY 29200 MiB resident, more than the 24576 MiB a child may hold, at call MongoDb query.renderStatement
+[dialect-fuzz]   case 443199: HANG no answer within 120 s at call MongoDb query.render
+[dialect-fuzz]   case 449159: HANG no answer within 120 s at call MongoDb query.render
+[dialect-fuzz]   case 464799: HANG no answer within 120 s at call MongoDb query.render
+[dialect-fuzz]   case 546259: MEMORY 24585 MiB resident, more than the 24576 MiB a child may hold, at call DuckDb query.renderStatement
+# ---- natively, release (rp.py: a time and a memory bound a call)
+0b252ac87b lite-dialect: the Defs index test's premise after the merge -- a NaN equals a NaN (lite-sql's Double compares by text, as Java's record equality)
+    Finished `release` profile [optimized] target(s) in 1.02s
+  Executable tests/zz_pick.rs (target/release/deps/zz_pick-4f1aa928d9cd6479)
+  Executable tests/zz_pick.rs (target/release/deps/zz_pick-4f1aa928d9cd6479)
+== MongoDb query.render case-114159.14
+base: MongoDb query.render case-114159.14.args.json: PROBE A sql 1199668 utf8-bytes fnv1a64 22d5346d79219ebf (answer 1416875 bytes) 132851.1 ms | wall 133.5 s peak rss 3128 MiB
+tip:  MongoDb query.render case-114159.14.args.json: PROBE A sql 1199668 utf8-bytes fnv1a64 22d5346d79219ebf (answer 1416875 bytes) 132823.0 ms | wall 133.0 s peak rss 3127 MiB
+== MongoDb query.renderStatement case-118959.14
+base: MongoDb query.renderStatement case-118959.14.args.json: STOPPED BY THE RUNNER (MEMORY) after 7 s | wall 7.1 s peak rss 40068 MiB
+tip:  MongoDb query.renderStatement case-118959.14.args.json: STOPPED BY THE RUNNER (MEMORY) after 7 s | wall 7.3 s peak rss 40991 MiB
+== MongoDb query.render case-443199.14
+base: MongoDb query.render case-443199.14.args.json: STOPPED BY THE RUNNER (TIME) after 200 s | wall 200.2 s peak rss 2342 MiB
+tip:  MongoDb query.render case-443199.14.args.json: STOPPED BY THE RUNNER (TIME) after 200 s | wall 200.2 s peak rss 2343 MiB
+== DuckDb query.renderStatement case-546259.4
+base: DuckDb query.renderStatement case-546259.4.args.json: PROBE A sql 148103 utf8-bytes fnv1a64 dfa13c36616d1070 (answer 148168 bytes) 1101.4 ms | wall 1.3 s peak rss 50 MiB
+tip:  DuckDb query.renderStatement case-546259.4.args.json: PROBE A sql 148103 utf8-bytes fnv1a64 dfa13c36616d1070 (answer 148168 bytes) 1209.7 ms | wall 1.3 s peak rss 50 MiB
+
+# ---- the cases the removed PICK_ARMS_MAX refused, each alone at the full size (be210f53eb)
+     line 349853 (H2 query.renderStatement), round 0: pump x64 through call	args (273780 bytes of args)
+     H2 query.renderStatement: E 03a8940225129937 in 5.610291ms
+     BigQuery query.renderStatement: E b007786dcc3dee56 in 1.126875ms
+[dialect-fuzz] case 366259: 273780 bytes of args, 10 calls, 0 failures
+     line 689021 (DuckDb query.renderStatement), round 0: drop element 2 of struct	fields (1750317 bytes of args)
+     DuckDb query.renderStatement: A f78b2979a191dd6d in 4.362625ms
+     DuckDb query.renderInline: A f44276be8cd43072 in 4.240583ms
+     Postgres query.renderStatement: E c9a706ce4fc25699 in 6.0591095s
+[dialect-fuzz] case 705427: 1750317 bytes of args, 3 calls, 0 failures
+     line 615870 (DuckDb query.renderStatement), round 0: string \"1.01E+2147483647\" at decimalLit	value (34538 bytes of args)
+     DuckDb query.renderStatement: E 6e36356ecb737fdf in 1.276209542s
+     Databricks query.renderStatement: E 6e36356ecb737fdf in 1.191449292s
+[dialect-fuzz] case 632276: 34538 bytes of args, 2 calls, 0 failures

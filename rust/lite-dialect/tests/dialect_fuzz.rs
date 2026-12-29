@@ -138,3 +138,11 @@ fn the_seam_answers_mains_deepest_answers() {
         dispatch(spec, op, args).map_err(|refusal| (refusal.class.to_owned(), refusal.message))
     });
 }
+
+#[test]
+#[ignore = "reads main's answers at the literal pick's nests, named by LITE_PICK_ANSWERS"]
+fn the_seam_answers_the_literal_picks_nests_as_main_does() {
+    fuzz::pick_answers("dialect-fuzz", &|spec, op, args| {
+        dispatch(spec, op, args).map_err(|refusal| (refusal.class.to_owned(), refusal.message))
+    });
+}

@@ -719,6 +719,17 @@ text of the limit's length is answered, main's byte for byte (`tests/dialect_tex
 array limit, which no heap moves; a JVM with too small a heap ends earlier, with the same class (`Java heap space`),
 where Rust still answers.
 
+The same kind refuses, BEFORE it is walked or written, a nest of literal picks of more than 153,391,688 `WHEN` arms
+(2026-12-29, stage S, S3 round 3; `rewriter::shared_whens`, `ansi::shared_case`: `a CASE of <n> WHEN arms (a literal
+array read at a computed position, nested) is longer than the 2147483645 chars a Java StringBuilder holds`): 14
+chars are the least a dialect writes an arm in, so its text is past the limit above, and main ends it with the
+same class at any heap or does not end (`docs/rust-port/SQL_FUZZ.md`, round 5). Below that count a pick is
+answered, main's byte for byte, as far as the limit above: past 4,096 arms it holds its arms as shared lists
+(`lite_sql::Whens::Shared`, `carrier::PICK_SHARED_FROM`), as main's Java holds the one position object, and its
+tree is linear in the nesting. Knobs of the tests alone: `LITE_PICK_SHARED_FROM=<arms>` (the threshold; `0` puts
+every pick on the shared path), `LITE_PICK_BOUND_AUDIT` (the text a shared CASE is written in is asserted to be 14
+chars an arm or more).
+
 **A message that holds a NUL** (a refusal quotes a string of its input, and a string of the MIR may hold U+0000)
 cannot stand in a C string as it is. `lite_dialect` answers it as `ERR\n<kind>\nNUL_ESCAPED\n-\n<escaped>`: the
 phase slot, which a dialect's refusal otherwise leaves `-`, says the message is escaped, every `\` written `\\` and

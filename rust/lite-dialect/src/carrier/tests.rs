@@ -1222,7 +1222,7 @@ fn a_changed_child_rebuilds_its_parents_with_their_other_children_as_they_were()
     assert_eq!(rename(&tree).unwrap(), Some(expected));
 }
 
-// ---- the pick's bound (PICK_ARMS_MAX; stage S, S3)
+// ---- the pick's arms and their sharing (PICK_SHARED_FROM; stage S, S3)
 
 /// A literal of `k` strings read at the position `at`, nested `d` times: each level's position is the level under it.
 fn pick_nest(k: usize, d: usize) -> SqlExpr {
@@ -1240,15 +1240,68 @@ fn pick_nest(k: usize, d: usize) -> SqlExpr {
 }
 
 #[test]
-fn a_pick_whose_position_is_a_pick_holds_the_position_once_an_element_and_the_bound_counts_that() {
+fn a_pick_whose_position_is_a_pick_holds_the_position_once_an_element_and_the_count_says_so() {
     // 2 elements nested d times: 2^(d+1) - 2 WHEN arms; 3 elements: 3, 12, 39 (k * (1 + the level under))
     for (k, d, arms) in [(2, 1, 2u64), (2, 2, 6), (2, 3, 14), (2, 10, 2046), (3, 1, 3), (3, 2, 12), (3, 3, 39)] {
-        let r = on(H2, pick_nest(k, d)).into_inner();
-        assert_eq!(whens_under(&r), arms, "{k} elements, {d} levels");
+        // (at the committed threshold, whatever LITE_PICK_SHARED_FROM says: the count below stops at it)
+        let r = with_pick_shared_from(PICK_SHARED_FROM, || on(H2, pick_nest(k, d))).into_inner();
+        assert_eq!(whens_under(&r, u64::MAX), arms, "{k} elements, {d} levels");
         assert_eq!(sql_e(&r).matches(" WHEN ").count() as u64, arms, "every arm is written");
     }
     // the count the saved inputs are held under the bound by is the largest any pick asked for
     assert!(pick_arms_most() >= 2046);
-    // the count stops once past the bound: the walk of a refused pick's position is bounded too
-    assert!(PICK_ARMS_MAX == 10_485_749, "main's measured failure at 512 MB less one: see the constant's note");
+    // the count stops once past what it is asked to stop at: the walk of a nest's position is bounded
+    let r = on(H2, pick_nest(2, 10)).into_inner();
+    assert!(whens_under(&r, 100) <= 104, "stopped at the first CASE past 100 arms");
+}
+
+/// Past `PICK_SHARED_FROM` arms a pick holds its arms as shared lists: the nest is linear in its depth (main's Java
+/// holds the one position object), and it is the VALUE the by-value nest is -- the same tree by `==`, the same text.
+/// 2 elements nested 12 times are 8,190 arms; nested 40 times they are 2^41 arms and are built all the same, since
+/// each level is a header over the level under it (the text of that one is never asked for here).
+#[test]
+fn a_pick_past_the_threshold_shares_its_arms_and_is_the_tree_the_by_value_pick_is() {
+    fn lists(e: &SqlExpr, seen: &mut std::collections::HashSet<*const lite_sql::When>) {
+        match e {
+            SqlExpr::Case { whens, .. } => {
+                if seen.insert(whens.as_slice().as_ptr()) {
+                    for w in whens {
+                        lists(&w.condition, seen);
+                        lists(&w.then, seen);
+                    }
+                }
+            }
+            SqlExpr::Call { args, .. } => args.iter().for_each(|a| lists(a, seen)),
+            SqlExpr::Cast { value, .. } => lists(value, seen),
+            _ => {}
+        }
+    }
+    // (at the committed threshold, whatever LITE_PICK_SHARED_FROM says)
+    let on = |caps, e| with_pick_shared_from(PICK_SHARED_FROM, || on(caps, e));
+    let shared = on(H2, pick_nest(2, 12)).into_inner();
+    let mut seen = std::collections::HashSet::new();
+    lists(&shared, &mut seen);
+    // by value up to 4,094 arms (11 levels: 2^11 - 1 lists, written twice by the 12th), shared from the 12th
+    assert_eq!(whens_under(&shared, u64::MAX), 8190);
+    assert!(seen.len() < 4096, "{} distinct lists: the 12th level's two positions are one list", seen.len());
+    // the tree a rewrite that never shares gives: every level under the threshold, by hand -- the arms of the level
+    // under written out once an element
+    fn by_value(k: usize, d: usize) -> SqlExpr {
+        let mut e = c("t", "i", Scalar::Bigint);
+        for _ in 0..d {
+            let whens = (0..k)
+                .map(|i| when(call(SqlFn::Equal, vec![e.clone(), int_lit(i as i64 + 1)]), int_lit(7)))
+                .collect();
+            e = cast(build::case(whens, None), ty(Scalar::Bigint));
+        }
+        e
+    }
+    let plain = by_value(2, 12);
+    assert_eq!(shared, plain);
+    assert_eq!(sql_e(&shared), sql_e(&plain));
+    // a nest far past what a tree by value could hold
+    let deep = on(H2, pick_nest(2, 40)).into_inner();
+    let mut seen = std::collections::HashSet::new();
+    lists(&deep, &mut seen);
+    assert!(seen.len() < 4096 + 40, "{} distinct lists at 40 levels", seen.len());
 }

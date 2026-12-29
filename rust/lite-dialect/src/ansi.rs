@@ -226,9 +226,16 @@ fn write<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlWriter, Refusa
 /// node back, so not running it answers the same tree and the same refusals in the same order).
 pub fn passed<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Refusal> {
     let mut q = query;
+    let made = crate::rewriter::shared_arms_so_far();
     // the tree's kinds, scanned when a scope first asks and again after a pass that may have written nodes
     let mut kinds: Option<Kinds> = None;
-    for mut pass in render_passes(d) {
+    let passes = render_passes(d);
+    // a shared list of arms is held to its bound by every pass's walk but those of a dialect's passes up to its
+    // CommonSubexpressions (`rewriter::walks_bound`)
+    let mut binds_ahead = passes.iter().filter(|p| p.name() == BINDS).count();
+    let mut walks = crate::rewriter::walks_bound(binds_ahead == 0);
+    for mut pass in passes {
+        let binds = binds_ahead > 0 && pass.name() == BINDS;
         match pass.scope() {
             Scope::Never => {}
             Scope::Always => {
@@ -258,9 +265,21 @@ pub fn passed<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Re
                 }
             }
         }
+        if binds {
+            binds_ahead -= 1;
+            if binds_ahead == 0 {
+                drop(walks);
+                walks = crate::rewriter::walks_bound(true);
+            }
+        }
     }
+    drop(walks);
+    crate::rewriter::shared_arms_bound(&mut q, made)?;
     Ok(q)
 }
+
+/// The name of the pass that binds a repeated subexpression to a name (`common_subexpressions`).
+const BINDS: &str = "CommonSubexpressions";
 
 /// [`passed`] with EVERY pass run (Java's own pipeline), the pre-scan audited as it goes (the differential's
 /// `a_pass_out_of_scope_does_nothing`): a pass `passed` would not run is run over a copy and must hand the copy back
@@ -276,6 +295,7 @@ pub fn passed_audited<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQ
         a == b || format!("{a:?}") == format!("{b:?}")
     }
     let mut q = query;
+    let made = crate::rewriter::shared_arms_so_far();
     {
         let mut handed = crate::kinds::Handed(Kinds::NONE);
         let mut copy = q.clone();
@@ -284,7 +304,17 @@ pub fn passed_audited<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQ
             return Err(broken(&handed, "was handed a kind of node the scan does not hold"));
         }
     }
-    for mut pass in render_passes(d) {
+    let passes = render_passes(d);
+    let mut binds_ahead = passes.iter().filter(|p| p.name() == BINDS).count();
+    let mut walks = crate::rewriter::walks_bound(binds_ahead == 0);
+    for mut pass in passes {
+        if binds_ahead > 0 && pass.name() == BINDS {
+            // (this pass still walks unbound; the next ones not)
+            binds_ahead -= 1;
+        } else if binds_ahead == 0 {
+            drop(walks);
+            walks = crate::rewriter::walks_bound(true);
+        }
         let kinds = Kinds::of(&q);
         let runs = match pass.scope() {
             Scope::Never => false,
@@ -314,6 +344,8 @@ pub fn passed_audited<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQ
             q = pass.rewrite_root(q)?;
         }
     }
+    drop(walks);
+    crate::rewriter::shared_arms_bound(&mut q, made)?;
     Ok(q)
 }
 
@@ -1223,7 +1255,13 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             otherwise,
             r#type,
             ..
-        } => return d.case_expr(w, whens, otherwise.as_deref(), r#type),
+        } => {
+            // arms several CASEs hold (a literal pick's nest): held to the writer's cap before they are written
+            if let lite_sql::Whens::Shared(_) = whens {
+                return shared_case(d, w, e);
+            }
+            return d.case_expr(w, whens, otherwise.as_deref(), r#type);
+        }
         SqlExpr::Exists { subquery, .. } => {
             w.append("EXISTS (");
             inline(d, w, subquery)?;
@@ -2272,6 +2310,70 @@ pub fn variant_aware_cast<D: AnsiSqlRenderer>(
     let t = cast_type_name(d, target)?;
     w.append(&t).append(")");
     Ok(())
+}
+
+// ---- a CASE whose arms are a shared list (a nest of literal picks)
+
+use crate::rewriter::CASE_ARM_CHARS;
+
+/// A CASE whose arms are a shared list (`lite_sql::Whens::Shared`: a literal pick past
+/// `carrier::PICK_SHARED_FROM`, whose nest is a graph, linear in its depth, while its TEXT doubles a level): written
+/// by the dialect's `case_expr` as any CASE is, after its arms were counted against the writer's cap. A nest of
+/// more arms than `most chars / 14` cannot be written in a text a Java `StringBuilder` holds -- main ends there with
+/// `java.lang.OutOfMemoryError` whatever its heap, after writing for minutes (MEASURED: 26 levels of 2 elements, 492 s
+/// at 8 GB; docs/rust-port/SQL_FUZZ.md) -- so it is refused with that class here, at once, where writing up to the
+/// cap would take as long. The count is a lower bound of what is written: only arms that every dialect writes in
+/// full are counted ([`arms_written`]). A nest under the count is written, and the cap itself ends it if its text
+/// is past it. The CASEs under a counted one hold fewer arms and are not counted again.
+#[inline(never)]
+fn shared_case<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr) -> Result<(), Refusal> {
+    thread_local! {
+        /// whether this thread is writing under a CASE already counted
+        static UNDER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    struct Counted;
+    impl Drop for Counted {
+        fn drop(&mut self) {
+            UNDER.set(false);
+        }
+    }
+    let SqlExpr::Case {
+        whens,
+        otherwise,
+        r#type,
+        ..
+    } = e
+    else {
+        return Err(Refusal::illegal_state("a shared CASE's writer handed another node"));
+    };
+    if UNDER.get() {
+        return d.case_expr(w, whens, otherwise.as_deref(), r#type);
+    }
+    let arms = crate::rewriter::arms_written(e, &mut std::collections::HashMap::new());
+    w.holds(arms.saturating_mul(CASE_ARM_CHARS), || crate::rewriter::arms_named(arms))?;
+    UNDER.set(true);
+    let _counted = Counted;
+    let (from, _) = w.span();
+    d.case_expr(w, whens, otherwise.as_deref(), r#type)?;
+    // the bound held to the text, where asked (every unit test; `LITE_PICK_BOUND_AUDIT` in the environment: the
+    // differential and the mutation test with every pick shared, PARITY.md)
+    if let (to, true) = w.span()
+        && bound_audited()
+    {
+        let written = w.units_since(from) as u64;
+        assert!(
+            written >= arms.saturating_mul(CASE_ARM_CHARS) && to >= from,
+            "a CASE of {arms} WHEN arms was written in {written} chars: the bound of {CASE_ARM_CHARS} chars an arm \
+             does not hold"
+        );
+    }
+    Ok(())
+}
+
+/// Whether [`shared_case`] holds its bound to the text it then writes.
+fn bound_audited() -> bool {
+    static SET: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    cfg!(test) || *SET.get_or_init(|| std::env::var_os("LITE_PICK_BOUND_AUDIT").is_some())
 }
 
 // ---- window / aggregate / case

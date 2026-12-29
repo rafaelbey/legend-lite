@@ -1839,3 +1839,72 @@ fn a_join_whose_on_clause_does_not_fit_its_kind_is_refused_as_javas_constructor_
             .unwrap_or_else(|e| panic!("{kind}: {e}"));
     }
 }
+
+// ---------------------------------------------------------------- a CASE's arms, owned or shared (stage S, step S3)
+
+/// `Whens::Shared` is the same value as `Whens::Own`: equal, hashed and printed alike, written alike, and a write
+/// through one holder of a shared list never reaches another (copy on write).
+#[test]
+fn a_shared_list_of_arms_is_the_value_an_owned_one_is_and_a_write_through_it_copies_it() {
+    use std::hash::{Hash, Hasher};
+    const INT: &str = r#"{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false}"#;
+    let lit = |v: i64| e("intLit", INT, &[("value", &v.to_string())]);
+    let text = e(
+        "caseExpr",
+        INT,
+        &[
+            (
+                "whens",
+                &a(&[
+                    &o(&[("condition", &lit(1)), ("then", &lit(2))]),
+                    &o(&[("condition", &lit(3)), ("then", &lit(4))]),
+                ]),
+            ),
+            ("otherwise", "null"),
+            ("reason", &s("user")),
+        ],
+    );
+    let own = read_expr(parse_with_depth(&text, MAX_DEPTH).unwrap().as_obj().unwrap()).unwrap();
+    let shared = |e: &SqlExpr| {
+        let mut e = e.clone();
+        if let SqlExpr::Case { whens, .. } = &mut e {
+            *whens = std::mem::replace(whens, Vec::new().into()).shared();
+        }
+        e
+    };
+    let hash = |e: &SqlExpr| {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        e.hash(&mut h);
+        h.finish()
+    };
+    let (a1, mut a2) = (shared(&own), shared(&own));
+    let twin = a1.clone();
+    let (SqlExpr::Case { whens: w1, .. }, SqlExpr::Case { whens: wt, .. }) = (&a1, &twin) else {
+        panic!("a CASE")
+    };
+    assert!(matches!(w1, Whens::Shared(_)) && w1.is_shared() && wt.is_shared(), "a clone is a count of the list");
+    assert!(std::ptr::eq(w1.as_slice().as_ptr(), wt.as_slice().as_ptr()), "the very list");
+    for x in [&a1, &a2, &twin] {
+        assert_eq!(x, &own);
+        assert_eq!(&own, x);
+        assert_eq!(hash(x), hash(&own));
+        assert_eq!(format!("{x:?}"), format!("{own:?}"));
+        assert_eq!(to_compact(&write_expr(x)), text);
+    }
+    // a write through one holder: that holder's list is its own from then on, the other's is untouched
+    let mut written = twin.clone();
+    if let SqlExpr::Case { whens, .. } = &mut written {
+        whens[0].then = whens[1].then.clone();
+    }
+    assert_ne!(written, own);
+    assert_eq!(twin, own);
+    assert_eq!(a1, own);
+    // a list no other holds is written in place, and taken by value without a copy
+    if let SqlExpr::Case { whens, .. } = &mut a2 {
+        assert!(!whens.is_shared());
+        let at = whens.as_slice().as_ptr();
+        whens[0].then = whens[1].then.clone();
+        assert!(std::ptr::eq(at, whens.as_slice().as_ptr()));
+        assert!(std::ptr::eq(at, std::mem::replace(whens, Vec::new().into()).into_vec().as_ptr()));
+    }
+}

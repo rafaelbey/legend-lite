@@ -578,3 +578,15 @@ listed-differences.tsv	NOT an oracle (uncompressed; its crash rows are held by /
 # byte, 8 not asked (memory, listed), 18 refused for their depth where main refuses otherwise (listed), 0 different,
 # the counts asserted. In no file the render differential or the MIR's round trip reads.
 depth-answers.tsv.zst	shape, levels, JSON levels of the args, op, `Dialect=A bytes fnv1a64` or `Dialect=E class: message` joined by `;;`, the shim's args text; depth_answers.py; op query.renderStatement / dml.renderStatement	4075ce2317a13c14f8f77532f19de913bda0d5c00c1c85584b2ab3a0fac4c593
+# ---- MAIN'S ANSWERS AT NESTS OF THE LITERAL PICK (stage S step S3 round 3, 2026-12-28/29; DepthMain.java `hash` on
+# main's jars by cquery, the flag unset, JDK 25.0.4; a fresh JVM a row at the row's -Xmx, each alone under heavy.sh on AC;
+# the inputs pick_inputs.py's, named by their arguments). 36 rows: a pick of 2 (and 3) elements nested 16 to 26 levels
+# at H2, Postgres, MariaDb, MySql (written in full), SQLite and BigQuery (the position bound by CommonSubexpressions:
+# to 27 levels, 268,435,454 arms, above the count past which a nest written in full is refused);
+# five nests in one statement; the nest under a fold that drops it at 19, 65 and 1,000 levels; at -Xmx512m, 4096m and
+# 8192m. Main's end a row: its answer's chars and FNV-1a 64 (the texts are up to 1.7 GB: hashes), `Java heap space`
+# (with the chars main answers at a larger heap), or its StringBuilder's `Required array length` at 26 and 27 levels.
+# UNCOMPRESSED (4 KB). READ BY //rust/lite-dialect:dialect_fuzz_test (the_seam_answers_the_literal_picks_nests_as_main_does)
+# and //rust/lite-ffi:ffi_dialect_fuzz_test (the_c_boundary_answers_the_literal_picks_nests_as_main_does): the lane asks
+# the rows of at most 200,000 arms, LITE_PICK_ANSWERS_ARMS=all every row (the record: docs/rust-port/SQL_FUZZ.md, round 5).
+pick-answers.tsv	input, dialect, op, main's -Xmx, `A chars fnv1a64` or `E class: message`, the nest's arms, [chars with the heap]; DepthMain.java hash; op query.renderStatement	d2825e5ace22264f8a2defd411b3ee442e972f119a7f81d9be493a2377ae37aa

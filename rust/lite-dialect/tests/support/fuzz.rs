@@ -2467,6 +2467,202 @@ pub fn depth_answers(name: &str, call: &(dyn Fn(&str, &str, &str) -> Called + Sy
     assert_eq!(n[4], 18, "the cells refused for their depth where main refuses otherwise");
 }
 
+/// THE LITERAL PICK'S NESTS ARE ANSWERED AS MAIN ANSWERS THEM (stage S step S3, round 3):
+/// `rust/oracles/mir/pick-answers.tsv` (`LITE_PICK_ANSWERS` names it) holds main's Java's answer -- its SQL's bytes and
+/// their hash, or its error -- at nests of literal picks, each at a stated JVM heap (`DepthMain.java`'s `hash`, main's
+/// jars; the input is `rust/oracles/mir/pick_inputs.py`'s, named by its arguments and made here from them). Main
+/// holds the pick's one position object under every arm, so its tree is linear in the nesting and it answers as far
+/// as its heap holds the text; the seam shares the arms past `lite_dialect::carrier::PICK_SHARED_FROM` and answers
+/// the same nests, byte for byte, natively and so at any heap.
+///
+/// A row: the input (`pick_inputs.py`'s arguments), the dialect, the op, main's heap, main's end (`A <chars> <fnv1a64>`
+/// or `E <class>: <message>`), THE NEST'S ARMS (what a walk of it visits: the row's cost; 0 where a fold drops the
+/// nest unwalked) and, where main's heap ended it, the chars of the answer main gives with the heap for it.
+///
+/// The lane asks the rows of at most `LITE_PICK_ANSWERS_ARMS` arms (default 200,000: the nests of 16 levels at every
+/// dialect that writes or binds the pick, the nests a fold drops at any depth); `LITE_PICK_ANSWERS_ARMS=all` asks
+/// every row (the record's run: a text of 1.6 GB, minutes, alone), and there a row where main ended with its
+/// writer's own limit (`Required array length ... is too large`) is refused with main's class, while a row where
+/// main ran out of its heap is answered (a nest main answers at a larger heap: the row says which).
+pub fn pick_answers(name: &str, call: &(dyn Fn(&str, &str, &str) -> Called + Sync)) {
+    let Ok(path) = std::env::var("LITE_PICK_ANSWERS") else {
+        println!("[{name}] LITE_PICK_ANSWERS is not set: main's answers at the literal pick's nests are not asked");
+        return;
+    };
+    let most: u64 = match std::env::var("LITE_PICK_ANSWERS_ARMS").as_deref() {
+        Ok("all") => u64::MAX,
+        Ok(n) => n.parse().expect("LITE_PICK_ANSWERS_ARMS is a number or 'all'"),
+        Err(_) => 200_000,
+    };
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let (mut rows, mut same, mut answered_past_heap, mut ended, mut not_asked) = (0, 0, 0, 0, 0);
+    let mut different = Vec::new();
+    for line in text.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
+        let f: Vec<&str> = line.split('\t').collect();
+        assert!(f.len() >= 6, "{path}: a line of {} fields: {line}", f.len());
+        let (input, dialect, op, xmx, mains) = (f[0], f[1], f[2], f[3], f[4]);
+        let arms: u64 = f[5].parse().unwrap_or_else(|_| panic!("{path}: arms: {line}"));
+        rows += 1;
+        // what main wrote, or would have written with the heap for it (the row's seventh field)
+        let chars: u64 = match mains.strip_prefix("A ") {
+            Some(a) => a.split(' ').next().expect("A chars fnv").parse().expect("chars"),
+            None => f.get(6).and_then(|c| c.parse().ok()).unwrap_or(u64::MAX),
+        };
+        if arms > most {
+            not_asked += 1;
+            continue;
+        }
+        let args = pick_input(input);
+        let started = Instant::now();
+        let got = match call(&spec_of(dialect, None), op, &args) {
+            Ok(json) => {
+                let (n, h) = sql_hashed(&json);
+                format!("A {n} {h:016x}")
+            }
+            Err((class, message)) => format!("E {class}: {}", head(&message.replace('\n', "\\n"), 160)),
+        };
+        let at = format!("{input} at {dialect} {op} (main at -Xmx{xmx})");
+        if mains.starts_with("A ") {
+            if got == mains {
+                same += 1;
+            } else {
+                different.push(format!("{at}: main {mains} / here {}", head(&got, 300)));
+            }
+        } else if mains.contains("java.lang.OutOfMemoryError: Java heap space") {
+            // main's heap ended it: the nest is one main answers with more heap, and the row holds that answer's
+            // chars; here it is answered whatever the heap
+            if got.starts_with(&format!("A {chars} ")) {
+                answered_past_heap += 1;
+            } else {
+                different.push(format!("{at}: main {mains} ({chars} chars with the heap) / here {}", head(&got, 300)));
+            }
+        } else if mains.contains("java.lang.OutOfMemoryError: Required array length") {
+            // main's writer ended it (a `StringBuilder` holds no more): the seam's writer cap, main's class
+            if got.starts_with("E java.lang.OutOfMemoryError: ") {
+                ended += 1;
+            } else {
+                different.push(format!("{at}: main {mains} / here {}", head(&got, 300)));
+            }
+        } else {
+            different.push(format!("{at}: main {mains}: a row of no kind this test knows"));
+        }
+        println!("[{name}] pick {at}: {} in {:.1} s", head(&got, 80), started.elapsed().as_secs_f64());
+    }
+    println!(
+        "[{name}] main's answers at the literal pick's nests: {rows} rows: {same} the same, {answered_past_heap} \
+         answered where main's heap ended it, {ended} ended where main's writer ends, {not_asked} not asked (a nest \
+         of more than {most} arms: LITE_PICK_ANSWERS_ARMS=all asks them), {} different",
+        different.len()
+    );
+    for d in &different {
+        println!("[{name}] DIFFERENT {d}");
+    }
+    assert!(different.is_empty(), "{} of main's answers at the pick's nests are not the seam's", different.len());
+    assert!(same >= 8, "the lane asks main's small cells: {same}");
+    if most == u64::MAX {
+        assert_eq!(not_asked, 0);
+        assert!(answered_past_heap >= 1 && ended >= 1, "the record's run reaches main's heap rows and its writer's row");
+    }
+}
+
+/// The `sql` member of an answer (or the answer, where it is a string): its UTF-8 bytes counted and hashed as they
+/// are unescaped, with no second copy of the text (an answer here is up to 1.7 GB).
+fn sql_hashed(json: &str) -> (u64, u64) {
+    let b = json.as_bytes();
+    let mut i = if b.first() == Some(&b'"') {
+        1
+    } else {
+        let key = b"\"sql\":\"";
+        b.windows(key.len()).position(|w| w == key).expect("an answer's sql member") + key.len()
+    };
+    let (mut h, mut n) = (0xcbf2_9ce4_8422_2325u64, 0u64);
+    let mut put = |c: u8| {
+        h = (h ^ u64::from(c)).wrapping_mul(0x0000_0100_0000_01b3);
+        n += 1;
+    };
+    loop {
+        match b[i] {
+            b'"' => break,
+            b'\\' => {
+                i += 1;
+                match b[i] {
+                    b'n' => put(b'\n'),
+                    b't' => put(b'\t'),
+                    b'r' => put(b'\r'),
+                    b'b' => put(8),
+                    b'f' => put(12),
+                    b'u' => {
+                        let v = u32::from_str_radix(std::str::from_utf8(&b[i + 1..i + 5]).expect("hex"), 16).expect("hex");
+                        let mut buf = [0u8; 4];
+                        let c = char::from_u32(v).expect("a pick's nest writes no surrogate");
+                        c.encode_utf8(&mut buf).bytes().for_each(&mut put);
+                        i += 4;
+                    }
+                    c => put(c),
+                }
+            }
+            c => put(c),
+        }
+        i += 1;
+    }
+    (n, h)
+}
+
+/// `rust/oracles/mir/pick_inputs.py`'s input, from its arguments (`nest K D FN`, `top KTOP K D FN`,
+/// `dropped K D FN`, `many M K D FN`): the args of `query.renderStatement`, a select of `T` whose projections read
+/// a literal array of K BIGINTs at a computed position, the position itself such a read, D levels, the innermost
+/// position the column `ID`.
+pub fn pick_input(spec: &str) -> String {
+    const BIG: &str = r#"{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":true}"#;
+    const BIG_SET: &str = r#"{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false}"#;
+    const ARRAY: &str =
+        r#"{"_type":"typed","sqlType":{"_type":"array","element":{"_type":"scalar","name":"BIGINT"}},"nullable":false}"#;
+    let literal = |elements: &str| format!(r#"{{"_type":"arrayLit","type":{ARRAY},"elements":[{elements}]}}"#);
+    let ints = |k: usize| {
+        let elements: Vec<String> =
+            (1..=k).map(|i| format!(r#"{{"_type":"intLit","type":{BIG_SET},"value":{i}}}"#)).collect();
+        literal(&elements.join(","))
+    };
+    let call = |fact: &str, f: &str, a: &str, b: Option<&str>| match b {
+        Some(b) => format!(r#"{{"_type":"call","type":{fact},"fn":"{f}","args":[{a},{b}]}}"#),
+        None => format!(r#"{{"_type":"call","type":{fact},"fn":"{f}","args":[{a}]}}"#),
+    };
+    let nest = |k: usize, d: usize, f: &str| {
+        let channel = ints(k);
+        // each level is the level under it wrapped: the text is built outside in, so that it is linear in the depth
+        let open = format!(r#"{{"_type":"call","type":{BIG},"fn":"{f}","args":[{channel},"#);
+        let mut text = String::with_capacity(d * (open.len() + 2) + 128);
+        for _ in 0..d {
+            text.push_str(&open);
+        }
+        text.push_str(&format!(
+            r#"{{"_type":"column","type":{BIG},"table":"t0","name":"ID","origin":"PHYSICAL"}}"#
+        ));
+        for _ in 0..d {
+            text.push_str("]}");
+        }
+        text
+    };
+    let a: Vec<&str> = spec.split(' ').collect();
+    let n = |i: usize| a[i].parse::<usize>().unwrap_or_else(|_| panic!("a pick input's number: {spec}"));
+    let projections: Vec<String> = match a[0] {
+        "nest" => vec![nest(n(1), n(2), a[3])],
+        "top" => vec![call(BIG, a[4], &ints(n(1)), Some(&nest(n(2), n(3), a[4])))],
+        "dropped" => vec![call(BIG_SET, "LIST_LENGTH", &literal(&nest(n(1), n(2), a[3])), None)],
+        "many" => vec![nest(n(2), n(3), a[4]); n(1)],
+        _ => panic!("a pick input is nest, top, dropped or many: {spec}"),
+    };
+    let projections: Vec<String> = projections
+        .iter()
+        .enumerate()
+        .map(|(i, e)| format!(r#"{{"expr":{e},"alias":"c{i}","out":null}}"#))
+        .collect();
+    format!(
+        r#"{{"query":{{"_type":"select","projections":[{}],"distinct":false,"from":{{"_type":"table","name":"T","alias":"t0","outputs":[],"call":false,"storedTypes":{{}},"quoting":{{"schema":false,"table":false}}}},"where":null,"groupBy":[],"orderBy":[],"limit":null,"outputs":[]}}}}"#,
+        projections.join(",")
+    )
+}
+
 /// A list shape: its name and its query with `n` members.
 struct Wide {
     name: &'static str,
