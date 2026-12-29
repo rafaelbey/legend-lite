@@ -29,6 +29,7 @@ mod mir;
 mod names;
 mod read;
 mod stmt;
+mod table;
 mod write;
 
 pub use facts::{decimal_lit_type, float_lit_type, unscaled};
@@ -49,6 +50,7 @@ pub use read::{
     read_source, read_type,
 };
 pub use stmt::{Assignment, ColumnType, DdlColumn, SqlDdl, SqlDml};
+pub use table::{TYPE_OBJECTS_MAX, TYPE_REF_TAG, TYPES_KEY, TypeTable, nests_in_all_past, table_depth};
 pub use write::{
     expr_tag, write_agg, write_column_type, write_ddl, write_dml, write_expr, write_fact, write_query, write_source,
     write_type,

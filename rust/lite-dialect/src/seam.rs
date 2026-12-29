@@ -115,7 +115,12 @@ pub fn dispatch(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
         return Err(Refusal::illegal_argument(format!("unknown dialect op '{op}'")));
     }
     // the args object holds the MIR one level down
-    match parse_with_depth(args, crate::stack::levels_here() + 1) {
+    let here = crate::stack::levels_here();
+    match parse_with_depth(args, here + 1) {
+        // a type the args' table holds nests as deep as its text would written in place, whatever the text's own
+        // depth: one deeper than this thread's levels is the deep thread's (a level of a type costs the stack a
+        // fifteenth of a level outside one, so as many type levels as levels fit beside them: `stack`)
+        Ok(parsed) if lite_sql::table_depth(&parsed) > here => deep(spec, op, args),
         Ok(args) => answered(dialect.as_ref(), op, args),
         Err(e) if nested_past(&e) => deep(spec, op, args),
         Err(e) => Err(json(e)),
@@ -129,7 +134,16 @@ fn answered(dialect: &dyn SqlDialect, op: &str, args: Node) -> Result<String, Re
             "the args of '{op}' are a JSON object"
         )));
     };
-    Ok(to_compact(&answer(dialect, op, &args)?))
+    // the seam's type table (`lite_sql::TypeTable`): args that hold one are read through it, and answered with one
+    let types = match args.get(lite_sql::TYPES_KEY) {
+        None => None,
+        Some(table) => Some(lite_sql::TypeTable::open(table.as_arr().map_err(json)?).map_err(json)?),
+    };
+    let answer = answer(dialect, op, &args)?;
+    Ok(match types {
+        None => to_compact(&answer),
+        Some(types) => to_compact(&object(vec![(lite_sql::TYPES_KEY, types.written()), ("answer", answer)])),
+    })
 }
 
 /// Whether a parse ended at its depth limit (`lite_json`'s words, Java's `Json`'s).
@@ -148,6 +162,10 @@ fn deep(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
             Err(e) if nested_past(&e) => return Err(too_deep(MAX_JSON_DEPTH, "in all")),
             Err(e) => return Err(json(e)),
         };
+        // a table's types count as written in place: the same limit, the same words
+        if lite_sql::nests_in_all_past(&args, MAX_JSON_DEPTH + 1) {
+            return Err(too_deep(MAX_JSON_DEPTH, "in all"));
+        }
         if lite_sql::nests_past(&args, MAX_DEPTH + 1) {
             return Err(too_deep(MAX_DEPTH, "outside its types"));
         }

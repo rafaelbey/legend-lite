@@ -745,8 +745,14 @@ fn number(mut o: Obj, n: &Offset) -> Obj {
     o
 }
 
-/// Java's `type`.
+/// Java's `type`; and, where a type table is open on this thread ([`crate::TypeTable`]), a type that holds a type
+/// that holds types is a reference to its entry, written there once.
 pub fn write_type(t: &SqlType) -> Node {
+    crate::table::written(t, || type_in_place(t)).unwrap_or_else(|| type_in_place(t))
+}
+
+/// `t` as MirJson writes it where it stands (its own nested types by [`write_type`]).
+fn type_in_place(t: &SqlType) -> Node {
     Node::Obj(match t {
         SqlType::Scalar(scalar) => {
             let mut o = tagged("scalar");

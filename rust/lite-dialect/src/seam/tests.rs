@@ -1356,3 +1356,183 @@ fn every_dialects_finest_digits_and_script_are_mains() {
         }
     }
 }
+
+// ---- the seam's type table (stage S, step S4: lite_sql::TypeTable)
+
+/// The args of a select of one nest of `n` typed literals (`struct`: struct literals of one field; else array
+/// literals of one element) over the literal 1, typed as main's constructors type them (a literal's type holds its
+/// field's or element's literal's type): MirJson's text with each type in place (`tabled` false), or the seam's with
+/// its type table.
+fn literal_nest(r#struct: bool, n: usize, tabled: bool) -> String {
+    let scalar = r#"{"_type":"scalar","name":"BIGINT"}"#.to_owned();
+    let over = |inner: &str| {
+        if r#struct {
+            format!(r#"{{"_type":"struct","fields":[{{"name":"f","type":{inner}}}]}}"#)
+        } else {
+            format!(r#"{{"_type":"array","element":{inner}}}"#)
+        }
+    };
+    let fact = |t: &str| format!(r#"{{"_type":"typed","sqlType":{t},"nullable":false}}"#);
+    // each literal's type where it stands, innermost first, and the table's entries
+    let (mut uses, mut table): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+    let mut below = scalar.clone();
+    for level in 1..=n {
+        let here = over(&below);
+        below = if tabled && level > 1 {
+            // holds a type that holds types: an entry, and a reference where it stands
+            table.push(here);
+            format!(r#"{{"_type":"ref","n":{}}}"#, table.len() - 1)
+        } else {
+            here
+        };
+        uses.push(below.clone());
+    }
+    let mut e = format!(r#"{{"_type":"intLit","type":{},"value":1}}"#, fact(&scalar));
+    for t in &uses {
+        e = if r#struct {
+            format!(
+                r#"{{"_type":"structLit","type":{},"fields":[{{"name":"f","value":{e},"declared":null}}]}}"#,
+                fact(t)
+            )
+        } else {
+            format!(r#"{{"_type":"arrayLit","type":{},"elements":[{e}]}}"#, fact(t))
+        };
+    }
+    let select = format!(
+        r#"{{"_type":"select","projections":[{{"expr":{e},"alias":"v","out":null}}],"distinct":false,"from":{{"_type":"dual"}},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]}}"#
+    );
+    if tabled {
+        format!(r#"{{"query":{select},"types":[{}]}}"#, table.join(","))
+    } else {
+        wrap("query", &select)
+    }
+}
+
+/// `dispatch` on a thread nobody declared, of a small stack.
+fn on_a_small_thread(spec: &'static str, op: &'static str, args: String) -> Result<String, Refusal> {
+    std::thread::Builder::new()
+        .stack_size(512 << 10)
+        .spawn(move || dispatch(spec, op, &args))
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// The `answer` member and the `types` member of an answer given with a type table.
+fn tabled_answer(text: &str) -> (String, String) {
+    let node = parse_with_depth(text, 1 << 21).unwrap();
+    let o = node.as_obj().unwrap();
+    assert_eq!(o.iter().map(|(k, _)| k).collect::<Vec<_>>(), ["types", "answer"]);
+    (to_compact(o.get("answer").unwrap()), to_compact(o.get("types").unwrap()))
+}
+
+#[test]
+fn a_nest_of_typed_literals_is_answered_through_its_type_table_as_in_place() {
+    const MONGO: &str = r#"{"dialect":"MongoDb","server":null}"#;
+    for r#struct in [true, false] {
+        for spec in [DUCKDB, MONGO] {
+            for op in ["query.render", "query.renderStatement"] {
+                let in_place = on_a_small_thread(spec, op, literal_nest(r#struct, 300, false)).unwrap();
+                let tabled = on_a_small_thread(spec, op, literal_nest(r#struct, 300, true)).unwrap();
+                // asked with a table, answered with one (a statement of no raise site writes no type: no entry)
+                assert_eq!(tabled, format!(r#"{{"types":[],"answer":{in_place}}}"#), "{spec} {op}");
+            }
+            // the tree after the passes, written back: in place the square of the nest, with the table the nest
+            let in_place = on_a_small_thread(spec, "passed", literal_nest(r#struct, 300, false)).unwrap();
+            let tabled = on_a_small_thread(spec, "passed", literal_nest(r#struct, 300, true)).unwrap();
+            let (query, types) = tabled_answer(&tabled);
+            assert!(tabled.len() * 20 < in_place.len(), "{} chars with the table, {} in place", tabled.len(), in_place.len());
+            // asked again with the answer's own table, the answer's tree is the tree: the same SQL as in place
+            let again = format!(r#"{{"query":{query},"types":{types}}}"#);
+            let sql = on_a_small_thread(spec, "query.render", wrap("query", &in_place)).unwrap();
+            assert_eq!(
+                on_a_small_thread(spec, "query.render", again).unwrap(),
+                format!(r#"{{"types":[],"answer":{sql}}}"#),
+                "{spec}"
+            );
+        }
+    }
+    // the text with the table is as long as the nest
+    let (small, large) = (literal_nest(true, 1_000, true).len(), literal_nest(true, 2_000, true).len());
+    assert!(large < small * 21 / 10, "{small} chars at 1,000 literals, {large} at 2,000");
+    // an empty table is a table: the answer says so; an op that reads no MIR is answered the same way
+    assert_eq!(dispatch(DUCKDB, "query.render", &format!(r#"{{"query":{RAW_SELECT},"types":[]}}"#)).unwrap(),
+        format!(r#"{{"types":[],"answer":{}}}"#, ok("query.render", &wrap("query", RAW_SELECT))));
+}
+
+#[test]
+fn a_nest_of_typed_literals_as_deep_as_mains_deepest_answer_is_answered() {
+    // main's deepest answers (docs/rust-port/sql-fuzz/depth-main.tsv): 17,600 nested struct literals at MongoDb,
+    // 20,544 nested array literals at Trino; in place their text is 7.8 and 9.4 thousand million chars
+    const MONGO: &str = r#"{"dialect":"MongoDb","server":null}"#;
+    const TRINO: &str = r#"{"dialect":"Trino","server":null}"#;
+    for (r#struct, n, spec, parts) in [(true, 17_600, MONGO, "{\\\"f\\\": "), (false, 20_544, TRINO, "ARRAY[")] {
+        let args = literal_nest(r#struct, n, true);
+        assert!(args.len() < n * 400, "{} chars of args for {n} literals", args.len());
+        let answer = on_a_small_thread(spec, "query.renderStatement", args).unwrap_or_else(|r| panic!("{r}"));
+        assert_eq!(answer.matches(parts).count(), n, "{}", &answer[..300.min(answer.len())]);
+    }
+}
+
+#[test]
+fn a_type_in_a_table_nests_to_the_limit_in_all_as_in_place() {
+    use lite_sql::MAX_JSON_DEPTH;
+    // the test above this section's, its type through a table: `arrays` array types over BOOLEAN, the innermost
+    // in place (it holds a scalar), every other an entry that refers to the one before
+    let typed_in = |arrays: usize| {
+        let mut table = String::new();
+        for n in 2..=arrays {
+            if n > 2 {
+                table.push(',');
+            }
+            if n == 2 {
+                table.push_str(r#"{"_type":"array","element":{"_type":"array","element":{"_type":"scalar","name":"BOOLEAN"}}}"#);
+            } else {
+                table.push_str(&format!(r#"{{"_type":"array","element":{{"_type":"ref","n":{}}}}}"#, n - 3));
+            }
+        }
+        let e = format!(
+            r#"{{"_type":"column","type":{{"_type":"typed","sqlType":{{"_type":"ref","n":{}}},"nullable":true}},"table":null,"name":"xs","origin":"DERIVED"}}"#,
+            arrays - 2
+        );
+        format!(
+            r#"{{"query":{{"_type":"select","projections":[{{"expr":{e},"alias":"x","out":null}}],"distinct":false,"from":{{"_type":"dual"}},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]}},"types":[{table}]}}"#
+        )
+    };
+    // 7 + arrays levels in all, as written in place: the limit is the same count, on a thread of a small stack (the
+    // text itself nests six levels: the table's depth sends the call to the deep thread, where the type is dropped)
+    let most = MAX_JSON_DEPTH + 1 - 7;
+    let sql = on_a_small_thread(DUCKDB, "query.render", typed_in(most)).unwrap_or_else(|r| panic!("{r}"));
+    assert_eq!(sql, r#"{"types":[],"answer":"SELECT xs AS x"}"#);
+    let past = on_a_small_thread(DUCKDB, "query.render", typed_in(most + 1)).unwrap_err();
+    assert_eq!(past.class, Refusal::STACK_OVERFLOW);
+    assert_eq!(
+        past.message,
+        format!("a MIR nests more than {MAX_JSON_DEPTH} levels of JSON in all")
+    );
+}
+
+#[test]
+fn a_bad_type_table_is_refused_as_bad_args_are() {
+    let asked = |types: &str| {
+        dispatch(DUCKDB, "query.render", &format!(r#"{{"query":{RAW_SELECT},"types":{types}}}"#)).unwrap_err()
+    };
+    for types in [
+        "1",
+        "{}",
+        "[1]",
+        r#"[{"_type":"array","element":{"_type":"ref","n":0}}]"#,
+        r#"[{"_type":"array","element":{"_type":"ref","n":7}}]"#,
+        r#"[{"_type":"intLit"}]"#,
+    ] {
+        assert_eq!(asked(types).kind(), "ILLEGAL_ARGUMENT", "{types}");
+    }
+    assert_eq!(
+        asked(r#"[{"_type":"array","element":{"_type":"ref","n":7}}]"#).message,
+        "a type reference to entry 7 of a type table of 0 entries read"
+    );
+    // a reference where no table came is a tag MirJson does not know, as it always was
+    let lone = r#"{"_type":"select","projections":[{"expr":{"_type":"nullLit","type":{"_type":"typed","sqlType":{"_type":"ref","n":0},"nullable":true}},"alias":"x","out":null}],"distinct":false,"from":{"_type":"dual"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]}"#;
+    let refused = dispatch(DUCKDB, "query.render", &wrap("query", lone)).unwrap_err();
+    assert_eq!((refused.kind(), refused.message.as_str()), ("ILLEGAL_ARGUMENT", "unknown SQL type tag 'ref'"));
+}
