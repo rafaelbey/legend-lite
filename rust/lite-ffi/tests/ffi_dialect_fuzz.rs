@@ -316,6 +316,7 @@ fn ask(case: &Case, rec: &mut Rec) {
                 fits: None,
                 scale: None,
                 pilot: None,
+                answers: false,
             };
             rec.call(&again, None, || judge(call(&spec, &op, &args), invalid));
         }

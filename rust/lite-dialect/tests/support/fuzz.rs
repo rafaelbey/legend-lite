@@ -7,7 +7,10 @@
 //! (`rust/lite-front/tests/support/fuzz.rs`, docs/rust-port/PARSER_FUZZ.md); the input is the layer's own: the
 //! MirJson texts of the golden oracles (`LITE_ORACLES`: every dialect, every op they hold), each mutated a fixed
 //! number of times at the TREE level and at the TEXT level, and a fixed list of calls of its own (every op at every
-//! dialect, the deepest shapes at and past MirJson's limit, wide lists, operand-nesting ladders).
+//! dialect, the deepest shapes at and past MirJson's limit, wide lists, operand-nesting ladders). The ops named
+//! since stage S step S4 ([`OPS_UNTIL_S4`]: the seam's side ops the shadows ask) take their inputs from the ops
+//! oracles (`LITE_OPS_ORACLES`: rust/oracles/mir/ops-*.jsonl, main's own answers' args), mutated the same way, and
+//! their cases are numbered after every other case.
 //!
 //! WHAT IS ASKED is a function of [`SEED`], the size and the oracles alone: a case's generator is seeded by the case's
 //! index, never by a clock, a thread or the order the cases run in. The oracles are 7 GB of text, so no process holds
@@ -32,7 +35,9 @@
 //! processes (default: the machine's parallelism, at most 8); `LITE_FUZZ_BOUND_SECS`, the time bound per call
 //! (default [`BOUND_SECS`]); `LITE_FUZZ_DUMP`, a directory a failing case's calls are written to; `LITE_FUZZ_ONLY`,
 //! one case's index, asked in this process with each call printed; `LITE_FUZZ_UPTO`, a number of cases to stop at (a
-//! look at the first ones, not a run of the size); `LITE_FUZZ_LIST`, to print the fixed cases' names and ask nothing;
+//! look at the first ones, not a run of the size); `LITE_FUZZ_FROM`, the case to begin at (the same: with
+//! `LITE_FUZZ_FROM=<the first later op's case>` the digest printed is the later ops' share alone, which the whole
+//! run's digest is the earlier digest plus); `LITE_FUZZ_LIST`, to print the fixed cases' names and ask nothing;
 //! `LITE_FUZZ_CASES`, a directory each case's share of the digest is written to (a file a job: the case's index, its
 //! hash, what it is; the file named by the test), by which two runs name the cases their digests differ by;
 //! `LITE_FUZZ_MEMORY_MIB`, the resident memory a child may hold (default [`MEMORY_MIB`]);
@@ -142,7 +147,26 @@ pub const OPS: &[&str] = &[
     "tableName",
     "sharedRelationsInPlace",
     "passed",
+    // the ops the test did not name until stage S step S4 (docs/rust-port/SQL_FUZZ.md, round 10): [`OPS_UNTIL_S4`]
+    "inlineRows",
+    "quotedIdentifier",
+    "operandsInAQuery",
+    "ddlSpelling.engineText",
+    "ddlSpelling.unspelled",
+    "h2.settings",
+    "h2.freedByTheEngine",
+    "duckdb.joinCondition",
+    "catalogModel.database",
+    "catalogModel.several",
+    "catalogModel.copyConversions",
+    "catalogModel.ident",
+    "catalogModel.sqlIdent",
 ];
+/// The ops the test named until stage S step S4: the first of [`OPS`]. The cases that were asked then are made from
+/// these alone and keep their numbers (a case's number seeds its mutation and is folded into its share of the
+/// digest), so none of them moved when the later ops were named: the later ops' cases stand AFTER every case of
+/// before ([`Plan::before`]), and the digest is the old one plus the new cases' shares.
+pub const OPS_UNTIL_S4: usize = 31;
 const QUERY_OPS: &[&str] = &[
     "query.render",
     "query.renderInline",
@@ -1427,6 +1451,9 @@ pub struct Ask {
     /// a multiplying mutation's ask: its group in the case, its stage (0 to 3: the pilots of [`PILOTS`]; 4: the
     /// input itself, left out where the pilots' answers grow to more than [`PILOT_BYTES`]) and its copies
     pub pilot: Option<(u32, u8, usize)>,
+    /// a later op's oracle line asked as main was asked it, where main answered: it must be answered (else the
+    /// test's own args for the op are not the seam's, and the op's body is never entered)
+    pub answers: bool,
 }
 
 /// One input: the calls it is asked as.
@@ -1459,6 +1486,7 @@ fn ask(label: String, spec: String, op: &str, args: String) -> Ask {
         fits: None,
         scale: None,
         pilot: None,
+        answers: false,
     }
 }
 
@@ -1488,7 +1516,7 @@ fn siblings(op: &str) -> &'static [&'static str] {
 }
 
 /// A call bent into none the shim makes: the spec, the op or the args.
-fn bend(spec: &str, op: &str, args: &str, rng: &mut Rng) -> (String, String, String, String) {
+fn bend(spec: &str, op: &str, args: &str, rng: &mut Rng, ops: &[&str]) -> (String, String, String, String) {
     let (s, o, a) = (spec.to_owned(), op.to_owned(), args.to_owned());
     match rng.below(24) {
         0 => (
@@ -1608,7 +1636,7 @@ fn bend(spec: &str, op: &str, args: &str, rng: &mut Rng) -> (String, String, Str
             a,
             "an op that went".to_owned(),
         ),
-        18 => (s, rng.pick(OPS).to_string(), a, "another op over these args".to_owned()),
+        18 => (s, rng.pick(ops).to_string(), a, "another op over these args".to_owned()),
         19 => (s, o, "[]".to_owned(), "args that are an array".to_owned()),
         20 => (s, o, "{}".to_owned(), "empty args".to_owned()),
         21 => (s, o, "null".to_owned(), "null args".to_owned()),
@@ -1726,7 +1754,7 @@ fn line_case(index: usize, s: usize, round: usize, line: &str, pool: &Pool) -> C
     if rng.one_in(8) {
         let first = asks.iter().find(|a| a.pilot.is_none_or(|p| p.1 == 4)).expect("an ask");
         let same = first.args.clone();
-        let (spec, op, args, did) = bend(&first.spec, &first.op, &first.args, &mut rng);
+        let (spec, op, args, did) = bend(&first.spec, &first.op, &first.args, &mut rng, &OPS[..OPS_UNTIL_S4]);
         match &multiplied {
             // the multiplied input at a spec and an op of the bend's (an H2 of other settings, another op): a group
             // of its own, with its own pilots -- the growth is the dialect's
@@ -1752,6 +1780,122 @@ fn line_case(index: usize, s: usize, round: usize, line: &str, pool: &Pool) -> C
     Case {
         index,
         what,
+        asks,
+        bytes,
+    }
+}
+
+// ---- the later ops' cases (the ops named since stage S step S4: `OPS[OPS_UNTIL_S4..]`)
+
+/// A line of the ops oracles (`LITE_OPS_ORACLES`: rust/oracles/mir/ops-*.jsonl, whose `mir` is an op's argument, not
+/// always a MIR) as the seam is asked it: the seam's op and its args, as the differential maps them
+/// (`tests/dialect_differential.rs`, `ops_seam`). `None`: not one of the later ops.
+fn later_op(op: &str, mir: &J) -> Option<(&'static str, J)> {
+    let under = |key: &str| J::Obj(vec![(key.to_owned(), mir.clone())]);
+    let (op, args) = match op {
+        "inlineRows" => ("inlineRows", under("payload")),
+        "quotedIdentifier" => ("quotedIdentifier", mir.clone()),
+        "operandsInAQuery" => ("operandsInAQuery", J::Obj(Vec::new())),
+        "ddlSpelling.engineText" | "ddlSpelling.sized" | "ddlSpelling.scaled" => {
+            ("ddlSpelling.engineText", under("type"))
+        }
+        "ddlSpelling.unspelled" => ("ddlSpelling.unspelled", mir.clone()),
+        "h2.settings" => ("h2.settings", mir.clone()),
+        "h2.freedByTheEngine" => ("h2.freedByTheEngine", J::Obj(Vec::new())),
+        "duckdb.joinCondition" => ("duckdb.joinCondition", mir.clone()),
+        "catalogModel.database" => ("catalogModel.database", mir.clone()),
+        "catalogModel.several" => ("catalogModel.several", mir.clone()),
+        "catalogModel.copyConversions" => ("catalogModel.copyConversions", mir.clone()),
+        "catalogModel.ident" => ("catalogModel.ident", under("name")),
+        "catalogModel.sqlIdent" => ("catalogModel.sqlIdent", under("name")),
+        _ => return None,
+    };
+    debug_assert!(OPS[OPS_UNTIL_S4..].contains(&op));
+    Some((op, args))
+}
+
+/// Whether the oracle line's op is a later op's (its head alone, the line unread).
+fn later_head(op: &str) -> bool {
+    OPS[OPS_UNTIL_S4..].contains(&op) || matches!(op, "ddlSpelling.sized" | "ddlSpelling.scaled")
+}
+
+/// A later op's args mutated: the args object is itself the tree (under no key, as a template's is), one mutation of
+/// kind `kind` (0: as it stands; 19: its text; 18: two to four steps), a multiplying step of at most the pilots'
+/// copies. What was done and the args' text.
+fn mutate_args(kind: usize, root: &J, rng: &mut Rng, pool: &Pool) -> (String, String) {
+    if kind == 0 {
+        return ("as the oracle holds it".to_owned(), root.text());
+    }
+    let text_of = |rng: &mut Rng| {
+        let (text, did) = text_mutation(&root.text(), rng);
+        (format!("text: {did}"), text)
+    };
+    if kind == 19 {
+        return text_of(rng);
+    }
+    let mut tree = root.clone();
+    let mut done = Vec::new();
+    let steps = if kind == 18 { 2 + rng.below(3) } else { 1 };
+    for step in 0..steps {
+        let mut k = if kind == 18 { 1 + rng.below(17) } else { kind };
+        // a kind the tree has no place for: the next one that has
+        for _ in 0..17 {
+            let mut many = Many {
+                cap: Some(PILOTS[3]),
+                asked: 0,
+            };
+            let budget = MAX_BYTES / (steps - step);
+            if let Some(what) = tree_mutation(k, &mut tree, "", rng, pool, budget, &mut many) {
+                done.push(what);
+                break;
+            }
+            k = k % 17 + 1;
+        }
+    }
+    let text = tree.text();
+    if done.is_empty() || text.len() > 4 * MAX_BYTES {
+        return text_of(rng);
+    }
+    (done.join("; "), text)
+}
+
+/// The case of line `t` of the later ops' oracle lines: the line's args mutated, asked at the line's dialect and
+/// configuration and at another dialect; the line as it stands (kind 0) also at a third; about one case in eight
+/// again as a call bent into none the shim makes (another op of all the seam's over these args among them).
+fn later_line_case(index: usize, t: usize, line: &str, pool: &Pool) -> Case {
+    let doc = parse_with_depth(line, READ_UNTIL_S3 + 8).unwrap_or_else(|e| panic!("{e}: {}", head(line, 200)));
+    let doc = doc.as_obj().expect("an oracle line is an object");
+    let dialect = doc.str("dialect").expect("a line's dialect");
+    let config = doc.get_or_null("config").map(J::of);
+    let held = doc.str("op").expect("a line's op");
+    let (op, root) = later_op(held, &J::of(doc.get("mir").expect("a line's mir"))).expect("a later op's line");
+    let answered = doc.get_or_null("answer").and_then(|a| a.as_obj().ok()).is_some_and(|a| a.get("ok").is_some());
+    let mut rng = Rng::of(SEED, 0x4F50_5334, t as u64);
+    let kind = t % KINDS;
+    let own = if DIALECTS.contains(&dialect) {
+        dialect.to_owned()
+    } else {
+        rng.pick(DIALECTS).to_string()
+    };
+    let (did, args) = mutate_args(kind, &root, &mut rng, pool);
+    let other = rng.pick(DIALECTS).to_string();
+    let mut asks = Vec::new();
+    let mut first = ask(format!("{own} {op}"), spec_of(&own, config.as_ref()), op, args.clone());
+    first.answers = kind == 0 && answered && own == dialect;
+    asks.push(first);
+    asks.push(ask(format!("{other} {op}"), spec_of(&other, None), op, args.clone()));
+    if kind == 0 {
+        let third = rng.pick(DIALECTS).to_string();
+        asks.push(ask(format!("{third} {op}"), spec_of(&third, config.as_ref()), op, args.clone()));
+    }
+    if rng.one_in(8) {
+        let (spec, bent_op, bent_args, did) = bend(&asks[0].spec, op, &args, &mut rng, OPS);
+        asks.push(ask(format!("bent: {did}"), spec, &bent_op, bent_args));
+    }
+    let bytes = asks.iter().map(|a| a.args.len()).sum();
+    Case {
+        index,
+        what: format!("ops line {t} ({own} {op}), {did}"),
         asks,
         bytes,
     }
@@ -2928,6 +3072,14 @@ pub struct Plan {
     chosen: Vec<bool>,
     pub lines: usize,
     functions: Vec<&'static str>,
+    /// THE LATER OPS' CASES, after every case of before ([`Plan::before`]): the ops oracles' files
+    /// (`LITE_OPS_ORACLES`), each later op's seeds (args of its first lines and of lines further on), the fixed
+    /// cases `(op, dialect, variant)` and which of the files' lines the size asks
+    later_files: Vec<String>,
+    later_seeds: BTreeMap<&'static str, Vec<J>>,
+    later_fixed: Vec<(usize, usize, usize)>,
+    later_chosen: Vec<bool>,
+    pub later_lines: usize,
 }
 
 fn each_line(files: &[String], mut f: impl FnMut(usize, &str) -> bool) {
@@ -2994,7 +3146,7 @@ impl Plan {
         let functions: Vec<&'static str> = lite_sql::SqlFn::ALL.iter().map(|f| f.as_str()).collect();
         let mut fixed = Vec::new();
         let variants = if full { 40 } else { 6 };
-        for op in 0..OPS.len() {
+        for op in 0..OPS_UNTIL_S4 {
             for dialect in 0..DIALECTS.len() {
                 for variant in 0..variants {
                     fixed.push(Fixed::Op(op, dialect, variant));
@@ -3036,6 +3188,53 @@ impl Plan {
                 }
             }
         }
+        // the later ops: read from files of their own, after the pool is whole -- nothing of them is learned, no
+        // line of them is counted among the lines above, so every case of before is the case it was
+        let mut later_files: Vec<String> = std::env::var("LITE_OPS_ORACLES")
+            .expect("LITE_OPS_ORACLES names the ops oracles (rust/oracles/mir/ops-*.jsonl)")
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect();
+        later_files.sort_by(|a, b| a.rsplit('/').next().cmp(&b.rsplit('/').next()));
+        let mut later_chosen = Vec::new();
+        let mut later_seeds: BTreeMap<&'static str, Vec<J>> = BTreeMap::new();
+        let mut later_heads: BTreeSet<String> = BTreeSet::new();
+        let mut later_seen: BTreeMap<&'static str, usize> = BTreeMap::new();
+        each_line(&later_files, |g, line| {
+            let (dialect, op, kind) = line_head(line);
+            if !later_head(op) {
+                later_chosen.push(false);
+                return true;
+            }
+            let first = later_heads.insert(format!("{dialect}\t{op}\t{kind}"));
+            later_chosen.push(full || first || g % LANE_STRIDE == 0);
+            let doc = parse_with_depth(line, READ_UNTIL_S3 + 8).unwrap_or_else(|e| panic!("{e}: {}", head(line, 200)));
+            let doc = doc.as_obj().expect("an oracle line is an object");
+            let (op, args) = later_op(op, &J::of(doc.get("mir").expect("a line's mir"))).expect("a later op's line");
+            let n = later_seen.entry(op).or_default();
+            let seeds = later_seeds.entry(op).or_default();
+            // the op's first four lines and every 97th after them
+            if seeds.len() < POOL_SAMPLES && (*n < 4 || *n % 97 == 0) {
+                seeds.push(args);
+            }
+            *n += 1;
+            true
+        });
+        for op in &OPS[OPS_UNTIL_S4..] {
+            assert!(
+                later_seeds.get(op).is_some_and(|s| !s.is_empty()),
+                "LITE_OPS_ORACLES hold no line of the op {op}"
+            );
+        }
+        let later_lines = later_chosen.iter().filter(|c| **c).count();
+        let mut later_fixed = Vec::new();
+        for op in OPS_UNTIL_S4..OPS.len() {
+            for dialect in 0..DIALECTS.len() {
+                for variant in 0..variants {
+                    later_fixed.push((op, dialect, variant));
+                }
+            }
+        }
         Plan {
             full,
             rounds: if full { FULL_ROUNDS } else { LANE_ROUNDS },
@@ -3045,6 +3244,11 @@ impl Plan {
             chosen,
             lines,
             functions,
+            later_files,
+            later_seeds,
+            later_fixed,
+            later_chosen,
+            later_lines,
         }
     }
 
@@ -3052,9 +3256,41 @@ impl Plan {
         self.fixed.len()
     }
 
+    /// The cases of before stage S step S4 named the later ops: the fixed cases and the oracles' lines. The later
+    /// ops' cases are numbered from here on.
+    pub fn before(&self) -> usize {
+        self.fixed.len() + self.lines * self.rounds
+    }
+
+    pub fn later(&self) -> usize {
+        self.later_fixed.len() + self.later_lines
+    }
+
+    /// A later op's fixed case: the op at a dialect over one of its seeds -- as the oracle holds it (variant 0),
+    /// empty args (1), mutated (the others).
+    fn later_fixed_case(&self, index: usize) -> Case {
+        let (op, dialect, variant) = self.later_fixed[index - self.before()];
+        let (op, dialect) = (OPS[op], DIALECTS[dialect]);
+        let mut rng = Rng::of(SEED, 0x4F50_5346, index as u64);
+        let root = rng.pick(&self.later_seeds[op]).clone();
+        let (did, args) = match variant {
+            0 => mutate_args(0, &root, &mut rng, &self.pool),
+            1 => ("empty args".to_owned(), "{}".to_owned()),
+            v => mutate_args(1 + (v + index) % (KINDS - 1), &root, &mut rng, &self.pool),
+        };
+        let asks = vec![ask(format!("{dialect} {op}"), spec_of(dialect, None), op, args)];
+        let bytes = asks.iter().map(|a| a.args.len()).sum();
+        Case {
+            index,
+            what: format!("fixed: {op} at {dialect}, variant {variant}: {did}"),
+            asks,
+            bytes,
+        }
+    }
+
     /// The cases asked: all of them, or with `LITE_FUZZ_UPTO` those below it.
     pub fn cases(&self) -> usize {
-        let all = self.fixed.len() + self.lines * self.rounds;
+        let all = self.before() + self.later();
         match std::env::var("LITE_FUZZ_UPTO") {
             Ok(n) => all.min(n.parse().expect("LITE_FUZZ_UPTO is a number of cases")),
             Err(_) => all,
@@ -3207,6 +3443,26 @@ impl Plan {
         if index < self.fixed.len() {
             return self.fixed_case(index);
         }
+        if index >= self.before() {
+            let first = self.before() + self.later_fixed.len();
+            if index < first {
+                return self.later_fixed_case(index);
+            }
+            let mut found = None;
+            let mut t = 0usize;
+            each_line(&self.later_files, |g, line| {
+                if !self.later_chosen[g] {
+                    return true;
+                }
+                if first + t == index {
+                    found = Some(later_line_case(index, t, line, &self.pool));
+                    return false;
+                }
+                t += 1;
+                true
+            });
+            return found.expect("the case's line");
+        }
         let k = index - self.fixed.len();
         let (want, round) = (k / self.rounds, k % self.rounds);
         let mut found = None;
@@ -3234,7 +3490,9 @@ impl Plan {
             }
         }
         let mut s = 0usize;
-        each_line(&self.files, |g, line| {
+        // (from a later op's case on, the oracles' lines are not read through again)
+        let files: &[String] = if from < self.before() { &self.files } else { &[] };
+        each_line(files, |g, line| {
             if !self.chosen[g] {
                 return true;
             }
@@ -3251,6 +3509,28 @@ impl Plan {
                 }
             }
             s += 1;
+            true
+        });
+        // the later ops' cases, after every case of before: a job takes them by their numbers
+        let first = self.before() + self.later_fixed.len();
+        for index in from.max(self.before())..first.min(cases) {
+            if mine(index) {
+                f(self.later_fixed_case(index));
+            }
+        }
+        let mut t = 0usize;
+        each_line(&self.later_files, |g, line| {
+            if !self.later_chosen[g] {
+                return true;
+            }
+            let index = first + t;
+            if index >= cases {
+                return false;
+            }
+            if index >= from && mine(index) {
+                f(later_line_case(index, t, line, &self.pool));
+            }
+            t += 1;
             true
         });
     }
@@ -3383,6 +3663,9 @@ impl Rec {
                 out = Out::Fail("LIMIT a shape past the seam's limits was not refused for its depth".to_owned());
             }
             _ => {}
+        }
+        if ask.answers && !matches!(out, Out::Answer(..) | Out::Fail(_)) {
+            out = Out::Fail("SEED an oracle line main answered, asked as main was asked it, was not answered".to_owned());
         }
         self.calls += 1;
         let micros = started.elapsed().as_micros() as u64;
@@ -3610,6 +3893,11 @@ fn resident_mib(pid: u32) -> Option<u64> {
 
 /// One job's children, supervised: every announcement held to the time bound; a child that dies or goes silent names
 /// its case and call, and another child takes the cases after it.
+/// The case a run begins at (`LITE_FUZZ_FROM`, default 0: a look at the cases from there on, not a run of the size).
+fn first_case() -> usize {
+    std::env::var("LITE_FUZZ_FROM").map_or(0, |n| n.parse().expect("LITE_FUZZ_FROM is a case's number"))
+}
+
 fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
     let mut totals = Totals::default();
     let memory = std::env::var("LITE_FUZZ_MEMORY_MIB")
@@ -3620,7 +3908,7 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(RESIDUE_MIB);
-    let mut from = 0usize;
+    let mut from = first_case();
     loop {
         let mut child = Command::new(std::env::current_exe().expect("the test binary's path"))
             .args(["--ignored", "--exact", test, "--nocapture", "--test-threads=1"])
@@ -3994,8 +4282,25 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
         plan.lines,
         plan.rounds,
         plan.fixed(),
-        plan.cases(),
+        plan.before(),
         all.bytes
+    );
+    println!(
+        "[{name}] and the later ops' cases (the {} ops named since stage S step S4), numbered from {}: {} ops oracle lines x 1 mutation + {} fixed cases = {} inputs; {} inputs in all{}",
+        OPS.len() - OPS_UNTIL_S4,
+        plan.before(),
+        plan.later_lines,
+        plan.later() - plan.later_lines,
+        plan.later(),
+        plan.before() + plan.later(),
+        match (std::env::var("LITE_FUZZ_FROM"), std::env::var("LITE_FUZZ_UPTO")) {
+            (Err(_), Err(_)) => String::new(),
+            (from, upto) => format!(
+                " (ASKED: those from {} up to {} -- a look, not a run of the size)",
+                from.unwrap_or_else(|_| "0".to_owned()),
+                upto.unwrap_or_else(|_| "the last".to_owned())
+            ),
+        }
     );
     println!(
         "[{name}] {} calls: {} answers, {} refusals ({} of them of an input nested past MirJson's limit), {} refusals at the boundary; {} calls with an input MirJson's reader read (the renderer entered): {} answers, {} refusals; {} ladder calls left out past a {LADDER_BYTES}-byte answer",
@@ -4065,7 +4370,7 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
     );
     assert_eq!(
         all.cases as usize,
-        plan.cases(),
+        plan.cases().saturating_sub(first_case()),
         "{name}: every input was answered whole"
     );
 }
