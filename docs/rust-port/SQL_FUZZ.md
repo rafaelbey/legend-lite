@@ -1470,7 +1470,12 @@ case began against the case alone:
 (13,161 MiB is square 2's case 118919, 40 cases earlier.) Neither passed the bound in this run; the three cases
 that did, in round 6's full-size run, were not re-run in their batch (battery). The supervisor now ends a child
 BETWEEN two cases where it still holds more than 3,072 MiB ("The memory bound") -- isolation, not a second
-asking -- and prints the count: the number of cases that would have begun so charged.
+asking -- and prints the children ended so. That is NOT the count of cases the old rule failed for their
+neighbours' memory: that count is the difference in `MEMORY` failures between two full-size runs, one with
+`LITE_FUZZ_RESIDUE_MIB=999999` (no child ended: the rule before this round, less the re-ask) and one at the
+default -- owed on AC. A child ended between cases also hides what filled it: the neighbours that filled the
+children before 358679, 502659 and 671199 are NOT identified (one such, case 118919, was a real square), and are
+to be read off a sampled replay of jobs 1 and 5.
 
 The rule, shown at the lane's first 2,500 cases (4 jobs, the tip's Bazel binary; battery):
 
@@ -1481,8 +1486,9 @@ The rule, shown at the lane's first 2,500 cases (4 jobs, the tip's Bazel binary;
 | residue 300 MiB, bound 1,000 MiB, to case 2,304 | 5 | 1,149 MiB | 2 (cases 2302, 2303: `MEMORY`) | -- |
 
 The same 2,500 cases answer the same (0 of 2,500 per-case hashes differ, `LITE_FUZZ_CASES`); a child that is not
-ended between cases was seen 772 MiB higher than any case needs (2,586 against 1,814: with the bound at 2,100 the
-first run's child is past it at case 2410 and the second's never is); and a case whose own memory is past the
+ended between cases was seen at 2,586 MiB where the other run's children were seen at 1,814 at most (one-second
+samples of two runs: with the bound at 2,100 the first run's child was past it at case 2410 and the second's was
+never seen past it); and a case whose own memory is past the
 bound fails, asked once. At the lane's own size and the default residue no child is ended (0, both targets), and
 the lane digests are `130d11290dccf83b` and `96c566906da48780`. NOT YET MEASURED at the full size: the count
 there, and the three cases in their batch.
