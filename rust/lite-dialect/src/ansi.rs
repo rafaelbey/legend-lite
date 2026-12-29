@@ -2893,30 +2893,83 @@ pub fn string_lit(value: &str) -> String {
 }
 
 /// SQL type to CAST spelling: the scalar leaves the dialect's, the composite rules shared.
+///
+/// A NAME NO JAVA STRING HOLDS IS REFUSED AS MAIN ENDS ON IT. A type's name is a text of its own, built from its
+/// parts' names before any of it is written, so the writer's cap (`writer.rs`) does not see it grow; and a type is
+/// shared, not copied (the seam's type table, SEAM.md section 2): a struct that holds one type twice a level is as
+/// many records as it has levels and a name twice as long a level. Main's Java builds the same name as a `String`
+/// and ends in `java.lang.OutOfMemoryError` where it is longer than a Java array (MEASURED on main's jars, JDK
+/// 25.0.4: a type held twice a level under a struct literal at ClickHouse, 24, 32 and 40 levels, `Required array
+/// length 2147483639 + ... is too large`; docs/rust-port/SQL_FUZZ.md round 10). Without this the name here grew
+/// until the machine had no memory to give (MEASURED at the same input, 32 levels: 32.7 GB resident after 200 s
+/// and no end). The bound is the writer's larger one and never below main's: a name of more chars (UTF-16 units)
+/// than [`crate::writer::JAVA_TEXT_MAX_LATIN1`] is one no Java `String` of either coder holds.
 pub fn cast_type_name<D: AnsiSqlRenderer>(d: &D, t: &SqlType) -> Result<String, Refusal> {
-    match t {
-        SqlType::Scalar(s) => d.scalar_type_name(*s),
-        SqlType::Decimal { precision, scale } => Ok(format!("DECIMAL({precision}, {scale})")),
-        SqlType::Array { element } => d.array_type_name(&cast_type_name(d, element)?),
+    let name = match t {
+        SqlType::Scalar(s) => return d.scalar_type_name(*s),
+        SqlType::Decimal { precision, scale } => return Ok(format!("DECIMAL({precision}, {scale})")),
+        SqlType::Array { element } => d.array_type_name(&cast_type_name(d, element)?)?,
         SqlType::Map { key, value } => {
             let k = cast_type_name(d, key)?;
             let v = cast_type_name(d, value)?;
-            Ok(d.map_type_name(&k, &v))
+            d.map_type_name(&k, &v)
         }
-        SqlType::Struct { fields } => d.struct_type_name(fields),
-        SqlType::Tagged { .. } => Err(Refusal::illegal_state(
-            "a tagged value is never cast or stored: its tag and slots are its query's columns \
-             (docs/RESULTS_AND_RENDERERS_2026_10_22.md §5a)",
-        )),
+        SqlType::Struct { fields } => d.struct_type_name(fields)?,
+        SqlType::Tagged { .. } => {
+            return Err(Refusal::illegal_state(
+                "a tagged value is never cast or stored: its tag and slots are its query's columns \
+                 (docs/RESULTS_AND_RENDERERS_2026_10_22.md §5a)",
+            ));
+        }
+    };
+    type_name_within(name, type_name_most())
+}
+
+/// The most chars a type's name is (the writer's larger limit; a unit test sets a smaller one for its thread,
+/// which cannot build 2 GiB a case).
+pub(crate) fn type_name_most() -> usize {
+    #[cfg(test)]
+    if let Some(most) = TYPE_NAME_MOST.with(|m| m.get()) {
+        return most;
     }
+    crate::writer::JAVA_TEXT_MAX_LATIN1
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TYPE_NAME_MOST: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// `name`, or the writer's cap's refusal where it is longer than `most` chars (UTF-16 units; a name's UTF-8 bytes
+/// are never fewer, so a name of `most` bytes or fewer costs one comparison).
+pub(crate) fn type_name_within(name: String, most: usize) -> Result<String, Refusal> {
+    if name.len() > most && crate::statement::utf16_len(&name) > most {
+        return Err(crate::writer::text_past_the_cap(most, name.chars().any(|c| c > '\u{ff}')));
+    }
+    Ok(name)
 }
 
 /// A struct type's fields, each its name spelled and its type spelled.
+///
+/// A struct's name holds each of its fields' type names whole (every dialect that asks this joins them), so where
+/// they are together longer than a Java `String` the struct's name is, and it is refused here, before it is joined
+/// ([`cast_type_name`]'s bound; this keeps the memory of the refusal near the limit itself).
 pub fn struct_fields<D: AnsiSqlRenderer>(d: &D, fields: &[StructField]) -> Result<Vec<(String, String)>, Refusal> {
-    fields
-        .iter()
-        .map(|f| Ok((d.ident(&f.name), cast_type_name(d, &f.r#type)?)))
-        .collect()
+    let most = type_name_most();
+    let (mut bytes, mut out) = (0usize, Vec::with_capacity(fields.len()));
+    for f in fields {
+        let t = cast_type_name(d, &f.r#type)?;
+        bytes = bytes.saturating_add(t.len());
+        out.push((d.ident(&f.name), t));
+        if bytes > most {
+            let chars: usize = out.iter().map(|(_, t)| crate::statement::utf16_len(t)).sum();
+            if chars > most {
+                let wide = out.iter().any(|(n, t)| n.chars().chain(t.chars()).any(|c| c > '\u{ff}'));
+                return Err(crate::writer::text_past_the_cap(most, wide));
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// A date format in strftime codes.

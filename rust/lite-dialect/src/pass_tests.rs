@@ -1815,3 +1815,73 @@ fn raise_sites_are_numbered_as_the_scan_numbers_them() {
         }
     }
 }
+
+/// A TYPE'S NAME NO JAVA STRING HOLDS (`ansi::cast_type_name`): a struct that holds one type twice a level is as many
+/// records as it has levels and, at a dialect that spells a struct's fields, a name twice as long a level. Main's
+/// Java ends in `java.lang.OutOfMemoryError` where the name is longer than a Java array; here the name is refused
+/// in the writer's cap's words once it is longer than that, and never before (the limit lowered for this thread: the
+/// real one is 2 GiB of text a case).
+#[test]
+fn a_type_name_longer_than_a_java_string_is_refused_as_the_writers_cap_refuses() {
+    use lite_sql::{Scalar, SqlType, StructField};
+    use std::sync::Arc;
+    let doubled = |levels: usize| {
+        let mut t = SqlType::Scalar(Scalar::Bigint);
+        for _ in 0..levels {
+            let fields: Vec<StructField> =
+                ["f", "g"].iter().map(|n| StructField { name: (*n).to_owned(), r#type: t.clone() }).collect();
+            t = SqlType::Struct { fields: Arc::from(fields) };
+        }
+        t
+    };
+    let d = crate::clickhouse::ClickHouse::default();
+    // unbounded by the thread's limit: the names as they always were
+    let two = crate::ansi::cast_type_name(&d, &doubled(2)).unwrap();
+    let ten = crate::ansi::cast_type_name(&d, &doubled(10)).unwrap();
+    assert!(ten.len() > 512 * two.len() / 2, "twice as long a level: {} and {}", two.len(), ten.len());
+    crate::ansi::TYPE_NAME_MOST.with(|m| m.set(Some(ten.len())));
+    // a name of exactly the limit is answered, the same text
+    assert_eq!(crate::ansi::cast_type_name(&d, &doubled(10)).unwrap(), ten);
+    // one level more, and 40 and 200 levels (2^200 type objects written in place): refused, in bounded work
+    let started = std::time::Instant::now();
+    for levels in [11, 40, 200] {
+        let refused = crate::ansi::cast_type_name(&d, &doubled(levels)).unwrap_err();
+        assert_eq!(refused.class, Refusal::OUT_OF_MEMORY, "{levels} levels");
+        assert_eq!(
+            refused.message,
+            crate::writer::text_past_the_cap(ten.len(), false).message,
+            "{levels} levels"
+        );
+    }
+    assert!(started.elapsed().as_secs() < 20, "refused when the first name is past the limit");
+    crate::ansi::TYPE_NAME_MOST.with(|m| m.set(None));
+    // chars, not bytes: a name of more UTF-8 bytes than the limit and no more chars is a name
+    let name = "é".repeat(8);
+    assert_eq!(crate::ansi::type_name_within(name.clone(), 8).unwrap(), name);
+    let refused = crate::ansi::type_name_within("ā".repeat(9), 8).unwrap_err();
+    assert_eq!(refused.message, crate::writer::text_past_the_cap(8, true).message);
+    // THE TYPE'S TEXT IN A REFUSAL'S MESSAGE (`java::sql_type_text`, Java's `toString`): the same text as ever under
+    // the limit; past it the text is cut, the thread marked, and a further text empty until the mark is taken (the
+    // seam takes it and ends the call with the cap's refusal)
+    let text = crate::java::sql_type_text(&doubled(2));
+    assert_eq!(
+        text,
+        "Struct[fields=[Field[name=f, type=Struct[fields=[Field[name=f, type=BIGINT], Field[name=g, type=BIGINT]]]], \
+         Field[name=g, type=Struct[fields=[Field[name=f, type=BIGINT], Field[name=g, type=BIGINT]]]]]]"
+    );
+    assert_eq!(crate::java::text_past_taken(), None);
+    let ten = crate::java::sql_type_text(&doubled(10));
+    crate::java::TYPE_TEXT_MOST.with(|m| m.set(Some(ten.len())));
+    assert_eq!(crate::java::sql_type_text(&doubled(10)), ten);
+    assert_eq!(crate::java::text_past_taken(), None);
+    let started = std::time::Instant::now();
+    for levels in [11, 40, 200] {
+        let cut = crate::java::sql_type_text(&doubled(levels));
+        assert!(cut.len() > ten.len() && cut.len() < ten.len() + 64, "{levels} levels: cut at the limit: {}", cut.len());
+        assert_eq!(crate::java::sql_type_text(&doubled(levels)), "", "{levels} levels: empty while marked");
+        assert_eq!(crate::java::text_past_taken(), Some(false), "{levels} levels");
+        assert_eq!(crate::java::text_past_taken(), None);
+    }
+    assert!(started.elapsed().as_secs() < 20, "cut when the text is past the limit");
+    crate::java::TYPE_TEXT_MOST.with(|m| m.set(None));
+}

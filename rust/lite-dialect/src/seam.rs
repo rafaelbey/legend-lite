@@ -188,7 +188,14 @@ fn answered(dialect: &dyn SqlDialect, op: &str, args: Node) -> Result<String, Re
         None => None,
         Some(table) => Some(lite_sql::TypeTable::open(table.as_arr().map_err(json)?).map_err(json)?),
     };
-    let answer = answer(dialect, op, &args)?;
+    // a type's text cut at the most a Java String holds (`java::sql_type_text`: a refusal's message that names a type
+    // shared twice a level) ends the call as main's Java ends there, whatever the op made of the cut text
+    crate::java::text_past_taken();
+    let answer = answer(dialect, op, &args);
+    if let Some(wide) = crate::java::text_past_taken() {
+        return Err(crate::writer::text_past_the_cap(crate::writer::JAVA_TEXT_MAX_LATIN1, wide));
+    }
+    let answer = answer?;
     Ok(match types {
         None => to_compact(&answer),
         Some(types) => to_compact(&object(vec![(lite_sql::TYPES_KEY, types.written()), ("answer", answer)])),

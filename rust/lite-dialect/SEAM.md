@@ -174,7 +174,11 @@ therefore written ONCE:
   the type (Trino, ClickHouse, BigQuery: the text is the two to the levels and main ends in its `String`'s
   `OutOfMemoryError`), or `CommonSubexpressions`' `HashMap` of records (SQLite, BigQuery: main's time doubles a
   level) -- the swapped product's answer is main's at every level main was measured to answer
-  (docs/rust-port/SQL_FUZZ.md, round 10).
+  (docs/rust-port/SQL_FUZZ.md, round 10). **One bound, at main's own end**: a type's NAME (`ansi::cast_type_name`,
+  BigQuery's `bq_type`) or its text in a refusal's message (`java::sql_type_text`) is a text of its own, built before
+  the writer's cap sees it; longer than the 2,147,483,645 chars a Java `String` holds it is refused in the cap's own
+  words (`java.lang.OutOfMemoryError`), where main ends in the same class (MEASURED; listed, error-only). Without it
+  the name of a type held twice a level grew past 32 GB with no end.
 
 The JVM side is `SeamMirJson.typeTable()` (generated: `core_rust/src/main/seam/SeamMirJson.members.java.txt`), opened
 by `RustDialect.handed` around each attempt of a hand-off; `RustDialect.asked` adds `types`, reads the answer's table

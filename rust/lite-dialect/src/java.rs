@@ -83,25 +83,123 @@ pub fn double_literal(v: f64) -> String {
 }
 
 /// `SqlType`'s `toString` (an enum constant's name, a record's `Name[component=value, ...]`).
+///
+/// A TEXT NO JAVA STRING HOLDS. A type is shared, not copied (the seam's type table): a struct that holds one type
+/// twice a level is as many records as it has levels and a text twice as long a level, and this text is built for a
+/// refusal's message before any writer sees it. Main's Java builds the same `String` and ends in
+/// `java.lang.OutOfMemoryError` where it is longer than a Java array holds. Here the text is built no further than
+/// [`crate::writer::JAVA_TEXT_MAX_LATIN1`] chars (UTF-16 units), what is built is returned, and the thread is marked
+/// ([`text_past_taken`]): the seam ends the call with the writer's cap's refusal, whatever the op made of the text
+/// (`seam::answered`). Until then a further text on the marked thread is empty.
 pub fn sql_type_text(t: &SqlType) -> String {
-    match t {
-        SqlType::Scalar(s) => s.as_str().to_owned(),
-        SqlType::Decimal { precision, scale } => format!("Decimal[precision={precision}, scale={scale}]"),
-        SqlType::Array { element } => format!("Array[element={}]", sql_type_text(element)),
-        SqlType::Map { key, value } => format!("Map[key={}, value={}]", sql_type_text(key), sql_type_text(value)),
-        SqlType::Struct { fields } => {
-            let fs: Vec<String> = fields
-                .iter()
-                .map(|f| format!("Field[name={}, type={}]", f.name, sql_type_text(&f.r#type)))
-                .collect();
-            format!("Struct[fields=[{}]]", fs.join(", "))
+    let mut text = TypeText { out: String::new(), units: 0, wide: false, most: type_text_most() };
+    if TEXT_PAST.with(|p| p.get()).is_none() {
+        text.put(t);
+    }
+    text.out
+}
+
+thread_local! {
+    /// Set once a type's text was cut at the limit on this thread: whether what was built holds a character above
+    /// U+00FF (the cap's refusal says which tier).
+    static TEXT_PAST: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    #[cfg(test)]
+    pub(crate) static TYPE_TEXT_MOST: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Whether a type's text was cut at the limit on this thread since this was last asked (and of which tier), the
+/// mark taken.
+pub(crate) fn text_past_taken() -> Option<bool> {
+    TEXT_PAST.with(|p| p.take())
+}
+
+/// The most chars a type's text is (the writer's larger limit; a unit test sets a smaller one for its thread).
+fn type_text_most() -> usize {
+    #[cfg(test)]
+    if let Some(most) = TYPE_TEXT_MOST.with(|m| m.get()) {
+        return most;
+    }
+    crate::writer::JAVA_TEXT_MAX_LATIN1
+}
+
+/// A type's text being built: its chars counted as it grows, nothing added once it is past `most`.
+struct TypeText {
+    out: String,
+    units: usize,
+    wide: bool,
+    most: usize,
+}
+
+impl TypeText {
+    fn over(&self) -> bool {
+        self.units > self.most
+    }
+
+    fn push(&mut self, s: &str) {
+        if self.over() {
+            return;
         }
-        SqlType::Tagged { slots } => {
-            let ss: Vec<String> = slots
-                .iter()
-                .map(|s| format!("Slot[kind={}, type={}]", s.kind, sql_type_text(&s.r#type)))
-                .collect();
-            format!("Tagged[slots=[{}]]", ss.join(", "))
+        if s.is_ascii() {
+            self.units += s.len();
+        } else {
+            self.units += s.encode_utf16().count();
+            self.wide |= s.chars().any(|c| c > '\u{ff}');
+        }
+        self.out.push_str(s);
+        if self.over() {
+            TEXT_PAST.with(|p| p.set(Some(self.wide)));
+        }
+    }
+
+    fn put(&mut self, t: &SqlType) {
+        if self.over() {
+            return;
+        }
+        match t {
+            SqlType::Scalar(s) => self.push(s.as_str()),
+            SqlType::Decimal { precision, scale } => {
+                self.push(&format!("Decimal[precision={precision}, scale={scale}]"));
+            }
+            SqlType::Array { element } => {
+                self.push("Array[element=");
+                self.put(element);
+                self.push("]");
+            }
+            SqlType::Map { key, value } => {
+                self.push("Map[key=");
+                self.put(key);
+                self.push(", value=");
+                self.put(value);
+                self.push("]");
+            }
+            SqlType::Struct { fields } => {
+                self.push("Struct[fields=[");
+                for (i, f) in fields.iter().enumerate() {
+                    if self.over() {
+                        return;
+                    }
+                    self.push(if i > 0 { ", " } else { "" });
+                    self.push("Field[name=");
+                    self.push(&f.name);
+                    self.push(", type=");
+                    self.put(&f.r#type);
+                    self.push("]");
+                }
+                self.push("]]");
+            }
+            SqlType::Tagged { slots } => {
+                self.push("Tagged[slots=[");
+                for (i, s) in slots.iter().enumerate() {
+                    if self.over() {
+                        return;
+                    }
+                    self.push(if i > 0 { ", " } else { "" });
+                    self.push(&format!("Slot[kind={}, type=", s.kind));
+                    self.put(&s.r#type);
+                    self.push("]");
+                }
+                self.push("]]");
+            }
         }
     }
 }

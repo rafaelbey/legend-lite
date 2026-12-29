@@ -495,10 +495,14 @@ impl BigQuery {
     }
 
     /// A type's BigQuery spelling (Java's `bqType`).
+    ///
+    /// A name no Java `String` holds is refused as main ends on it (`ansi::cast_type_name`'s bound: a type shared
+    /// twice a level is a name twice as long a level, built before the writer sees it).
     fn bq_type(&self, t: &SqlType) -> Result<String, Refusal> {
-        Ok(match t {
-            SqlType::Scalar(_) => cast_type_name(self, t)?,
-            SqlType::Decimal { .. } => "BIGNUMERIC".to_owned(),
+        let most = ansi::type_name_most();
+        let name = match t {
+            SqlType::Scalar(_) => return cast_type_name(self, t),
+            SqlType::Decimal { .. } => return Ok("BIGNUMERIC".to_owned()),
             SqlType::Array { element } => {
                 if matches!(**element, SqlType::Array { .. }) {
                     return Err(nested_list());
@@ -513,6 +517,9 @@ impl BigQuery {
                     sb.push_str(&self.ident(&f.name));
                     sb.push(' ');
                     sb.push_str(&self.bq_type(&f.r#type)?);
+                    if sb.len() > most {
+                        sb = ansi::type_name_within(sb, most)?;
+                    }
                 }
                 sb.push('>');
                 sb
@@ -522,7 +529,8 @@ impl BigQuery {
                     "a tagged value is never cast or stored: its tag and slots are its query's columns",
                 ));
             }
-        })
+        };
+        ansi::type_name_within(name, most)
     }
 
     /// The type a list or a VALUES column of `t` holds `cells` as (Java's `heldType`).
