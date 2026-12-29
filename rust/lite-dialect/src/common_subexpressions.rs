@@ -108,6 +108,9 @@ fn identity(s: &SqlSelect) -> u128 {
 /// [`identity`] of any content read through its `Hash`: equal contents have one identity, two unequal ones have one
 /// with a chance of about 2^-128 a pair.
 pub(crate) fn content_identity<T: std::hash::Hash + ?Sized>(s: &T) -> u128 {
+    // a type the content holds many times is hashed once (Java finds a raise site by `equals`, which is `==` first:
+    // main reads no shared type through there)
+    let _types = lite_sql::TypeMemo::open();
     let mut h = Identity {
         a: 0x243f_6a88_85a3_08d3,
         b: 0x1319_8a2e_0370_7344,
@@ -240,6 +243,8 @@ impl CommonSubexpressions {
         if size(e) < 2 * MIN_SIZE + 1 {
             return Ok(lambdas);
         }
+        // a node's key holds its types by their numbers in this memo, for the pooled tree's life
+        let _types = lite_sql::TypeMemo::open();
         let mut dag = Dag::default();
         let root = dag.intern(e)?;
         let mut uses = vec![0usize; dag.nodes.len()];
@@ -685,7 +690,7 @@ impl Dag {
         }
         let mut own = OWN.take();
         own.clear();
-        shallow_into(e, &mut own);
+        lite_sql::TypeMemo::keyed(|| shallow_into(e, &mut own));
         let hash = hash_of(&own, &self.kids[base..]);
         let id = match self.held(hash, &own, &self.kids[base..]) {
             Some(id) => id,
@@ -814,7 +819,7 @@ impl Dag {
             }
             let mut own = OWN.take();
             own.clear();
-            shallow_into(e, &mut own);
+            lite_sql::TypeMemo::keyed(|| shallow_into(e, &mut own));
             let held = dag.held(hash_of(&own, &kids), &own, &kids);
             own_kept(own);
             let id = held?;

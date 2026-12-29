@@ -163,11 +163,18 @@ therefore written ONCE:
   refuses past `MAX_JSON_DEPTH` in all with the depth's own refusal (`a MIR nests more than 1048576 levels of JSON in
   all`, `java.lang.StackOverflowError`), as it would the same type written in place.
 - **refusals** (`IllegalArgumentException`): `a type reference to entry <n> of a type table of <len> entries read`
-  (a forward or self reference, an index past the table; `<len>` the entries read so far);
-  `entry <i> of the type table stands for more than 67108864 type objects` (`lite_sql::TYPE_OBJECTS_MAX`, 2^26: an
-  entry counted as the type it stands for, written in place -- a type held twice a level doubles with each entry, and
-  no walk of it would end. No text of MirJson's reaches the bound: 2^26 type objects are 2^31 chars at 32 a type
-  object. Main's records hold such a type and answer; LISTED, `rust/oracles/mir/listed-differences.tsv`).
+  (a forward or self reference, an index past the table; `<len>` the entries read so far). Nothing else: **the table
+  is sized by its ENTRIES and by nothing they stand for.** A type held twice a level is as many records as levels in
+  main's heap and two to the levels written in place; main answers it wherever its own Java reads no type through
+  (MEASURED: 40 levels at DuckDb, Postgres, Databricks, Snowflake, MariaDb, MySql, MongoDb in milliseconds; 17,600
+  levels at MongoDb), so the library reads none through either: the table's reader and its depth count take each
+  entry once; `lite_sql::SqlType` is equal by IDENTITY first (Java's `Objects.equals`; `Arc`'s `Eq`), and its hash and its text in
+  a key are made once a shared part while a `lite_sql::TypeMemo` is open (`CommonSubexpressions`' pooled tree and
+  its memo of selects, the raise sites' lookup). Where main's own Java reads a type through -- a dialect that WRITES
+  the type (Trino, ClickHouse, BigQuery: the text is the two to the levels and main ends in its `String`'s
+  `OutOfMemoryError`), or `CommonSubexpressions`' `HashMap` of records (SQLite, BigQuery: main's time doubles a
+  level) -- the swapped product's answer is main's at every level main was measured to answer
+  (docs/rust-port/SQL_FUZZ.md, round 10).
 
 The JVM side is `SeamMirJson.typeTable()` (generated: `core_rust/src/main/seam/SeamMirJson.members.java.txt`), opened
 by `RustDialect.handed` around each attempt of a hand-off; `RustDialect.asked` adds `types`, reads the answer's table
