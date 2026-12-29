@@ -434,10 +434,6 @@ fn substitute(e: &SqlExpr, name: &str, with: &SqlExpr) -> Result<Option<SqlExpr>
     carrier::map_children(e, &mut |k| substitute(k, name, with))
 }
 
-fn substituted(e: SqlExpr, name: &str, with: &SqlExpr) -> Result<SqlExpr, Refusal> {
-    Ok(substitute(&e, name, with)?.unwrap_or(e))
-}
-
 /// A lambda as Java's `lambdaOf(e, fn)` takes it: one with a parameter, else refused by name.
 fn lambda_of(e: &SqlExpr, f: SqlFn) -> Result<&Lambda, Refusal> {
     match e {
