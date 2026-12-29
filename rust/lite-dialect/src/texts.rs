@@ -117,16 +117,18 @@ impl SqlRewriter for DateTimeCanonTextExpansion {
 
     /// THE NEST'S BOUND, then the plain walk. The composition writes its operand three times ([`composed`]), so a
     /// call nested d deep under such calls is its innermost operand 3^d times: main's Java builds that as one object
-    /// under three parents (its memory is the nest's), then every pass after it and its writer walk every copy --
-    /// MEASURED at MongoDb (docs/rust-port/SQL_FUZZ.md, round 6): 0.5 s at 12 levels, 4.1 s at 14, 48 s at 16, three
-    /// times a level and more -- and the text is 3^d operands (2^d where CommonSubexpressions binds the
-    /// repeated parts: SQLite and BigQuery, MEASURED twice a level). This tree holds its children by
-    /// value: 3^d nodes in memory before any pass or the writer's cap can end it (MEASURED 1.6 GB at 12 levels,
-    /// 14.3 GB at 14, the host's memory from 16). From [`canon_nest_max`] levels the text is longer than a Java
-    /// StringBuilder holds at every dialect, main's own end there is no answer (its walk alone is
-    /// hours; then `OutOfMemoryError`, or `StackOverflowError` where the nest is deeper than its stack), and the nest
-    /// is refused with that class BEFORE it is built: a crash of main's as a proper error
-    /// (rust/oracles/mir/listed-differences.tsv). Under it the expansion is main's.
+    /// under three parents (its memory is the nest's), then every pass after it and its writer walk every copy,
+    /// three times a level, and the text is 3^d operands (4^d at Databricks; 2^d where CommonSubexpressions binds
+    /// the repeated parts: SQLite and BigQuery). MAIN'S END UNDER THE BOUND IS ITS TEXT'S SIZE, MEASURED
+    /// (docs/rust-port/SQL_FUZZ.md, round 7): it answers DuckDb to 15 levels (1,693,170,977 chars) and ends 16 in
+    /// its StringBuilder's `OutOfMemoryError`, Databricks to 12 and ends 13 the same way, and at a heap of 512 MB
+    /// its heap ends it one to two levels sooner. This side's end is the same one: the composition is shared
+    /// (below), so the nest's memory is the nest's, the same bytes are written at every level main answers, and
+    /// the writer's cap refuses the level main's StringBuilder ends at, with its class. From [`canon_nest_max`]
+    /// levels the text is longer than a Java StringBuilder holds at EVERY dialect whatever the operand, main's walk
+    /// to that end is days (or `StackOverflowError` at once where the nest is deeper than its stack), and the nest
+    /// is refused with that class BEFORE it is walked: a crash of main's as a proper error
+    /// (rust/oracles/mir/listed-differences.tsv).
     ///
     /// THE NEST'S SHARING: where the tree holds a nest of [`canon_shared_from`] levels or more, every composition
     /// this walk writes holds its root call's arguments as a shared list ([`lite_sql::Args::Shared`]), so the three
