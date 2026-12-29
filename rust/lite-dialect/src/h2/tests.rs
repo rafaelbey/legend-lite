@@ -1278,3 +1278,59 @@ fn the_passes_are_h2s_in_its_order() {
     );
     assert_eq!(all.last(), Some(&"StoredReads"));
 }
+
+/// `freed_by_the_engine` is the list asked the long way (`bare_part(name)` and some word the name's lowercase): over
+/// every word of the list in each case, its neighbours in the order, and names that are no bare part.
+#[test]
+fn freed_by_the_engine_is_the_list_asked_of_the_names_lowercase() {
+    let long_way =
+        |name: &str| super::bare_part(name) && super::FREED_BY_THE_ENGINE.iter().any(|w| *w == name.to_lowercase());
+    let mut names: Vec<String> = Vec::new();
+    for w in super::FREED_BY_THE_ENGINE.iter() {
+        let mixed: String = w
+            .chars()
+            .enumerate()
+            .map(|(i, c)| if i % 2 == 0 { c.to_ascii_uppercase() } else { c })
+            .collect();
+        names.extend([w.clone(), w.to_uppercase(), mixed]);
+        names.extend([
+            format!("{w}a"),
+            format!("{w}_"),
+            format!("_{w}"),
+            format!("{w}$"),
+            w[..w.len() - 1].to_owned(),
+        ]);
+        names.extend([format!("{w} "), format!("{w}é"), format!("\u{212a}{w}")]);
+    }
+    names.extend(
+        [
+            "",
+            "a",
+            "z",
+            "zz",
+            "_",
+            "A1",
+            "1a",
+            "\u{212a}EY",
+            "KE\u{212a}",
+            "ke y",
+            "İ",
+        ]
+        .map(str::to_owned),
+    );
+    let mut freed = 0;
+    for name in &names {
+        assert_eq!(super::freed_by_the_engine(name), long_way(name), "{name:?}");
+        freed += usize::from(long_way(name));
+    }
+    assert_eq!(freed, 3 * super::FREED_BY_THE_ENGINE.len());
+    let mut sorted = super::FREED_BY_THE_ENGINE.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(sorted, *super::FREED_BY_THE_ENGINE, "sorted, without repeats");
+    assert!(
+        super::FREED_BY_THE_ENGINE
+            .iter()
+            .all(|w| w.is_ascii() && *w == w.to_lowercase())
+    );
+}

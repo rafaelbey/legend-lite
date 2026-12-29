@@ -273,6 +273,12 @@ pub trait SqlDialect {
     /// `query` after this dialect's render passes, before its result's labels and its text -- the tree its render
     /// writes.
     fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal>;
+
+    /// `passed` with every pass run and the pre-scan audited ([`crate::ansi::passed_audited`]): the differential's.
+    #[doc(hidden)]
+    fn passed_audited(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        self.passed(query)
+    }
     /// Java's `render(SqlDdl)`.
     fn render_ddl(&self, ddl: &SqlDdl) -> Result<String, Refusal>;
     /// Java's `render(SqlDml)`.

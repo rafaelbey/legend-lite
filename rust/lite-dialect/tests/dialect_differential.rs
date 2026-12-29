@@ -696,6 +696,32 @@ struct Tally {
     /// cause -> the first examples' short diffs
     examples: BTreeMap<&'static str, Vec<String>>,
     mismatches: Vec<Mismatch>,
+    /// the statements whose passes the pre-scan's audit ran ([`audit_passes`])
+    audited: usize,
+}
+
+/// THE PRE-SCAN'S AUDIT of one tree (lite-dialect's `src/kinds.rs`, `ansi::passed_audited`): `q` through the dialect's
+/// passes as the pipeline runs them (a pass whose scope names no kind of node the tree holds left out) and through
+/// every pass (Java's pipeline), each left-out pass held to handing its tree back and refusing nothing, a plain walk
+/// that says "the same tree" held to it, the scan held to hold every kind a hook is handed. The two answer the same
+/// tree or the same refusal, or the test stops here.
+fn audit_passes(at: &str, d: &dyn SqlDialect, q: &SqlQuery) {
+    let (scanned, every) = (d.passed(q.clone()), d.passed_audited(q.clone()));
+    if let Err(r) = &every
+        && r.message.starts_with("PRE-SCAN AUDIT")
+    {
+        panic!("{at}: {}", r.message);
+    }
+    let same = match (&scanned, &every) {
+        (Ok(a), Ok(b)) => a == b || format!("{a:?}") == format!("{b:?}"),
+        (Err(a), Err(b)) => a == b,
+        _ => false,
+    };
+    assert!(
+        same,
+        "{at}: the passes answer one tree with the pre-scan and another with every pass run:\n  scanned: \
+         {scanned:?}\n  every: {every:?}"
+    );
 }
 
 struct Mismatch {
@@ -782,6 +808,12 @@ impl Tally {
                 self.ops.values().map(|c| c.refusals).sum::<usize>()
             );
         }
+        let _ = writeln!(
+            out,
+            "[pass-audit] {dialect}: {} trees through the passes with the pre-scan and with every pass run: the same \
+             tree or refusal, each pass left out doing nothing",
+            self.audited
+        );
         out
     }
 
@@ -893,6 +925,14 @@ fn compare(dialect: &str, e: &Entry, deliberate: &Deliberate, crashes: bool, tal
         Ok(d) => answer(d.as_ref(), &op, mir).unwrap_or_else(|e| panic!("{at}: {op} {kind}: unreadable MIR: {e}")),
         Err(refusal) => (text(Err(refusal)), None),
     };
+    // the pre-scan's audit (stage S, S3 round 2; lite-dialect's src/kinds.rs): the passes of this statement's query
+    // run once more with EVERY pass run, each pass the pipeline would leave out held to doing nothing
+    if let Some(q) = &query
+        && let Ok(d) = fresh(dialect, config)
+    {
+        audit_passes(at, d.as_ref(), q);
+        tally.audited += 1;
+    }
     tally.statements += 1;
     let count = tally.ops.entry(op.clone()).or_default();
     count.total += 1;

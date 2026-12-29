@@ -89,6 +89,12 @@ impl SqlRewriter for StarExceptToColumns {
         "StarExceptToColumns"
     }
 
+    /// The pre-scan's proof: the one hook, `select`, hands back (`same`) every select none of whose projections is a
+    /// `StarExcept`; the root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::exprs(crate::kinds::Kinds::X_STAR_EXCEPT))
+    }
+
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
         crate::rewriter::select_boxed(s, |s| {
             if !s
@@ -132,6 +138,11 @@ pub struct CteReadsAsCtes;
 impl SqlRewriter for CteReadsAsCtes {
     fn name(&self) -> &'static str {
         "CteReadsAsCtes"
+    }
+
+    /// The pre-scan's proof: the one hook, `with`, is handed a WITH alone; the root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::shapes(crate::kinds::Kinds::WITH))
     }
 
     fn with(&mut self, w: &mut SqlQuery) -> Result<bool, Refusal> {
@@ -312,6 +323,13 @@ impl SqlRewriter for WholePartitionOrderedSets {
         "WholePartitionOrderedSets"
     }
 
+    /// The pre-scan's proof: the one hook, `select`, hands back (`same`) every select none of whose projections is
+    /// `rewritable`, and `rewritable` finds a `WindowCall` (`whole_partition`) under the projection by
+    /// `typing::children`, which the scan covers; nothing is refused before that test. The root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::exprs(crate::kinds::Kinds::X_WINDOW_CALL))
+    }
+
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
         crate::rewriter::select_boxed(s, |s| {
             if !s.group_by.is_empty()
@@ -364,6 +382,21 @@ fn counts(f: SqlFn) -> Option<&'static [usize]> {
 impl SqlRewriter for StringCountsAsInt {
     fn name(&self) -> &'static str {
         "StringCountsAsInt"
+    }
+
+    /// The pre-scan's proof: `expr` hands back every node but a call of one of `counts`'s functions (its first test);
+    /// the root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(
+            crate::kinds::Kinds::NONE
+                .call(SqlFn::Substring)
+                .call(SqlFn::Left)
+                .call(SqlFn::Right)
+                .call(SqlFn::RepeatStr)
+                .call(SqlFn::Lpad)
+                .call(SqlFn::Rpad)
+                .call(SqlFn::Chr),
+        )
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
@@ -426,6 +459,17 @@ impl AggregatesDeliverDouble {
 impl SqlRewriter for AggregatesDeliverDouble {
     fn name(&self) -> &'static str {
         "AggregatesDeliverDouble"
+    }
+
+    /// The pre-scan's proof: `expr` hands back every node but a `Reducer` expression whose aggregate is one of `fns`;
+    /// the root is the plain walk. (The scan also counts a window's reducer, which no hook is handed: the pass then
+    /// runs and finds nothing.)
+    fn scope(&self) -> crate::kinds::Scope {
+        let mut acts_on = crate::kinds::Kinds::NONE;
+        for f in &self.fns {
+            acts_on = acts_on.reducer(*f);
+        }
+        crate::kinds::Scope::Walk(acts_on)
     }
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
@@ -648,6 +692,12 @@ impl SqlRewriter for QualifyToSubselect {
         "QualifyToSubselect"
     }
 
+    /// The pre-scan's proof: the one hook, `select`, hands back (`same`) every select with no QUALIFY (its first
+    /// test); the root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::shapes(crate::kinds::Kinds::QUALIFY))
+    }
+
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {
         crate::rewriter::select_boxed(s, |s| {
             let Some(qualify) = s.qualify.clone() else {
@@ -817,9 +867,36 @@ fn typed(s: Box<SqlSelect>) -> Result<Box<SqlSelect>, Refusal> {
     })?))
 }
 
+/// Whether [`RootNumericTypes`] can act on the root `q` (its scope): any root but a select; a select one of whose
+/// outputs' types, or of whose projections' typed facts, is a DECIMAL or HUGEINT.
+fn root_numeric(q: &SqlQuery) -> bool {
+    fn wide(t: &SqlType) -> bool {
+        matches!(t, SqlType::Decimal { .. }) || *t == SqlType::Scalar(Scalar::Hugeint)
+    }
+    match q {
+        SqlQuery::Select(s) => {
+            s.outputs.iter().any(|o| wide(&o.r#type))
+                || s.projections
+                    .iter()
+                    .any(|p| matches!(p.expr.r#type(), lite_sql::TypeFact::Typed { r#type, .. } if wide(r#type)))
+        }
+        SqlQuery::Union(_) | SqlQuery::With(_) => true,
+    }
+}
+
 impl SqlRewriter for RootNumericTypes {
     fn name(&self) -> &'static str {
         "RootNumericTypes"
+    }
+
+    /// The pre-scan's proof ([`root_numeric`]): a root that is a union or a WITH is always built again (the pass
+    /// runs). A root select is handed to `typed`, which casts a projection only where `numeric` answers a type, and
+    /// `numeric` answers one only for a label that is a DECIMAL or HUGEINT -- one of the select's `outputs`' types,
+    /// else the projection's own typed fact. With no such type among the outputs and the projections' facts no
+    /// projection is cast, `ps` stays `None` and `typed` hands the select back in its box before any checked
+    /// constructor runs.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Root(root_numeric)
     }
 
     fn rewrite_root(&mut self, q: SqlQuery) -> Result<SqlQuery, Refusal> {
@@ -888,6 +965,12 @@ fn pivot_value_text(v: &SqlExpr, words: &PivotWords) -> Result<String, Refusal> 
 impl SqlRewriter for PivotAsGroupBy {
     fn name(&self) -> &'static str {
         "PivotAsGroupBy"
+    }
+
+    /// The pre-scan's proof: the one hook, `source`, hands back every source but a pivot (its first test); the root
+    /// is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::shapes(crate::kinds::Kinds::PIVOT))
     }
 
     fn source(&mut self, s: &mut SqlSource) -> Result<bool, Refusal> {
@@ -976,6 +1059,12 @@ fn windowed(e: &SqlExpr) -> bool {
 impl SqlRewriter for AsOfAsPick {
     fn name(&self) -> &'static str {
         "AsOfAsPick"
+    }
+
+    /// The pre-scan's proof: the one hook, `select`, hands back (`same`) every select whose FROM is no as-of join
+    /// (its first test); the root is the plain walk.
+    fn scope(&self) -> crate::kinds::Scope {
+        crate::kinds::Scope::Walk(crate::kinds::Kinds::shapes(crate::kinds::Kinds::JOIN_ASOF))
     }
 
     fn select(&mut self, s: &mut SqlQuery) -> Result<bool, Refusal> {

@@ -37,7 +37,9 @@ use lite_sql::{
     OutputCol, Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
     SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
+use std::borrow::Cow;
 use std::cell::RefCell;
+use std::ops::ControlFlow;
 use std::sync::LazyLock;
 
 mod aggregates;
@@ -874,8 +876,12 @@ impl BigQuery {
         Ok(())
     }
 
-    /// `s`, its FROM given a count per MODE (Java's `modesCounted`).
-    fn modes_counted(&self, s: &SqlSelect, counts: &mut Vec<(SqlExpr, SqlExpr)>) -> Result<SqlSelect, Refusal> {
+    /// `s`, its FROM given a count per MODE (Java's `modesCounted`): `s` itself, not copied, where it holds no MODE.
+    fn modes_counted<'s>(
+        &self,
+        s: &'s SqlSelect,
+        counts: &mut Vec<(SqlExpr, SqlExpr)>,
+    ) -> Result<Cow<'s, SqlSelect>, Refusal> {
         let mut modes: Vec<(SqlExpr, Vec<SqlExpr>)> = Vec::new();
         let mut roots: Vec<&SqlExpr> = s.projections.iter().map(|p| &p.expr).collect();
         roots.extend(s.having.as_ref());
@@ -884,7 +890,7 @@ impl BigQuery {
             collect_modes(e, &s.group_by, &mut modes)?;
         }
         if modes.is_empty() {
-            return Ok(s.clone());
+            return Ok(Cow::Borrowed(s));
         }
         let from = &s.from;
         let alias = source_alias(from)?.to_owned();
@@ -917,7 +923,10 @@ impl BigQuery {
         let counted = build::select_of(ps, from.clone(), Vec::new())?;
         let spelled = ansi::stars_as_source_columns(s, outputs, &alias, "BigQuery")?;
         let s = build::with_projections(s.clone(), spelled)?;
-        build::with_from(s, build::subselect(build::query(counted), &alias, None))
+        Ok(Cow::Owned(build::with_from(
+            s,
+            build::subselect(build::query(counted), &alias, None),
+        )?))
     }
 
     /// A mode where it is written: the value of its most counted row (Java's `modeArm`).
@@ -974,19 +983,26 @@ impl BigQuery {
     /// A value NULL by its shape as a NULL of its column's type (Java's `labeledNulls`, main's C2 at `5947f98e7b`, merged
     /// 2026-12-16; until then `rootNulls`, the root's alone): at depth 0 the statement's labels; below it its own
     /// projection's declared type (`own_nulls`; a union's branch below the root is its union's column, typed in `query`).
-    fn labeled_nulls(&self, s: SqlSelect, depth: usize) -> Result<SqlSelect, Refusal> {
+    fn labeled_nulls<'s>(&self, s: Cow<'s, SqlSelect>, depth: usize) -> Result<Cow<'s, SqlSelect>, Refusal> {
+        // a select none of whose projections is NULL by its shape is handed back as it came on every path below
+        // (`nulls_as`'s first test; nothing before it refuses), so it is asked first: no types listed, no labels
+        // copied, and the select not copied where it is still the caller's
+        if !s.projections.iter().any(|p| null_valued(&p.expr)) {
+            return Ok(s);
+        }
+        let s = s.into_owned();
         if depth != 0 {
-            return own_nulls(s);
+            return Ok(Cow::Owned(own_nulls(s)?));
         }
         let labels = self.roots.borrow().last().cloned();
         let Some(labels) = labels else {
-            return Ok(s);
+            return Ok(Cow::Owned(s));
         };
         if labels.len() != s.projections.len() {
-            return Ok(s);
+            return Ok(Cow::Owned(s));
         }
         let types: Vec<Option<SqlType>> = labels.iter().map(|l| Some(l.r#type.clone())).collect();
-        nulls_as(s, &types)
+        Ok(Cow::Owned(nulls_as(s, &types)?))
     }
 
     /// `s` with each star over a FROM holding a marker spelled out (Java's `starsSpelled`).
@@ -1081,10 +1097,14 @@ fn collect_modes(e: &SqlExpr, group_by: &[SqlExpr], out: &mut Vec<(SqlExpr, Vec<
         put_modes(out, e.clone(), partition_by.clone());
         return Ok(());
     }
-    for c in typing::children(e) {
-        collect_modes(&c, group_by, out)?;
+    // (the children met one by one, in `children`'s order, no list of them made; the first refusal ends the walk)
+    match typing::each_child(e, |c| match collect_modes(c, group_by, out) {
+        Ok(()) => ControlFlow::Continue(()),
+        Err(refusal) => ControlFlow::Break(refusal),
+    }) {
+        ControlFlow::Break(refusal) => Err(refusal),
+        ControlFlow::Continue(()) => Ok(()),
     }
-    Ok(())
 }
 
 fn put_modes(into: &mut Vec<(SqlExpr, Vec<SqlExpr>)>, key: SqlExpr, value: Vec<SqlExpr>) {
@@ -1480,13 +1500,17 @@ impl AnsiSqlRenderer for BigQuery {
         let s = self.modes_counted(s, &mut counts)?;
         let mut scope = Vec::new();
         laterals_of(&s.from, &mut scope)?;
-        let spelled = if scope.is_empty() { s } else { self.stars_spelled(s)? };
+        let spelled = if scope.is_empty() {
+            s
+        } else {
+            Cow::Owned(self.stars_spelled(s.into_owned())?)
+        };
         let spelled = self.labeled_nulls(spelled, depth)?;
         self.laterals.borrow_mut().push(scope);
         self.mode_counts.borrow_mut().push(counts);
         let written = (|| {
             let s = if spelled.offset.is_some() && spelled.limit.is_none() {
-                build::with_limit(spelled, Some(i64::MAX))?
+                Cow::Owned(build::with_limit(spelled.into_owned(), Some(i64::MAX))?)
             } else {
                 spelled
             };
@@ -1593,8 +1617,8 @@ impl AnsiSqlRenderer for BigQuery {
 
     /// A backtick inside a quoted identifier is escaped by a backslash (GoogleSQL has no doubled-quote escape), and a
     /// backslash by one too: its lexer reads backslash escapes there (Java's `delimitedBody`).
-    fn delimited_body(&self, name: &str) -> String {
-        name.replace('\\', "\\\\").replace('`', "\\`")
+    fn delimited_body<'n>(&self, name: &'n str) -> std::borrow::Cow<'n, str> {
+        std::borrow::Cow::Owned(name.replace('\\', "\\\\").replace('`', "\\`"))
     }
 
     /// Backslash escapes: a quote `\'`, the control characters `\xHH`, a `?` `\x3f`.
@@ -2265,6 +2289,10 @@ mod tests;
 impl crate::dialect::SqlDialect for BigQuery {
     fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
         ansi::passed(self, query)
+    }
+
+    fn passed_audited(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed_audited(self, query)
     }
 
     /// The payload as one bound parameter, split by the database (main's ruling of 2026-11-11, round 2).

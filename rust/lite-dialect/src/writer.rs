@@ -84,6 +84,16 @@ impl SqlWriter {
         SqlWriter::default()
     }
 
+    /// The writer of a whole statement: its text's first buffer holds a short statement (256 bytes), which is then
+    /// ONE allocation where the text grew from 8 bytes by doubling (six for 200 bytes, each a copy). The text and
+    /// everything asked of it are `new()`'s.
+    pub(crate) fn statement() -> SqlWriter {
+        SqlWriter {
+            sql: String::with_capacity(256),
+            ..SqlWriter::default()
+        }
+    }
+
     /// The text written so far.
     pub fn sql(&self) -> &str {
         &self.sql
@@ -91,6 +101,19 @@ impl SqlWriter {
 
     pub fn append(&mut self, text: &str) -> &mut SqlWriter {
         self.sql.push_str(text);
+        if self.sql.len() > self.watch {
+            self.held();
+        }
+        self
+    }
+
+    /// ONE append, its text written by `write` straight onto the statement's: what `append` of the string `write`
+    /// would have made gives, the cap asked once after it as `append` asks (so the text the cap reads at a time is
+    /// the same), and no string made. `write` only adds to the text.
+    pub(crate) fn append_with(&mut self, write: impl FnOnce(&mut String)) -> &mut SqlWriter {
+        let before = self.sql.len();
+        write(&mut self.sql);
+        debug_assert!(self.sql.len() >= before);
         if self.sql.len() > self.watch {
             self.held();
         }

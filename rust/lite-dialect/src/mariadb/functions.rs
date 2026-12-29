@@ -19,6 +19,7 @@ use crate::renderer::AnsiSqlRenderer;
 use crate::writer::SqlWriter;
 use lite_javacompat::character;
 use lite_sql::{AggFn, DateFmt, DateFmtPart, DatePart, RaiseKind, Scalar, SqlExpr, SqlFn, SqlType, TypeFact};
+use std::borrow::Cow;
 
 /// The zones whose wall time is UTC's (Java's `UTC_ZONES`).
 const UTC_ZONES: &[&str] = &["UTC", "GMT", "Etc/UTC", "Z"];
@@ -1367,8 +1368,10 @@ impl MariaDb {
             F::ListTransform => {
                 let l = self.lambda_of(arg(a, 1)?, f)?;
                 let xs = arg(a, 0)?;
-                let body = lambda_body(l, list_element(xs))?;
-                let select = self.json_owned(body);
+                let select = match lambda_body(l, list_element(xs))? {
+                    Cow::Borrowed(body) => self.json(body),
+                    Cow::Owned(body) => self.json_owned(body),
+                };
                 let over = self.over_elements(
                     xs,
                     l.params[0].clone(),

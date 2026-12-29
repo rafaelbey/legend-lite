@@ -2265,6 +2265,10 @@ impl crate::dialect::SqlDialect for H2 {
         ansi::passed(self, query)
     }
 
+    fn passed_audited(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed_audited(self, query)
+    }
+
     /// H2's non-keywords (Java's `H2.SESSION_SETUP`, main's J22).
     fn session_setup(&self) -> Vec<String> {
         session_setup()
@@ -2413,8 +2417,15 @@ pub static FREED_BY_THE_ENGINE: LazyLock<Vec<String>> = LazyLock::new(|| {
 });
 
 /// `name` is a plain name H2 reserves and the engine's session frees (Java's `freedByTheEngine`).
+///
+/// A bare part is ASCII, so its lowercase is its bytes' own, compared where they are against the list (lowercase,
+/// sorted and without repeats as [`FREED_BY_THE_ENGINE`] makes it): no lowercase copy of the name made -- one was
+/// made for EVERY word of the list at every name written.
 fn freed_by_the_engine(name: &str) -> bool {
-    bare_part(name) && FREED_BY_THE_ENGINE.iter().any(|w| *w == name.to_lowercase())
+    bare_part(name)
+        && FREED_BY_THE_ENGINE
+            .binary_search_by(|w| w.bytes().cmp(name.bytes().map(|b| b.to_ascii_lowercase())))
+            .is_ok()
 }
 
 /// Java's `H2.settings(required)`: `required` with the statement answering each of them the database does NOT have,

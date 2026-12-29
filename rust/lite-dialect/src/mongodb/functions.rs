@@ -10,6 +10,7 @@ use super::{
     G0, G1, G2, MongoDb, POSITION_DIVIDER, RAISE_SENTINEL, THIS, UNFOLDED, VALUE, java_text, of, pc, text, texts,
 };
 use crate::ansi;
+use crate::mongodb::json::JsonText as _;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::AnsiSqlRenderer;
 use crate::writer::SqlWriter;
@@ -1471,7 +1472,7 @@ fn kept_millis(second: &SqlExpr) -> Result<(), Refusal> {
 fn calendar_name(d: &MongoDb, w: &mut SqlWriter, a: &[SqlExpr], names: &[&str], op: &str) -> Result<(), Refusal> {
     w.append("{\"$arrayElemAt\": [[");
     for (i, n) in names.iter().enumerate() {
-        w.append(if i > 0 { ", " } else { "" }).append(&json::string(n));
+        w.append(if i > 0 { ", " } else { "" }).json_string(n);
     }
     w.append("], {\"$subtract\": [{\"")
         .append(op)
@@ -1517,7 +1518,7 @@ fn list_filter(d: &MongoDb, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refu
     w.append("{\"$filter\": {\"input\": ")
         .expr(d, arg(a, 0)?, 0)?
         .append(", \"as\": ")
-        .append(&json::string(&v));
+        .json_string(&v);
     w.append(", \"cond\": ");
     d.with_lambda(w, l, &[v], &of(&l.body))?;
     w.append("}}");
@@ -1545,9 +1546,8 @@ fn indexed(
         .append("\": {\"input\": {\"$zip\": {\"inputs\": [\"$$l\",");
     w.append(" {\"$range\": [1, {\"$add\": [{\"$size\": \"$$l\"}, 1]}]}]}}, \"as\": \"p\", \"")
         .append(body_key);
-    w.append("\": {\"$let\": {\"vars\": {").append(&json::string(&e));
-    w.append(": {\"$arrayElemAt\": [\"$$p\", 0]}, ")
-        .append(&json::string(&i));
+    w.append("\": {\"$let\": {\"vars\": {").json_string(&e);
+    w.append(": {\"$arrayElemAt\": [\"$$p\", 0]}, ").json_string(&i);
     w.append(": {\"$arrayElemAt\": [\"$$p\", 1]}}, \"in\": ");
     d.with_lambda(w, l, &[e, i], &of(&l.body))?;
     w.append("}}}}]}}}");
@@ -1564,7 +1564,7 @@ fn list_map(d: &MongoDb, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal
     w.append("{\"$map\": {\"input\": ")
         .expr(d, arg(a, 0)?, 0)?
         .append(", \"as\": ")
-        .append(&json::string(&v));
+        .json_string(&v);
     w.append(", \"in\": ");
     d.with_lambda(w, l, &[v], &of(&l.body))?;
     w.append("}}");
@@ -1579,9 +1579,7 @@ pub fn quantified(d: &MongoDb, w: &mut SqlWriter, a: &[SqlExpr], op: &str) -> Re
         .append(op)
         .append("\": [{\"$map\": {\"input\": {\"$ifNull\": [")
         .expr(d, arg(a, 0)?, 0)?;
-    w.append(", []]}, \"as\": ")
-        .append(&json::string(&v))
-        .append(", \"in\": ");
+    w.append(", []]}, \"as\": ").json_string(&v).append(", \"in\": ");
     d.with_lambda(w, l, &[v], &of(&l.body))?;
     w.append("}}]}");
     Ok(())
@@ -1785,7 +1783,7 @@ pub fn variant_get(d: &MongoDb, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), 
     }
     if let SqlExpr::StringLit { value, .. } = a1 {
         w.append("{\"$getField\": {\"field\": ")
-            .append(&json::key(value)?)
+            .json_key(value)?
             .append(", \"input\": ");
         w.expr(d, arg(a, 0)?, 0)?.append("}}");
         return Ok(());
@@ -1824,18 +1822,18 @@ fn json_type(d: &MongoDb, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusa
 /// U+001F sentinels, an optional source position ahead of it behind U+001E.
 fn raise(d: &MongoDb, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
     w.append("{\"$convert\": {\"input\": {\"$concat\": [")
-        .append(&json::string(RAISE_SENTINEL))
+        .json_string(RAISE_SENTINEL)
         .append(", ");
     if a.len() > 1 {
         w.expr(d, &a[1], 0)?
             .append(", ")
-            .append(&json::string(POSITION_DIVIDER))
+            .json_string(POSITION_DIVIDER)
             .append(", ");
     }
     w.append("{\"$toString\": ")
         .expr(d, arg(a, 0)?, 0)?
         .append("}, ")
-        .append(&json::string(RAISE_SENTINEL));
+        .json_string(RAISE_SENTINEL);
     w.append(", ").append(UNFOLDED).append("]}, \"to\": \"int\"}}");
     Ok(())
 }

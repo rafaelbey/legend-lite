@@ -23,6 +23,7 @@
 use crate::ansi;
 use crate::carrier;
 use crate::dialect::KeysSnapshot;
+use crate::mongodb::json::JsonText as _;
 use crate::refusal::Refusal;
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon, PlanParam};
 use crate::rewriter::SqlRewriter;
@@ -289,35 +290,25 @@ impl MongoDb {
     fn column(&self, w: &mut SqlWriter, c: &Column) -> Result<(), Refusal> {
         let name = c.name.as_str();
         let table = c.table.as_deref();
-        let (variable_aliases, flat_alias, sole_alias) = {
-            let scopes = self.scopes.borrow();
-            let scope = scopes.last().ok_or_else(no_scope)?;
-            (
-                scope.variable_aliases.clone(),
-                scope.flat_alias.clone(),
-                scope.sole_alias.clone(),
-            )
-        };
+        // this level's aliases read where they are (no copy of them a reference): the level is borrowed until the
+        // reference is written, but for a marker's read, a piece that may open a level of its own
+        let scopes = self.scopes.borrow();
+        let scope = scopes.last().ok_or_else(no_scope)?;
+        let (variable_aliases, flat_alias, sole_alias) = (
+            scope.variable_aliases.as_slice(),
+            scope.flat_alias.as_deref(),
+            scope.sole_alias.as_deref(),
+        );
         if c.origin == Some(Origin::PerKey) {
-            return per_key_column(
-                w,
-                &variable_aliases,
-                flat_alias.as_deref(),
-                sole_alias.as_deref(),
-                table,
-                name,
-            );
+            return per_key_column(w, variable_aliases, flat_alias, sole_alias, table, name);
         }
         let Some(table) = table else {
             if name.starts_with(AGGREGATE_MARKER)
                 || name.starts_with(SUBQUERY_MARKER)
                 || name.starts_with(WINDOW_MARKER)
             {
-                let read = {
-                    let scopes = self.scopes.borrow();
-                    let scope = scopes.last().ok_or_else(no_scope)?;
-                    scope.reads.iter().find(|(k, _)| k == name).map(|(_, p)| p.clone())
-                };
+                let read = scope.reads.iter().find(|(k, _)| k == name).map(|(_, p)| p.clone());
+                drop(scopes);
                 let Some(read) = read else {
                     return Err(Refusal::illegal_state(format!(
                         "marker {name} has no read in this scope"
@@ -326,38 +317,38 @@ impl MongoDb {
                 return read(self, w);
             }
             if name.starts_with(GROUP_KEY) {
-                w.append(&json::string(&format!("${name}")));
+                w.json_string(&format!("${name}"));
                 return Ok(());
             }
             if let Some(v) = self.lambda_variable(name) {
-                w.append(&json::string(&format!("$${v}")));
+                w.json_string(&format!("$${v}"));
                 return Ok(());
             }
-            json::key(name)?;
-            if let Some(sole) = &sole_alias {
-                json::key(sole)?;
-                w.append(&json::path(&[sole, name]));
+            json::field(name)?;
+            if let Some(sole) = sole_alias {
+                json::field(sole)?;
+                w.json_path(&[sole, name]);
                 return Ok(());
             }
-            w.append(&json::path(&[name]));
+            w.json_path(&[name]);
             return Ok(());
         };
-        json::key(name)?;
+        json::field(name)?;
         if let Some(v) = self.lambda_variable(table) {
             // a lambda parameter's field (a struct element's, a pair's): the variable's field
-            w.append(&json::string(&format!("$${v}.{name}")));
+            w.json_string(&format!("$${v}.{name}"));
             return Ok(());
         }
         if variable_aliases.iter().any(|a| a == table) {
-            w.append(&json::string(&format!("$${}.{name}", json::variable(table))));
+            w.json_string(&format!("$${}.{name}", json::variable(table)));
             return Ok(());
         }
-        if flat_alias.as_deref() == Some(table) {
-            w.append(&json::path(&[name]));
+        if flat_alias == Some(table) {
+            w.json_path(&[name]);
             return Ok(());
         }
-        json::key(table)?;
-        w.append(&json::path(&[table, name]));
+        json::field(table)?;
+        w.json_path(&[table, name]);
         Ok(())
     }
 }
@@ -372,7 +363,7 @@ fn per_key_column(
     table: Option<&str>,
     name: &str,
 ) -> Result<(), Refusal> {
-    json::key(name)?;
+    json::field(name)?;
     let under = match table {
         Some(t) => {
             if Some(t) == flat_alias {
@@ -384,7 +375,7 @@ fn per_key_column(
         None => sole_alias,
     };
     if let Some(u) = under {
-        json::key(u)?;
+        json::field(u)?;
         if variable_aliases.iter().any(|a| a == u) {
             return Err(Refusal::capability(
                 "a dynamic pivot's per-key column read inside a lookup reached MongoDb: no shape yet",
@@ -494,7 +485,7 @@ fn ddl_collection(schema: Option<&str>, table: &str) -> Result<String, Refusal> 
 fn insert_value(w: &mut SqlWriter, cell: &SqlExpr) -> Result<(), Refusal> {
     match cell {
         SqlExpr::StringLit { value, .. } => {
-            w.append(&json::string(value));
+            w.json_string(value);
         }
         SqlExpr::IntLit { value, .. } => {
             w.append("{\"$numberLong\": \"").append_long(*value).append("\"}");
@@ -552,7 +543,7 @@ impl MongoDb {
         let mut w = SqlWriter::new();
         let collection = ddl_collection(schema, table)?;
         w.append("{\"insert\": ")
-            .append(&json::string(&collection))
+            .json_string(&collection)
             .append(", \"documents\": [");
         for (r, row) in rows.iter().enumerate() {
             if row.len() != columns.len() {
@@ -565,7 +556,7 @@ impl MongoDb {
             w.append(if r > 0 { ", {" } else { "{" });
             for (c, cell) in row.iter().enumerate() {
                 w.append(if c > 0 { ", " } else { "" })
-                    .append(&json::key(&columns[c])?)
+                    .json_key(&columns[c])?
                     .append(": ");
                 insert_value(&mut w, cell)?;
             }
@@ -921,7 +912,7 @@ impl AnsiSqlRenderer for MongoDb {
             if i > 0 {
                 w.append(", ");
             }
-            w.append(&json::key(&f.name)?).append(": ").expr(self, &f.value, 0)?;
+            w.json_key(&f.name)?.append(": ").expr(self, &f.value, 0)?;
         }
         w.append("}");
         Ok(())
@@ -930,7 +921,7 @@ impl AnsiSqlRenderer for MongoDb {
     fn struct_get(&self, w: &mut SqlWriter, source: &SqlExpr, field: &str, r#type: &TypeFact) -> Result<(), Refusal> {
         let _ = r#type;
         w.append("{\"$getField\": {\"field\": ")
-            .append(&json::key(field)?)
+            .json_key(field)?
             .append(", \"input\": ");
         w.expr(self, source, 0)?.append("}}");
         Ok(())
@@ -1039,7 +1030,7 @@ impl AnsiSqlRenderer for MongoDb {
                     "a JSON object with a computed key reached MongoDb: a document's field names are spelled",
                 ));
             };
-            w.append(&json::key(key)?).append(": ").expr(self, &kv[i + 1], 0)?;
+            w.json_key(key)?.append(": ").expr(self, &kv[i + 1], 0)?;
             i += 2;
         }
         w.append("}");
@@ -1172,7 +1163,7 @@ impl AnsiSqlRenderer for MongoDb {
         w.append("{\"$mergeObjects\": [")
             .expr(self, crate::refusal::arg(args, 0)?, 0)?
             .append(", {");
-        w.append(&json::key(name)?)
+        w.json_key(name)?
             .append(": ")
             .expr(self, crate::refusal::arg(args, 2)?, 0)?
             .append("}]}");
@@ -1396,6 +1387,10 @@ impl AnsiSqlRenderer for MongoDb {
 impl crate::dialect::SqlDialect for MongoDb {
     fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
         ansi::passed(self, query)
+    }
+
+    fn passed_audited(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed_audited(self, query)
     }
 
     /// The pipeline's own `$documents` stage, each element the document it spells (main's JSON pass, 2026-11-11):

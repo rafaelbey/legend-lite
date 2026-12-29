@@ -12,6 +12,8 @@ f49bf900d1, alone, AC): native Rust LOSES 427 of the 612 gated rows.** On all 72
 and `alloc_bytes_per_call` (1.13 to 8.46 times, median 3.81); `p95_ns` on 70 and `p99_ns` on 69. It wins every cold
 row (144) and every peak-RSS row (36). The gate's item 7 is NOT met; by the bar's rule nothing was tuned, and no
 allowance was measured (`sql regress` is red until `regress-allowance` holds measured rows: "The 10% test" below).
+Since that record lite-dialect HAS been tuned, on the owner's ruling ("What was tuned" at the end); no record has
+been taken since, so the numbers of this paragraph are the untuned renderer's.
 Records are the stage lead's, alone on a quiet machine, written as `record-<yyyymmdd-hhmm>.tsv` and `.md`, never
 overwritten. The trial below ("The trial") preceded the record and is no record.
 
@@ -224,3 +226,98 @@ lead's, in the stage's scratch). What it settled, 2026-12-23, on a machine other
   `render_passes` takes the whole tree by value and rebuilds it), not in the writing of text.
 - **Nothing was tuned**: a lost gated row is reported to the lead, and lite-dialect is not touched without the
   lead's word. No record is to be taken as "met" until that is settled.
+
+## What was tuned (S3, rounds 1 and 2)
+
+After the record the owner ruled that item 7's lost rows are worked on: lite-dialect is tuned until native Rust
+wins them or a row's loss is accounted for, WITHOUT changing an answer. The rules every commit below was held to:
+the same passes in the same order, none fused; exact `Rw::Same` / `Rw::New`; every refusal fired where it fired;
+after each commit the differential (699,041 statements = 699,035 identical + 6 listed, 0 unlisted), the ops counts,
+the crash test and both lane fuzz digests (seam `409472c7e0dad82a`, C boundary `308115430c5b4a92`) unchanged. The
+Java side, the inputs, the regions and the row set were not touched.
+
+What the numbers below are: **bytes and allocations a call are exact** (`sql_bench_alloc mem`, a counting
+allocator: load cannot move them). **Times are directions**: `sql_bench_native` takes of the commit before and the
+commit itself, alternated on a machine other work was using; they are no trial and no record, and are given as
+ratios. No trial's number is published here, and of the record's only Java's bytes a call, where a table sets
+them beside Rust's exact count: whether a gated row is won is the next record's to say.
+
+### Round 1 (helper `tune`, merged at b4a0d473df): the pass walk and the copies around it
+
+| commit | measured cause | measured effect |
+|---|---|---|
+| a44f69dbab | `ansi::passed` was 20,150 of 22,595 bytes a call on small DuckDb renderStatement: every pass took the tree by value and rebuilt it (each select unboxed and boxed, a Vec per clause) | the walk in place (`rewrite_mut`): that door 22,915 -> 10,440 bytes a call |
+| 6191a84b49 | 6 of DuckDb's 16 passes still allocated one SqlSelect each on a statement they do not change; every hook moved its node out and back | selects kept in their box, by-reference guards: 10,440 -> 6,120 |
+| 3818c16134 | CommonSubexpressions was 5.77 of the 8.59 MB a call all passes allocate over 66 doors: every select deep-copied twice | large SQLite renderStatement 7,019,085 -> 4,515,897 bytes; BigQuery 569,949 -> 448,990 |
+| 0dbe1b528a | SelectMerge, SelectLayers, VariantEgress and the result's labels copied the select they read | small DuckDb renderStatement 6,120 -> 2,538; large Postgres renderStatement 26.0 -> 23.1 MB |
+| 45d8daa768 | 32% of large Postgres renderStatement was readers recursing over `typing::children`, a list a node | `typing::each_child` (no list): that door 23,129,327 -> 5,277,141 bytes (under Java's) |
+| dfd75a87b9 | RootNumericTypes copied the root select (8.8% of small Databricks render); `seam::open` parsed the spec's JSON every call (9.3%); identifiers were written through the formatter (9.1%) | small DuckDb render 1,777 -> 1,487 bytes; the spec memo below |
+| 8cbcd4e008 | H2's ConstantLateralsAsRows and SourceSpelling copied every FROM they do not change | large H2 renderStatement 3,632,818 -> 948,908 bytes (under Java's) |
+| 9780792748 | MariaDb's / MySql's `select` copied every select it wrote, once a level of nesting (SqlQuery::clone 14.5% of large MariaDb renderStatement) | the select a Cow, borrowed until a step makes another: large MariaDb render 55,066 -> 27,119 bytes, large renderStatement 697,033 -> 640,087, medium renderStatement 16,783 -> 13,002 |
+| 3a1501c0ce | MongoDb's pipeline stages `subqueries` and `windows` (9.2% and 8.5% of small render) built an owned copy of every clause of a select they leave as it is | the clauses Cows: small render 4,510 -> 3,923 bytes, medium 8,668 -> 7,574, large 38,147 -> 33,578, large renderStatement 33,045 -> 26,901 |
+
+### Round 2 (helper `tune2`, branch `stageS-tune2`)
+
+| commit | measured cause | measured effect |
+|---|---|---|
+| 6213709238 | the fixed cost of a small statement is the pipeline's walks: Trino's 18 passes were 47% of small render's samples, each a whole-tree walk that hands every node back | THE PRE-SCAN (below): small render p50 0.58 (Trino) to 0.88 (MongoDb) of the commit before |
+| 7fc8e2ea6e | MongoDb made every key, string and path as a String (a path: three) and copied it onto the statement; `column` copied its level's alias lists at every reference | written in place (`json::JsonText`): allocations a call small 55.6 -> 35.5, medium 110.6 -> 53.7, large 444.7 -> 233.6; p50 0.67 to 0.74 |
+| afb0f606f5 | `carrier::map_children` made two lists at every node with children; under MariaDb's `struct_fields` that was 241 KB of large renderStatement's 611 KB a call | no list where no child changed: MariaDb 610,901 -> 362,023 bytes, MySql 581,544 -> 332,666 |
+| 4dcaec67a8 | MariaDb's JSON list emulation copied trees it only reads: a lambda's body before asking whether a parameter is a struct, the whole lambda to ask whether it is closed, an exploded column's list at every reference, the root's labels a select | borrowed / shared: MariaDb 362,023 -> 144,696 bytes (0.86 of Java's), MySql 332,666 -> 157,116 (0.88) |
+| f26a4591b0 | SelectLayers' index keyed each value by the Debug text of its expression (Defs::intern 17.6% of large H2 renderStatement, the formatter's walk 13.3%) | keyed by a hash of the expression's shape, an entry confirmed by `==` or the texts (the text's partition, argued beside `Defs`, asserted against the text-keyed map over the whole differential in a build with debug assertions): that door's mean 0.80 |
+| 5c825ce6a7 | H2's `freed_by_the_engine` lower-cased the name once for EVERY word of its 26-word list at every name written (23.6% of large H2 render) | the name's bytes compared in place by binary search: H2 render p50 0.70 to 0.74, renderStatement 0.78 (medium, large) |
+| 28ae1b14b7 | Trino's `rows_as_json` copied every projection of every root select before it knew whether one delivers a ROW (8 of small render's 40 allocations) | asked first: large renderStatement 125,741 -> 81,535 bytes (0.70 of Java's); p50 0.70 to 0.87 |
+| e445cfc8e5 | the statement's text grew from 8 bytes by doubling (3.5 to 6 allocations a small call) | a 256-byte first buffer: small render p50 0.88 to 0.96; bytes a call within 3% either way |
+| 503561c588 | a delimited identifier was two strings, its body and the quoted whole (12 of small Trino render's 40 allocations) | the body borrowed where nothing is escaped: small Trino render 29.8 -> 23.9 allocations; p50 0.82 to 1.00 |
+| dc29ebc5f8 | BigQuery's `modes_counted` deep-copied every select written that holds no MODE (23.3% of large renderStatement's bytes); its MODE collector made a `children` list a node (7.5%) | the select borrowed, `each_child`: large renderStatement 358,740 -> 254,039 bytes (Java 114,674), large render 65,480 -> 39,398 (under Java's), medium renderStatement 20,977 -> 15,913 (under Java's) |
+| c202498115 | SQLite deep-copied every root select of every statement (16.6% of large renderStatement's bytes), kept for `delivered`, which changes nothing unless a label is a Decimal, a DOUBLE or a HUGEINT | copied only under such labels: large renderStatement 3,637,435 -> 3,074,466 bytes (Java 2,837,133), large render 214,218 -> 181,619 (under Java's), medium renderStatement 20,207 -> 13,246 (under Java's) |
+
+**The pre-scan** (`rust/lite-dialect/src/kinds.rs`, 6213709238; allowed by the owner for round 2). One read-only
+walk gathers the kinds of node a statement holds; a pass states, with `SqlRewriter::scope()`, the kinds it acts on;
+`ansi::passed` does not run a pass over a tree that holds none of them. A pass is left out only where it provably
+does NOTHING on such a tree -- no rewrite, no refusal, no state a later pass reads -- and the proof (which hook
+hands which nodes back, by its first test) is written beside each `scope()`. The scan is taken again after any
+pass that may have written nodes. 29 passes state a scope; every other pass runs always. The check is in the
+differential: every statement's tree goes through the pipeline once more with EVERY pass run, each pass the scan
+would leave out run over a copy and held to handing it back unchanged and refusing nothing (675,339 trees, 0
+broken), and the lane fuzz digests hold the refusals' order.
+
+### What a fresh Rust dialect costs now
+
+The region still makes the dialect inside the call on both sides ("The timed region" above), and the product's seam
+goes the same way: `dispatch` calls `lite_dialect::seam::open(spec)` for every call. Since dfd75a87b9 `open` keeps,
+per thread, the text of the last spec that named a dialect and no settings; the same text opens the same dialect
+without being parsed again (any other text, and any spec with settings, is read as before; a refused spec is never
+kept). What is left a call is the dialect's own construction, one boxed value: `open` took 6 to 15 ns of a
+705 ns small Trino `query.render` (a stage probe of the native loop at 6213709238, a direction), where the spec's
+parse alone was 6.6% of a small Databricks render before. The thread-local memo stays: the seam's callers open the
+same spec call after call. The held-dialect views (`rust-held`, `java-held`) still report the other choice.
+
+### What the tuning did not reach (measured)
+
+- **`calls_per_s_1t` is lost on more doors than `p50_ns`** (seen in the trials after round 1). Measured over the
+  record's raw rows and that trial's: Java's one-thread throughput phase runs FASTER a call than its own latency
+  phase on the same door (the throughput phase's mean a call is 0.92, 0.88 and 0.96 of the latency phase's mean on
+  the median small, medium and large door of the record; lower still on a loaded machine), and is about Java's
+  `p50`; Rust's two phases agree (1.01, 1.01, 1.00). The two loops are the same shape on both sides. So a door's
+  one-thread row is won only where Rust's MEAN call is under about Java's median call: a door can win `p50_ns` and
+  lose `calls_per_s_1t` with nothing wrong on the Rust side. Why Java's latency phase is the slower of its two is
+  not measured. It is not the per-sample clock reads: Rust's phases run the same two loops and agree within a few
+  percent. Inferred: the latency phase's tail on the JVM (its mean is 1.1 to 1.3 times its median), which the
+  throughput phase does not meet at the same rate. The Java side and both harness loops were not touched.
+- **Bytes a call** (exact, `sql_bench_alloc mem` at 619bea998d against the record's Java): Rust is under Java on
+  70 of the 72 doors (median 0.43 of Java's). The two left are large BigQuery renderStatement (2.2 times) and large
+  SQLite renderStatement (1.08 times); CommonSubexpressions, the last pass of those two dialects alone, is 72.8%
+  and 85.3% of their bytes (allocation sites at 619bea998d; on BigQuery more bytes than Java's whole call) and 63%
+  of large SQLite renderStatement's time (a sample at c202498115). That pass and its memo were another helper's in
+  round 2 and are not touched here.
+- SQLite's root selects are still copied under a delivering label. They cannot be kept by address instead: the
+  port asks whether a select is a root select by `==` against the copies ON PURPOSE (main's Java asks its identity
+  map after CommonSubexpressions, which makes equal selects one object, so identity there is equality; the unit
+  test `a_root_select_is_known_by_its_content` holds it). Tried and withdrawn: with addresses kept beside the
+  copies, the two disagreed on statements of the differential's corpus (a select below the root equal to a root
+  one), though with the same answers there. Seen beside it and left as it was found: a root select that holds a
+  NaN is unequal to itself, so by `==` it is no root select while Java's map holds it; SQLite refuses a NaN
+  literal where it is written (`float_literal`), and the corpus's such statements answered as Java's either way.
+- The pass objects are still made per call (Trino: 13 small allocations and two lists, about a tenth of a small
+  render at 6213709238): a pass holds state while it runs, so a list is not kept between calls.

@@ -229,12 +229,17 @@ fn param_name(params: &[String], i: usize) -> Result<&str, Refusal> {
 
 /// Java's `p.outputName()`: its alias, else a column's (or a stored read's) name.
 fn output_name(p: &Projection) -> Option<String> {
+    output_name_of(p).map(str::to_owned)
+}
+
+/// [`output_name`], read where it is.
+fn output_name_of(p: &Projection) -> Option<&str> {
     if let Some(alias) = &p.alias {
-        return Some(alias.clone());
+        return Some(alias);
     }
     match &p.expr {
-        SqlExpr::Column(c) => Some(c.name.clone()),
-        SqlExpr::StoredRead { column, .. } => Some(column.name.clone()),
+        SqlExpr::Column(c) => Some(&c.name),
+        SqlExpr::StoredRead { column, .. } => Some(&column.name),
         _ => None,
     }
 }
@@ -243,35 +248,44 @@ fn output_name(p: &Projection) -> Option<String> {
 /// which the platform reads through no interface, and JSON text the typed reader decodes by the column's slot. Each
 /// is cast to its declared ROW first, whose named fields are an object's keys. The select as it came when none is.
 fn rows_as_json(s: &SqlSelect) -> Result<Cow<'_, SqlSelect>, Refusal> {
-    // a HashMap's put: a repeated name's last type
-    let labels: HashMap<&str, &SqlType> = s.outputs.iter().map(|o| (o.name.as_str(), &o.r#type)).collect();
-    let mut ps = Vec::with_capacity(s.projections.len());
-    let mut changed = false;
-    for p in &s.projections {
-        let name = output_name(p);
-        let label = match name.as_deref().and_then(|n| labels.get(n)) {
-            Some(t) => Some(*t),
-            None => type_of(&p.expr),
-        };
-        // a ROW itself (a struct carried as text, a metamodel element by its name, is already text)
-        if let Some(st @ SqlType::Struct { .. }) = label
-            && is_struct(type_of(&p.expr))
-            && !matches!(p.expr, SqlExpr::StringLit { .. })
-        {
-            let cast = build::cast(build::cast(p.expr.clone(), st.clone()), SqlType::Scalar(Scalar::Json));
-            ps.push(build::projection(cast, name, p.out.clone())?);
-            changed = true;
-        } else {
-            ps.push(p.clone());
-        }
-    }
-    if !changed {
+    // asked first, nothing made: most statements deliver no ROW, and the select is handed back as it came (every
+    // projection was copied, its name too, and the labels put in a map, before that was known)
+    if !s.projections.iter().any(|p| row_label(s, p).is_some()) {
         return Ok(Cow::Borrowed(s));
+    }
+    let mut ps = Vec::with_capacity(s.projections.len());
+    for p in &s.projections {
+        match row_label(s, p) {
+            Some(st) => {
+                let cast = build::cast(build::cast(p.expr.clone(), st.clone()), SqlType::Scalar(Scalar::Json));
+                ps.push(build::projection(cast, output_name(p), p.out.clone())?);
+            }
+            None => ps.push(p.clone()),
+        }
     }
     Ok(Cow::Owned(build::select(SqlSelect {
         projections: ps,
         ..s.clone()
     })?))
+}
+
+/// The declared ROW a projection delivers, where it delivers a ROW itself (a struct carried as text, a metamodel
+/// element by its name, is already text): its label's type -- the select's output of its name, a repeated name's
+/// last (a HashMap's put) -- else the expression's own.
+fn row_label<'s>(s: &'s SqlSelect, p: &'s Projection) -> Option<&'s SqlType> {
+    let name = output_name_of(p);
+    let label = match name.and_then(|n| s.outputs.iter().rev().find(|o| o.name == n)) {
+        Some(o) => Some(&o.r#type),
+        None => type_of(&p.expr),
+    };
+    match label {
+        Some(st @ SqlType::Struct { .. })
+            if is_struct(type_of(&p.expr)) && !matches!(p.expr, SqlExpr::StringLit { .. }) =>
+        {
+            Some(st)
+        }
+        _ => None,
+    }
 }
 
 // ==================================================================
@@ -1407,6 +1421,10 @@ mod tests;
 impl crate::dialect::SqlDialect for Trino {
     fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
         ansi::passed(self, query)
+    }
+
+    fn passed_audited(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed_audited(self, query)
     }
 
     /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11): its driver writes it
