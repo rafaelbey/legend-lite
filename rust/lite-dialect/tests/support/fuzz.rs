@@ -167,6 +167,14 @@ pub const OPS: &[&str] = &[
 /// digest), so none of them moved when the later ops were named: the later ops' cases stand AFTER every case of
 /// before ([`Plan::before`]), and the digest is the old one plus the new cases' shares.
 pub const OPS_UNTIL_S4: usize = 31;
+
+/// The prefix of a later op's tallies among a case's classes (calls, answers, seeds answered: printed and held, no
+/// part of the digest).
+const LATER: &str = "later-";
+
+/// How many of main's answered lines of one of the oracles' names for a later op, at one dialect, a fixed case asks
+/// again as main was asked them.
+const LATER_ANSWERED: usize = 4;
 const QUERY_OPS: &[&str] = &[
     "query.render",
     "query.renderInline",
@@ -3077,6 +3085,9 @@ pub struct Plan {
     /// cases `(op, dialect, variant)` and which of the files' lines the size asks
     later_files: Vec<String>,
     later_seeds: BTreeMap<&'static str, Vec<J>>,
+    /// a later op's lines main answered, by the op and the dialect main was asked at: the configuration and the args
+    /// (the first [`LATER_ANSWERED`] of each of the oracles' names for the op), asked again as main was asked them
+    later_answered: BTreeMap<(&'static str, String), Vec<(Option<J>, J)>>,
     later_fixed: Vec<(usize, usize, usize)>,
     later_chosen: Vec<bool>,
     pub later_lines: usize,
@@ -3200,6 +3211,8 @@ impl Plan {
         let mut later_seeds: BTreeMap<&'static str, Vec<J>> = BTreeMap::new();
         let mut later_heads: BTreeSet<String> = BTreeSet::new();
         let mut later_seen: BTreeMap<&'static str, usize> = BTreeMap::new();
+        let mut later_answered: BTreeMap<(&'static str, String), Vec<(Option<J>, J)>> = BTreeMap::new();
+        let mut later_held: BTreeMap<String, usize> = BTreeMap::new();
         each_line(&later_files, |g, line| {
             let (dialect, op, kind) = line_head(line);
             if !later_head(op) {
@@ -3210,7 +3223,17 @@ impl Plan {
             later_chosen.push(full || first || g % LANE_STRIDE == 0);
             let doc = parse_with_depth(line, READ_UNTIL_S3 + 8).unwrap_or_else(|e| panic!("{e}: {}", head(line, 200)));
             let doc = doc.as_obj().expect("an oracle line is an object");
+            let held = op;
             let (op, args) = later_op(op, &J::of(doc.get("mir").expect("a line's mir"))).expect("a later op's line");
+            let answered = doc.get_or_null("answer").and_then(|a| a.as_obj().ok()).is_some_and(|a| a.get("ok").is_some());
+            if answered && DIALECTS.contains(&dialect) {
+                let met = later_held.entry(format!("{dialect}\t{held}")).or_default();
+                if *met < LATER_ANSWERED {
+                    let config = doc.get_or_null("config").map(J::of);
+                    later_answered.entry((op, dialect.to_owned())).or_default().push((config, args.clone()));
+                }
+                *met += 1;
+            }
             let n = later_seen.entry(op).or_default();
             let seeds = later_seeds.entry(op).or_default();
             // the op's first four lines and every 97th after them
@@ -3246,6 +3269,7 @@ impl Plan {
             functions,
             later_files,
             later_seeds,
+            later_answered,
             later_fixed,
             later_chosen,
             later_lines,
@@ -3266,13 +3290,33 @@ impl Plan {
         self.later_fixed.len() + self.later_lines
     }
 
-    /// A later op's fixed case: the op at a dialect over one of its seeds -- as the oracle holds it (variant 0),
-    /// empty args (1), mutated (the others).
+    /// A later op's fixed case: the op at a dialect over one of its seeds -- as the oracle holds it (variant 0: where
+    /// main answered the op at this dialect, those lines as main was asked them, each to be answered), empty args
+    /// (1), mutated (the others).
     fn later_fixed_case(&self, index: usize) -> Case {
         let (op, dialect, variant) = self.later_fixed[index - self.before()];
         let (op, dialect) = (OPS[op], DIALECTS[dialect]);
         let mut rng = Rng::of(SEED, 0x4F50_5346, index as u64);
         let root = rng.pick(&self.later_seeds[op]).clone();
+        if variant == 0
+            && let Some(lines) = self.later_answered.get(&(op, dialect.to_owned()))
+        {
+            let asks: Vec<Ask> = lines
+                .iter()
+                .map(|(config, args)| {
+                    let mut a = ask(format!("{dialect} {op}"), spec_of(dialect, config.as_ref()), op, args.text());
+                    a.answers = true;
+                    a
+                })
+                .collect();
+            let bytes = asks.iter().map(|a| a.args.len()).sum();
+            return Case {
+                index,
+                what: format!("fixed: {op} at {dialect}, variant 0: {} lines main answered, as main was asked them", asks.len()),
+                asks,
+                bytes,
+            };
+        }
         let (did, args) = match variant {
             0 => mutate_args(0, &root, &mut rng, &self.pool),
             1 => ("empty args".to_owned(), "{}".to_owned()),
@@ -3682,6 +3726,17 @@ impl Rec {
                 None
             };
             self.pilots.entry(group).or_default().push(bytes);
+        }
+        // a later op's calls, by op: asked, answered, and answered as main was asked (told with the classes; no
+        // part of the digest)
+        if let Some(op) = OPS[OPS_UNTIL_S4..].iter().find(|o| **o == ask.op) {
+            *self.classes.entry(format!("{LATER}asked:{op}")).or_default() += 1;
+            if matches!(out, Out::Answer(..)) {
+                *self.classes.entry(format!("{LATER}answered:{op}")).or_default() += 1;
+                if ask.answers {
+                    *self.classes.entry(format!("{LATER}seed:{op}")).or_default() += 1;
+                }
+            }
         }
         let (tag, hash) = match out {
             Out::Answer(h, bytes) => {
@@ -4323,6 +4378,9 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
     // a class with `+`: the refusals of an input the reader read
     let mut classes: BTreeMap<&str, (u64, u64)> = BTreeMap::new();
     for (class, n) in &all.classes {
+        if class.starts_with(LATER) {
+            continue;
+        }
         let entry = classes.entry(class.trim_end_matches('+')).or_default();
         entry.0 += n;
         if class.ends_with('+') {
@@ -4369,11 +4427,32 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
             }
         }
     }
+    // the later ops, each: its calls, its answers, and its oracle lines answered as main was asked them
+    let later = |what: &str, op: &str| all.classes.get(&format!("{LATER}{what}:{op}")).copied().unwrap_or(0);
+    let mut unanswered = Vec::new();
+    for op in &OPS[OPS_UNTIL_S4..] {
+        println!(
+            "[{name}]   later op {op}: {} calls, {} answers ({} of them an oracle line main answered, asked as main was asked it)",
+            later("asked", op),
+            later("answered", op),
+            later("seed", op)
+        );
+        if later("seed", op) == 0 {
+            unanswered.push(*op);
+        }
+    }
     assert!(
         all.failures.is_empty(),
         "{name}: {panics} panics, {aborts} aborts, {hangs} hangs, {} failures in all (LITE_FUZZ_ONLY=<case> asks one again)",
         all.failures.len()
     );
+    // a run of the size enters every later op's body: each answers a line main answered
+    if first == 0 && std::env::var("LITE_FUZZ_UPTO").is_err() {
+        assert!(
+            unanswered.is_empty(),
+            "{name}: no oracle line of {unanswered:?} was answered as main answered it: the op's body is not entered"
+        );
+    }
     assert_eq!(
         all.cases as usize,
         plan.cases().saturating_sub(first),
