@@ -29,7 +29,7 @@ use std::borrow::Cow;
 /// Java's `render(SqlQuery)`: the query after this dialect's passes, written, as text -- a text a caller reads, never a
 /// statement a run sends: its raises numbered as a statement's are, the sites dropped (main's raises as sites).
 pub fn render<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<String, Refusal> {
-    collecting_sites(d, || write(d, query)?.into_text(), |text, _| Ok(text))
+    collecting(d, false, || write(d, query)?.into_text(), |text, _| Ok(text))
 }
 
 /// Java's `renderStatement(SqlQuery)`: the statement with the raise sites its render wrote.
@@ -54,22 +54,128 @@ pub fn collecting_sites<D: AnsiSqlRenderer, T>(
     render: impl FnOnce() -> Result<T, Refusal>,
     attach: impl FnOnce(T, Vec<RaiseSite>) -> Result<T, Refusal>,
 ) -> Result<T, Refusal> {
+    collecting(d, true, render, attach)
+}
+
+/// [`collecting_sites`]; with `kept` unset the outermost render reads no site (a text's render: `attach` is handed
+/// none), so a site's operands are not copied for it -- its number and its content's identity are all a later raise
+/// asks of it ([`Sites`]).
+fn collecting<D: AnsiSqlRenderer, T>(
+    d: &D,
+    kept: bool,
+    render: impl FnOnce() -> Result<T, Refusal>,
+    attach: impl FnOnce(T, Vec<RaiseSite>) -> Result<T, Refusal>,
+) -> Result<T, Refusal> {
     let state = &d.ansi_state().raise_sites;
     if state.borrow().is_some() {
         return render();
     }
     /// Java's `finally { raiseSites = null; }`: the outermost render's collection ended on every path.
-    struct Ended<'a>(&'a std::cell::RefCell<Option<Vec<RaiseSite>>>);
+    struct Ended<'a>(&'a std::cell::RefCell<Option<Sites>>);
     impl Drop for Ended<'_> {
         fn drop(&mut self) {
             *self.0.borrow_mut() = None;
         }
     }
-    *state.borrow_mut() = Some(Vec::new());
+    *state.borrow_mut() = Some(Sites::new(kept));
     let _ended = Ended(state);
     let out = render()?;
-    let written = state.borrow().clone().unwrap_or_default();
+    // (the sites handed over, not copied: the collection ends here)
+    let written = state.borrow_mut().take().map(|s| s.held).unwrap_or_default();
     attach(out, written)
+}
+
+/// [`collecting`] for a unit test: `render`'s answer and the sites the collection held.
+#[cfg(test)]
+pub(crate) fn collecting_for_test<D: AnsiSqlRenderer, T>(
+    d: &D,
+    kept: bool,
+    render: impl FnOnce() -> Result<T, Refusal>,
+) -> Result<(T, Vec<RaiseSite>), Refusal> {
+    collecting(d, kept, || render().map(|t| (t, Vec::new())), |(t, _), sites| Ok((t, sites)))
+}
+
+/// The raise sites of the render under way (Java's `raiseSites`, a list scanned by `equals` for each raise: the work
+/// of a statement of n raises whose operands nest is n scans of n deep comparisons, MEASURED on main as 4.2 s at
+/// 1,000 nested PARSE_INTs at MongoDb and 291 s at 4,097 on a stack that holds them; docs/rust-port/SQL_FUZZ.md,
+/// round 6). Here a raise is found by its kind and its operands' identity
+/// ([`crate::common_subexpressions::content_identity`]: one read of the operands), and
+/// - where the sites are a statement's (`kept`), a site holds its operands, as the statement will, and a raise of
+///   one identity is held to `==` with them: the answer is the scan's, exactly;
+/// - where they are dropped with the render (a text's), a site holds no operands -- a copy a level of a nest was the
+///   square of the nest in memory (MEASURED: 3,128 MiB at 4,097 levels) -- and one identity is one site: two unequal
+///   operand lists share one with a chance of about 2^-128 a pair, as `CommonSubexpressions`' memo of selects. In a
+///   unit test and under `LITE_CSE_VERIFY` the first [`SITES_VERIFIED`] sites keep their operands and every raise is
+///   held to the scan's answer over them (a statement's sites too).
+#[derive(Debug)]
+pub(crate) struct Sites {
+    kept: bool,
+    /// the sites as written, numbered from 1 (`kept`); none otherwise
+    held: Vec<RaiseSite>,
+    /// how many sites were written
+    count: usize,
+    /// by kind and operands' identity: the numbers of the sites of that content (one, but for a collision `==` tells)
+    by_content: std::collections::HashMap<(RaiseKind, u128), Vec<i32>>,
+    /// the first sites' operands where they are not kept, for the check
+    verified: Vec<(i32, RaiseKind, Vec<SqlExpr>)>,
+}
+
+/// The sites of a text's render whose operands are kept for the check.
+const SITES_VERIFIED: usize = 64;
+
+impl Sites {
+    fn new(kept: bool) -> Sites {
+        Sites {
+            kept,
+            held: Vec::new(),
+            count: 0,
+            by_content: std::collections::HashMap::new(),
+            verified: Vec::new(),
+        }
+    }
+
+    /// The number of the site of `kind` and `operands`: the one an identical raise already holds, or the next.
+    fn number(&mut self, kind: RaiseKind, operands: &[SqlExpr]) -> Result<i32, Refusal> {
+        let key = (kind, crate::common_subexpressions::content_identity(operands));
+        let held = match self.by_content.get(&key) {
+            None => None,
+            Some(numbers) if self.kept => numbers
+                .iter()
+                .copied()
+                .find(|n| self.held[(*n - 1) as usize].operands == operands),
+            Some(numbers) => numbers.first().copied(),
+        };
+        if crate::common_subexpressions::verifying() {
+            let scanned = if self.kept {
+                let first = &self.held[..self.held.len().min(SITES_VERIFIED)];
+                first.iter().find(|h| h.kind == kind && h.operands == operands).map(|h| h.n)
+            } else {
+                self.verified.iter().find(|(_, k, o)| *k == kind && o == operands).map(|(n, _, _)| *n)
+            };
+            let among = held.filter(|n| (*n as usize) <= SITES_VERIFIED);
+            assert!(
+                scanned == among,
+                "a raise site's identity and its content disagree: {kind} {operands:?}: the scan finds {scanned:?}, the identity {held:?}"
+            );
+        }
+        if let Some(n) = held {
+            return Ok(n);
+        }
+        let n = i32::try_from(self.count + 1)
+            .map_err(|_| Refusal::illegal_state("a statement of too many raise sites"))?;
+        if self.kept {
+            self.held.push(RaiseSite::new(n, kind, operands.to_vec())?);
+        } else {
+            // (the constructor's checks, as the site kept would have met them)
+            RaiseSite::new(n, kind, Vec::new())?;
+            if crate::common_subexpressions::verifying() && self.verified.len() < SITES_VERIFIED {
+                self.verified.push((n, kind, operands.to_vec()));
+            }
+        }
+        self.count += 1;
+        self.by_content.entry(key).or_default().push(n);
+        Ok(n)
+    }
 }
 
 /// Java's `site`: `kind`'s raise with `operands` as a SITE of the statement under way -- the user's own message where it
@@ -90,12 +196,7 @@ pub fn site<D: AnsiSqlRenderer>(d: &D, kind: RaiseKind, operands: &[SqlExpr]) ->
     };
     // the same raise written again in the statement (a guard a dialect writes twice, a CASE copied): its one site,
     // said once
-    if let Some(held) = sites.iter().find(|h| h.kind == kind && h.operands == operands) {
-        return Ok(crate::build::string_lit(&RaiseKind::token(held.n)));
-    }
-    let n =
-        i32::try_from(sites.len() + 1).map_err(|_| Refusal::illegal_state("a statement of too many raise sites"))?;
-    sites.push(RaiseSite::new(n, kind, operands.to_vec())?);
+    let n = sites.number(kind, operands)?;
     Ok(crate::build::string_lit(&RaiseKind::token(n)))
 }
 

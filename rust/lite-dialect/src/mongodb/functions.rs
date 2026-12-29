@@ -709,8 +709,11 @@ pub(crate) fn guarded_parse(
         "{{\"$cond\": [{{\"$regexMatch\": {{\"input\": {G0}, \"regex\": {}}}}}, {conversion}, ",
         json::string(grammar)
     );
-    let raise = ansi::raise_call(kind, vec![text.clone()]);
+    // (the raise is made when it is written, after `text` was: made before, a nest of parses held a copy of each
+    // level's text while the levels under it were written -- the square of the nest in memory, MEASURED 1,580 MiB at
+    // 4,097 levels with the sites' own copies gone)
     let body = pc(move |d: &MongoDb, w: &mut SqlWriter| {
+        let raise = ansi::raise_call(kind, vec![text.clone()]);
         w.append(&head).expr(d, &raise, 0)?.append("]}");
         Ok(())
     });

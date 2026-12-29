@@ -102,7 +102,12 @@ impl SqlRewriter for Selects {
 /// `LITE_CSE_VERIFY` set in the environment (and in every unit test) the pass keeps it and asserts, select by select,
 /// that the identities part the selects exactly as equality does ([`verifying`]).
 fn identity(s: &SqlSelect) -> u128 {
-    use std::hash::Hash;
+    content_identity(s)
+}
+
+/// [`identity`] of any content read through its `Hash`: equal contents have one identity, two unequal ones have one
+/// with a chance of about 2^-128 a pair.
+pub(crate) fn content_identity<T: std::hash::Hash + ?Sized>(s: &T) -> u128 {
     let mut h = Identity {
         a: 0x243f_6a88_85a3_08d3,
         b: 0x1319_8a2e_0370_7344,
@@ -369,7 +374,7 @@ const VERIFIED: usize = 256;
 
 /// Whether the pass holds its memo's identities to equality as it goes: in a unit test, and where the environment
 /// names `LITE_CSE_VERIFY` (read once; the differential and the mutation test are run with it: PARITY.md).
-fn verifying() -> bool {
+pub(crate) fn verifying() -> bool {
     static SET: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     cfg!(test) || *SET.get_or_init(|| std::env::var_os("LITE_CSE_VERIFY").is_some())
 }

@@ -1153,3 +1153,48 @@ fn an_unqualified_read_and_a_pivot_over_a_read_table_are_refused_by_name() {
         "a PIVOT straight over table 'T' cannot read its columns [B, C] by their declared types"
     );
 }
+
+// ---- a nest of raises (stage S, S3 round 4: docs/rust-port/SQL_FUZZ.md round 6)
+
+/// A statement's raise sites are found by their content's identity: the numbers are the scan's (the first site of an
+/// equal raise, else the next), a statement's sites hold their operands, a text's render holds none.
+#[test]
+fn raise_sites_are_numbered_as_the_scan_numbers_them() {
+    use lite_sql::RaiseKind;
+    let d = crate::MongoDb::new();
+    let nest = |levels: usize| {
+        let mut e = string_lit(" 1 ");
+        let mut all = Vec::new();
+        for _ in 0..levels {
+            e = call(SqlFn::ParseInt, vec![e]);
+            all.push(e.clone());
+        }
+        all
+    };
+    let operands = nest(300);
+    for kept in [true, false] {
+        let numbers = crate::ansi::collecting_for_test(&d, kept, || {
+            let mut numbers = Vec::new();
+            for round in 0..2 {
+                for (i, o) in operands.iter().enumerate() {
+                    let token = crate::ansi::site(&d, RaiseKind::TextNotInteger, std::slice::from_ref(o))?;
+                    assert_eq!(token, string_lit(&RaiseKind::token(i as i32 + 1)), "round {round}, kept {kept}");
+                    numbers.push(i + 1);
+                }
+            }
+            // another kind over the same operands is another site
+            let other = crate::ansi::site(&d, RaiseKind::TextNotFloat, std::slice::from_ref(&operands[0]))?;
+            assert_eq!(other, string_lit(&RaiseKind::token(301)));
+            Ok(numbers)
+        })
+        .unwrap();
+        assert_eq!(numbers.0.len(), 600);
+        if kept {
+            assert_eq!(numbers.1.len(), 301);
+            assert!(numbers.1.iter().enumerate().all(|(i, s)| s.n == i as i32 + 1));
+            assert_eq!(numbers.1[299].operands, vec![operands[299].clone()]);
+        } else {
+            assert!(numbers.1.is_empty(), "a text's render holds no site");
+        }
+    }
+}
