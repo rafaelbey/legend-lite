@@ -1,7 +1,7 @@
 # S3 ROUND 5, helper share: DATETIME_CANON_TEXT nested through its first argument, main's Java to its end at three heaps and Rust beside it (2026-12-29; scratch port-scratch/stageS/s3/share/runs).
 # Main: DepthMain `hash` on main's jars (s3/depth/jars), one render a fresh JVM, the default 2 MB platform thread: R A <chars> <fnv1a64> <ms> | R E <error> <ms> | wall, resident | load at its end.
 #   Three heaps ran BESIDE EACH OTHER and beside Bazel checks (the load is on each line): chars, fnv and the error are exact, seconds are a direction.
-# Rust: release, natively, one call a process, ALONE (PROBE lines: SQL bytes, fnv1a64, the call's ms | wall, peak RSS), at 2819abe0e0.
+# Rust: release, natively, one call a process (PROBE lines: SQL bytes, fnv1a64, the call's ms | wall, peak RSS), at 2819abe0e0, taken WHILE main's three column-leaf JVMs ran: seconds a direction.
 # dcN = N levels over a timestamp literal of 9 fraction digits (refused by Databricks, BigQuery, Postgres, MariaDb, MySql, MongoDb: DialectCapability); dkN = N levels over a column.
 
 ## main.canon.512m.txt (literal leaf)

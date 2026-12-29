@@ -1306,7 +1306,9 @@ asked**, 18 refused for their depth, 0 different, at the seam and at the C bound
 
 **Main, per level, at three heaps** (`-Xmx512m`, `-Xmx4096m`, `-Xmx8192m`: the suite passes `-Xmx<memory_mb>m` and
 no `-Xss`; `tools/junit/defs.bzl`, read). The three heaps ran beside each other and beside Bazel checks, so chars,
-fnv and the error are exact and seconds are a direction. Rust beside it at `2819abe0e0`, alone. `query.renderStatement`;
+fnv and the error are exact and seconds are a direction. Rust beside it at `2819abe0e0`, taken while main's three
+column-leaf JVMs ran (bytes, fnv and resident memory exact; its seconds and the ratios below a direction).
+`query.renderStatement`;
 the leaf is a timestamp literal where the dialect takes one, a column where it refuses 9 fraction digits.
 
 | dialect (growth a level) | main at 512 MB | main at 4,096 MB | main at 8,192 MB | Rust |
@@ -1392,7 +1394,7 @@ The bytes are exact counters. The two p99 rows are per-statement medians of 2,00
 ### No answer moved (the checks, a commit at a time)
 
 COMMON_S3's Bazel set in a pinned check worktree, through `heavy.sh` on AC, at each source commit `7a847b27a3`,
-`9aa140d86a`, `b3e768eb57`, `c0419c65ac`, `ff1be37529`, `2b42f89640` (the guards with four of them, the last one too):
+`9aa140d86a`, `b3e768eb57`, `c0419c65ac`, `ff1be37529`, `2b42f89640` (the guards with five of them, all but `ff1be37529`):
 rc 0 every time; the differential 699,035 identical + 6 listed, 0 unlisted, at all twelve dialects; the crash test
 green; the lane digests `130d11290dccf83b` (the seam) and `96c566906da48780` (the C boundary), unchanged; main's
 deepest answers 330 the same, 0 not asked, 18 refused for their depth, 0 different; the literal pick's 12 asked
