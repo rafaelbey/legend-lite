@@ -574,9 +574,9 @@ listed-differences.tsv	NOT an oracle (uncompressed; its crash rows are held by /
 # main's depth (17,600 and 20,544): their hand-off text grows as the square of the nesting (listed-differences.tsv).
 # The two DML shapes are frozen at the measurement's cap (131,072 levels), where main refuses the statement at nine
 # dialects whatever its depth. READ BY //rust/lite-dialect:dialect_fuzz_test (the_seam_answers_mains_deepest_answers)
-# and //rust/lite-ffi:ffi_dialect_fuzz_test (the_c_boundary_answers_mains_deepest_answers): 322 cells the same byte for
-# byte, 8 not asked (memory, listed), 18 refused for their depth where main refuses otherwise (listed), 0 different,
-# the counts asserted. In no file the render differential or the MIR's round trip reads.
+# and //rust/lite-ffi:ffi_dialect_fuzz_test (the_c_boundary_answers_mains_deepest_answers): 330 cells the same byte for
+# byte, 0 not asked (the eight whose memory was listed are asked since 7a847b27a3, stage S S3 round 5), 18 refused for their depth
+# where main refuses otherwise (listed), 0 different, the counts asserted. In no file the render differential or the MIR's round trip reads.
 depth-answers.tsv.zst	shape, levels, JSON levels of the args, op, `Dialect=A bytes fnv1a64` or `Dialect=E class: message` joined by `;;`, the shim's args text; depth_answers.py; op query.renderStatement / dml.renderStatement	4075ce2317a13c14f8f77532f19de913bda0d5c00c1c85584b2ab3a0fac4c593
 # ---- MAIN'S ANSWERS AT NESTS OF THE LITERAL PICK (stage S step S3 round 3, 2026-12-28/29; DepthMain.java `hash` on
 # main's jars by cquery, the flag unset, JDK 25.0.4; a fresh JVM a row at the row's -Xmx, each alone under heavy.sh on AC;
