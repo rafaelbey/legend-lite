@@ -327,6 +327,14 @@ fn write<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlWriter, Refusa
 /// node back, so not running it answers the same tree and the same refusals in the same order).
 pub fn passed<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Refusal> {
     let mut q = query;
+    // (the shared lists the walks rewrite are remembered for these passes alone: `rewriter::shared_args`)
+    struct Reshared;
+    impl Drop for Reshared {
+        fn drop(&mut self) {
+            crate::rewriter::reshared_cleared();
+        }
+    }
+    let _reshared = Reshared;
     let made = crate::rewriter::shared_arms_so_far();
     // the tree's kinds, scanned when a scope first asks and again after a pass that may have written nodes
     let mut kinds: Option<Kinds> = None;

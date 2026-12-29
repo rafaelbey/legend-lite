@@ -143,6 +143,12 @@ pub fn stored_read(column: Column, stored: lite_sql::ColumnType) -> SqlExpr {
 
 // ---- compositions
 
+/// [`call`] over the arguments as a call holds them: a list other calls hold too stays that list.
+pub fn call_of(f: SqlFn, args: lite_sql::Args) -> SqlExpr {
+    let r#type = typing::call_type(f, &args);
+    SqlExpr::Call { r#fn: f, args, r#type }
+}
+
 /// `SqlExpr.Call.of(fn, args...)` / `new SqlExpr.Call(fn, args)`.
 pub fn call(f: SqlFn, args: Vec<SqlExpr>) -> SqlExpr {
     let r#type = typing::call_type(f, &args);

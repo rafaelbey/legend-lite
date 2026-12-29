@@ -678,6 +678,74 @@ pub(crate) fn arms_written(e: &SqlExpr, seen: &mut ArmsSeen) -> u64 {
     }
 }
 
+thread_local! {
+    /// The shared argument lists this thread's walks rewrote, by the list they were: what each became, once a
+    /// distinct value ([`shared_args`]). Emptied when a render's passes begin and end ([`reshared_cleared`]).
+    static RESHARED: std::cell::RefCell<lite_base::identity::IdMap<SharedArgs, Vec<SharedArgs>>> =
+        std::cell::RefCell::new(lite_base::identity::IdMap::new());
+}
+
+thread_local! {
+    /// Whether [`RESHARED`] holds a list (a render that met no shared list pays one read of this flag).
+    static RESHARED_HOLDS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+type SharedArgs = std::sync::Arc<Vec<SqlExpr>>;
+
+/// Forget the rewritten shared lists (they are kept only so that equal rewrites of one list are one list again).
+#[inline]
+pub(crate) fn reshared_cleared() {
+    if RESHARED_HOLDS.get() {
+        reshared_emptied();
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn reshared_emptied() {
+    RESHARED_HOLDS.set(false);
+    RESHARED.with(|m| *m.borrow_mut() = lite_base::identity::IdMap::new());
+}
+
+/// A call's arguments that another call holds too (`lite_sql::Args::Shared`: Java's one operand object under several
+/// parents, the composition of a nested `DATETIME_CANON_TEXT`): walked in a copy of the list -- the arguments' own
+/// nodes, their shared lists a count each -- so the pass sees, argument by argument and in the same order, exactly
+/// the nodes it would be handed in place, ONCE A HOLDER (main's rewriter walks the one object under each parent
+/// too). A walk that changes none drops the copy and the list stays the one object. One that changes an argument
+/// puts the rewritten list in this call's place and no other holder sees it; and where another holder's walk of the
+/// same list came to an EQUAL list (every pass whose rewrite reads the nodes alone), the two hold that one list
+/// again -- found by the list they were, held to the value by `==` -- so a nest a pass rewrites stays linear in its
+/// depth, as main's (whose `withChildren` builds one new object a parent... and its memory is the garbage
+/// collector's); a pass whose rewrite differs by holder keeps each holder's own. (Walking the list itself in place
+/// would copy it on the first write access, and the nest would be a tree again.)
+#[inline(never)]
+fn shared_args<R: SqlRewriter + ?Sized>(r: &mut R, args: &mut lite_sql::Args, c: &mut bool) -> Result<(), Refusal> {
+    let mut copy: Vec<SqlExpr> = args.to_vec();
+    let mut ch = false;
+    exprs(r, &mut copy, &mut ch)?;
+    if ch {
+        let lite_sql::Args::Shared(was) = &*args else {
+            unreachable!("a shared list")
+        };
+        let was = was.clone();
+        RESHARED_HOLDS.set(true);
+        *args = RESHARED.with(|m| {
+            let mut m = m.borrow_mut();
+            let became = m.get_or_insert_with(was, Vec::new);
+            match became.iter().find(|b| ***b == copy) {
+                Some(b) => lite_sql::Args::Shared(b.clone()),
+                None => {
+                    let b = std::sync::Arc::new(copy);
+                    became.push(b.clone());
+                    lite_sql::Args::Shared(b)
+                }
+            }
+        });
+        *c = true;
+    }
+    Ok(())
+}
+
 /// Java's `rewriteExpr`, in place: whether `e` is now another node.
 pub fn rewrite_expr_mut<R: SqlRewriter + ?Sized>(r: &mut R, e: &mut SqlExpr) -> Result<bool, Refusal> {
     let mut ch = false;
@@ -712,7 +780,13 @@ pub fn rewrite_expr_mut<R: SqlRewriter + ?Sized>(r: &mut R, e: &mut SqlExpr) -> 
             }
         }
         SqlExpr::StructGet { source, .. } => *c |= rewrite_expr_mut(r, source)?,
-        SqlExpr::Call { args, .. } => exprs(r, args, c)?,
+        SqlExpr::Call { args, .. } => {
+            if args.is_shared() {
+                shared_args(r, args, c)?;
+            } else {
+                exprs(r, args, c)?;
+            }
+        }
         SqlExpr::Case { whens, otherwise, .. } => {
             // (a list made shared, whether or not another CASE still holds it: its arms are counted from here)
             if matches!(whens, lite_sql::Whens::Shared(_)) {
@@ -917,7 +991,7 @@ fn rebuilt_expr(e: &mut SqlExpr) -> Result<(), Refusal> {
         SqlExpr::StructLit { fields, .. } => build::struct_lit(fields),
         // the two-argument constructor: the given type is gone
         SqlExpr::StructGet { source, field, .. } => build::struct_get_given(*source, field, TypeFact::Unknown),
-        SqlExpr::Call { r#fn, args, .. } => build::call(r#fn, args.into_vec()),
+        SqlExpr::Call { r#fn, args, .. } => build::call_of(r#fn, args),
         SqlExpr::Case {
             whens,
             otherwise,
