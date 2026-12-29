@@ -1,0 +1,2502 @@
+# RECORD -- SQL BENCH RECORD 2026-12-29 08:04:04; head f43221f4b2a876ad348af67a1b6f38b013d4b5f4 status-lines 0; machine Darwin 25.6.0 arm64; 12 performance cores; load average (2.14013671875, 4.3232421875, 5.9443359375); allocator mimalloc
+# N threads = 12 (performance cores). Each number: the median over the run's rounds.
+# class	door	metric	java	rust	rust/java	verdict	through-the-hand-off (not gating)
+small	BigQuery/all	peak_footprint_bytes	465864096	3178928	0.0068	reported	
+small	BigQuery/all	peak_rss_bytes	490897408	7127040	0.0145	rust wins	
+small	BigQuery/first	cold_first_call_p50_ns	40733209	90625	0.0022	rust wins	
+small	BigQuery/first	cold_first_call_p95_ns	43784541	101750	0.0023	rust wins	
+small	BigQuery/first	cold_first_call_p99_ns	45505333	101791	0.0022	rust wins	
+small	BigQuery/first	cold_process_p50_ns	92393584	3339542	0.0361	rust wins	
+small	BigQuery/first	cold_process_p95_ns	101624917	3579375	0.0352	reported	
+small	BigQuery/query.render	alloc_bytes_per_call	7767.9	2201.3	0.2834	rust wins	
+small	BigQuery/query.render	allocs_per_call		41.18		reported	
+small	BigQuery/query.render	bytes	77111	77111	1.0000	reported	77111
+small	BigQuery/query.render	calls	997400	1640700	1.6450	reported	33300
+small	BigQuery/query.render	calls_per_s_1t	744898.6	1060057.2	1.4231	rust wins	
+small	BigQuery/query.render	calls_per_s_Nt	6940747.1	11698306.1	1.6855	rust wins	
+small	BigQuery/query.render	items	100	100	1.0000	reported	100
+small	BigQuery/query.render	mean_ns	1407.2	913.2	0.6489	reported	15515.8
+small	BigQuery/query.render	p50_ns	1375	834	0.6065	rust wins	14458
+small	BigQuery/query.render	p95_ns	2000	1375	0.6875	rust wins	22042
+small	BigQuery/query.render	p99_ns	2666	1875	0.7033	rust wins	31291
+small	BigQuery/query.render	pass_min_ns	130919	89245	0.6817	reported	1113920
+small	BigQuery/query.render	pass_ns	138041	90837	0.6580	reported	1514838
+small	BigQuery/query.render	refused	0	0		reported	0
+small	BigQuery/query.render	warmup_s	0.129	0.368	2.8527	reported	0.311
+small	BigQuery/query.render	warmup_stable	1	1	1.0000	reported	1
+small	BigQuery/query.renderStatement	alloc_bytes_per_call	8774.3	2771	0.3158	rust wins	
+small	BigQuery/query.renderStatement	allocs_per_call		38.23		reported	
+small	BigQuery/query.renderStatement	bytes	75443	75443	1.0000	reported	75443
+small	BigQuery/query.renderStatement	calls	294500	1366000	4.6384	reported	24700
+small	BigQuery/query.renderStatement	calls_per_s_1t	576532.3	879113.2	1.5248	rust wins	
+small	BigQuery/query.renderStatement	calls_per_s_Nt	5777814.3	9842388.8	1.7035	rust wins	
+small	BigQuery/query.renderStatement	items	100	100	1.0000	reported	100
+small	BigQuery/query.renderStatement	mean_ns	2230.6	1099.6	0.4930	reported	17315.5
+small	BigQuery/query.renderStatement	p50_ns	1875	959	0.5115	rust wins	16250
+small	BigQuery/query.renderStatement	p95_ns	4042	1625	0.4020	rust wins	25167
+small	BigQuery/query.renderStatement	p99_ns	7500	5541	0.7388	rust wins	34417
+small	BigQuery/query.renderStatement	pass_min_ns	173870	107044	0.6157	reported	1581002
+small	BigQuery/query.renderStatement	pass_ns	189663	109295	0.5763	reported	1686084
+small	BigQuery/query.renderStatement	refused	0	0		reported	0
+small	BigQuery/query.renderStatement	warmup_s	0.201	0.196	0.9751	reported	0.18
+small	BigQuery/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+small	ClickHouse/all	peak_footprint_bytes	349963608	3244464	0.0093	reported	
+small	ClickHouse/all	peak_rss_bytes	375046144	6979584	0.0186	rust wins	
+small	ClickHouse/first	cold_first_call_p50_ns	39174209	83084	0.0021	rust wins	
+small	ClickHouse/first	cold_first_call_p95_ns	45117541	102750	0.0023	rust wins	
+small	ClickHouse/first	cold_first_call_p99_ns	47424417	106708	0.0023	rust wins	
+small	ClickHouse/first	cold_process_p50_ns	91556042	3396125	0.0371	rust wins	
+small	ClickHouse/first	cold_process_p95_ns	105077375	3795375	0.0361	reported	
+small	ClickHouse/query.render	alloc_bytes_per_call	6392.1	2179.5	0.3410	rust wins	
+small	ClickHouse/query.render	allocs_per_call		38.95		reported	
+small	ClickHouse/query.render	bytes	78064	78064	1.0000	reported	78064
+small	ClickHouse/query.render	calls	1014400	1640600	1.6173	reported	30800
+small	ClickHouse/query.render	calls_per_s_1t	733601	1064700.6	1.4513	rust wins	
+small	ClickHouse/query.render	calls_per_s_Nt	7035369.8	11771006	1.6731	rust wins	
+small	ClickHouse/query.render	items	100	100	1.0000	reported	100
+small	ClickHouse/query.render	mean_ns	1395.3	907.8	0.6506	reported	16499.6
+small	ClickHouse/query.render	p50_ns	1417	875	0.6175	rust wins	15583
+small	ClickHouse/query.render	p95_ns	1917	1333	0.6954	rust wins	22750
+small	ClickHouse/query.render	p99_ns	2333	1875	0.8037	rust wins	27250
+small	ClickHouse/query.render	pass_min_ns	131502	88329	0.6717	reported	1293621
+small	ClickHouse/query.render	pass_ns	137922	90336	0.6550	reported	1612663
+small	ClickHouse/query.render	refused	0	0		reported	0
+small	ClickHouse/query.render	warmup_s	0.139	0.382	2.7482	reported	0.262
+small	ClickHouse/query.render	warmup_stable	1	1	1.0000	reported	1
+small	ClickHouse/query.renderStatement	alloc_bytes_per_call	8037.8	2770.1	0.3446	rust wins	
+small	ClickHouse/query.renderStatement	allocs_per_call		31.6		reported	
+small	ClickHouse/query.renderStatement	bytes	76542	76542	1.0000	reported	76542
+small	ClickHouse/query.renderStatement	calls	347500	1450200	4.1732	reported	21500
+small	ClickHouse/query.renderStatement	calls_per_s_1t	662017.2	944677.2	1.4270	rust wins	
+small	ClickHouse/query.renderStatement	calls_per_s_Nt	6416721.7	10568801.8	1.6471	rust wins	
+small	ClickHouse/query.renderStatement	items	100	100	1.0000	reported	100
+small	ClickHouse/query.renderStatement	mean_ns	1903.1	1031.7	0.5421	reported	20153.7
+small	ClickHouse/query.renderStatement	p50_ns	1666	917	0.5504	rust wins	18417
+small	ClickHouse/query.renderStatement	p95_ns	3500	1708	0.4880	rust wins	30375
+small	ClickHouse/query.renderStatement	p99_ns	5416	2500	0.4616	rust wins	49792
+small	ClickHouse/query.renderStatement	pass_min_ns	148791	100374	0.6746	reported	1704082
+small	ClickHouse/query.renderStatement	pass_ns	162791	102499	0.6296	reported	1954797
+small	ClickHouse/query.renderStatement	refused	0	0		reported	0
+small	ClickHouse/query.renderStatement	warmup_s	0.159	0.199	1.2516	reported	0.151
+small	ClickHouse/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+small	Databricks/all	peak_footprint_bytes	236078352	3146136	0.0133	reported	
+small	Databricks/all	peak_rss_bytes	261210112	6455296	0.0247	rust wins	
+small	Databricks/first	cold_first_call_p50_ns	35248833	61500	0.0017	rust wins	
+small	Databricks/first	cold_first_call_p95_ns	40639042	75334	0.0019	rust wins	
+small	Databricks/first	cold_first_call_p99_ns	41395666	79208	0.0019	rust wins	
+small	Databricks/first	cold_process_p50_ns	87012542	3328084	0.0382	rust wins	
+small	Databricks/first	cold_process_p95_ns	96978125	3880917	0.0400	reported	
+small	Databricks/query.render	alloc_bytes_per_call	3871.4	1242.9	0.3210	rust wins	
+small	Databricks/query.render	allocs_per_call		20.79		reported	
+small	Databricks/query.render	bytes	76347	76347	1.0000	reported	76347
+small	Databricks/query.render	calls	1929000	3351500	1.7374	reported	35900
+small	Databricks/query.render	calls_per_s_1t	1429368.6	2114746.1	1.4795	rust wins	
+small	Databricks/query.render	calls_per_s_Nt	10902742.1	23582420.9	2.1630	rust wins	
+small	Databricks/query.render	items	100	100	1.0000	reported	100
+small	Databricks/query.render	mean_ns	714.6	444.5	0.6220	reported	13708.4
+small	Databricks/query.render	p50_ns	667	417	0.6252	rust wins	13042
+small	Databricks/query.render	p95_ns	1041	542	0.5207	rust wins	19458
+small	Databricks/query.render	p99_ns	1458	1291	0.8855	rust wins	22375
+small	Databricks/query.render	pass_min_ns	65375	40290	0.6163	reported	1185835
+small	Databricks/query.render	pass_ns	69958	44208	0.6319	reported	1365626
+small	Databricks/query.render	refused	0	0		reported	0
+small	Databricks/query.render	warmup_s	0.119	0.323	2.7143	reported	0.332
+small	Databricks/query.render	warmup_stable	1	1	1.0000	reported	1
+small	Databricks/query.renderStatement	alloc_bytes_per_call	4224.2	1373.3	0.3251	rust wins	
+small	Databricks/query.renderStatement	allocs_per_call		21.04		reported	
+small	Databricks/query.renderStatement	bytes	77160	77160	1.0000	reported	77160
+small	Databricks/query.renderStatement	calls	1002700	2777400	2.7699	reported	37700
+small	Databricks/query.renderStatement	calls_per_s_1t	1287677.4	1758667.6	1.3658	rust wins	
+small	Databricks/query.renderStatement	calls_per_s_Nt	10400153.4	19669509.5	1.8913	rust wins	
+small	Databricks/query.renderStatement	items	100	100	1.0000	reported	100
+small	Databricks/query.renderStatement	mean_ns	863.7	539.6	0.6248	reported	16654.5
+small	Databricks/query.renderStatement	p50_ns	791	500	0.6321	rust wins	16166
+small	Databricks/query.renderStatement	p95_ns	1375	792	0.5760	rust wins	23333
+small	Databricks/query.renderStatement	p99_ns	2291	917	0.4003	rust wins	28500
+small	Databricks/query.renderStatement	pass_min_ns	73501	51954	0.7068	reported	1186290
+small	Databricks/query.renderStatement	pass_ns	78918	53628	0.6795	reported	1673916
+small	Databricks/query.renderStatement	refused	0	0		reported	0
+small	Databricks/query.renderStatement	warmup_s	0.121	0.188	1.5537	reported	0.841
+small	Databricks/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+small	DuckDb/all	peak_footprint_bytes	275694912	3129752	0.0114	reported	
+small	DuckDb/all	peak_rss_bytes	300793856	6422528	0.0214	rust wins	
+small	DuckDb/first	cold_first_call_p50_ns	35519708	66875	0.0019	rust wins	
+small	DuckDb/first	cold_first_call_p95_ns	39376583	74583	0.0019	rust wins	
+small	DuckDb/first	cold_first_call_p99_ns	44162291	77167	0.0017	rust wins	
+small	DuckDb/first	cold_process_p50_ns	86397584	3293541	0.0381	rust wins	
+small	DuckDb/first	cold_process_p95_ns	94044042	3554250	0.0378	reported	
+small	DuckDb/query.render	alloc_bytes_per_call	4622.5	1670.5	0.3614	rust wins	
+small	DuckDb/query.render	allocs_per_call		23.52		reported	
+small	DuckDb/query.render	bytes	78801	78801	1.0000	reported	78801
+small	DuckDb/query.render	calls	1176400	2290600	1.9471	reported	34000
+small	DuckDb/query.render	calls_per_s_1t	831299.8	1462954.6	1.7598	rust wins	
+small	DuckDb/query.render	calls_per_s_Nt	7921623.3	16393574.2	2.0695	rust wins	
+small	DuckDb/query.render	items	100	100	1.0000	reported	100
+small	DuckDb/query.render	mean_ns	1243.5	653.1	0.5252	reported	13757.7
+small	DuckDb/query.render	p50_ns	1208	625	0.5174	rust wins	13084
+small	DuckDb/query.render	p95_ns	1625	792	0.4874	rust wins	19291
+small	DuckDb/query.render	p99_ns	1834	1125	0.6134	rust wins	22208
+small	DuckDb/query.render	pass_min_ns	115287	58208	0.5049	reported	1165792
+small	DuckDb/query.render	pass_ns	122832	64961	0.5289	reported	1361293
+small	DuckDb/query.render	refused	0	0		reported	0
+small	DuckDb/query.render	warmup_s	0.097	0.407	4.1959	reported	0.189
+small	DuckDb/query.render	warmup_stable	1	1	1.0000	reported	1
+small	DuckDb/query.renderStatement	alloc_bytes_per_call	4993	2325.1	0.4657	rust wins	
+small	DuckDb/query.renderStatement	allocs_per_call		22.68		reported	
+small	DuckDb/query.renderStatement	bytes	75523	75523	1.0000	reported	75523
+small	DuckDb/query.renderStatement	calls	747700	2105400	2.8158	reported	20100
+small	DuckDb/query.renderStatement	calls_per_s_1t	1065983.5	1347801.3	1.2644	rust wins	
+small	DuckDb/query.renderStatement	calls_per_s_Nt	9278500.4	15541918.9	1.6750	rust wins	
+small	DuckDb/query.renderStatement	items	100	100	1.0000	reported	100
+small	DuckDb/query.renderStatement	mean_ns	1076.8	708.1	0.6576	reported	17523
+small	DuckDb/query.renderStatement	p50_ns	958	667	0.6962	rust wins	16291
+small	DuckDb/query.renderStatement	p95_ns	1958	1000	0.5107	rust wins	27084
+small	DuckDb/query.renderStatement	p99_ns	3000	1125	0.3750	rust wins	40750
+small	DuckDb/query.renderStatement	pass_min_ns	84709	65040	0.7678	reported	1492672
+small	DuckDb/query.renderStatement	pass_ns	96377	70380	0.7303	reported	1680584
+small	DuckDb/query.renderStatement	refused	0	0		reported	0
+small	DuckDb/query.renderStatement	warmup_s	0.136	0.199	1.4632	reported	0.145
+small	DuckDb/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+small	H2/all	peak_footprint_bytes	506414520	3080600	0.0061	reported	
+small	H2/all	peak_rss_bytes	531431424	6881280	0.0129	rust wins	
+small	H2/first	cold_first_call_p50_ns	36916959	96958	0.0026	rust wins	
+small	H2/first	cold_first_call_p95_ns	40137875	110000	0.0027	rust wins	
+small	H2/first	cold_first_call_p99_ns	41177459	120750	0.0029	rust wins	
+small	H2/first	cold_process_p50_ns	88883416	3391042	0.0382	rust wins	
+small	H2/first	cold_process_p95_ns	97332542	3693875	0.0380	reported	
+small	H2/query.render	alloc_bytes_per_call	11889.4	2181.1	0.1834	rust wins	
+small	H2/query.render	allocs_per_call		37.78		reported	
+small	H2/query.render	bytes	81016	81016	1.0000	reported	81016
+small	H2/query.render	calls	727900	1398400	1.9211	reported	32900
+small	H2/query.render	calls_per_s_1t	514799.3	909809.5	1.7673	rust wins	
+small	H2/query.render	calls_per_s_Nt	5213360.4	10070044.7	1.9316	rust wins	
+small	H2/query.render	items	100	100	1.0000	reported	100
+small	H2/query.render	mean_ns	1996.3	1069.4	0.5357	reported	15556.6
+small	H2/query.render	p50_ns	1875	1000	0.5333	rust wins	14792
+small	H2/query.render	p95_ns	2666	1500	0.5626	rust wins	21584
+small	H2/query.render	p99_ns	7917	3333	0.4210	rust wins	24833
+small	H2/query.render	pass_min_ns	188588	103836	0.5506	reported	1299997
+small	H2/query.render	pass_ns	196545	106413	0.5414	reported	1532582
+small	H2/query.render	refused	0	0		reported	0
+small	H2/query.render	warmup_s	0.157	0.339	2.1592	reported	0.171
+small	H2/query.render	warmup_stable	1	1	1.0000	reported	1
+small	H2/query.renderStatement	alloc_bytes_per_call	6187.7	2465	0.3984	rust wins	
+small	H2/query.renderStatement	allocs_per_call		31.71		reported	
+small	H2/query.renderStatement	bytes	70311	70311	1.0000	reported	70311
+small	H2/query.renderStatement	calls	819300	1668200	2.0361	reported	30500
+small	H2/query.renderStatement	calls_per_s_1t	1034313	1070718	1.0352	rust wins	
+small	H2/query.renderStatement	calls_per_s_Nt	9140527.2	12097888.2	1.3235	rust wins	
+small	H2/query.renderStatement	items	100	100	1.0000	reported	100
+small	H2/query.renderStatement	mean_ns	1080.3	902.7	0.8356	reported	15843.7
+small	H2/query.renderStatement	p50_ns	875	792	0.9051	rust wins	14959
+small	H2/query.renderStatement	p95_ns	2000	1458	0.7290	rust wins	22791
+small	H2/query.renderStatement	p99_ns	3125	1625	0.5200	rust wins	27458
+small	H2/query.renderStatement	pass_min_ns	89414	86919	0.9721	reported	1479916
+small	H2/query.renderStatement	pass_ns	97965	89794	0.9166	reported	1577673
+small	H2/query.renderStatement	refused	0	0		reported	0
+small	H2/query.renderStatement	warmup_s	0.135	0.195	1.4444	reported	0.315
+small	H2/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+small	MariaDb/all	peak_footprint_bytes	393659760	3277256	0.0083	reported	
+small	MariaDb/all	peak_rss_bytes	418709504	7077888	0.0169	rust wins	
+small	MariaDb/first	cold_first_call_p50_ns	37484459	80833	0.0022	rust wins	
+small	MariaDb/first	cold_first_call_p95_ns	39770708	106500	0.0027	rust wins	
+small	MariaDb/first	cold_first_call_p99_ns	41037583	106875	0.0026	rust wins	
+small	MariaDb/first	cold_process_p50_ns	89475958	3335833	0.0373	rust wins	
+small	MariaDb/first	cold_process_p95_ns	95780583	3509042	0.0366	reported	
+small	MariaDb/query.render	alloc_bytes_per_call	6601.8	2337.5	0.3541	rust wins	
+small	MariaDb/query.render	allocs_per_call		34.96		reported	
+small	MariaDb/query.render	bytes	77518	77518	1.0000	reported	77518
+small	MariaDb/query.render	calls	864700	1909800	2.2086	reported	33500
+small	MariaDb/query.render	calls_per_s_1t	889851.9	1238676.2	1.3920	rust wins	
+small	MariaDb/query.render	calls_per_s_Nt	8174225	13447217.7	1.6451	rust wins	
+small	MariaDb/query.render	items	100	100	1.0000	reported	100
+small	MariaDb/query.render	mean_ns	1211.4	783	0.6464	reported	15065.6
+small	MariaDb/query.render	p50_ns	1083	666	0.6150	rust wins	14375
+small	MariaDb/query.render	p95_ns	1708	1292	0.7564	rust wins	20958
+small	MariaDb/query.render	p99_ns	5708	3041	0.5328	rust wins	24042
+small	MariaDb/query.render	pass_min_ns	107961	75621	0.7004	reported	1368670
+small	MariaDb/query.render	pass_ns	116669	77871	0.6675	reported	1502452
+small	MariaDb/query.render	refused	0	0		reported	0
+small	MariaDb/query.render	warmup_s	0.064	0.327	5.1094	reported	0.273
+small	MariaDb/query.render	warmup_stable	1	1	1.0000	reported	1
+small	MariaDb/query.renderStatement	alloc_bytes_per_call	7213	3510.8	0.4867	rust wins	
+small	MariaDb/query.renderStatement	allocs_per_call		46		reported	
+small	MariaDb/query.renderStatement	bytes	78286	78286	1.0000	reported	78286
+small	MariaDb/query.renderStatement	calls	532800	1344800	2.5240	reported	25800
+small	MariaDb/query.renderStatement	calls_per_s_1t	760046.7	873732.1	1.1496	rust wins	
+small	MariaDb/query.renderStatement	calls_per_s_Nt	7324052.6	9774740.5	1.3346	rust wins	
+small	MariaDb/query.renderStatement	items	100	100	1.0000	reported	100
+small	MariaDb/query.renderStatement	mean_ns	1565.9	1111.1	0.7096	reported	20331.9
+small	MariaDb/query.renderStatement	p50_ns	1417	1000	0.7057	rust wins	19250
+small	MariaDb/query.renderStatement	p95_ns	2833	1708	0.6029	rust wins	30875
+small	MariaDb/query.renderStatement	p99_ns	4083	3583	0.8775	rust wins	40000
+small	MariaDb/query.renderStatement	pass_min_ns	129211	108457	0.8394	reported	1653506
+small	MariaDb/query.renderStatement	pass_ns	139214	110460	0.7935	reported	2029112
+small	MariaDb/query.renderStatement	refused	0	0		reported	0
+small	MariaDb/query.renderStatement	warmup_s	0.192	0.209	1.0885	reported	0.213
+small	MariaDb/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+small	MongoDb/all	peak_footprint_bytes	345458056	3310000	0.0096	reported	
+small	MongoDb/all	peak_rss_bytes	370442240	6193152	0.0167	rust wins	
+small	MongoDb/first	cold_first_call_p50_ns	35105583	64542	0.0018	rust wins	
+small	MongoDb/first	cold_first_call_p95_ns	38934084	79666	0.0020	rust wins	
+small	MongoDb/first	cold_first_call_p99_ns	41974416	79917	0.0019	rust wins	
+small	MongoDb/first	cold_process_p50_ns	86361125	3335500	0.0386	rust wins	
+small	MongoDb/first	cold_process_p95_ns	96761625	3783084	0.0391	reported	
+small	MongoDb/query.render	alloc_bytes_per_call	5805	2556.7	0.4404	rust wins	
+small	MongoDb/query.render	allocs_per_call		27.13		reported	
+small	MongoDb/query.render	bytes	76684	76684	1.0000	reported	76684
+small	MongoDb/query.render	calls	1348700	2284700	1.6940	reported	28300
+small	MongoDb/query.render	calls_per_s_1t	1189590.2	1466216.3	1.2325	rust wins	
+small	MongoDb/query.render	calls_per_s_Nt	9849908.2	16060099.8	1.6305	rust wins	
+small	MongoDb/query.render	items	100	100	1.0000	reported	100
+small	MongoDb/query.render	mean_ns	886.8	648.7	0.7315	reported	15400.5
+small	MongoDb/query.render	p50_ns	833	583	0.6999	rust wins	14417
+small	MongoDb/query.render	p95_ns	1292	1000	0.7740	rust wins	22333
+small	MongoDb/query.render	p99_ns	1583	1625	1.0265	RUST LOSES	29458
+small	MongoDb/query.render	pass_min_ns	81124	62920	0.7756	reported	1112874
+small	MongoDb/query.render	pass_ns	85958	64501	0.7504	reported	1493000
+small	MongoDb/query.render	refused	0	0		reported	0
+small	MongoDb/query.render	warmup_s	0.088	0.28	3.1818	reported	0.436
+small	MongoDb/query.render	warmup_stable	1	1	1.0000	reported	1
+small	MongoDb/query.renderStatement	alloc_bytes_per_call	6579.2	3159.9	0.4803	rust wins	
+small	MongoDb/query.renderStatement	allocs_per_call		27.38		reported	
+small	MongoDb/query.renderStatement	bytes	81221	81221	1.0000	reported	81221
+small	MongoDb/query.renderStatement	calls	631000	1932800	3.0631	reported	25400
+small	MongoDb/query.renderStatement	calls_per_s_1t	894266.9	1237007	1.3833	rust wins	
+small	MongoDb/query.renderStatement	calls_per_s_Nt	8119645.2	13617444.3	1.6771	rust wins	
+small	MongoDb/query.renderStatement	items	100	100	1.0000	reported	100
+small	MongoDb/query.renderStatement	mean_ns	1253.6	774.6	0.6179	reported	19774.6
+small	MongoDb/query.renderStatement	p50_ns	1208	750	0.6209	rust wins	19042
+small	MongoDb/query.renderStatement	p95_ns	2167	959	0.4425	rust wins	27333
+small	MongoDb/query.renderStatement	p99_ns	3541	1041	0.2940	rust wins	36291
+small	MongoDb/query.renderStatement	pass_min_ns	106956	75165	0.7028	reported	1260502
+small	MongoDb/query.renderStatement	pass_ns	112334	77041	0.6858	reported	2020919
+small	MongoDb/query.renderStatement	refused	0	0		reported	0
+small	MongoDb/query.renderStatement	warmup_s	0.119	0.296	2.4874	reported	0.368
+small	MongoDb/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+small	MySql/all	peak_footprint_bytes	415958408	3293640	0.0079	reported	
+small	MySql/all	peak_rss_bytes	440991744	7077888	0.0160	rust wins	
+small	MySql/first	cold_first_call_p50_ns	37483750	79083	0.0021	rust wins	
+small	MySql/first	cold_first_call_p95_ns	43784416	99708	0.0023	rust wins	
+small	MySql/first	cold_first_call_p99_ns	46465250	114333	0.0025	rust wins	
+small	MySql/first	cold_process_p50_ns	88517000	3287667	0.0371	rust wins	
+small	MySql/first	cold_process_p95_ns	100475834	3869583	0.0385	reported	
+small	MySql/query.render	alloc_bytes_per_call	7788.2	3225.7	0.4142	rust wins	
+small	MySql/query.render	allocs_per_call		40.2		reported	
+small	MySql/query.render	bytes	76727	76727	1.0000	reported	76727
+small	MySql/query.render	calls	832700	1699300	2.0407	reported	33300
+small	MySql/query.render	calls_per_s_1t	779388.8	1079949.1	1.3856	rust wins	
+small	MySql/query.render	calls_per_s_Nt	7257064	11977001.5	1.6504	rust wins	
+small	MySql/query.render	items	100	100	1.0000	reported	100
+small	MySql/query.render	mean_ns	1388.3	881.8	0.6352	reported	15618.2
+small	MySql/query.render	p50_ns	1250	708	0.5664	rust wins	14625
+small	MySql/query.render	p95_ns	2083	1666	0.7998	rust wins	22458
+small	MySql/query.render	p99_ns	6250	2833	0.4533	rust wins	34458
+small	MySql/query.render	pass_min_ns	124292	85622	0.6889	reported	1385910
+small	MySql/query.render	pass_ns	133499	87711	0.6570	reported	1540421
+small	MySql/query.render	refused	0	0		reported	0
+small	MySql/query.render	warmup_s	0.072	0.334	4.6389	reported	0.54
+small	MySql/query.render	warmup_stable	1	1	1.0000	reported	1
+small	MySql/query.renderStatement	alloc_bytes_per_call	8022.6	3799.2	0.4736	rust wins	
+small	MySql/query.renderStatement	allocs_per_call		46.26		reported	
+small	MySql/query.renderStatement	bytes	78286	78286	1.0000	reported	78286
+small	MySql/query.renderStatement	calls	317700	1348100	4.2433	reported	21500
+small	MySql/query.renderStatement	calls_per_s_1t	702902.9	873705.7	1.2430	rust wins	
+small	MySql/query.renderStatement	calls_per_s_Nt	6745831.8	9792279.9	1.4516	rust wins	
+small	MySql/query.renderStatement	items	100	100	1.0000	reported	100
+small	MySql/query.renderStatement	mean_ns	1901	1107.9	0.5828	reported	18690.5
+small	MySql/query.renderStatement	p50_ns	1625	1000	0.6154	rust wins	17250
+small	MySql/query.renderStatement	p95_ns	3542	1791	0.5056	rust wins	30209
+small	MySql/query.renderStatement	p99_ns	5459	2625	0.4809	rust wins	39708
+small	MySql/query.renderStatement	pass_min_ns	142584	104583	0.7335	reported	1437083
+small	MySql/query.renderStatement	pass_ns	159582	110169	0.6904	reported	1785255
+small	MySql/query.renderStatement	refused	0	0		reported	0
+small	MySql/query.renderStatement	warmup_s	0.159	0.212	1.3333	reported	0.222
+small	MySql/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+small	Postgres/all	peak_footprint_bytes	355845464	3195312	0.0090	reported	
+small	Postgres/all	peak_rss_bytes	380928000	6963200	0.0183	rust wins	
+small	Postgres/first	cold_first_call_p50_ns	38742375	75958	0.0020	rust wins	
+small	Postgres/first	cold_first_call_p95_ns	44476333	98916	0.0022	rust wins	
+small	Postgres/first	cold_first_call_p99_ns	45517583	101709	0.0022	rust wins	
+small	Postgres/first	cold_process_p50_ns	90277000	3347875	0.0371	rust wins	
+small	Postgres/first	cold_process_p95_ns	97170833	3464875	0.0357	reported	
+small	Postgres/query.render	alloc_bytes_per_call	6046.5	1427	0.2360	rust wins	
+small	Postgres/query.render	allocs_per_call		24.24		reported	
+small	Postgres/query.render	bytes	78173	78173	1.0000	reported	78173
+small	Postgres/query.render	calls	759100	2288800	3.0151	reported	33900
+small	Postgres/query.render	calls_per_s_1t	595216.1	1448480.8	2.4335	rust wins	
+small	Postgres/query.render	calls_per_s_Nt	5948028.2	15819380.5	2.6596	rust wins	
+small	Postgres/query.render	items	100	100	1.0000	reported	100
+small	Postgres/query.render	mean_ns	1747.9	657.3	0.3761	reported	14950.1
+small	Postgres/query.render	p50_ns	1708	625	0.3659	rust wins	14000
+small	Postgres/query.render	p95_ns	2333	958	0.4106	rust wins	21167
+small	Postgres/query.render	p99_ns	2708	1209	0.4465	rust wins	30625
+small	Postgres/query.render	pass_min_ns	160877	63414	0.3942	reported	1068502
+small	Postgres/query.render	pass_ns	171293	65208	0.3807	reported	1481701
+small	Postgres/query.render	refused	0	0		reported	0
+small	Postgres/query.render	warmup_s	0.102	0.372	3.6471	reported	0.559
+small	Postgres/query.render	warmup_stable	1	1	1.0000	reported	1
+small	Postgres/query.renderStatement	alloc_bytes_per_call	5846.6	1742.6	0.2981	rust wins	
+small	Postgres/query.renderStatement	allocs_per_call		25.87		reported	
+small	Postgres/query.renderStatement	bytes	72508	72508	1.0000	reported	72508
+small	Postgres/query.renderStatement	calls	346200	1924600	5.5592	reported	20000
+small	Postgres/query.renderStatement	calls_per_s_1t	687091.8	1219636.6	1.7751	rust wins	
+small	Postgres/query.renderStatement	calls_per_s_Nt	6776379.1	13436347.8	1.9828	rust wins	
+small	Postgres/query.renderStatement	items	100	100	1.0000	reported	100
+small	Postgres/query.renderStatement	mean_ns	1803.5	781.4	0.4333	reported	17766.4
+small	Postgres/query.renderStatement	p50_ns	1583	750	0.4738	rust wins	16416
+small	Postgres/query.renderStatement	p95_ns	3334	1208	0.3623	rust wins	27625
+small	Postgres/query.renderStatement	p99_ns	5166	1917	0.3711	rust wins	41125
+small	Postgres/query.renderStatement	pass_min_ns	144209	75830	0.5258	reported	1491581
+small	Postgres/query.renderStatement	pass_ns	159417	77705	0.4874	reported	1666036
+small	Postgres/query.renderStatement	refused	0	0		reported	0
+small	Postgres/query.renderStatement	warmup_s	0.15	0.176	1.1733	reported	0.111
+small	Postgres/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+small	SQLite/all	peak_footprint_bytes	556516864	3277232	0.0059	reported	
+small	SQLite/all	peak_rss_bytes	581484544	7290880	0.0125	rust wins	
+small	SQLite/first	cold_first_call_p50_ns	43181666	93500	0.0022	rust wins	
+small	SQLite/first	cold_first_call_p95_ns	47643250	107584	0.0023	rust wins	
+small	SQLite/first	cold_first_call_p99_ns	48575500	119875	0.0025	rust wins	
+small	SQLite/first	cold_process_p50_ns	96355750	3362375	0.0349	rust wins	
+small	SQLite/first	cold_process_p95_ns	103266500	3743542	0.0363	reported	
+small	SQLite/query.render	alloc_bytes_per_call	9865.5	2606.6	0.2642	rust wins	
+small	SQLite/query.render	allocs_per_call		33.28		reported	
+small	SQLite/query.render	bytes	78787	78787	1.0000	reported	78787
+small	SQLite/query.render	calls	598100	1520500	2.5422	reported	33000
+small	SQLite/query.render	calls_per_s_1t	434453.5	995622.5	2.2917	rust wins	
+small	SQLite/query.render	calls_per_s_Nt	4368375.7	10856304.8	2.4852	rust wins	
+small	SQLite/query.render	items	100	100	1.0000	reported	100
+small	SQLite/query.render	mean_ns	2428.5	982.7	0.4047	reported	15323.4
+small	SQLite/query.render	p50_ns	2417	917	0.3794	rust wins	14792
+small	SQLite/query.render	p95_ns	3250	1375	0.4231	rust wins	21291
+small	SQLite/query.render	p99_ns	3625	1834	0.5059	rust wins	24209
+small	SQLite/query.render	pass_min_ns	225163	95415	0.4238	reported	1379373
+small	SQLite/query.render	pass_ns	238247	97787	0.4104	reported	1528122
+small	SQLite/query.render	refused	0	0		reported	0
+small	SQLite/query.render	warmup_s	0.159	0.372	2.3396	reported	0.226
+small	SQLite/query.render	warmup_stable	1	1	1.0000	reported	1
+small	SQLite/query.renderStatement	alloc_bytes_per_call	10785.6	4600	0.4265	rust wins	
+small	SQLite/query.renderStatement	allocs_per_call		47.43		reported	
+small	SQLite/query.renderStatement	bytes	70558	70558	1.0000	reported	70558
+small	SQLite/query.renderStatement	calls	158700	1135600	7.1556	reported	31700
+small	SQLite/query.renderStatement	calls_per_s_1t	468458.7	737449.9	1.5742	rust wins	
+small	SQLite/query.renderStatement	calls_per_s_Nt	4819404.8	8215741.2	1.7047	rust wins	
+small	SQLite/query.renderStatement	items	100	100	1.0000	reported	100
+small	SQLite/query.renderStatement	mean_ns	3381.9	1320	0.3903	reported	16385
+small	SQLite/query.renderStatement	p50_ns	2666	1000	0.3751	rust wins	15084
+small	SQLite/query.renderStatement	p95_ns	7333	3375	0.4602	rust wins	26500
+small	SQLite/query.renderStatement	p99_ns	14125	4042	0.2862	rust wins	32458
+small	SQLite/query.renderStatement	pass_min_ns	222539	128298	0.5765	reported	1465378
+small	SQLite/query.renderStatement	pass_ns	260326	131248	0.5042	reported	1628623
+small	SQLite/query.renderStatement	refused	0	0		reported	0
+small	SQLite/query.renderStatement	warmup_s	0.158	0.2	1.2658	reported	1.178
+small	SQLite/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+small	Snowflake/all	peak_footprint_bytes	361383280	3277208	0.0091	reported	
+small	Snowflake/all	peak_rss_bytes	386433024	7045120	0.0182	rust wins	
+small	Snowflake/first	cold_first_call_p50_ns	39478167	79792	0.0020	rust wins	
+small	Snowflake/first	cold_first_call_p95_ns	42275041	96417	0.0023	rust wins	
+small	Snowflake/first	cold_first_call_p99_ns	44215542	99875	0.0023	rust wins	
+small	Snowflake/first	cold_process_p50_ns	92002583	3371417	0.0366	rust wins	
+small	Snowflake/first	cold_process_p95_ns	100344541	3507375	0.0350	reported	
+small	Snowflake/query.render	alloc_bytes_per_call	5540.6	3100.2	0.5595	rust wins	
+small	Snowflake/query.render	allocs_per_call		32.14		reported	
+small	Snowflake/query.render	bytes	78282	78282	1.0000	reported	78282
+small	Snowflake/query.render	calls	948500	1849500	1.9499	reported	34200
+small	Snowflake/query.render	calls_per_s_1t	767900.1	1186417.1	1.5450	rust wins	
+small	Snowflake/query.render	calls_per_s_Nt	7229143.5	13025875.7	1.8019	rust wins	
+small	Snowflake/query.render	items	100	100	1.0000	reported	100
+small	Snowflake/query.render	mean_ns	1396.5	811.7	0.5812	reported	15083.9
+small	Snowflake/query.render	p50_ns	1333	709	0.5319	rust wins	14083
+small	Snowflake/query.render	p95_ns	2000	1000	0.5000	rust wins	21334
+small	Snowflake/query.render	p99_ns	3042	4958	1.6298	RUST LOSES	39167
+small	Snowflake/query.render	pass_min_ns	123876	79043	0.6381	reported	1336002
+small	Snowflake/query.render	pass_ns	136873	80751	0.5900	reported	1472835
+small	Snowflake/query.render	refused	0	0		reported	0
+small	Snowflake/query.render	warmup_s	0.15	0.325	2.1667	reported	0.271
+small	Snowflake/query.render	warmup_stable	1	1	1.0000	reported	1
+small	Snowflake/query.renderStatement	alloc_bytes_per_call	6925.5	2979.5	0.4302	rust wins	
+small	Snowflake/query.renderStatement	allocs_per_call		36.97		reported	
+small	Snowflake/query.renderStatement	bytes	77149	77149	1.0000	reported	77149
+small	Snowflake/query.renderStatement	calls	312100	1453900	4.6584	reported	26200
+small	Snowflake/query.renderStatement	calls_per_s_1t	692283.8	959496.3	1.3860	rust wins	
+small	Snowflake/query.renderStatement	calls_per_s_Nt	6792410	10589391.8	1.5590	rust wins	
+small	Snowflake/query.renderStatement	items	100	100	1.0000	reported	100
+small	Snowflake/query.renderStatement	mean_ns	1862.6	1018.9	0.5470	reported	17398.2
+small	Snowflake/query.renderStatement	p50_ns	1583	834	0.5268	rust wins	16250
+small	Snowflake/query.renderStatement	p95_ns	3625	2625	0.7241	rust wins	26375
+small	Snowflake/query.renderStatement	p99_ns	5667	3916	0.6910	rust wins	33875
+small	Snowflake/query.renderStatement	pass_min_ns	140749	99455	0.7066	reported	1577921
+small	Snowflake/query.renderStatement	pass_ns	160042	101292	0.6329	reported	1720253
+small	Snowflake/query.renderStatement	refused	0	0		reported	0
+small	Snowflake/query.renderStatement	warmup_s	0.137	0.207	1.5109	reported	0.247
+small	Snowflake/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+small	Trino/all	peak_footprint_bytes	311723304	3178928	0.0102	reported	
+small	Trino/all	peak_rss_bytes	336822272	6684672	0.0198	rust wins	
+small	Trino/first	cold_first_call_p50_ns	36995792	63541	0.0017	rust wins	
+small	Trino/first	cold_first_call_p95_ns	39734583	74333	0.0019	rust wins	
+small	Trino/first	cold_first_call_p99_ns	40986166	81125	0.0020	rust wins	
+small	Trino/first	cold_process_p50_ns	89133417	3325958	0.0373	rust wins	
+small	Trino/first	cold_process_p95_ns	92539334	3528708	0.0381	reported	
+small	Trino/query.render	alloc_bytes_per_call	4406.7	1502.9	0.3410	rust wins	
+small	Trino/query.render	allocs_per_call		23.71		reported	
+small	Trino/query.render	bytes	77327	77327	1.0000	reported	77327
+small	Trino/query.render	calls	1141600	2901400	2.5415	reported	30000
+small	Trino/query.render	calls_per_s_1t	1096921	1807444.2	1.6477	rust wins	
+small	Trino/query.render	calls_per_s_Nt	9490997.1	20070630.6	2.1147	rust wins	
+small	Trino/query.render	items	100	100	1.0000	reported	100
+small	Trino/query.render	mean_ns	960.5	520.3	0.5417	reported	14120
+small	Trino/query.render	p50_ns	917	500	0.5453	rust wins	13416
+small	Trino/query.render	p95_ns	1375	750	0.5455	rust wins	19833
+small	Trino/query.render	p99_ns	1750	1292	0.7383	rust wins	23708
+small	Trino/query.render	pass_min_ns	87122	47914	0.5500	reported	1049757
+small	Trino/query.render	pass_ns	92585	51667	0.5580	reported	1343662
+small	Trino/query.render	refused	0	0		reported	0
+small	Trino/query.render	warmup_s	0.079	0.336	4.2532	reported	0.267
+small	Trino/query.render	warmup_stable	1	1	1.0000	reported	1
+small	Trino/query.renderStatement	alloc_bytes_per_call	5666	2031.9	0.3586	rust wins	
+small	Trino/query.renderStatement	allocs_per_call		23.7		reported	
+small	Trino/query.renderStatement	bytes	76308	76308	1.0000	reported	76308
+small	Trino/query.renderStatement	calls	450400	2349300	5.2160	reported	26500
+small	Trino/query.renderStatement	calls_per_s_1t	901497.1	1497354.6	1.6610	rust wins	
+small	Trino/query.renderStatement	calls_per_s_Nt	8169076.5	16847091.4	2.0623	rust wins	
+small	Trino/query.renderStatement	items	100	100	1.0000	reported	100
+small	Trino/query.renderStatement	mean_ns	1435	638.3	0.4448	reported	16019.4
+small	Trino/query.renderStatement	p50_ns	1209	583	0.4822	rust wins	14917
+small	Trino/query.renderStatement	p95_ns	2666	917	0.3440	rust wins	23792
+small	Trino/query.renderStatement	p99_ns	4375	2750	0.6286	rust wins	34833
+small	Trino/query.renderStatement	pass_min_ns	110124	61789	0.5611	reported	1219164
+small	Trino/query.renderStatement	pass_ns	123171	63380	0.5146	reported	1529793
+small	Trino/query.renderStatement	refused	0	0		reported	0
+small	Trino/query.renderStatement	warmup_s	0.131	0.179	1.3664	reported	0.35
+small	Trino/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+medium	BigQuery/all	peak_footprint_bytes	416089504	4473264	0.0108	reported	
+medium	BigQuery/all	peak_rss_bytes	441122816	8847360	0.0201	rust wins	
+medium	BigQuery/first	cold_first_call_p50_ns	41762291	100791	0.0024	rust wins	
+medium	BigQuery/first	cold_first_call_p95_ns	49499125	137416	0.0028	rust wins	
+medium	BigQuery/first	cold_first_call_p99_ns	50170916	150542	0.0030	rust wins	
+medium	BigQuery/first	cold_process_p50_ns	94625125	3420458	0.0361	rust wins	
+medium	BigQuery/first	cold_process_p95_ns	107838750	3806542	0.0353	reported	
+medium	BigQuery/query.render	alloc_bytes_per_call	11286.2	4628.1	0.4101	rust wins	
+medium	BigQuery/query.render	allocs_per_call		76.32		reported	
+medium	BigQuery/query.render	bytes	205547	205547	1.0000	reported	205547
+medium	BigQuery/query.render	calls	320500	638800	1.9931	reported	20000
+medium	BigQuery/query.render	calls_per_s_1t	291259.6	412282.2	1.4155	rust wins	
+medium	BigQuery/query.render	calls_per_s_Nt	3108485.4	4676971.6	1.5046	rust wins	
+medium	BigQuery/query.render	items	100	100	1.0000	reported	100
+medium	BigQuery/query.render	mean_ns	3629.1	2381.2	0.6561	reported	28513.7
+medium	BigQuery/query.render	p50_ns	2875	2458	0.8550	rust wins	27209
+medium	BigQuery/query.render	p95_ns	7375	3875	0.5254	rust wins	40167
+medium	BigQuery/query.render	p99_ns	10334	6250	0.6048	rust wins	49500
+medium	BigQuery/query.render	pass_min_ns	338208	230497	0.6815	reported	2430545
+medium	BigQuery/query.render	pass_ns	351415	233629	0.6648	reported	2830170
+medium	BigQuery/query.render	refused	0	0		reported	0
+medium	BigQuery/query.render	warmup_s	0.177	0.406	2.2938	reported	0.2
+medium	BigQuery/query.render	warmup_stable	1	1	1.0000	reported	1
+medium	BigQuery/query.renderStatement	alloc_bytes_per_call	17869.2	11917.9	0.6670	rust wins	
+medium	BigQuery/query.renderStatement	allocs_per_call		148.27		reported	
+medium	BigQuery/query.renderStatement	bytes	231063	231063	1.0000	reported	231063
+medium	BigQuery/query.renderStatement	calls	79300	335500	4.2308	reported	20000
+medium	BigQuery/query.renderStatement	calls_per_s_1t	116962.2	219412.3	1.8759	rust wins	
+medium	BigQuery/query.renderStatement	calls_per_s_Nt	1323151.1	2504104.3	1.8925	rust wins	
+medium	BigQuery/query.renderStatement	items	100	100	1.0000	reported	100
+medium	BigQuery/query.renderStatement	mean_ns	11279.1	4473.7	0.3966	reported	39330.7
+medium	BigQuery/query.renderStatement	p50_ns	9125	3250	0.3562	rust wins	37375
+medium	BigQuery/query.renderStatement	p95_ns	25334	9709	0.3832	rust wins	60375
+medium	BigQuery/query.renderStatement	p99_ns	38792	19917	0.5134	rust wins	74333
+medium	BigQuery/query.renderStatement	pass_min_ns	866289	438629	0.5063	reported	3376462
+medium	BigQuery/query.renderStatement	pass_ns	1009380	444750	0.4406	reported	3853414
+medium	BigQuery/query.renderStatement	refused	0	0		reported	0
+medium	BigQuery/query.renderStatement	warmup_s	0.274	0.304	1.1095	reported	0.162
+medium	BigQuery/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+medium	ClickHouse/all	peak_footprint_bytes	404342128	4571592	0.0113	reported	
+medium	ClickHouse/all	peak_rss_bytes	429424640	8945664	0.0208	rust wins	
+medium	ClickHouse/first	cold_first_call_p50_ns	39702750	91625	0.0023	rust wins	
+medium	ClickHouse/first	cold_first_call_p95_ns	46298500	125750	0.0027	rust wins	
+medium	ClickHouse/first	cold_first_call_p99_ns	48888750	146083	0.0030	rust wins	
+medium	ClickHouse/first	cold_process_p50_ns	92614917	3419167	0.0369	rust wins	
+medium	ClickHouse/first	cold_process_p95_ns	101248709	3660333	0.0362	reported	
+medium	ClickHouse/query.render	alloc_bytes_per_call	8968.1	3701.3	0.4127	rust wins	
+medium	ClickHouse/query.render	allocs_per_call		60.85		reported	
+medium	ClickHouse/query.render	bytes	213267	213267	1.0000	reported	213267
+medium	ClickHouse/query.render	calls	505500	906400	1.7931	reported	20000
+medium	ClickHouse/query.render	calls_per_s_1t	415285.4	592837.5	1.4275	rust wins	
+medium	ClickHouse/query.render	calls_per_s_Nt	4358831	6653676.7	1.5265	rust wins	
+medium	ClickHouse/query.render	items	100	100	1.0000	reported	100
+medium	ClickHouse/query.render	mean_ns	2552.6	1647.8	0.6455	reported	28464.9
+medium	ClickHouse/query.render	p50_ns	1959	1125	0.5743	rust wins	26500
+medium	ClickHouse/query.render	p95_ns	5459	3584	0.6565	rust wins	42041
+medium	ClickHouse/query.render	p99_ns	7416	5667	0.7642	rust wins	48750
+medium	ClickHouse/query.render	pass_min_ns	236831	161248	0.6809	reported	2615203
+medium	ClickHouse/query.render	pass_ns	248540	163954	0.6597	reported	2766002
+medium	ClickHouse/query.render	refused	0	0		reported	0
+medium	ClickHouse/query.render	warmup_s	0.211	0.361	1.7109	reported	0.205
+medium	ClickHouse/query.render	warmup_stable	1	1	1.0000	reported	1
+medium	ClickHouse/query.renderStatement	alloc_bytes_per_call	13223.4	6650.6	0.5029	rust wins	
+medium	ClickHouse/query.renderStatement	allocs_per_call		88.18		reported	
+medium	ClickHouse/query.renderStatement	bytes	221562	221562	1.0000	reported	221562
+medium	ClickHouse/query.renderStatement	calls	218000	550100	2.5234	reported	20000
+medium	ClickHouse/query.renderStatement	calls_per_s_1t	214896.6	357910.2	1.6655	rust wins	
+medium	ClickHouse/query.renderStatement	calls_per_s_Nt	2368233.1	4075181.9	1.7208	rust wins	
+medium	ClickHouse/query.renderStatement	items	100	100	1.0000	reported	100
+medium	ClickHouse/query.renderStatement	mean_ns	5104.2	2734.4	0.5357	reported	36910.8
+medium	ClickHouse/query.renderStatement	p50_ns	4750	2417	0.5088	rust wins	33750
+medium	ClickHouse/query.renderStatement	p95_ns	8583	4833	0.5631	rust wins	57125
+medium	ClickHouse/query.renderStatement	p99_ns	12083	5958	0.4931	rust wins	76000
+medium	ClickHouse/query.renderStatement	pass_min_ns	451212	266338	0.5903	reported	3146661
+medium	ClickHouse/query.renderStatement	pass_ns	481212	271921	0.5651	reported	3608253
+medium	ClickHouse/query.renderStatement	refused	0	0		reported	0
+medium	ClickHouse/query.renderStatement	warmup_s	0.329	0.277	0.8419	reported	0.253
+medium	ClickHouse/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+medium	Databricks/all	peak_footprint_bytes	274531576	4374960	0.0159	reported	
+medium	Databricks/all	peak_rss_bytes	299696128	8355840	0.0279	rust wins	
+medium	Databricks/first	cold_first_call_p50_ns	36149750	73041	0.0020	rust wins	
+medium	Databricks/first	cold_first_call_p95_ns	38678375	88208	0.0023	rust wins	
+medium	Databricks/first	cold_first_call_p99_ns	39010333	102750	0.0026	rust wins	
+medium	Databricks/first	cold_process_p50_ns	89086959	3347959	0.0376	rust wins	
+medium	Databricks/first	cold_process_p95_ns	98096917	3608542	0.0368	reported	
+medium	Databricks/query.render	alloc_bytes_per_call	6341.8	2505.1	0.3950	rust wins	
+medium	Databricks/query.render	allocs_per_call		45.73		reported	
+medium	Databricks/query.render	bytes	211160	211160	1.0000	reported	211160
+medium	Databricks/query.render	calls	683200	1434800	2.1001	reported	20000
+medium	Databricks/query.render	calls_per_s_1t	575498.3	915527.6	1.5908	rust wins	
+medium	Databricks/query.render	calls_per_s_Nt	5820365.8	10280973.5	1.7664	rust wins	
+medium	Databricks/query.render	items	100	100	1.0000	reported	100
+medium	Databricks/query.render	mean_ns	1862.4	1042.4	0.5597	reported	24425.4
+medium	Databricks/query.render	p50_ns	1416	750	0.5297	rust wins	22583
+medium	Databricks/query.render	p95_ns	3959	3000	0.7578	rust wins	36791
+medium	Databricks/query.render	p99_ns	6834	4833	0.7072	rust wins	45292
+medium	Databricks/query.render	pass_min_ns	166039	101997	0.6143	reported	2304542
+medium	Databricks/query.render	pass_ns	180577	103665	0.5741	reported	2414214
+medium	Databricks/query.render	refused	0	0		reported	0
+medium	Databricks/query.render	warmup_s	0.178	0.326	1.8315	reported	0.382
+medium	Databricks/query.render	warmup_stable	1	1	1.0000	reported	1
+medium	Databricks/query.renderStatement	alloc_bytes_per_call	8075.9	3600.8	0.4459	rust wins	
+medium	Databricks/query.renderStatement	allocs_per_call		57.75		reported	
+medium	Databricks/query.renderStatement	bytes	235505	235505	1.0000	reported	235505
+medium	Databricks/query.renderStatement	calls	273200	1000700	3.6629	reported	20000
+medium	Databricks/query.renderStatement	calls_per_s_1t	348255.2	641896.6	1.8432	rust wins	
+medium	Databricks/query.renderStatement	calls_per_s_Nt	3730094.5	7302986.1	1.9579	rust wins	
+medium	Databricks/query.renderStatement	items	100	100	1.0000	reported	100
+medium	Databricks/query.renderStatement	mean_ns	3303.6	1500	0.4541	reported	33067.1
+medium	Databricks/query.renderStatement	p50_ns	3000	1417	0.4723	rust wins	31291
+medium	Databricks/query.renderStatement	p95_ns	5541	2292	0.4136	rust wins	48917
+medium	Databricks/query.renderStatement	p99_ns	7500	3000	0.4000	rust wins	61000
+medium	Databricks/query.renderStatement	pass_min_ns	280751	146330	0.5212	reported	2815158
+medium	Databricks/query.renderStatement	pass_ns	302037	149257	0.4942	reported	3252202
+medium	Databricks/query.renderStatement	refused	0	0		reported	0
+medium	Databricks/query.renderStatement	warmup_s	0.164	0.266	1.6220	reported	0.133
+medium	Databricks/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+medium	DuckDb/all	peak_footprint_bytes	296174912	4899248	0.0165	reported	
+medium	DuckDb/all	peak_rss_bytes	321290240	8945664	0.0278	rust wins	
+medium	DuckDb/first	cold_first_call_p50_ns	36685625	83625	0.0023	rust wins	
+medium	DuckDb/first	cold_first_call_p95_ns	40869250	97709	0.0024	rust wins	
+medium	DuckDb/first	cold_first_call_p99_ns	42877209	101917	0.0024	rust wins	
+medium	DuckDb/first	cold_process_p50_ns	90108708	3364833	0.0373	rust wins	
+medium	DuckDb/first	cold_process_p95_ns	96993708	3594833	0.0371	reported	
+medium	DuckDb/query.render	alloc_bytes_per_call	8140.2	3018.3	0.3708	rust wins	
+medium	DuckDb/query.render	allocs_per_call		47.88		reported	
+medium	DuckDb/query.render	bytes	274247	274247	1.0000	reported	274247
+medium	DuckDb/query.render	calls	401300	893100	2.2255	reported	20000
+medium	DuckDb/query.render	calls_per_s_1t	298577.9	577052.6	1.9327	rust wins	
+medium	DuckDb/query.render	calls_per_s_Nt	3225555.1	6544188.1	2.0289	rust wins	
+medium	DuckDb/query.render	items	100	100	1.0000	reported	100
+medium	DuckDb/query.render	mean_ns	3450.2	1675.4	0.4856	reported	31560.4
+medium	DuckDb/query.render	p50_ns	3000	1500	0.5000	rust wins	31000
+medium	DuckDb/query.render	p95_ns	7625	3000	0.3934	rust wins	43334
+medium	DuckDb/query.render	p99_ns	10708	6875	0.6420	rust wins	49250
+medium	DuckDb/query.render	pass_min_ns	323669	163995	0.5067	reported	3024954
+medium	DuckDb/query.render	pass_ns	339708	166460	0.4900	reported	3132958
+medium	DuckDb/query.render	refused	0	0		reported	0
+medium	DuckDb/query.render	warmup_s	0.187	0.381	2.0374	reported	0.308
+medium	DuckDb/query.render	warmup_stable	1	1	1.0000	reported	1
+medium	DuckDb/query.renderStatement	alloc_bytes_per_call	9437.8	4166.3	0.4414	rust wins	
+medium	DuckDb/query.renderStatement	allocs_per_call		50.55		reported	
+medium	DuckDb/query.renderStatement	bytes	270793	270793	1.0000	reported	270793
+medium	DuckDb/query.renderStatement	calls	228500	844500	3.6958	reported	20000
+medium	DuckDb/query.renderStatement	calls_per_s_1t	223135.7	546769.5	2.4504	rust wins	
+medium	DuckDb/query.renderStatement	calls_per_s_Nt	2468489.3	6207697.4	2.5148	rust wins	
+medium	DuckDb/query.renderStatement	items	100	100	1.0000	reported	100
+medium	DuckDb/query.renderStatement	mean_ns	5001	1779.4	0.3558	reported	37628.9
+medium	DuckDb/query.renderStatement	p50_ns	4459	1500	0.3364	rust wins	35583
+medium	DuckDb/query.renderStatement	p95_ns	8875	4416	0.4976	rust wins	61208
+medium	DuckDb/query.renderStatement	p99_ns	11125	6333	0.5693	rust wins	83083
+medium	DuckDb/query.renderStatement	pass_min_ns	437957	173706	0.3966	reported	2955797
+medium	DuckDb/query.renderStatement	pass_ns	472042	177003	0.3750	reported	3706456
+medium	DuckDb/query.renderStatement	refused	0	0		reported	0
+medium	DuckDb/query.renderStatement	warmup_s	0.206	0.261	1.2670	reported	0.452
+medium	DuckDb/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+medium	H2/all	peak_footprint_bytes	490997224	4833712	0.0098	reported	
+medium	H2/all	peak_rss_bytes	515981312	8880128	0.0172	rust wins	
+medium	H2/first	cold_first_call_p50_ns	37170500	109791	0.0030	rust wins	
+medium	H2/first	cold_first_call_p95_ns	41988875	128042	0.0030	rust wins	
+medium	H2/first	cold_first_call_p99_ns	45665334	146625	0.0032	rust wins	
+medium	H2/first	cold_process_p50_ns	89758667	3324458	0.0370	rust wins	
+medium	H2/first	cold_process_p95_ns	98749459	3591000	0.0364	reported	
+medium	H2/query.render	alloc_bytes_per_call	20741.2	3413.8	0.1646	rust wins	
+medium	H2/query.render	allocs_per_call		67.93		reported	
+medium	H2/query.render	bytes	274747	274747	1.0000	reported	274747
+medium	H2/query.render	calls	325800	628300	1.9285	reported	20000
+medium	H2/query.render	calls_per_s_1t	237677.8	408913.8	1.7205	rust wins	
+medium	H2/query.render	calls_per_s_Nt	2539503	4619411.6	1.8190	rust wins	
+medium	H2/query.render	items	100	100	1.0000	reported	100
+medium	H2/query.render	mean_ns	4323	2374.2	0.5492	reported	33046.5
+medium	H2/query.render	p50_ns	3417	2125	0.6219	rust wins	32417
+medium	H2/query.render	p95_ns	9959	4333	0.4351	rust wins	46084
+medium	H2/query.render	p99_ns	11709	8084	0.6904	rust wins	52209
+medium	H2/query.render	pass_min_ns	407750	233037	0.5715	reported	2876261
+medium	H2/query.render	pass_ns	424913	236205	0.5559	reported	3263999
+medium	H2/query.render	refused	0	0		reported	0
+medium	H2/query.render	warmup_s	0.18	0.384	2.1333	reported	0.535
+medium	H2/query.render	warmup_stable	1	1	1.0000	reported	1
+medium	H2/query.renderStatement	alloc_bytes_per_call	15850.7	6495.1	0.4098	rust wins	
+medium	H2/query.renderStatement	allocs_per_call		77.67		reported	
+medium	H2/query.renderStatement	bytes	262463	262463	1.0000	reported	262463
+medium	H2/query.renderStatement	calls	155100	544800	3.5126	reported	20000
+medium	H2/query.renderStatement	calls_per_s_1t	215350	356237.6	1.6542	rust wins	
+medium	H2/query.renderStatement	calls_per_s_Nt	2375595.3	4075789.1	1.7157	rust wins	
+medium	H2/query.renderStatement	items	100	100	1.0000	reported	100
+medium	H2/query.renderStatement	mean_ns	5339.5	2751.5	0.5153	reported	37049
+medium	H2/query.renderStatement	p50_ns	4583	2375	0.5182	rust wins	36208
+medium	H2/query.renderStatement	p95_ns	10416	5167	0.4961	rust wins	51917
+medium	H2/query.renderStatement	p99_ns	13208	10583	0.8013	rust wins	61667
+medium	H2/query.renderStatement	pass_min_ns	449455	267755	0.5957	reported	3308547
+medium	H2/query.renderStatement	pass_ns	484251	272291	0.5623	reported	3710583
+medium	H2/query.renderStatement	refused	0	0		reported	0
+medium	H2/query.renderStatement	warmup_s	0.17	0.289	1.7000	reported	0.225
+medium	H2/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+medium	MariaDb/all	peak_footprint_bytes	365872520	4555208	0.0125	reported	
+medium	MariaDb/all	peak_rss_bytes	390905856	9011200	0.0231	rust wins	
+medium	MariaDb/first	cold_first_call_p50_ns	38127375	90833	0.0024	rust wins	
+medium	MariaDb/first	cold_first_call_p95_ns	44275333	128167	0.0029	rust wins	
+medium	MariaDb/first	cold_first_call_p99_ns	44961875	142500	0.0032	rust wins	
+medium	MariaDb/first	cold_process_p50_ns	89889917	3393458	0.0378	rust wins	
+medium	MariaDb/first	cold_process_p95_ns	98422792	3811333	0.0387	reported	
+medium	MariaDb/query.render	alloc_bytes_per_call	9699.3	4378.6	0.4514	rust wins	
+medium	MariaDb/query.render	allocs_per_call		71		reported	
+medium	MariaDb/query.render	bytes	204793	204793	1.0000	reported	204793
+medium	MariaDb/query.render	calls	517200	912500	1.7643	reported	20200
+medium	MariaDb/query.render	calls_per_s_1t	404344.5	589300.2	1.4574	rust wins	
+medium	MariaDb/query.render	calls_per_s_Nt	4189474.7	6674432.5	1.5931	rust wins	
+medium	MariaDb/query.render	items	100	100	1.0000	reported	100
+medium	MariaDb/query.render	mean_ns	2674	1636.2	0.6119	reported	24931.5
+medium	MariaDb/query.render	p50_ns	1875	1209	0.6448	rust wins	23375
+medium	MariaDb/query.render	p95_ns	4833	3000	0.6207	rust wins	34959
+medium	MariaDb/query.render	p99_ns	19167	12208	0.6369	rust wins	54375
+medium	MariaDb/query.render	pass_min_ns	238957	159704	0.6683	reported	2102967
+medium	MariaDb/query.render	pass_ns	259416	162750	0.6274	reported	2490126
+medium	MariaDb/query.render	refused	0	0		reported	0
+medium	MariaDb/query.render	warmup_s	0.197	0.36	1.8274	reported	0.429
+medium	MariaDb/query.render	warmup_stable	1	1	1.0000	reported	1
+medium	MariaDb/query.renderStatement	alloc_bytes_per_call	14843.9	10563.5	0.7116	rust wins	
+medium	MariaDb/query.renderStatement	allocs_per_call		134.15		reported	
+medium	MariaDb/query.renderStatement	bytes	239967	239967	1.0000	reported	239967
+medium	MariaDb/query.renderStatement	calls	149500	457500	3.0602	reported	20000
+medium	MariaDb/query.renderStatement	calls_per_s_1t	205425	303377.6	1.4768	rust wins	
+medium	MariaDb/query.renderStatement	calls_per_s_Nt	2264289.8	3421955.2	1.5113	rust wins	
+medium	MariaDb/query.renderStatement	items	100	100	1.0000	reported	100
+medium	MariaDb/query.renderStatement	mean_ns	6059	3267.3	0.5392	reported	35635.3
+medium	MariaDb/query.renderStatement	p50_ns	4916	2417	0.4917	rust wins	31584
+medium	MariaDb/query.renderStatement	p95_ns	13000	8000	0.6154	rust wins	60667
+medium	MariaDb/query.renderStatement	p99_ns	20542	14875	0.7241	rust wins	77708
+medium	MariaDb/query.renderStatement	pass_min_ns	485957	313331	0.6448	reported	2809995
+medium	MariaDb/query.renderStatement	pass_ns	540209	325083	0.6018	reported	3388586
+medium	MariaDb/query.renderStatement	refused	0	0		reported	0
+medium	MariaDb/query.renderStatement	warmup_s	0.249	0.291	1.1687	reported	0.207
+medium	MariaDb/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+medium	MongoDb/all	peak_footprint_bytes	417269104	4489648	0.0108	reported	
+medium	MongoDb/all	peak_rss_bytes	442335232	7847936	0.0177	rust wins	
+medium	MongoDb/first	cold_first_call_p50_ns	37216458	65584	0.0018	rust wins	
+medium	MongoDb/first	cold_first_call_p95_ns	44331792	78084	0.0018	rust wins	
+medium	MongoDb/first	cold_first_call_p99_ns	46831750	83584	0.0018	rust wins	
+medium	MongoDb/first	cold_process_p50_ns	90161000	3358625	0.0373	rust wins	
+medium	MongoDb/first	cold_process_p95_ns	101504041	3787666	0.0373	reported	
+medium	MongoDb/query.render	alloc_bytes_per_call	11778.5	5389.5	0.4576	rust wins	
+medium	MongoDb/query.render	allocs_per_call		45.43		reported	
+medium	MongoDb/query.render	bytes	214567	214567	1.0000	reported	214567
+medium	MongoDb/query.render	calls	663300	1125500	1.6968	reported	20000
+medium	MongoDb/query.render	calls_per_s_1t	481429.2	723520.5	1.5029	rust wins	
+medium	MongoDb/query.render	calls_per_s_Nt	4821968.1	8058781.5	1.6713	rust wins	
+medium	MongoDb/query.render	items	100	100	1.0000	reported	100
+medium	MongoDb/query.render	mean_ns	2147	1331.8	0.6203	reported	29307.2
+medium	MongoDb/query.render	p50_ns	2041	1333	0.6531	rust wins	27875
+medium	MongoDb/query.render	p95_ns	3166	1917	0.6055	rust wins	41875
+medium	MongoDb/query.render	p99_ns	4042	3041	0.7524	rust wins	50083
+medium	MongoDb/query.render	pass_min_ns	199957	129168	0.6460	reported	2503458
+medium	MongoDb/query.render	pass_ns	210332	132460	0.6298	reported	2851078
+medium	MongoDb/query.render	refused	0	0		reported	0
+medium	MongoDb/query.render	warmup_s	0.142	0.455	3.2042	reported	0.409
+medium	MongoDb/query.render	warmup_stable	1	1	1.0000	reported	1
+medium	MongoDb/query.renderStatement	alloc_bytes_per_call	14307.1	5705.5	0.3988	rust wins	
+medium	MongoDb/query.renderStatement	allocs_per_call		47.11		reported	
+medium	MongoDb/query.renderStatement	bytes	222545	222545	1.0000	reported	222545
+medium	MongoDb/query.renderStatement	calls	231200	1008600	4.3625	reported	20000
+medium	MongoDb/query.renderStatement	calls_per_s_1t	448095	655512.8	1.4629	rust wins	
+medium	MongoDb/query.renderStatement	calls_per_s_Nt	4574511	7327112.5	1.6017	rust wins	
+medium	MongoDb/query.renderStatement	items	100	100	1.0000	reported	100
+medium	MongoDb/query.renderStatement	mean_ns	2775.1	1490.7	0.5372	reported	34434
+medium	MongoDb/query.renderStatement	p50_ns	2125	1375	0.6471	rust wins	32417
+medium	MongoDb/query.renderStatement	p95_ns	5208	2084	0.4002	rust wins	51166
+medium	MongoDb/query.renderStatement	p99_ns	9959	5250	0.5272	rust wins	63542
+medium	MongoDb/query.renderStatement	pass_min_ns	218791	143959	0.6580	reported	2870124
+medium	MongoDb/query.renderStatement	pass_ns	241042	148203	0.6148	reported	3396953
+medium	MongoDb/query.renderStatement	refused	0	0		reported	0
+medium	MongoDb/query.renderStatement	warmup_s	0.186	0.259	1.3925	reported	0.277
+medium	MongoDb/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+medium	MySql/all	peak_footprint_bytes	400213312	4587976	0.0115	reported	
+medium	MySql/all	peak_rss_bytes	425295872	9027584	0.0212	rust wins	
+medium	MySql/first	cold_first_call_p50_ns	39214209	93916	0.0024	rust wins	
+medium	MySql/first	cold_first_call_p95_ns	44426667	121000	0.0027	rust wins	
+medium	MySql/first	cold_first_call_p99_ns	45910208	140167	0.0031	rust wins	
+medium	MySql/first	cold_process_p50_ns	92271500	3385750	0.0367	rust wins	
+medium	MySql/first	cold_process_p95_ns	103400333	3687208	0.0357	reported	
+medium	MySql/query.render	alloc_bytes_per_call	10419	4732.8	0.4542	rust wins	
+medium	MySql/query.render	allocs_per_call		67.83		reported	
+medium	MySql/query.render	bytes	209687	209687	1.0000	reported	209687
+medium	MySql/query.render	calls	474700	934200	1.9680	reported	20000
+medium	MySql/query.render	calls_per_s_1t	381389.3	603307.1	1.5819	rust wins	
+medium	MySql/query.render	calls_per_s_Nt	3961482.5	6769259.2	1.7088	rust wins	
+medium	MySql/query.render	items	100	100	1.0000	reported	100
+medium	MySql/query.render	mean_ns	3004.4	1601.2	0.5330	reported	27975.6
+medium	MySql/query.render	p50_ns	2042	1209	0.5921	rust wins	26125
+medium	MySql/query.render	p95_ns	6209	2750	0.4429	rust wins	43083
+medium	MySql/query.render	p99_ns	20541	12125	0.5903	rust wins	57083
+medium	MySql/query.render	pass_min_ns	255460	157461	0.6164	reported	2151787
+medium	MySql/query.render	pass_ns	285539	159251	0.5577	reported	2716709
+medium	MySql/query.render	refused	0	0		reported	0
+medium	MySql/query.render	warmup_s	0.195	0.337	1.7282	reported	0.352
+medium	MySql/query.render	warmup_stable	1	1	1.0000	reported	1
+medium	MySql/query.renderStatement	alloc_bytes_per_call	15539.9	9968.8	0.6415	rust wins	
+medium	MySql/query.renderStatement	allocs_per_call		118.08		reported	
+medium	MySql/query.renderStatement	bytes	236341	236341	1.0000	reported	236341
+medium	MySql/query.renderStatement	calls	118100	514400	4.3556	reported	20000
+medium	MySql/query.renderStatement	calls_per_s_1t	196955.9	334463.8	1.6982	rust wins	
+medium	MySql/query.renderStatement	calls_per_s_Nt	2205167.9	3784695.5	1.7163	rust wins	
+medium	MySql/query.renderStatement	items	100	100	1.0000	reported	100
+medium	MySql/query.renderStatement	mean_ns	6489.3	2894.6	0.4461	reported	38766.8
+medium	MySql/query.renderStatement	p50_ns	5083	2167	0.4263	rust wins	34833
+medium	MySql/query.renderStatement	p95_ns	15333	8458	0.5516	rust wins	67375
+medium	MySql/query.renderStatement	p99_ns	27542	15209	0.5522	rust wins	102917
+medium	MySql/query.renderStatement	pass_min_ns	510130	282125	0.5530	reported	3037834
+medium	MySql/query.renderStatement	pass_ns	586457	287748	0.4907	reported	3888209
+medium	MySql/query.renderStatement	refused	0	0		reported	0
+medium	MySql/query.renderStatement	warmup_s	0.231	0.277	1.1991	reported	0.214
+medium	MySql/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+medium	Postgres/all	peak_footprint_bytes	324928784	4702640	0.0145	reported	
+medium	Postgres/all	peak_rss_bytes	350060544	9060352	0.0259	rust wins	
+medium	Postgres/first	cold_first_call_p50_ns	40288584	88208	0.0022	rust wins	
+medium	Postgres/first	cold_first_call_p95_ns	45333750	112500	0.0025	rust wins	
+medium	Postgres/first	cold_first_call_p99_ns	48161625	119250	0.0025	rust wins	
+medium	Postgres/first	cold_process_p50_ns	93715000	3389584	0.0362	rust wins	
+medium	Postgres/first	cold_process_p95_ns	104623250	3616000	0.0346	reported	
+medium	Postgres/query.render	alloc_bytes_per_call	8558.3	2277.4	0.2661	rust wins	
+medium	Postgres/query.render	allocs_per_call		42.65		reported	
+medium	Postgres/query.render	bytes	209087	209087	1.0000	reported	209087
+medium	Postgres/query.render	calls	487600	1183800	2.4278	reported	20000
+medium	Postgres/query.render	calls_per_s_1t	407137	756398.3	1.8578	rust wins	
+medium	Postgres/query.render	calls_per_s_Nt	4204743.6	8514131.6	2.0249	rust wins	
+medium	Postgres/query.render	items	100	100	1.0000	reported	100
+medium	Postgres/query.render	mean_ns	2633.2	1264.6	0.4803	reported	27083.2
+medium	Postgres/query.render	p50_ns	2167	959	0.4425	rust wins	25500
+medium	Postgres/query.render	p95_ns	5041	2625	0.5207	rust wins	40458
+medium	Postgres/query.render	p99_ns	6959	4166	0.5986	rust wins	48958
+medium	Postgres/query.render	pass_min_ns	238542	123664	0.5184	reported	2511757
+medium	Postgres/query.render	pass_ns	255834	125628	0.4911	reported	2634206
+medium	Postgres/query.render	refused	0	0		reported	0
+medium	Postgres/query.render	warmup_s	0.15	0.376	2.5067	reported	0.18
+medium	Postgres/query.render	warmup_stable	1	1	1.0000	reported	1
+medium	Postgres/query.renderStatement	alloc_bytes_per_call	11465	3664.4	0.3196	rust wins	
+medium	Postgres/query.renderStatement	allocs_per_call		58.1		reported	
+medium	Postgres/query.renderStatement	bytes	280997	280997	1.0000	reported	280997
+medium	Postgres/query.renderStatement	calls	103200	760600	7.3702	reported	20000
+medium	Postgres/query.renderStatement	calls_per_s_1t	210728.9	490164	2.3260	rust wins	
+medium	Postgres/query.renderStatement	calls_per_s_Nt	2300559.3	5561326.8	2.4174	rust wins	
+medium	Postgres/query.renderStatement	items	100	100	1.0000	reported	100
+medium	Postgres/query.renderStatement	mean_ns	6141.6	1978.3	0.3221	reported	38074.5
+medium	Postgres/query.renderStatement	p50_ns	5000	1666	0.3332	rust wins	36833
+medium	Postgres/query.renderStatement	p95_ns	13209	3416	0.2586	rust wins	54959
+medium	Postgres/query.renderStatement	p99_ns	21042	6750	0.3208	rust wins	67166
+medium	Postgres/query.renderStatement	pass_min_ns	470920	192750	0.4093	reported	3343126
+medium	Postgres/query.renderStatement	pass_ns	549956	196748	0.3578	reported	3787967
+medium	Postgres/query.renderStatement	refused	0	0		reported	0
+medium	Postgres/query.renderStatement	warmup_s	0.174	0.257	1.4770	reported	0.205
+medium	Postgres/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+medium	SQLite/all	peak_footprint_bytes	577193520	4800944	0.0083	reported	
+medium	SQLite/all	peak_rss_bytes	602128384	9437184	0.0157	rust wins	
+medium	SQLite/first	cold_first_call_p50_ns	45559792	113333	0.0025	rust wins	
+medium	SQLite/first	cold_first_call_p95_ns	50773416	183459	0.0036	rust wins	
+medium	SQLite/first	cold_first_call_p99_ns	54315583	199709	0.0037	rust wins	
+medium	SQLite/first	cold_process_p50_ns	98687333	3375334	0.0342	rust wins	
+medium	SQLite/first	cold_process_p95_ns	105751291	3510167	0.0332	reported	
+medium	SQLite/query.render	alloc_bytes_per_call	20737	9368.3	0.4518	rust wins	
+medium	SQLite/query.render	allocs_per_call		112.62		reported	
+medium	SQLite/query.render	bytes	221020	221020	1.0000	reported	221020
+medium	SQLite/query.render	calls	204300	400600	1.9608	reported	20000
+medium	SQLite/query.render	calls_per_s_1t	177239.7	265772.9	1.4995	rust wins	
+medium	SQLite/query.render	calls_per_s_Nt	1941886	3020893.5	1.5556	rust wins	
+medium	SQLite/query.render	items	100	100	1.0000	reported	100
+medium	SQLite/query.render	mean_ns	5999	3720.9	0.6203	reported	35545.1
+medium	SQLite/query.render	p50_ns	5041	3625	0.7191	rust wins	34500
+medium	SQLite/query.render	p95_ns	12500	6708	0.5366	rust wins	50208
+medium	SQLite/query.render	p99_ns	18250	8208	0.4498	rust wins	59500
+medium	SQLite/query.render	pass_min_ns	547994	361043	0.6588	reported	3064287
+medium	SQLite/query.render	pass_ns	571255	366578	0.6417	reported	3651167
+medium	SQLite/query.render	refused	0	0		reported	0
+medium	SQLite/query.render	warmup_s	0.202	0.392	1.9406	reported	0.469
+medium	SQLite/query.render	warmup_stable	1	1	1.0000	reported	1
+medium	SQLite/query.renderStatement	alloc_bytes_per_call	20080.5	10367.7	0.5163	rust wins	
+medium	SQLite/query.renderStatement	allocs_per_call		115.97		reported	
+medium	SQLite/query.renderStatement	bytes	256363	256363	1.0000	reported	256363
+medium	SQLite/query.renderStatement	calls	103800	365200	3.5183	reported	20000
+medium	SQLite/query.renderStatement	calls_per_s_1t	124782.7	240173.6	1.9247	rust wins	
+medium	SQLite/query.renderStatement	calls_per_s_Nt	1413363.6	2752390.5	1.9474	rust wins	
+medium	SQLite/query.renderStatement	items	100	100	1.0000	reported	100
+medium	SQLite/query.renderStatement	mean_ns	10841.4	4107.3	0.3789	reported	40900.3
+medium	SQLite/query.renderStatement	p50_ns	8625	3041	0.3526	rust wins	38625
+medium	SQLite/query.renderStatement	p95_ns	23208	8500	0.3663	rust wins	65250
+medium	SQLite/query.renderStatement	p99_ns	48000	26292	0.5477	rust wins	89041
+medium	SQLite/query.renderStatement	pass_min_ns	780297	403420	0.5170	reported	3271002
+medium	SQLite/query.renderStatement	pass_ns	945206	408457	0.4321	reported	4080798
+medium	SQLite/query.renderStatement	refused	0	0		reported	0
+medium	SQLite/query.renderStatement	warmup_s	0.327	0.298	0.9113	reported	0.251
+medium	SQLite/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+medium	Snowflake/all	peak_footprint_bytes	373048712	4391344	0.0118	reported	
+medium	Snowflake/all	peak_rss_bytes	398114816	8863744	0.0223	rust wins	
+medium	Snowflake/first	cold_first_call_p50_ns	40610084	91791	0.0023	rust wins	
+medium	Snowflake/first	cold_first_call_p95_ns	44735334	120375	0.0027	rust wins	
+medium	Snowflake/first	cold_first_call_p99_ns	48394084	130417	0.0027	rust wins	
+medium	Snowflake/first	cold_process_p50_ns	92809125	3341292	0.0360	rust wins	
+medium	Snowflake/first	cold_process_p95_ns	110179666	3749917	0.0340	reported	
+medium	Snowflake/query.render	alloc_bytes_per_call	10285.7	3660.3	0.3559	rust wins	
+medium	Snowflake/query.render	allocs_per_call		61.11		reported	
+medium	Snowflake/query.render	bytes	214862	214862	1.0000	reported	214862
+medium	Snowflake/query.render	calls	410300	951400	2.3188	reported	20000
+medium	Snowflake/query.render	calls_per_s_1t	363178.3	611657.9	1.6842	rust wins	
+medium	Snowflake/query.render	calls_per_s_Nt	3801975.8	6928042.3	1.8222	rust wins	
+medium	Snowflake/query.render	items	100	100	1.0000	reported	100
+medium	Snowflake/query.render	mean_ns	2960.2	1584.6	0.5353	reported	26706.9
+medium	Snowflake/query.render	p50_ns	2458	1208	0.4915	rust wins	24750
+medium	Snowflake/query.render	p95_ns	5791	3541	0.6115	rust wins	39667
+medium	Snowflake/query.render	p99_ns	8000	6208	0.7760	rust wins	45125
+medium	Snowflake/query.render	pass_min_ns	264081	154001	0.5832	reported	2148744
+medium	Snowflake/query.render	pass_ns	289165	157622	0.5451	reported	2659873
+medium	Snowflake/query.render	refused	0	0		reported	0
+medium	Snowflake/query.render	warmup_s	0.193	0.36	1.8653	reported	0.542
+medium	Snowflake/query.render	warmup_stable	1	1	1.0000	reported	1
+medium	Snowflake/query.renderStatement	alloc_bytes_per_call	12018.2	6546.3	0.5447	rust wins	
+medium	Snowflake/query.renderStatement	allocs_per_call		85.08		reported	
+medium	Snowflake/query.renderStatement	bytes	218662	218662	1.0000	reported	218662
+medium	Snowflake/query.renderStatement	calls	198400	641200	3.2319	reported	20000
+medium	Snowflake/query.renderStatement	calls_per_s_1t	218552.4	417555.1	1.9105	rust wins	
+medium	Snowflake/query.renderStatement	calls_per_s_Nt	2386407.3	4712609.9	1.9748	rust wins	
+medium	Snowflake/query.renderStatement	items	100	100	1.0000	reported	100
+medium	Snowflake/query.renderStatement	mean_ns	5345.4	2344.3	0.4386	reported	32550.7
+medium	Snowflake/query.renderStatement	p50_ns	4834	1958	0.4050	rust wins	30708
+medium	Snowflake/query.renderStatement	p95_ns	9041	4750	0.5254	rust wins	48042
+medium	Snowflake/query.renderStatement	p99_ns	14375	8000	0.5565	rust wins	58791
+medium	Snowflake/query.renderStatement	pass_min_ns	449538	229041	0.5095	reported	2573545
+medium	Snowflake/query.renderStatement	pass_ns	493004	233040	0.4727	reported	3334664
+medium	Snowflake/query.renderStatement	refused	0	0		reported	0
+medium	Snowflake/query.renderStatement	warmup_s	0.314	0.255	0.8121	reported	0.436
+medium	Snowflake/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+medium	Trino/all	peak_footprint_bytes	299959544	4391344	0.0146	reported	
+medium	Trino/all	peak_rss_bytes	325107712	8470528	0.0261	rust wins	
+medium	Trino/first	cold_first_call_p50_ns	37666416	66708	0.0018	rust wins	
+medium	Trino/first	cold_first_call_p95_ns	41644875	95583	0.0023	rust wins	
+medium	Trino/first	cold_first_call_p99_ns	42701667	97709	0.0023	rust wins	
+medium	Trino/first	cold_process_p50_ns	90254791	3332958	0.0369	rust wins	
+medium	Trino/first	cold_process_p95_ns	97844083	3704541	0.0379	reported	
+medium	Trino/query.render	alloc_bytes_per_call	7003.8	2527.4	0.3609	rust wins	
+medium	Trino/query.render	allocs_per_call		40.51		reported	
+medium	Trino/query.render	bytes	212808	212808	1.0000	reported	212808
+medium	Trino/query.render	calls	580000	1501000	2.5879	reported	20900
+medium	Trino/query.render	calls_per_s_1t	491973.6	958174.4	1.9476	rust wins	
+medium	Trino/query.render	calls_per_s_Nt	5035432.3	10802408.9	2.1453	rust wins	
+medium	Trino/query.render	items	100	100	1.0000	reported	100
+medium	Trino/query.render	mean_ns	2139.9	1000.2	0.4674	reported	23848.1
+medium	Trino/query.render	p50_ns	1709	750	0.4389	rust wins	22625
+medium	Trino/query.render	p95_ns	4209	1750	0.4158	rust wins	35959
+medium	Trino/query.render	p99_ns	10167	8500	0.8360	rust wins	46083
+medium	Trino/query.render	pass_min_ns	194957	97544	0.5003	reported	1999702
+medium	Trino/query.render	pass_ns	208714	99498	0.4767	reported	2393497
+medium	Trino/query.render	refused	0	0		reported	0
+medium	Trino/query.render	warmup_s	0.154	0.261	1.6948	reported	0.36
+medium	Trino/query.render	warmup_stable	1	1	1.0000	reported	1
+medium	Trino/query.renderStatement	alloc_bytes_per_call	8783	3893.8	0.4433	rust wins	
+medium	Trino/query.renderStatement	allocs_per_call		57.86		reported	
+medium	Trino/query.renderStatement	bytes	220622	220622	1.0000	reported	220622
+medium	Trino/query.renderStatement	calls	225300	975900	4.3316	reported	20000
+medium	Trino/query.renderStatement	calls_per_s_1t	297998.9	627521.8	2.1058	rust wins	
+medium	Trino/query.renderStatement	calls_per_s_Nt	3187531.6	7089327.9	2.2241	rust wins	
+medium	Trino/query.renderStatement	items	100	100	1.0000	reported	100
+medium	Trino/query.renderStatement	mean_ns	3882.6	1524.2	0.3926	reported	32978.8
+medium	Trino/query.renderStatement	p50_ns	3583	1500	0.4186	rust wins	30833
+medium	Trino/query.renderStatement	p95_ns	7208	2500	0.3468	rust wins	49750
+medium	Trino/query.renderStatement	p99_ns	10500	3333	0.3174	rust wins	60958
+medium	Trino/query.renderStatement	pass_min_ns	330046	149713	0.4536	reported	2793419
+medium	Trino/query.renderStatement	pass_ns	351374	151585	0.4314	reported	3317412
+medium	Trino/query.renderStatement	refused	0	0		reported	0
+medium	Trino/query.renderStatement	warmup_s	0.174	0.257	1.4770	reported	0.392
+medium	Trino/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+large	BigQuery/all	peak_footprint_bytes	144868504	6898120	0.0476	reported	
+large	BigQuery/all	peak_rss_bytes	169902080	10649600	0.0627	rust wins	
+large	BigQuery/first	cold_first_call_p50_ns	47854125	145750	0.0030	rust wins	
+large	BigQuery/first	cold_first_call_p95_ns	53653292	310167	0.0058	rust wins	
+large	BigQuery/first	cold_first_call_p99_ns	63271750	368375	0.0058	rust wins	
+large	BigQuery/first	cold_process_p50_ns	103308666	3821458	0.0370	rust wins	
+large	BigQuery/first	cold_process_p95_ns	116604875	4418958	0.0379	reported	
+large	BigQuery/query.render	alloc_bytes_per_call	57997.6	7956.4	0.1372	rust wins	
+large	BigQuery/query.render	allocs_per_call		299.3		reported	
+large	BigQuery/query.render	bytes	151828	151828	1.0000	reported	151828
+large	BigQuery/query.render	calls	77920	141760	1.8193	reported	19540
+large	BigQuery/query.render	calls_per_s_1t	61031.7	93720.1	1.5356	rust wins	
+large	BigQuery/query.render	calls_per_s_Nt	665417	1080037.5	1.6231	rust wins	
+large	BigQuery/query.render	items	20	20	1.0000	reported	20
+large	BigQuery/query.render	mean_ns	17287.8	10552.3	0.6104	reported	75285.6
+large	BigQuery/query.render	p50_ns	16834	10459	0.6213	rust wins	75417
+large	BigQuery/query.render	p95_ns	20458	11958	0.5845	rust wins	83708
+large	BigQuery/query.render	p99_ns	26125	12250	0.4689	rust wins	91792
+large	BigQuery/query.render	pass_min_ns	318706	200706	0.6298	reported	1343708
+large	BigQuery/query.render	pass_ns	337336	209999	0.6225	reported	1539542
+large	BigQuery/query.render	refused	0	0		reported	0
+large	BigQuery/query.render	warmup_s	0.101	0.441	4.3663	reported	0.356
+large	BigQuery/query.render	warmup_stable	1	1	1.0000	reported	1
+large	BigQuery/query.renderStatement	alloc_bytes_per_call	117057.2	175134	1.4961	RUST LOSES	
+large	BigQuery/query.renderStatement	allocs_per_call		1419.7		reported	
+large	BigQuery/query.renderStatement	bytes	693980	693980	1.0000	reported	693980
+large	BigQuery/query.renderStatement	calls	20000	23220	1.1610	reported	4380
+large	BigQuery/query.renderStatement	calls_per_s_1t	11542.2	15515	1.3442	rust wins	
+large	BigQuery/query.renderStatement	calls_per_s_Nt	129897.3	177139.7	1.3637	rust wins	
+large	BigQuery/query.renderStatement	items	20	20	1.0000	reported	20
+large	BigQuery/query.renderStatement	mean_ns	92897.7	64566	0.6950	reported	321405.1
+large	BigQuery/query.renderStatement	p50_ns	106208	82500	0.7768	rust wins	357792
+large	BigQuery/query.renderStatement	p95_ns	238500	135250	0.5671	rust wins	453500
+large	BigQuery/query.renderStatement	p99_ns	284125	144584	0.5089	rust wins	478958
+large	BigQuery/query.renderStatement	pass_min_ns	1699711	1273960	0.7495	reported	6143458
+large	BigQuery/query.renderStatement	pass_ns	1772331	1287791	0.7266	reported	6317126
+large	BigQuery/query.renderStatement	refused	0	0		reported	0
+large	BigQuery/query.renderStatement	warmup_s	0.24	0.453	1.8875	reported	0.272
+large	BigQuery/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+large	ClickHouse/all	peak_footprint_bytes	145605832	7160240	0.0492	reported	
+large	ClickHouse/all	peak_rss_bytes	170672128	10878976	0.0637	rust wins	
+large	ClickHouse/first	cold_first_call_p50_ns	42579500	116292	0.0027	rust wins	
+large	ClickHouse/first	cold_first_call_p95_ns	45780917	188958	0.0041	rust wins	
+large	ClickHouse/first	cold_first_call_p99_ns	46804750	191250	0.0041	rust wins	
+large	ClickHouse/first	cold_process_p50_ns	100263125	3850958	0.0384	rust wins	
+large	ClickHouse/first	cold_process_p95_ns	108302166	4152667	0.0383	reported	
+large	ClickHouse/query.render	alloc_bytes_per_call	21179.6	10192.9	0.4813	rust wins	
+large	ClickHouse/query.render	allocs_per_call		145.6		reported	
+large	ClickHouse/query.render	bytes	225994	225994	1.0000	reported	225994
+large	ClickHouse/query.render	calls	166880	264280	1.5837	reported	16300
+large	ClickHouse/query.render	calls_per_s_1t	139527.2	174030.5	1.2473	rust wins	
+large	ClickHouse/query.render	calls_per_s_Nt	1500882.2	1957718.5	1.3044	rust wins	
+large	ClickHouse/query.render	items	20	20	1.0000	reported	20
+large	ClickHouse/query.render	mean_ns	7539.7	5687.4	0.7543	reported	91898.2
+large	ClickHouse/query.render	p50_ns	7375	6125	0.8305	rust wins	89083
+large	ClickHouse/query.render	p95_ns	9334	6833	0.7321	rust wins	100250
+large	ClickHouse/query.render	p99_ns	10875	7041	0.6474	rust wins	106750
+large	ClickHouse/query.render	pass_min_ns	136999	108417	0.7914	reported	1757627
+large	ClickHouse/query.render	pass_ns	147582	113125	0.7665	reported	1827130
+large	ClickHouse/query.render	refused	0	0		reported	0
+large	ClickHouse/query.render	warmup_s	0.082	0.448	5.4634	reported	0.536
+large	ClickHouse/query.render	warmup_stable	1	1	1.0000	reported	1
+large	ClickHouse/query.renderStatement	alloc_bytes_per_call	156487.2	100189.9	0.6402	rust wins	
+large	ClickHouse/query.renderStatement	allocs_per_call		994.15		reported	
+large	ClickHouse/query.renderStatement	bytes	743656	743656	1.0000	reported	743656
+large	ClickHouse/query.renderStatement	calls	20000	46180	2.3090	reported	4460
+large	ClickHouse/query.renderStatement	calls_per_s_1t	11123.2	31356.6	2.8190	rust wins	
+large	ClickHouse/query.renderStatement	calls_per_s_Nt	124882.1	359106.8	2.8756	rust wins	
+large	ClickHouse/query.renderStatement	items	20	20	1.0000	reported	20
+large	ClickHouse/query.renderStatement	mean_ns	94708.6	32166.7	0.3396	reported	310126.9
+large	ClickHouse/query.renderStatement	p50_ns	106500	35833	0.3365	rust wins	317583
+large	ClickHouse/query.renderStatement	p95_ns	153250	51417	0.3355	rust wins	415708
+large	ClickHouse/query.renderStatement	p99_ns	172875	52250	0.3022	rust wins	441541
+large	ClickHouse/query.renderStatement	pass_min_ns	1755083	628624	0.3582	reported	5944918
+large	ClickHouse/query.renderStatement	pass_ns	1819794	641417	0.3525	reported	6065709
+large	ClickHouse/query.renderStatement	refused	0	0		reported	0
+large	ClickHouse/query.renderStatement	warmup_s	0.179	0.439	2.4525	reported	0.275
+large	ClickHouse/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+large	Databricks/all	peak_footprint_bytes	126780616	6865352	0.0542	reported	
+large	Databricks/all	peak_rss_bytes	151797760	9846784	0.0649	rust wins	
+large	Databricks/first	cold_first_call_p50_ns	38153208	88958	0.0023	rust wins	
+large	Databricks/first	cold_first_call_p95_ns	45504042	107167	0.0024	rust wins	
+large	Databricks/first	cold_first_call_p99_ns	46534916	116834	0.0025	rust wins	
+large	Databricks/first	cold_process_p50_ns	93229750	3790375	0.0407	rust wins	
+large	Databricks/first	cold_process_p95_ns	102589000	4199958	0.0409	reported	
+large	Databricks/query.render	alloc_bytes_per_call	21055.6	4727.8	0.2245	rust wins	
+large	Databricks/query.render	allocs_per_call		133		reported	
+large	Databricks/query.render	bytes	151828	151828	1.0000	reported	151828
+large	Databricks/query.render	calls	149660	472780	3.1590	reported	20000
+large	Databricks/query.render	calls_per_s_1t	148683.1	306272.6	2.0599	rust wins	
+large	Databricks/query.render	calls_per_s_Nt	1584335.4	3426258.1	2.1626	rust wins	
+large	Databricks/query.render	items	20	20	1.0000	reported	20
+large	Databricks/query.render	mean_ns	7140.6	3163.4	0.4430	reported	71229.6
+large	Databricks/query.render	p50_ns	6958	3125	0.4491	rust wins	70625
+large	Databricks/query.render	p95_ns	8291	3375	0.4071	rust wins	82542
+large	Databricks/query.render	p99_ns	9709	3500	0.3605	rust wins	93375
+large	Databricks/query.render	pass_min_ns	128791	60958	0.4733	reported	1187124
+large	Databricks/query.render	pass_ns	140082	62752	0.4480	reported	1436999
+large	Databricks/query.render	refused	0	0		reported	0
+large	Databricks/query.render	warmup_s	0.063	0.415	6.5873	reported	0.384
+large	Databricks/query.render	warmup_stable	1	1	1.0000	reported	1
+large	Databricks/query.renderStatement	alloc_bytes_per_call	35515.6	12774	0.3597	rust wins	
+large	Databricks/query.renderStatement	allocs_per_call		348.85		reported	
+large	Databricks/query.renderStatement	bytes	743688	743688	1.0000	reported	743688
+large	Databricks/query.renderStatement	calls	42220	150340	3.5609	reported	4740
+large	Databricks/query.renderStatement	calls_per_s_1t	41479.8	100574.2	2.4247	rust wins	
+large	Databricks/query.renderStatement	calls_per_s_Nt	459540.1	1134615.3	2.4690	rust wins	
+large	Databricks/query.renderStatement	items	20	20	1.0000	reported	20
+large	Databricks/query.renderStatement	mean_ns	25968.4	9911.2	0.3817	reported	302531.7
+large	Databricks/query.renderStatement	p50_ns	28250	10833	0.3835	rust wins	299333
+large	Databricks/query.renderStatement	p95_ns	47292	18208	0.3850	rust wins	422458
+large	Databricks/query.renderStatement	p99_ns	55708	18625	0.3343	rust wins	461583
+large	Databricks/query.renderStatement	pass_min_ns	471126	191585	0.4067	reported	5160668
+large	Databricks/query.renderStatement	pass_ns	501629	197250	0.3932	reported	6023376
+large	Databricks/query.renderStatement	refused	0	0		reported	0
+large	Databricks/query.renderStatement	warmup_s	0.12	0.463	3.8583	reported	0.266
+large	Databricks/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+large	DuckDb/all	peak_footprint_bytes	728270432	123830776	0.1700	reported	
+large	DuckDb/all	peak_rss_bytes	753090560	127582208	0.1694	rust wins	
+large	DuckDb/first	cold_first_call_p50_ns	52641167	339417	0.0064	rust wins	
+large	DuckDb/first	cold_first_call_p95_ns	89108958	1157083	0.0130	rust wins	
+large	DuckDb/first	cold_first_call_p99_ns	89824834	1166417	0.0130	rust wins	
+large	DuckDb/first	cold_process_p50_ns	124967208	7590458	0.0607	rust wins	
+large	DuckDb/first	cold_process_p95_ns	187311292	10137375	0.0541	reported	
+large	DuckDb/query.render	alloc_bytes_per_call	200743.6	157101.2	0.7826	rust wins	
+large	DuckDb/query.render	allocs_per_call		1436.25		reported	
+large	DuckDb/query.render	bytes	2676707	2676707	1.0000	reported	2676707
+large	DuckDb/query.render	calls	20000	31440	1.5720	reported	1720
+large	DuckDb/query.render	calls_per_s_1t	10840.7	20958	1.9333	rust wins	
+large	DuckDb/query.render	calls_per_s_Nt	122003.4	238854	1.9578	rust wins	
+large	DuckDb/query.render	items	20	20	1.0000	reported	20
+large	DuckDb/query.render	mean_ns	95802.8	47674.3	0.4976	reported	854029.3
+large	DuckDb/query.render	p50_ns	43958	24958	0.5678	rust wins	533417
+large	DuckDb/query.render	p95_ns	653833	232708	0.3559	rust wins	4160417
+large	DuckDb/query.render	p99_ns	774083	240208	0.3103	rust wins	5046791
+large	DuckDb/query.render	pass_min_ns	1770670	936877	0.5291	reported	16701585
+large	DuckDb/query.render	pass_ns	1908624	950168	0.4978	reported	16901207
+large	DuckDb/query.render	refused	0	0		reported	0
+large	DuckDb/query.render	warmup_s	0.227	0.604	2.6608	reported	0.862
+large	DuckDb/query.render	warmup_stable	1	1	1.0000	reported	1
+large	DuckDb/query.renderStatement	alloc_bytes_per_call	3370960.4	633097.8	0.1878	rust wins	
+large	DuckDb/query.renderStatement	allocs_per_call		9383.85		reported	
+large	DuckDb/query.renderStatement	bytes	19604624	19604624	1.0000	reported	19604624
+large	DuckDb/query.renderStatement	calls	1660	7540	4.5422	reported	180
+large	DuckDb/query.renderStatement	calls_per_s_1t	395.6	1708.4	4.3185	rust wins	
+large	DuckDb/query.renderStatement	calls_per_s_Nt	4562.1	19547.5	4.2848	rust wins	
+large	DuckDb/query.renderStatement	items	20	20	1.0000	reported	20
+large	DuckDb/query.renderStatement	mean_ns	2567280.3	594440.1	0.2315	reported	7528722.4
+large	DuckDb/query.renderStatement	p50_ns	2647125	612209	0.2313	rust wins	7568167
+large	DuckDb/query.renderStatement	p95_ns	4830666	1017875	0.2107	rust wins	8463500
+large	DuckDb/query.renderStatement	p99_ns	5061834	1038875	0.2052	rust wins	10426541
+large	DuckDb/query.renderStatement	pass_min_ns	49524379	11752792	0.2373	reported	147738126
+large	DuckDb/query.renderStatement	pass_ns	50842626	11885918	0.2338	reported	150751125
+large	DuckDb/query.renderStatement	refused	0	0		reported	0
+large	DuckDb/query.renderStatement	warmup_s	0.566	0.714	1.2615	reported	2.267
+large	DuckDb/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+large	H2/all	peak_footprint_bytes	399705480	52085192	0.1303	reported	
+large	H2/all	peak_rss_bytes	424673280	56066048	0.1320	rust wins	
+large	H2/first	cold_first_call_p50_ns	46453500	230875	0.0050	rust wins	
+large	H2/first	cold_first_call_p95_ns	52771584	350833	0.0066	rust wins	
+large	H2/first	cold_first_call_p99_ns	92180333	2248625	0.0244	rust wins	
+large	H2/first	cold_process_p50_ns	115109458	4515083	0.0392	rust wins	
+large	H2/first	cold_process_p95_ns	126879584	6230875	0.0491	reported	
+large	H2/query.render	alloc_bytes_per_call	333043.6	104348.9	0.3133	rust wins	
+large	H2/query.render	allocs_per_call		1599.05		reported	
+large	H2/query.render	bytes	1489508	1489508	1.0000	reported	1489508
+large	H2/query.render	calls	21500	33340	1.5507	reported	2860
+large	H2/query.render	calls_per_s_1t	15243.8	22625.1	1.4842	rust wins	
+large	H2/query.render	calls_per_s_Nt	167021.2	257939.2	1.5444	rust wins	
+large	H2/query.render	items	20	20	1.0000	reported	20
+large	H2/query.render	mean_ns	67347.1	44948.9	0.6674	reported	520012.2
+large	H2/query.render	p50_ns	59833	49000	0.8189	rust wins	456167
+large	H2/query.render	p95_ns	132583	64375	0.4855	rust wins	945125
+large	H2/query.render	p99_ns	138125	65875	0.4769	rust wins	972833
+large	H2/query.render	pass_min_ns	1288625	883416	0.6855	reported	10217625
+large	H2/query.render	pass_ns	1333166	895540	0.6717	reported	10306752
+large	H2/query.render	refused	0	0		reported	0
+large	H2/query.render	warmup_s	0.222	0.495	2.2297	reported	0.608
+large	H2/query.render	warmup_stable	1	1	1.0000	reported	1
+large	H2/query.renderStatement	alloc_bytes_per_call	1311486.4	754143.6	0.5750	rust wins	
+large	H2/query.renderStatement	allocs_per_call		5790		reported	
+large	H2/query.renderStatement	bytes	9944268	9944268	1.0000	reported	9944268
+large	H2/query.renderStatement	calls	10900	19600	1.7982	reported	460
+large	H2/query.renderStatement	calls_per_s_1t	2938.7	4389.7	1.4938	rust wins	
+large	H2/query.renderStatement	calls_per_s_Nt	32251.1	49899.9	1.5472	rust wins	
+large	H2/query.renderStatement	items	20	20	1.0000	reported	20
+large	H2/query.renderStatement	mean_ns	372464.4	229132.3	0.6152	reported	3178817.1
+large	H2/query.renderStatement	p50_ns	251166	139792	0.5566	rust wins	2961791
+large	H2/query.renderStatement	p95_ns	2283292	256625	0.1124	rust wins	5859333
+large	H2/query.renderStatement	p99_ns	2512667	1932208	0.7690	rust wins	6595167
+large	H2/query.renderStatement	pass_min_ns	6619793	4520501	0.6829	reported	62307210
+large	H2/query.renderStatement	pass_ns	7140958	4580667	0.6415	reported	62891247
+large	H2/query.renderStatement	refused	0	0		reported	0
+large	H2/query.renderStatement	warmup_s	0.35	0.597	1.7057	reported	0.628
+large	H2/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+large	MariaDb/all	peak_footprint_bytes	154092768	7061936	0.0458	reported	
+large	MariaDb/all	peak_rss_bytes	179142656	10878976	0.0607	rust wins	
+large	MariaDb/first	cold_first_call_p50_ns	45867833	154833	0.0034	rust wins	
+large	MariaDb/first	cold_first_call_p95_ns	52286875	284625	0.0054	rust wins	
+large	MariaDb/first	cold_first_call_p99_ns	54550917	365166	0.0067	rust wins	
+large	MariaDb/first	cold_process_p50_ns	100034125	3838875	0.0384	rust wins	
+large	MariaDb/first	cold_process_p95_ns	118310000	4540166	0.0384	reported	
+large	MariaDb/query.render	alloc_bytes_per_call	31260.4	23969.1	0.7668	rust wins	
+large	MariaDb/query.render	allocs_per_call		271.4		reported	
+large	MariaDb/query.render	bytes	151828	151828	1.0000	reported	151828
+large	MariaDb/query.render	calls	105320	191720	1.8204	reported	18360
+large	MariaDb/query.render	calls_per_s_1t	88334.6	125223.2	1.4176	rust wins	
+large	MariaDb/query.render	calls_per_s_Nt	959056.1	1406193.8	1.4662	rust wins	
+large	MariaDb/query.render	items	20	20	1.0000	reported	20
+large	MariaDb/query.render	mean_ns	11518.9	7818.4	0.6787	reported	79781.8
+large	MariaDb/query.render	p50_ns	11333	8375	0.7390	rust wins	78959
+large	MariaDb/query.render	p95_ns	13375	9417	0.7041	rust wins	92292
+large	MariaDb/query.render	p99_ns	15375	10750	0.6992	rust wins	101541
+large	MariaDb/query.render	pass_min_ns	215667	152126	0.7054	reported	1335083
+large	MariaDb/query.render	pass_ns	227085	155125	0.6831	reported	1599791
+large	MariaDb/query.render	refused	0	0		reported	0
+large	MariaDb/query.render	warmup_s	0.088	0.362	4.1136	reported	0.235
+large	MariaDb/query.render	warmup_stable	1	1	1.0000	reported	1
+large	MariaDb/query.renderStatement	alloc_bytes_per_call	168683.2	123341.6	0.7312	rust wins	
+large	MariaDb/query.renderStatement	allocs_per_call		1902.1		reported	
+large	MariaDb/query.renderStatement	bytes	743688	743688	1.0000	reported	743688
+large	MariaDb/query.renderStatement	calls	20000	34660	1.7330	reported	4040
+large	MariaDb/query.renderStatement	calls_per_s_1t	15244.7	23172.5	1.5200	rust wins	
+large	MariaDb/query.renderStatement	calls_per_s_Nt	168770.7	259863	1.5397	rust wins	
+large	MariaDb/query.renderStatement	items	20	20	1.0000	reported	20
+large	MariaDb/query.renderStatement	mean_ns	69949.3	43261.2	0.6185	reported	348063.7
+large	MariaDb/query.renderStatement	p50_ns	46584	29958	0.6431	rust wins	354958
+large	MariaDb/query.renderStatement	p95_ns	213291	137708	0.6456	rust wins	597750
+large	MariaDb/query.renderStatement	p99_ns	243083	155084	0.6380	rust wins	673708
+large	MariaDb/query.renderStatement	pass_min_ns	1285165	851043	0.6622	reported	6379168
+large	MariaDb/query.renderStatement	pass_ns	1327751	862041	0.6492	reported	6957915
+large	MariaDb/query.renderStatement	refused	0	0		reported	0
+large	MariaDb/query.renderStatement	warmup_s	0.248	0.453	1.8266	reported	0.243
+large	MariaDb/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+large	MongoDb/all	peak_footprint_bytes	124011648	4751792	0.0383	reported	
+large	MongoDb/all	peak_rss_bytes	149094400	7520256	0.0504	rust wins	
+large	MongoDb/first	cold_first_call_p50_ns	42031458	93291	0.0022	rust wins	
+large	MongoDb/first	cold_first_call_p95_ns	45437375	110875	0.0024	rust wins	
+large	MongoDb/first	cold_first_call_p99_ns	45512500	118542	0.0026	rust wins	
+large	MongoDb/first	cold_process_p50_ns	96193667	3696833	0.0384	rust wins	
+large	MongoDb/first	cold_process_p95_ns	99976916	3915166	0.0392	reported	
+large	MongoDb/query.render	alloc_bytes_per_call	32920	21819.8	0.6628	rust wins	
+large	MongoDb/query.render	allocs_per_call		204.4		reported	
+large	MongoDb/query.render	bytes	130591	130591	1.0000	reported	130591
+large	MongoDb/query.render	calls	108380	266580	2.4597	reported	20000
+large	MongoDb/query.render	calls_per_s_1t	130717.5	174024.5	1.3313	rust wins	
+large	MongoDb/query.render	calls_per_s_Nt	1378584.3	1937736.2	1.4056	rust wins	
+large	MongoDb/query.render	items	20	20	1.0000	reported	20
+large	MongoDb/query.render	mean_ns	8146.9	5646	0.6930	reported	70182.4
+large	MongoDb/query.render	p50_ns	8167	5750	0.7041	rust wins	68833
+large	MongoDb/query.render	p95_ns	10291	6250	0.6073	rust wins	77875
+large	MongoDb/query.render	p99_ns	13334	6375	0.4781	rust wins	82958
+large	MongoDb/query.render	pass_min_ns	143332	109959	0.7672	reported	1233543
+large	MongoDb/query.render	pass_ns	157874	112291	0.7113	reported	1399043
+large	MongoDb/query.render	refused	0	0		reported	0
+large	MongoDb/query.render	warmup_s	0.05	0.431	8.6200	reported	0.253
+large	MongoDb/query.render	warmup_stable	1	1	1.0000	reported	1
+large	MongoDb/query.renderStatement	alloc_bytes_per_call	45062	13373.5	0.2968	rust wins	
+large	MongoDb/query.renderStatement	allocs_per_call		84.85		reported	
+large	MongoDb/query.renderStatement	bytes	344945	344945	1.0000	reported	344945
+large	MongoDb/query.renderStatement	calls	96100	349600	3.6379	reported	9540
+large	MongoDb/query.renderStatement	calls_per_s_1t	124737.3	234782.1	1.8822	rust wins	
+large	MongoDb/query.renderStatement	calls_per_s_Nt	1301312	2616911.8	2.0110	rust wins	
+large	MongoDb/query.renderStatement	items	20	20	1.0000	reported	20
+large	MongoDb/query.renderStatement	mean_ns	9536.7	4228.8	0.4434	reported	143490.6
+large	MongoDb/query.renderStatement	p50_ns	7084	3500	0.4941	rust wins	127875
+large	MongoDb/query.renderStatement	p95_ns	21958	9125	0.4156	rust wins	219083
+large	MongoDb/query.renderStatement	p99_ns	26375	9500	0.3602	rust wins	241959
+large	MongoDb/query.renderStatement	pass_min_ns	155707	81669	0.5245	reported	2579248
+large	MongoDb/query.renderStatement	pass_ns	169917	84083	0.4948	reported	2789998
+large	MongoDb/query.renderStatement	refused	0	0		reported	0
+large	MongoDb/query.renderStatement	warmup_s	0.149	0.317	2.1275	reported	0.203
+large	MongoDb/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+large	MySql/all	peak_footprint_bytes	149128440	7373256	0.0494	reported	
+large	MySql/all	peak_rss_bytes	174178304	11206656	0.0643	rust wins	
+large	MySql/first	cold_first_call_p50_ns	45435334	148667	0.0033	rust wins	
+large	MySql/first	cold_first_call_p95_ns	52309625	301458	0.0058	rust wins	
+large	MySql/first	cold_first_call_p99_ns	53681208	329500	0.0061	rust wins	
+large	MySql/first	cold_process_p50_ns	100292000	3803250	0.0379	rust wins	
+large	MySql/first	cold_process_p95_ns	115855000	4118583	0.0355	reported	
+large	MySql/query.render	alloc_bytes_per_call	31919.6	24323	0.7620	rust wins	
+large	MySql/query.render	allocs_per_call		271.35		reported	
+large	MySql/query.render	bytes	151828	151828	1.0000	reported	151828
+large	MySql/query.render	calls	90340	183080	2.0266	reported	18560
+large	MySql/query.render	calls_per_s_1t	75293.4	120039	1.5943	rust wins	
+large	MySql/query.render	calls_per_s_Nt	829803.7	1339093.1	1.6137	rust wins	
+large	MySql/query.render	items	20	20	1.0000	reported	20
+large	MySql/query.render	mean_ns	13731.1	8184.3	0.5960	reported	78446
+large	MySql/query.render	p50_ns	13542	8750	0.6461	rust wins	77666
+large	MySql/query.render	p95_ns	15875	9875	0.6220	rust wins	91583
+large	MySql/query.render	p99_ns	18125	10042	0.5540	rust wins	101708
+large	MySql/query.render	pass_min_ns	242918	160833	0.6621	reported	1344085
+large	MySql/query.render	pass_ns	271792	162917	0.5994	reported	1563622
+large	MySql/query.render	refused	0	0		reported	0
+large	MySql/query.render	warmup_s	0.091	0.319	3.5055	reported	0.238
+large	MySql/query.render	warmup_stable	1	1	1.0000	reported	1
+large	MySql/query.renderStatement	alloc_bytes_per_call	161377.2	132403.5	0.8205	rust wins	
+large	MySql/query.renderStatement	allocs_per_call		1790.5		reported	
+large	MySql/query.renderStatement	bytes	743688	743688	1.0000	reported	743688
+large	MySql/query.renderStatement	calls	20000	36080	1.8040	reported	3540
+large	MySql/query.renderStatement	calls_per_s_1t	15420.5	24274	1.5741	rust wins	
+large	MySql/query.renderStatement	calls_per_s_Nt	169809.3	272883.8	1.6070	rust wins	
+large	MySql/query.renderStatement	items	20	20	1.0000	reported	20
+large	MySql/query.renderStatement	mean_ns	71383.1	41116.5	0.5760	reported	374466.3
+large	MySql/query.renderStatement	p50_ns	53292	26375	0.4949	rust wins	373958
+large	MySql/query.renderStatement	p95_ns	190459	139167	0.7307	rust wins	654709
+large	MySql/query.renderStatement	p99_ns	226083	150958	0.6677	rust wins	767083
+large	MySql/query.renderStatement	pass_min_ns	1272001	808501	0.6356	reported	6573084
+large	MySql/query.renderStatement	pass_ns	1339751	819251	0.6115	reported	7363080
+large	MySql/query.renderStatement	refused	0	0		reported	0
+large	MySql/query.renderStatement	warmup_s	0.213	0.457	2.1455	reported	0.31
+large	MySql/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+large	Postgres/all	peak_footprint_bytes	668927608	115130872	0.1721	reported	
+large	Postgres/all	peak_rss_bytes	693780480	119242752	0.1719	rust wins	
+large	Postgres/first	cold_first_call_p50_ns	45114875	146959	0.0033	rust wins	
+large	Postgres/first	cold_first_call_p95_ns	108315333	2238333	0.0207	rust wins	
+large	Postgres/first	cold_first_call_p99_ns	111776208	2337875	0.0209	rust wins	
+large	Postgres/first	cold_process_p50_ns	109360500	4201250	0.0384	rust wins	
+large	Postgres/first	cold_process_p95_ns	217180000	11089000	0.0511	reported	
+large	Postgres/query.render	alloc_bytes_per_call	47212.8	9527	0.2018	rust wins	
+large	Postgres/query.render	allocs_per_call		139.8		reported	
+large	Postgres/query.render	bytes	248619	248619	1.0000	reported	248619
+large	Postgres/query.render	calls	59600	211580	3.5500	reported	13940
+large	Postgres/query.render	calls_per_s_1t	46129.2	141953.2	3.0773	rust wins	
+large	Postgres/query.render	calls_per_s_Nt	526906.7	1612768.8	3.0608	rust wins	
+large	Postgres/query.render	items	20	20	1.0000	reported	20
+large	Postgres/query.render	mean_ns	22823.6	7061	0.3094	reported	105529.3
+large	Postgres/query.render	p50_ns	10542	5750	0.5454	rust wins	98166
+large	Postgres/query.render	p95_ns	97333	20375	0.2093	rust wins	180875
+large	Postgres/query.render	p99_ns	106542	20917	0.1963	rust wins	194167
+large	Postgres/query.render	pass_min_ns	397414	131918	0.3319	reported	1930793
+large	Postgres/query.render	pass_ns	455710	140581	0.3085	reported	2104333
+large	Postgres/query.render	refused	0	0		reported	0
+large	Postgres/query.render	warmup_s	0.186	0.378	2.0323	reported	0.313
+large	Postgres/query.render	warmup_stable	1	1	1.0000	reported	1
+large	Postgres/query.renderStatement	alloc_bytes_per_call	6897553.2	4325981.6	0.6272	rust wins	
+large	Postgres/query.renderStatement	allocs_per_call		35848.6		reported	
+large	Postgres/query.renderStatement	bytes	18926032	18926032	1.0000	reported	18926032
+large	Postgres/query.renderStatement	calls	1120	3520	3.1429	reported	160
+large	Postgres/query.renderStatement	calls_per_s_1t	266.7	791.8	2.9689	rust wins	
+large	Postgres/query.renderStatement	calls_per_s_Nt	3061.7	8999.1	2.9392	rust wins	
+large	Postgres/query.renderStatement	items	20	20	1.0000	reported	20
+large	Postgres/query.renderStatement	mean_ns	3881965.1	1273130.2	0.3280	reported	8692514.6
+large	Postgres/query.renderStatement	p50_ns	3907375	1623667	0.4155	rust wins	8638125
+large	Postgres/query.renderStatement	p95_ns	8775125	1988292	0.2266	rust wins	10215833
+large	Postgres/query.renderStatement	p99_ns	9352916	2024917	0.2165	rust wins	12006083
+large	Postgres/query.renderStatement	pass_min_ns	74144750	25196083	0.3398	reported	169739668
+large	Postgres/query.renderStatement	pass_ns	76929459	25439874	0.3307	reported	171922044
+large	Postgres/query.renderStatement	refused	0	0		reported	0
+large	Postgres/query.renderStatement	warmup_s	1.145	0.614	0.5362	reported	2.573
+large	Postgres/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+large	SQLite/all	peak_footprint_bytes	544179664	49005024	0.0901	reported	
+large	SQLite/all	peak_rss_bytes	569147392	53215232	0.0935	rust wins	
+large	SQLite/first	cold_first_call_p50_ns	63059875	279125	0.0044	rust wins	
+large	SQLite/first	cold_first_call_p95_ns	71371625	783458	0.0110	rust wins	
+large	SQLite/first	cold_first_call_p99_ns	72382375	888708	0.0123	rust wins	
+large	SQLite/first	cold_process_p50_ns	124371792	4371584	0.0351	rust wins	
+large	SQLite/first	cold_process_p95_ns	140348500	7004083	0.0499	reported	
+large	SQLite/query.render	alloc_bytes_per_call	202772.4	103923.2	0.5125	rust wins	
+large	SQLite/query.render	allocs_per_call		905.7		reported	
+large	SQLite/query.render	bytes	379206	379206	1.0000	reported	379206
+large	SQLite/query.render	calls	20000	29900	1.4950	reported	7360
+large	SQLite/query.render	calls_per_s_1t	9347.4	19934.2	2.1326	rust wins	
+large	SQLite/query.render	calls_per_s_Nt	106540.9	230616.2	2.1646	rust wins	
+large	SQLite/query.render	items	20	20	1.0000	reported	20
+large	SQLite/query.render	mean_ns	109038.5	50481.3	0.4630	reported	201643.6
+large	SQLite/query.render	p50_ns	114875	54791	0.4770	rust wins	204541
+large	SQLite/query.render	p95_ns	136500	66667	0.4884	rust wins	293167
+large	SQLite/query.render	p99_ns	146250	72750	0.4974	rust wins	308583
+large	SQLite/query.render	pass_min_ns	2076539	981042	0.4724	reported	3856124
+large	SQLite/query.render	pass_ns	2163751	1001544	0.4629	reported	4010876
+large	SQLite/query.render	refused	0	0		reported	0
+large	SQLite/query.render	warmup_s	0.273	0.46	1.6850	reported	0.415
+large	SQLite/query.render	warmup_stable	1	1	1.0000	reported	1
+large	SQLite/query.renderStatement	alloc_bytes_per_call	2836289.2	875508.6	0.3087	rust wins	
+large	SQLite/query.renderStatement	allocs_per_call		5524.45		reported	
+large	SQLite/query.renderStatement	bytes	9843821	9843821	1.0000	reported	9843821
+large	SQLite/query.renderStatement	calls	4840	6720	1.3884	reported	420
+large	SQLite/query.renderStatement	calls_per_s_1t	1140.4	1509.9	1.3240	rust wins	
+large	SQLite/query.renderStatement	calls_per_s_Nt	12541.1	17523.3	1.3973	rust wins	
+large	SQLite/query.renderStatement	items	20	20	1.0000	reported	20
+large	SQLite/query.renderStatement	mean_ns	908444.1	667158.4	0.7344	reported	3548015.2
+large	SQLite/query.renderStatement	p50_ns	760709	556167	0.7311	rust wins	3301500
+large	SQLite/query.renderStatement	p95_ns	3354416	655584	0.1954	rust wins	6121667
+large	SQLite/query.renderStatement	p99_ns	3706875	2775708	0.7488	rust wins	7676834
+large	SQLite/query.renderStatement	pass_min_ns	17075083	13229791	0.7748	reported	69615255
+large	SQLite/query.renderStatement	pass_ns	17924746	13337539	0.7441	reported	70112043
+large	SQLite/query.renderStatement	refused	0	0		reported	0
+large	SQLite/query.renderStatement	warmup_s	0.676	0.59	0.8728	reported	0.678
+large	SQLite/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+large	Snowflake/all	peak_footprint_bytes	151602352	7717296	0.0509	reported	
+large	Snowflake/all	peak_rss_bytes	176766976	11747328	0.0665	rust wins	
+large	Snowflake/first	cold_first_call_p50_ns	43998625	121375	0.0028	rust wins	
+large	Snowflake/first	cold_first_call_p95_ns	52990709	268833	0.0051	rust wins	
+large	Snowflake/first	cold_first_call_p99_ns	55120583	289667	0.0053	rust wins	
+large	Snowflake/first	cold_process_p50_ns	103095458	3942542	0.0382	rust wins	
+large	Snowflake/first	cold_process_p95_ns	118223500	4469334	0.0378	reported	
+large	Snowflake/query.render	alloc_bytes_per_call	20099.6	10093	0.5021	rust wins	
+large	Snowflake/query.render	allocs_per_call		134.5		reported	
+large	Snowflake/query.render	bytes	225994	225994	1.0000	reported	225994
+large	Snowflake/query.render	calls	146440	302960	2.0688	reported	16220
+large	Snowflake/query.render	calls_per_s_1t	105262.4	199263.4	1.8930	rust wins	
+large	Snowflake/query.render	calls_per_s_Nt	1180995.9	2244771.9	1.9007	rust wins	
+large	Snowflake/query.render	items	20	20	1.0000	reported	20
+large	Snowflake/query.render	mean_ns	9980.2	4946.3	0.4956	reported	90988.5
+large	Snowflake/query.render	p50_ns	9709	5500	0.5665	rust wins	88292
+large	Snowflake/query.render	p95_ns	11750	6167	0.5249	rust wins	99833
+large	Snowflake/query.render	p99_ns	12708	6375	0.5017	rust wins	105917
+large	Snowflake/query.render	pass_min_ns	179249	96583	0.5388	reported	1642750
+large	Snowflake/query.render	pass_ns	198335	98334	0.4958	reported	1812959
+large	Snowflake/query.render	refused	0	0		reported	0
+large	Snowflake/query.render	warmup_s	0.141	0.479	3.3972	reported	0.432
+large	Snowflake/query.render	warmup_stable	1	1	1.0000	reported	1
+large	Snowflake/query.renderStatement	alloc_bytes_per_call	170563.2	147806.6	0.8666	rust wins	
+large	Snowflake/query.renderStatement	allocs_per_call		1218.05		reported	
+large	Snowflake/query.renderStatement	bytes	816336	816336	1.0000	reported	816336
+large	Snowflake/query.renderStatement	calls	20000	36800	1.8400	reported	3220
+large	Snowflake/query.renderStatement	calls_per_s_1t	8996.3	24391.7	2.7113	rust wins	
+large	Snowflake/query.renderStatement	calls_per_s_Nt	103427.1	279852.7	2.7058	rust wins	
+large	Snowflake/query.renderStatement	items	20	20	1.0000	reported	20
+large	Snowflake/query.renderStatement	mean_ns	117432.5	40751.8	0.3470	reported	390873.1
+large	Snowflake/query.renderStatement	p50_ns	116250	31000	0.2667	rust wins	384834
+large	Snowflake/query.renderStatement	p95_ns	193334	111875	0.5787	rust wins	545209
+large	Snowflake/query.renderStatement	p99_ns	219958	114333	0.5198	rust wins	632000
+large	Snowflake/query.renderStatement	pass_min_ns	2160916	799748	0.3701	reported	7167791
+large	Snowflake/query.renderStatement	pass_ns	2287540	812666	0.3553	reported	7535915
+large	Snowflake/query.renderStatement	refused	0	0		reported	0
+large	Snowflake/query.renderStatement	warmup_s	0.305	0.417	1.3672	reported	0.213
+large	Snowflake/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+large	Trino/all	peak_footprint_bytes	149816496	13451696	0.0898	reported	
+large	Trino/all	peak_rss_bytes	174915584	16711680	0.0955	rust wins	
+large	Trino/first	cold_first_call_p50_ns	42013042	112209	0.0027	rust wins	
+large	Trino/first	cold_first_call_p95_ns	47143417	140917	0.0030	rust wins	
+large	Trino/first	cold_first_call_p99_ns	49761333	262625	0.0053	rust wins	
+large	Trino/first	cold_process_p50_ns	99886291	3731958	0.0374	rust wins	
+large	Trino/first	cold_process_p95_ns	106257708	5630291	0.0530	reported	
+large	Trino/query.render	alloc_bytes_per_call	29194.8	16956	0.5808	rust wins	
+large	Trino/query.render	allocs_per_call		222.6		reported	
+large	Trino/query.render	bytes	151828	151828	1.0000	reported	151828
+large	Trino/query.render	calls	99580	255420	2.5650	reported	16840
+large	Trino/query.render	calls_per_s_1t	85835.2	167812.5	1.9551	rust wins	
+large	Trino/query.render	calls_per_s_Nt	945388.1	1866632.9	1.9745	rust wins	
+large	Trino/query.render	items	20	20	1.0000	reported	20
+large	Trino/query.render	mean_ns	12031.5	5859.4	0.4870	reported	72351.2
+large	Trino/query.render	p50_ns	11625	6459	0.5556	rust wins	71459
+large	Trino/query.render	p95_ns	15000	7458	0.4972	rust wins	79875
+large	Trino/query.render	p99_ns	16791	7584	0.4517	rust wins	87584
+large	Trino/query.render	pass_min_ns	216833	114541	0.5282	reported	1253625
+large	Trino/query.render	pass_ns	233376	116500	0.4992	reported	1442916
+large	Trino/query.render	refused	0	0		reported	0
+large	Trino/query.render	warmup_s	0.096	0.312	3.2500	reported	0.598
+large	Trino/query.render	warmup_stable	1	1	1.0000	reported	1
+large	Trino/query.renderStatement	alloc_bytes_per_call	116336.4	80178.6	0.6892	rust wins	
+large	Trino/query.renderStatement	allocs_per_call		603.1		reported	
+large	Trino/query.renderStatement	bytes	1937296	1937296	1.0000	reported	1937296
+large	Trino/query.renderStatement	calls	23360	86060	3.6841	reported	2040
+large	Trino/query.renderStatement	calls_per_s_1t	22666.6	57747.3	2.5477	rust wins	
+large	Trino/query.renderStatement	calls_per_s_Nt	247509.7	652603.7	2.6367	rust wins	
+large	Trino/query.renderStatement	items	20	20	1.0000	reported	20
+large	Trino/query.renderStatement	mean_ns	46706.7	17259.9	0.3695	reported	746665.7
+large	Trino/query.renderStatement	p50_ns	40167	11334	0.2822	rust wins	344333
+large	Trino/query.renderStatement	p95_ns	179417	55500	0.3093	rust wins	2125666
+large	Trino/query.renderStatement	p99_ns	194458	132292	0.6803	rust wins	7685958
+large	Trino/query.renderStatement	pass_min_ns	866790	335667	0.3873	reported	13763621
+large	Trino/query.renderStatement	pass_ns	890334	344001	0.3864	reported	14707665
+large	Trino/query.renderStatement	refused	0	0		reported	0
+large	Trino/query.renderStatement	warmup_s	0.191	0.494	2.5864	reported	0.622
+large	Trino/query.renderStatement	warmup_stable	1	1	1.0000	reported	1
+setup	BigQuery/catalog	bytes	0	0		reported	
+setup	BigQuery/catalog	calls	848291	5000000	5.8942	reported	
+setup	BigQuery/catalog	calls_per_s_1t	3325136.6	12995578.3	3.9083	reported	
+setup	BigQuery/catalog	items	1	1	1.0000	reported	
+setup	BigQuery/catalog	mean_ns	354.7	72.3	0.2038	reported	
+setup	BigQuery/catalog	p50_ns	333	83	0.2492	reported	
+setup	BigQuery/catalog	p95_ns	417	84	0.2014	reported	
+setup	BigQuery/catalog	p99_ns	542	84	0.1550	reported	
+setup	BigQuery/catalog	pass_min_ns	250	0	0.0000	reported	
+setup	BigQuery/catalog	pass_ns	333	83	0.2492	reported	
+setup	BigQuery/catalog	refused	0	0		reported	
+setup	BigQuery/catalog	warmup_s	0.006	0.027	4.5000	reported	
+setup	BigQuery/catalog	warmup_stable	1	1	1.0000	reported	
+setup	BigQuery/ddl.render	bytes	11865	11865	1.0000	reported	
+setup	BigQuery/ddl.render	calls	1126380	2479080	2.2009	reported	
+setup	BigQuery/ddl.render	calls_per_s_1t	11262748	4562635.6	0.4051	reported	
+setup	BigQuery/ddl.render	items	60	60	1.0000	reported	
+setup	BigQuery/ddl.render	mean_ns	140.9	203.2	1.4422	reported	
+setup	BigQuery/ddl.render	p50_ns	125	208	1.6640	reported	
+setup	BigQuery/ddl.render	p95_ns	292	333	1.1404	reported	
+setup	BigQuery/ddl.render	p99_ns	1125	583	0.5182	reported	
+setup	BigQuery/ddl.render	pass_min_ns	5123	10334	2.0172	reported	
+setup	BigQuery/ddl.render	pass_ns	8915	12127	1.3603	reported	
+setup	BigQuery/ddl.render	refused	0	0		reported	
+setup	BigQuery/ddl.render	warmup_s	0.034	0.144	4.2353	reported	
+setup	BigQuery/ddl.render	warmup_stable	1	1	1.0000	reported	
+setup	BigQuery/dml.render	bytes	16820	16820	1.0000	reported	
+setup	BigQuery/dml.render	calls	944640	1720200	1.8210	reported	
+setup	BigQuery/dml.render	calls_per_s_1t	5922540.3	3292824.3	0.5560	reported	
+setup	BigQuery/dml.render	items	60	60	1.0000	reported	
+setup	BigQuery/dml.render	mean_ns	189.3	289.5	1.5293	reported	
+setup	BigQuery/dml.render	p50_ns	208	333	1.6010	reported	
+setup	BigQuery/dml.render	p95_ns	375	417	1.1120	reported	
+setup	BigQuery/dml.render	p99_ns	583	750	1.2864	reported	
+setup	BigQuery/dml.render	pass_min_ns	9165	15122	1.6500	reported	
+setup	BigQuery/dml.render	pass_ns	10170	17291	1.7002	reported	
+setup	BigQuery/dml.render	refused	0	0		reported	
+setup	BigQuery/dml.render	warmup_s	0.028	0.17	6.0714	reported	
+setup	BigQuery/dml.render	warmup_stable	1	1	1.0000	reported	
+setup	BigQuery/dml.renderStatement	bytes	3969	3969	1.0000	reported	
+setup	BigQuery/dml.renderStatement	calls	876733	1729684	1.9729	reported	
+setup	BigQuery/dml.renderStatement	calls_per_s_1t	5873011.8	3326613.7	0.5664	reported	
+setup	BigQuery/dml.renderStatement	items	11	11	1.0000	reported	
+setup	BigQuery/dml.renderStatement	mean_ns	189.1	288.3	1.5246	reported	
+setup	BigQuery/dml.renderStatement	p50_ns	167	291	1.7425	reported	
+setup	BigQuery/dml.renderStatement	p95_ns	417	542	1.2998	reported	
+setup	BigQuery/dml.renderStatement	p99_ns	708	583	0.8234	reported	
+setup	BigQuery/dml.renderStatement	pass_min_ns	1460	2581	1.7678	reported	
+setup	BigQuery/dml.renderStatement	pass_ns	1833	3166	1.7272	reported	
+setup	BigQuery/dml.renderStatement	refused	0	0		reported	
+setup	BigQuery/dml.renderStatement	warmup_s	0.012	0.09	7.5000	reported	
+setup	BigQuery/dml.renderStatement	warmup_stable	1	1	1.0000	reported	
+setup	BigQuery/facts	bytes	0	0		reported	
+setup	BigQuery/facts	calls	1620474	5000000	3.0855	reported	
+setup	BigQuery/facts	calls_per_s_1t	26783066.1	18349728.2	0.6851	reported	
+setup	BigQuery/facts	items	1	1	1.0000	reported	
+setup	BigQuery/facts	mean_ns	45.6	52.1	1.1425	reported	
+setup	BigQuery/facts	p50_ns	42	42	1.0000	reported	
+setup	BigQuery/facts	p95_ns	83	84	1.0120	reported	
+setup	BigQuery/facts	p99_ns	125	84	0.6720	reported	
+setup	BigQuery/facts	pass_min_ns	1	0	0.0000	reported	
+setup	BigQuery/facts	pass_ns	42	42	1.0000	reported	
+setup	BigQuery/facts	refused	0	0		reported	
+setup	BigQuery/facts	warmup_s	0.002	0.008	4.0000	reported	
+setup	BigQuery/facts	warmup_stable	1	1	1.0000	reported	
+setup	BigQuery/host	bytes	0	0		reported	
+setup	BigQuery/host	calls	279964	1972256	7.0447	reported	
+setup	BigQuery/host	calls_per_s_1t	847812.2	3843839.6	4.5338	reported	
+setup	BigQuery/host	items	1	1	1.0000	reported	
+setup	BigQuery/host	mean_ns	1308.1	247.5	0.1892	reported	
+setup	BigQuery/host	p50_ns	1291	250	0.1936	reported	
+setup	BigQuery/host	p95_ns	1542	291	0.1887	reported	
+setup	BigQuery/host	p99_ns	1667	292	0.1752	reported	
+setup	BigQuery/host	pass_min_ns	1041	166	0.1595	reported	
+setup	BigQuery/host	pass_ns	1291	250	0.1936	reported	
+setup	BigQuery/host	refused	0	0		reported	
+setup	BigQuery/host	warmup_s	0.006	0.021	3.5000	reported	
+setup	BigQuery/host	warmup_stable	1	1	1.0000	reported	
+setup	BigQuery/names	bytes	0	0		reported	
+setup	BigQuery/names	calls	548025	492803	0.8992	reported	
+setup	BigQuery/names	calls_per_s_1t	2217945.7	959512.3	0.4326	reported	
+setup	BigQuery/names	items	1	1	1.0000	reported	
+setup	BigQuery/names	mean_ns	465.4	1029.4	2.2119	reported	
+setup	BigQuery/names	p50_ns	458	1041	2.2729	reported	
+setup	BigQuery/names	p95_ns	583	1083	1.8576	reported	
+setup	BigQuery/names	p99_ns	708	1208	1.7062	reported	
+setup	BigQuery/names	pass_min_ns	333	833	2.5015	reported	
+setup	BigQuery/names	pass_ns	458	1041	2.2729	reported	
+setup	BigQuery/names	refused	0	0		reported	
+setup	BigQuery/names	warmup_s	0.011	0.176	16.0000	reported	
+setup	BigQuery/names	warmup_stable	1	1	1.0000	reported	
+setup	ClickHouse/catalog	bytes	0	0		reported	
+setup	ClickHouse/catalog	calls	821127	5000000	6.0892	reported	
+setup	ClickHouse/catalog	calls_per_s_1t	3217100.8	12985600.9	4.0364	reported	
+setup	ClickHouse/catalog	items	1	1	1.0000	reported	
+setup	ClickHouse/catalog	mean_ns	350.2	68	0.1942	reported	
+setup	ClickHouse/catalog	p50_ns	333	83	0.2492	reported	
+setup	ClickHouse/catalog	p95_ns	375	84	0.2240	reported	
+setup	ClickHouse/catalog	p99_ns	542	84	0.1550	reported	
+setup	ClickHouse/catalog	pass_min_ns	250	0	0.0000	reported	
+setup	ClickHouse/catalog	pass_ns	333	83	0.2492	reported	
+setup	ClickHouse/catalog	refused	0	0		reported	
+setup	ClickHouse/catalog	warmup_s	0.007	0.016	2.2857	reported	
+setup	ClickHouse/catalog	warmup_stable	1	1	1.0000	reported	
+setup	ClickHouse/ddl.render	bytes	21186	21186	1.0000	reported	
+setup	ClickHouse/ddl.render	calls	336120	1288080	3.8322	reported	
+setup	ClickHouse/ddl.render	calls_per_s_1t	4005302.7	2342703	0.5849	reported	
+setup	ClickHouse/ddl.render	items	60	60	1.0000	reported	
+setup	ClickHouse/ddl.render	mean_ns	411.9	389.8	0.9463	reported	
+setup	ClickHouse/ddl.render	p50_ns	292	333	1.1404	reported	
+setup	ClickHouse/ddl.render	p95_ns	1416	708	0.5000	reported	
+setup	ClickHouse/ddl.render	p99_ns	1792	834	0.4654	reported	
+setup	ClickHouse/ddl.render	pass_min_ns	13081	20376	1.5577	reported	
+setup	ClickHouse/ddl.render	pass_ns	23959	23287	0.9720	reported	
+setup	ClickHouse/ddl.render	refused	0	0		reported	
+setup	ClickHouse/ddl.render	warmup_s	0.044	0.277	6.2955	reported	
+setup	ClickHouse/ddl.render	warmup_stable	1	1	1.0000	reported	
+setup	ClickHouse/dml.render	bytes	27196	27196	1.0000	reported	
+setup	ClickHouse/dml.render	calls	665100	1193640	1.7947	reported	
+setup	ClickHouse/dml.render	calls_per_s_1t	3789641.4	2277826.1	0.6011	reported	
+setup	ClickHouse/dml.render	items	60	60	1.0000	reported	
+setup	ClickHouse/dml.render	mean_ns	333.9	416.5	1.2474	reported	
+setup	ClickHouse/dml.render	p50_ns	209	375	1.7943	reported	
+setup	ClickHouse/dml.render	p95_ns	1166	1500	1.2864	reported	
+setup	ClickHouse/dml.render	p99_ns	2083	1708	0.8200	reported	
+setup	ClickHouse/dml.render	pass_min_ns	14499	21788	1.5027	reported	
+setup	ClickHouse/dml.render	pass_ns	16630	24805	1.4916	reported	
+setup	ClickHouse/dml.render	refused	0	0		reported	
+setup	ClickHouse/dml.render	warmup_s	0.066	0.067	1.0152	reported	
+setup	ClickHouse/dml.render	warmup_stable	1	1	1.0000	reported	
+setup	ClickHouse/dml.renderStatement	bytes	96098	96098	1.0000	reported	
+setup	ClickHouse/dml.renderStatement	calls	78693	135201	1.7181	reported	
+setup	ClickHouse/dml.renderStatement	calls_per_s_1t	219054	269229.6	1.2291	reported	
+setup	ClickHouse/dml.renderStatement	items	51	51	1.0000	reported	
+setup	ClickHouse/dml.renderStatement	mean_ns	4860.9	3671.3	0.7553	reported	
+setup	ClickHouse/dml.renderStatement	p50_ns	667	1042	1.5622	reported	
+setup	ClickHouse/dml.renderStatement	p95_ns	1417	1833	1.2936	reported	
+setup	ClickHouse/dml.renderStatement	p99_ns	195375	128875	0.6596	reported	
+setup	ClickHouse/dml.renderStatement	pass_min_ns	225418	169128	0.7503	reported	
+setup	ClickHouse/dml.renderStatement	pass_ns	237334	186165	0.7844	reported	
+setup	ClickHouse/dml.renderStatement	refused	0	0		reported	
+setup	ClickHouse/dml.renderStatement	warmup_s	0.109	0.224	2.0550	reported	
+setup	ClickHouse/dml.renderStatement	warmup_stable	1	1	1.0000	reported	
+setup	ClickHouse/facts	bytes	0	0		reported	
+setup	ClickHouse/facts	calls	2165154	5000000	2.3093	reported	
+setup	ClickHouse/facts	calls_per_s_1t	36343398.5	18358402.4	0.5051	reported	
+setup	ClickHouse/facts	items	1	1	1.0000	reported	
+setup	ClickHouse/facts	mean_ns	29.8	48.1	1.6141	reported	
+setup	ClickHouse/facts	p50_ns	41	42	1.0244	reported	
+setup	ClickHouse/facts	p95_ns	83	84	1.0120	reported	
+setup	ClickHouse/facts	p99_ns	125	84	0.6720	reported	
+setup	ClickHouse/facts	pass_min_ns	1	0	0.0000	reported	
+setup	ClickHouse/facts	pass_ns	41	42	1.0244	reported	
+setup	ClickHouse/facts	refused	0	0		reported	
+setup	ClickHouse/facts	warmup_s	0.002	0.01	5.0000	reported	
+setup	ClickHouse/facts	warmup_stable	1	1	1.0000	reported	
+setup	ClickHouse/host	bytes	0	0		reported	
+setup	ClickHouse/host	calls	274446	2031026	7.4005	reported	
+setup	ClickHouse/host	calls_per_s_1t	842553.9	3662005.7	4.3463	reported	
+setup	ClickHouse/host	items	1	1	1.0000	reported	
+setup	ClickHouse/host	mean_ns	1318.7	246.3	0.1868	reported	
+setup	ClickHouse/host	p50_ns	1292	250	0.1935	reported	
+setup	ClickHouse/host	p95_ns	1583	250	0.1579	reported	
+setup	ClickHouse/host	p99_ns	1667	292	0.1752	reported	
+setup	ClickHouse/host	pass_min_ns	1084	166	0.1531	reported	
+setup	ClickHouse/host	pass_ns	1292	250	0.1935	reported	
+setup	ClickHouse/host	refused	0	0		reported	
+setup	ClickHouse/host	warmup_s	0.004	0.026	6.5000	reported	
+setup	ClickHouse/host	warmup_stable	1	1	1.0000	reported	
+setup	ClickHouse/names	bytes	0	0		reported	
+setup	ClickHouse/names	calls	956306	476777	0.4986	reported	
+setup	ClickHouse/names	calls_per_s_1t	2035304.3	937393.9	0.4606	reported	
+setup	ClickHouse/names	items	1	1	1.0000	reported	
+setup	ClickHouse/names	mean_ns	498	1047	2.1024	reported	
+setup	ClickHouse/names	p50_ns	459	1042	2.2702	reported	
+setup	ClickHouse/names	p95_ns	584	1084	1.8562	reported	
+setup	ClickHouse/names	p99_ns	750	1167	1.5560	reported	
+setup	ClickHouse/names	pass_min_ns	375	875	2.3333	reported	
+setup	ClickHouse/names	pass_ns	459	1042	2.2702	reported	
+setup	ClickHouse/names	refused	0	0		reported	
+setup	ClickHouse/names	warmup_s	0.011	0.131	11.9091	reported	
+setup	ClickHouse/names	warmup_stable	1	1	1.0000	reported	
+setup	Databricks/catalog	bytes	0	0		reported	
+setup	Databricks/catalog	calls	757921	5000000	6.5970	reported	
+setup	Databricks/catalog	calls_per_s_1t	3350253.7	13738057.9	4.1006	reported	
+setup	Databricks/catalog	items	1	1	1.0000	reported	
+setup	Databricks/catalog	mean_ns	340.4	65.1	0.1912	reported	
+setup	Databricks/catalog	p50_ns	333	83	0.2492	reported	
+setup	Databricks/catalog	p95_ns	417	84	0.2014	reported	
+setup	Databricks/catalog	p99_ns	542	84	0.1550	reported	
+setup	Databricks/catalog	pass_min_ns	250	0	0.0000	reported	
+setup	Databricks/catalog	pass_ns	333	83	0.2492	reported	
+setup	Databricks/catalog	refused	0	0		reported	
+setup	Databricks/catalog	warmup_s	0.002	0.032	16.0000	reported	
+setup	Databricks/catalog	warmup_stable	1	1	1.0000	reported	
+setup	Databricks/ddl.render	bytes	13230	13230	1.0000	reported	
+setup	Databricks/ddl.render	calls	974400	2820000	2.8941	reported	
+setup	Databricks/ddl.render	calls_per_s_1t	7172419.4	5020906.6	0.7000	reported	
+setup	Databricks/ddl.render	items	60	60	1.0000	reported	
+setup	Databricks/ddl.render	mean_ns	200.6	177.1	0.8829	reported	
+setup	Databricks/ddl.render	p50_ns	166	167	1.0060	reported	
+setup	Databricks/ddl.render	p95_ns	458	292	0.6376	reported	
+setup	Databricks/ddl.render	p99_ns	1459	500	0.3427	reported	
+setup	Databricks/ddl.render	pass_min_ns	6969	9122	1.3089	reported	
+setup	Databricks/ddl.render	pass_ns	12251	10582	0.8638	reported	
+setup	Databricks/ddl.render	refused	0	0		reported	
+setup	Databricks/ddl.render	warmup_s	0.045	0.138	3.0667	reported	
+setup	Databricks/ddl.render	warmup_stable	1	1	1.0000	reported	
+setup	Databricks/dml.render	bytes	17063	17063	1.0000	reported	
+setup	Databricks/dml.render	calls	1042080	2000220	1.9194	reported	
+setup	Databricks/dml.render	calls_per_s_1t	5285968.7	3767081.8	0.7127	reported	
+setup	Databricks/dml.render	items	60	60	1.0000	reported	
+setup	Databricks/dml.render	mean_ns	226.9	248.1	1.0934	reported	
+setup	Databricks/dml.render	p50_ns	208	250	1.2019	reported	
+setup	Databricks/dml.render	p95_ns	500	375	0.7500	reported	
+setup	Databricks/dml.render	p99_ns	666	709	1.0646	reported	
+setup	Databricks/dml.render	pass_min_ns	8957	12667	1.4142	reported	
+setup	Databricks/dml.render	pass_ns	11547	14832	1.2845	reported	
+setup	Databricks/dml.render	refused	0	0		reported	
+setup	Databricks/dml.render	warmup_s	0.026	0.166	6.3846	reported	
+setup	Databricks/dml.render	warmup_stable	1	1	1.0000	reported	
+setup	Databricks/dml.renderStatement	bytes	3969	3969	1.0000	reported	
+setup	Databricks/dml.renderStatement	calls	1057727	1828761	1.7290	reported	
+setup	Databricks/dml.renderStatement	calls_per_s_1t	5313050.8	3481137.3	0.6552	reported	
+setup	Databricks/dml.renderStatement	items	11	11	1.0000	reported	
+setup	Databricks/dml.renderStatement	mean_ns	197.1	271.9	1.3795	reported	
+setup	Databricks/dml.renderStatement	p50_ns	167	250	1.4970	reported	
+setup	Databricks/dml.renderStatement	p95_ns	459	708	1.5425	reported	
+setup	Databricks/dml.renderStatement	p99_ns	625	750	1.2000	reported	
+setup	Databricks/dml.renderStatement	pass_min_ns	1541	2460	1.5964	reported	
+setup	Databricks/dml.renderStatement	pass_ns	2001	2959	1.4788	reported	
+setup	Databricks/dml.renderStatement	refused	0	0		reported	
+setup	Databricks/dml.renderStatement	warmup_s	0.009	0.151	16.7778	reported	
+setup	Databricks/dml.renderStatement	warmup_stable	1	1	1.0000	reported	
+setup	Databricks/facts	bytes	0	0		reported	
+setup	Databricks/facts	calls	1978267	5000000	2.5275	reported	
+setup	Databricks/facts	calls_per_s_1t	33784120.4	11117058.4	0.3291	reported	
+setup	Databricks/facts	items	1	1	1.0000	reported	
+setup	Databricks/facts	mean_ns	41.8	86.3	2.0646	reported	
+setup	Databricks/facts	p50_ns	42	83	1.9762	reported	
+setup	Databricks/facts	p95_ns	125	125	1.0000	reported	
+setup	Databricks/facts	p99_ns	416	125	0.3005	reported	
+setup	Databricks/facts	pass_min_ns	1	0	0.0000	reported	
+setup	Databricks/facts	pass_ns	42	83	1.9762	reported	
+setup	Databricks/facts	refused	0	0		reported	
+setup	Databricks/facts	warmup_s	0.002	0.014	7.0000	reported	
+setup	Databricks/facts	warmup_stable	1	1	1.0000	reported	
+setup	Databricks/host	bytes	0	0		reported	
+setup	Databricks/host	calls	291379	2039798	7.0005	reported	
+setup	Databricks/host	calls_per_s_1t	853079.6	3706257.6	4.3446	reported	
+setup	Databricks/host	items	1	1	1.0000	reported	
+setup	Databricks/host	mean_ns	1285.3	243.9	0.1898	reported	
+setup	Databricks/host	p50_ns	1250	250	0.2000	reported	
+setup	Databricks/host	p95_ns	1417	250	0.1764	reported	
+setup	Databricks/host	p99_ns	1667	292	0.1752	reported	
+setup	Databricks/host	pass_min_ns	1041	166	0.1595	reported	
+setup	Databricks/host	pass_ns	1250	250	0.2000	reported	
+setup	Databricks/host	refused	0	0		reported	
+setup	Databricks/host	warmup_s	0.008	0.014	1.7500	reported	
+setup	Databricks/host	warmup_stable	1	1	1.0000	reported	
+setup	Databricks/names	bytes	0	0		reported	
+setup	Databricks/names	calls	1111341	1012585	0.9111	reported	
+setup	Databricks/names	calls_per_s_1t	2285496.1	1885821.6	0.8251	reported	
+setup	Databricks/names	items	1	1	1.0000	reported	
+setup	Databricks/names	mean_ns	442.6	504	1.1387	reported	
+setup	Databricks/names	p50_ns	417	500	1.1990	reported	
+setup	Databricks/names	p95_ns	459	542	1.1808	reported	
+setup	Databricks/names	p99_ns	583	625	1.0720	reported	
+setup	Databricks/names	pass_min_ns	333	375	1.1261	reported	
+setup	Databricks/names	pass_ns	417	500	1.1990	reported	
+setup	Databricks/names	refused	0	0		reported	
+setup	Databricks/names	warmup_s	0.013	0.132	10.1538	reported	
+setup	Databricks/names	warmup_stable	1	1	1.0000	reported	
+setup	DuckDb/catalog	bytes	0	0		reported	
+setup	DuckDb/catalog	calls	439754	1439990	3.2745	reported	
+setup	DuckDb/catalog	calls_per_s_1t	3293569.1	2976239	0.9037	reported	
+setup	DuckDb/catalog	items	1	1	1.0000	reported	
+setup	DuckDb/catalog	mean_ns	322.7	326.9	1.0130	reported	
+setup	DuckDb/catalog	p50_ns	292	333	1.1404	reported	
+setup	DuckDb/catalog	p95_ns	417	417	1.0000	reported	
+setup	DuckDb/catalog	p99_ns	459	417	0.9085	reported	
+setup	DuckDb/catalog	pass_min_ns	208	250	1.2019	reported	
+setup	DuckDb/catalog	pass_ns	292	333	1.1404	reported	
+setup	DuckDb/catalog	refused	0	0		reported	
+setup	DuckDb/catalog	warmup_s	0.002	0.02	10.0000	reported	
+setup	DuckDb/catalog	warmup_stable	1	1	1.0000	reported	
+setup	DuckDb/ddl.render	bytes	37084	37084	1.0000	reported	
+setup	DuckDb/ddl.render	calls	534180	865500	1.6202	reported	
+setup	DuckDb/ddl.render	calls_per_s_1t	1779727.2	1571419.3	0.8830	reported	
+setup	DuckDb/ddl.render	items	60	60	1.0000	reported	
+setup	DuckDb/ddl.render	mean_ns	673.5	573	0.8508	reported	
+setup	DuckDb/ddl.render	p50_ns	458	458	1.0000	reported	
+setup	DuckDb/ddl.render	p95_ns	2000	1542	0.7710	reported	
+setup	DuckDb/ddl.render	p99_ns	2916	1916	0.6571	reported	
+setup	DuckDb/ddl.render	pass_min_ns	31879	33205	1.0416	reported	
+setup	DuckDb/ddl.render	pass_ns	34707	34123	0.9832	reported	
+setup	DuckDb/ddl.render	refused	0	0		reported	
+setup	DuckDb/ddl.render	warmup_s	0.05	0.211	4.2200	reported	
+setup	DuckDb/ddl.render	warmup_stable	1	1	1.0000	reported	
+setup	DuckDb/dml.render	bytes	245178	245178	1.0000	reported	
+setup	DuckDb/dml.render	calls	313020	246180	0.7865	reported	
+setup	DuckDb/dml.render	calls_per_s_1t	1123180.7	433703.7	0.3861	reported	
+setup	DuckDb/dml.render	items	60	60	1.0000	reported	
+setup	DuckDb/dml.render	mean_ns	1007.4	2024.4	2.0095	reported	
+setup	DuckDb/dml.render	p50_ns	417	541	1.2974	reported	
+setup	DuckDb/dml.render	p95_ns	5625	19083	3.3925	reported	
+setup	DuckDb/dml.render	p99_ns	7666	23375	3.0492	reported	
+setup	DuckDb/dml.render	pass_min_ns	51875	119334	2.3004	reported	
+setup	DuckDb/dml.render	pass_ns	56246	120834	2.1483	reported	
+setup	DuckDb/dml.render	refused	0	0		reported	
+setup	DuckDb/dml.render	warmup_s	0.048	0.239	4.9792	reported	
+setup	DuckDb/dml.render	warmup_stable	1	1	1.0000	reported	
+setup	DuckDb/dml.renderStatement	bytes	1470457	1470457	1.0000	reported	
+setup	DuckDb/dml.renderStatement	calls	78540	92340	1.1757	reported	
+setup	DuckDb/dml.renderStatement	calls_per_s_1t	215608.9	176490.5	0.8186	reported	
+setup	DuckDb/dml.renderStatement	items	60	60	1.0000	reported	
+setup	DuckDb/dml.renderStatement	mean_ns	4827.6	5341	1.1063	reported	
+setup	DuckDb/dml.renderStatement	p50_ns	4166	5041	1.2100	reported	
+setup	DuckDb/dml.renderStatement	p95_ns	7666	8334	1.0871	reported	
+setup	DuckDb/dml.renderStatement	p99_ns	30167	20708	0.6864	reported	
+setup	DuckDb/dml.renderStatement	pass_min_ns	270208	287835	1.0652	reported	
+setup	DuckDb/dml.renderStatement	pass_ns	281877	312874	1.1100	reported	
+setup	DuckDb/dml.renderStatement	refused	0	0		reported	
+setup	DuckDb/dml.renderStatement	warmup_s	0.07	0.427	6.1000	reported	
+setup	DuckDb/dml.renderStatement	warmup_stable	1	1	1.0000	reported	
+setup	DuckDb/facts	bytes	0	0		reported	
+setup	DuckDb/facts	calls	4596528	5000000	1.0878	reported	
+setup	DuckDb/facts	calls_per_s_1t	39454039.1	12074514.8	0.3060	reported	
+setup	DuckDb/facts	items	1	1	1.0000	reported	
+setup	DuckDb/facts	mean_ns	25.4	83.9	3.3031	reported	
+setup	DuckDb/facts	p50_ns	41	83	2.0244	reported	
+setup	DuckDb/facts	p95_ns	42	125	2.9762	reported	
+setup	DuckDb/facts	p99_ns	84	125	1.4881	reported	
+setup	DuckDb/facts	pass_min_ns	1	0	0.0000	reported	
+setup	DuckDb/facts	pass_ns	41	83	2.0244	reported	
+setup	DuckDb/facts	refused	0	0		reported	
+setup	DuckDb/facts	warmup_s	0.003	0.037	12.3333	reported	
+setup	DuckDb/facts	warmup_stable	1	1	1.0000	reported	
+setup	DuckDb/host	bytes	0	0		reported	
+setup	DuckDb/host	calls	587754	1417093	2.4110	reported	
+setup	DuckDb/host	calls_per_s_1t	11530857.3	2443898.5	0.2119	reported	
+setup	DuckDb/host	items	1	1	1.0000	reported	
+setup	DuckDb/host	mean_ns	125.3	361.6	2.8859	reported	
+setup	DuckDb/host	p50_ns	83	375	4.5181	reported	
+setup	DuckDb/host	p95_ns	375	417	1.1120	reported	
+setup	DuckDb/host	p99_ns	500	459	0.9180	reported	
+setup	DuckDb/host	pass_min_ns	41	291	7.0976	reported	
+setup	DuckDb/host	pass_ns	83	375	4.5181	reported	
+setup	DuckDb/host	refused	0	0		reported	
+setup	DuckDb/host	warmup_s	0.002	0.023	11.5000	reported	
+setup	DuckDb/host	warmup_stable	1	1	1.0000	reported	
+setup	DuckDb/names	bytes	0	0		reported	
+setup	DuckDb/names	calls	211621	577663	2.7297	reported	
+setup	DuckDb/names	calls_per_s_1t	717554.3	1091662.5	1.5214	reported	
+setup	DuckDb/names	items	1	1	1.0000	reported	
+setup	DuckDb/names	mean_ns	1466.9	879.3	0.5994	reported	
+setup	DuckDb/names	p50_ns	1459	833	0.5709	reported	
+setup	DuckDb/names	p95_ns	1958	1042	0.5322	reported	
+setup	DuckDb/names	p99_ns	2500	1125	0.4500	reported	
+setup	DuckDb/names	pass_min_ns	1000	708	0.7080	reported	
+setup	DuckDb/names	pass_ns	1459	833	0.5709	reported	
+setup	DuckDb/names	refused	0	0		reported	
+setup	DuckDb/names	warmup_s	0.029	0.089	3.0690	reported	
+setup	DuckDb/names	warmup_stable	1	1	1.0000	reported	
+setup	H2/catalog	bytes	0	0		reported	
+setup	H2/catalog	calls	728492	4203510	5.7702	reported	
+setup	H2/catalog	calls_per_s_1t	2527656.6	7738510.5	3.0615	reported	
+setup	H2/catalog	items	1	1	1.0000	reported	
+setup	H2/catalog	mean_ns	445.7	116	0.2603	reported	
+setup	H2/catalog	p50_ns	417	125	0.2998	reported	
+setup	H2/catalog	p95_ns	542	166	0.3063	reported	
+setup	H2/catalog	p99_ns	750	167	0.2227	reported	
+setup	H2/catalog	pass_min_ns	291	41	0.1409	reported	
+setup	H2/catalog	pass_ns	417	125	0.2998	reported	
+setup	H2/catalog	refused	0	0		reported	
+setup	H2/catalog	warmup_s	0.005	0.077	15.4000	reported	
+setup	H2/catalog	warmup_stable	1	1	1.0000	reported	
+setup	H2/ddl.render	bytes	40769	40769	1.0000	reported	
+setup	H2/ddl.render	calls	147060	618480	4.2056	reported	
+setup	H2/ddl.render	calls_per_s_1t	550913.2	1225625.1	2.2247	reported	
+setup	H2/ddl.render	items	60	60	1.0000	reported	
+setup	H2/ddl.render	mean_ns	2089.8	795.7	0.3808	reported	
+setup	H2/ddl.render	p50_ns	1208	541	0.4478	reported	
+setup	H2/ddl.render	p95_ns	6375	2125	0.3333	reported	
+setup	H2/ddl.render	p99_ns	12125	4334	0.3574	reported	
+setup	H2/ddl.render	pass_min_ns	96419	42418	0.4399	reported	
+setup	H2/ddl.render	pass_ns	104872	46918	0.4474	reported	
+setup	H2/ddl.render	refused	0	0		reported	
+setup	H2/ddl.render	warmup_s	0.068	0.213	3.1324	reported	
+setup	H2/ddl.render	warmup_stable	1	1	1.0000	reported	
+setup	H2/dml.render	bytes	470209	470209	1.0000	reported	
+setup	H2/dml.render	calls	115080	109680	0.9531	reported	
+setup	H2/dml.render	calls_per_s_1t	235422.5	210530.8	0.8943	reported	
+setup	H2/dml.render	items	60	60	1.0000	reported	
+setup	H2/dml.render	mean_ns	4310.9	4517.8	1.0480	reported	
+setup	H2/dml.render	p50_ns	4167	2666	0.6398	reported	
+setup	H2/dml.render	p95_ns	10500	20250	1.9286	reported	
+setup	H2/dml.render	p99_ns	11250	23250	2.0667	reported	
+setup	H2/dml.render	pass_min_ns	239959	249915	1.0415	reported	
+setup	H2/dml.render	pass_ns	252585	264165	1.0458	reported	
+setup	H2/dml.render	refused	0	0		reported	
+setup	H2/dml.render	warmup_s	0.169	0.47	2.7811	reported	
+setup	H2/dml.render	warmup_stable	1	1	1.0000	reported	
+setup	H2/dml.renderStatement	bytes	766921	766921	1.0000	reported	
+setup	H2/dml.renderStatement	calls	66660	59100	0.8866	reported	
+setup	H2/dml.renderStatement	calls_per_s_1t	139344.4	116148.1	0.8335	reported	
+setup	H2/dml.renderStatement	items	60	60	1.0000	reported	
+setup	H2/dml.renderStatement	mean_ns	6965.6	8425.8	1.2096	reported	
+setup	H2/dml.renderStatement	p50_ns	5375	4583	0.8527	reported	
+setup	H2/dml.renderStatement	p95_ns	24167	23792	0.9845	reported	
+setup	H2/dml.renderStatement	p99_ns	26875	26459	0.9845	reported	
+setup	H2/dml.renderStatement	pass_min_ns	389876	459875	1.1795	reported	
+setup	H2/dml.renderStatement	pass_ns	409418	494703	1.2083	reported	
+setup	H2/dml.renderStatement	refused	0	0		reported	
+setup	H2/dml.renderStatement	warmup_s	0.13	0.657	5.0538	reported	
+setup	H2/dml.renderStatement	warmup_stable	1	1	1.0000	reported	
+setup	H2/facts	bytes	0	0		reported	
+setup	H2/facts	calls	1893486	3207676	1.6941	reported	
+setup	H2/facts	calls_per_s_1t	10338753.3	5684096.3	0.5498	reported	
+setup	H2/facts	items	1	1	1.0000	reported	
+setup	H2/facts	mean_ns	97.8	163.3	1.6697	reported	
+setup	H2/facts	p50_ns	84	167	1.9881	reported	
+setup	H2/facts	p95_ns	125	209	1.6720	reported	
+setup	H2/facts	p99_ns	167	250	1.4970	reported	
+setup	H2/facts	pass_min_ns	1	83	83.0000	reported	
+setup	H2/facts	pass_ns	84	167	1.9881	reported	
+setup	H2/facts	refused	0	0		reported	
+setup	H2/facts	warmup_s	0.002	0.129	64.5000	reported	
+setup	H2/facts	warmup_stable	1	1	1.0000	reported	
+setup	H2/host	bytes	0	0		reported	
+setup	H2/host	calls	213454	1582719	7.4148	reported	
+setup	H2/host	calls_per_s_1t	735394	3234588.6	4.3984	reported	
+setup	H2/host	items	1	1	1.0000	reported	
+setup	H2/host	mean_ns	1518.1	313.2	0.2063	reported	
+setup	H2/host	p50_ns	1416	292	0.2062	reported	
+setup	H2/host	p95_ns	1792	375	0.2093	reported	
+setup	H2/host	p99_ns	2208	417	0.1889	reported	
+setup	H2/host	pass_min_ns	1125	208	0.1849	reported	
+setup	H2/host	pass_ns	1416	292	0.2062	reported	
+setup	H2/host	refused	0	0		reported	
+setup	H2/host	warmup_s	0.004	0.324	81.0000	reported	
+setup	H2/host	warmup_stable	1	1	1.0000	reported	
+setup	H2/names	bytes	0	0		reported	
+setup	H2/names	calls	96903	491642	5.0735	reported	
+setup	H2/names	calls_per_s_1t	203807.1	933909.1	4.5823	reported	
+setup	H2/names	items	1	1	1.0000	reported	
+setup	H2/names	mean_ns	4874.5	1015.9	0.2084	reported	
+setup	H2/names	p50_ns	4584	1000	0.2182	reported	
+setup	H2/names	p95_ns	5833	1250	0.2143	reported	
+setup	H2/names	p99_ns	6875	1292	0.1879	reported	
+setup	H2/names	pass_min_ns	3750	791	0.2109	reported	
+setup	H2/names	pass_ns	4584	1000	0.2182	reported	
+setup	H2/names	refused	0	0		reported	
+setup	H2/names	warmup_s	0.082	0.852	10.3902	reported	
+setup	H2/names	warmup_stable	1	1	1.0000	reported	
+setup	MariaDb/catalog	bytes	0	0		reported	
+setup	MariaDb/catalog	calls	808459	5000000	6.1846	reported	
+setup	MariaDb/catalog	calls_per_s_1t	3149291.6	12396848.4	3.9364	reported	
+setup	MariaDb/catalog	items	1	1	1.0000	reported	
+setup	MariaDb/catalog	mean_ns	360.5	80.7	0.2239	reported	
+setup	MariaDb/catalog	p50_ns	334	83	0.2485	reported	
+setup	MariaDb/catalog	p95_ns	417	125	0.2998	reported	
+setup	MariaDb/catalog	p99_ns	584	125	0.2140	reported	
+setup	MariaDb/catalog	pass_min_ns	250	0	0.0000	reported	
+setup	MariaDb/catalog	pass_ns	334	83	0.2485	reported	
+setup	MariaDb/catalog	refused	0	0		reported	
+setup	MariaDb/catalog	warmup_s	0.006	0.034	5.6667	reported	
+setup	MariaDb/catalog	warmup_stable	1	1	1.0000	reported	
+setup	MariaDb/ddl.render	bytes	11585	11585	1.0000	reported	
+setup	MariaDb/ddl.render	calls	728580	2681220	3.6801	reported	
+setup	MariaDb/ddl.render	calls_per_s_1t	5857574.6	5047076.1	0.8616	reported	
+setup	MariaDb/ddl.render	items	60	60	1.0000	reported	
+setup	MariaDb/ddl.render	mean_ns	257.6	183.9	0.7139	reported	
+setup	MariaDb/ddl.render	p50_ns	208	208	1.0000	reported	
+setup	MariaDb/ddl.render	p95_ns	834	250	0.2998	reported	
+setup	MariaDb/ddl.render	p99_ns	1625	292	0.1797	reported	
+setup	MariaDb/ddl.render	pass_min_ns	8749	9373	1.0713	reported	
+setup	MariaDb/ddl.render	pass_ns	10543	10994	1.0428	reported	
+setup	MariaDb/ddl.render	refused	0	0		reported	
+setup	MariaDb/ddl.render	warmup_s	0.043	0.12	2.7907	reported	
+setup	MariaDb/ddl.render	warmup_stable	1	1	1.0000	reported	
+setup	MariaDb/dml.render	bytes	14899	14899	1.0000	reported	
+setup	MariaDb/dml.render	calls	1609140	2160300	1.3425	reported	
+setup	MariaDb/dml.render	calls_per_s_1t	5212345.1	4158692.7	0.7979	reported	
+setup	MariaDb/dml.render	items	60	60	1.0000	reported	
+setup	MariaDb/dml.render	mean_ns	203.1	231.3	1.1388	reported	
+setup	MariaDb/dml.render	p50_ns	209	250	1.1962	reported	
+setup	MariaDb/dml.render	p95_ns	334	416	1.2455	reported	
+setup	MariaDb/dml.render	p99_ns	500	708	1.4160	reported	
+setup	MariaDb/dml.render	pass_min_ns	9792	11993	1.2248	reported	
+setup	MariaDb/dml.render	pass_ns	11460	13793	1.2036	reported	
+setup	MariaDb/dml.render	refused	0	0		reported	
+setup	MariaDb/dml.render	warmup_s	0.032	0.142	4.4375	reported	
+setup	MariaDb/dml.render	warmup_stable	1	1	1.0000	reported	
+setup	MariaDb/dml.renderStatement	bytes	3570	3570	1.0000	reported	
+setup	MariaDb/dml.renderStatement	calls	819840	1757510	2.1437	reported	
+setup	MariaDb/dml.renderStatement	calls_per_s_1t	4929539.8	3346338.1	0.6788	reported	
+setup	MariaDb/dml.renderStatement	items	10	10	1.0000	reported	
+setup	MariaDb/dml.renderStatement	mean_ns	230.2	284.5	1.2359	reported	
+setup	MariaDb/dml.renderStatement	p50_ns	208	208	1.0000	reported	
+setup	MariaDb/dml.renderStatement	p95_ns	500	833	1.6660	reported	
+setup	MariaDb/dml.renderStatement	p99_ns	875	875	1.0000	reported	
+setup	MariaDb/dml.renderStatement	pass_min_ns	1581	2373	1.5009	reported	
+setup	MariaDb/dml.renderStatement	pass_ns	2001	2833	1.4158	reported	
+setup	MariaDb/dml.renderStatement	refused	0	0		reported	
+setup	MariaDb/dml.renderStatement	warmup_s	0.018	0.098	5.4444	reported	
+setup	MariaDb/dml.renderStatement	warmup_stable	1	1	1.0000	reported	
+setup	MariaDb/facts	bytes	0	0		reported	
+setup	MariaDb/facts	calls	1756808	2868081	1.6326	reported	
+setup	MariaDb/facts	calls_per_s_1t	10559143.2	5185511.4	0.4911	reported	
+setup	MariaDb/facts	items	1	1	1.0000	reported	
+setup	MariaDb/facts	mean_ns	98.9	193.3	1.9545	reported	
+setup	MariaDb/facts	p50_ns	83	208	2.5060	reported	
+setup	MariaDb/facts	p95_ns	125	209	1.6720	reported	
+setup	MariaDb/facts	p99_ns	208	250	1.2019	reported	
+setup	MariaDb/facts	pass_min_ns	41	83	2.0244	reported	
+setup	MariaDb/facts	pass_ns	83	208	2.5060	reported	
+setup	MariaDb/facts	refused	0	0		reported	
+setup	MariaDb/facts	warmup_s	0.002	0.001	0.5000	reported	
+setup	MariaDb/facts	warmup_stable	1	1	1.0000	reported	
+setup	MariaDb/host	bytes	0	0		reported	
+setup	MariaDb/host	calls	280256	1828896	6.5258	reported	
+setup	MariaDb/host	calls_per_s_1t	835661.8	3609242.2	4.3190	reported	
+setup	MariaDb/host	items	1	1	1.0000	reported	
+setup	MariaDb/host	mean_ns	1329	263.9	0.1986	reported	
+setup	MariaDb/host	p50_ns	1292	250	0.1935	reported	
+setup	MariaDb/host	p95_ns	1625	292	0.1797	reported	
+setup	MariaDb/host	p99_ns	1667	333	0.1998	reported	
+setup	MariaDb/host	pass_min_ns	1083	166	0.1533	reported	
+setup	MariaDb/host	pass_ns	1292	250	0.1935	reported	
+setup	MariaDb/host	refused	0	0		reported	
+setup	MariaDb/host	warmup_s	0.004	0.023	5.7500	reported	
+setup	MariaDb/host	warmup_stable	1	1	1.0000	reported	
+setup	MariaDb/names	bytes	0	0		reported	
+setup	MariaDb/names	calls	804916	903841	1.1229	reported	
+setup	MariaDb/names	calls_per_s_1t	1610649.9	1750503	1.0868	reported	
+setup	MariaDb/names	items	1	1	1.0000	reported	
+setup	MariaDb/names	mean_ns	622.5	552.5	0.8876	reported	
+setup	MariaDb/names	p50_ns	625	542	0.8672	reported	
+setup	MariaDb/names	p95_ns	708	584	0.8249	reported	
+setup	MariaDb/names	p99_ns	792	667	0.8422	reported	
+setup	MariaDb/names	pass_min_ns	458	416	0.9083	reported	
+setup	MariaDb/names	pass_ns	625	542	0.8672	reported	
+setup	MariaDb/names	refused	0	0		reported	
+setup	MariaDb/names	warmup_s	0.017	0.111	6.5294	reported	
+setup	MariaDb/names	warmup_stable	1	1	1.0000	reported	
+setup	MongoDb/catalog	bytes	0	0		reported	
+setup	MongoDb/catalog	calls	752471	5000000	6.6448	reported	
+setup	MongoDb/catalog	calls_per_s_1t	3058127.4	12170342.4	3.9797	reported	
+setup	MongoDb/catalog	items	1	1	1.0000	reported	
+setup	MongoDb/catalog	mean_ns	372	76.3	0.2051	reported	
+setup	MongoDb/catalog	p50_ns	334	83	0.2485	reported	
+setup	MongoDb/catalog	p95_ns	541	84	0.1553	reported	
+setup	MongoDb/catalog	p99_ns	625	125	0.2000	reported	
+setup	MongoDb/catalog	pass_min_ns	208	0	0.0000	reported	
+setup	MongoDb/catalog	pass_ns	334	83	0.2485	reported	
+setup	MongoDb/catalog	refused	0	0		reported	
+setup	MongoDb/catalog	warmup_s	0.003	0.013	4.3333	reported	
+setup	MongoDb/catalog	warmup_stable	1	1	1.0000	reported	
+setup	MongoDb/ddl.render	bytes	18436	18436	1.0000	reported	
+setup	MongoDb/ddl.render	calls	3141540	4999980	1.5916	reported	
+setup	MongoDb/ddl.render	calls_per_s_1t	29492724.5	14460097.4	0.4903	reported	
+setup	MongoDb/ddl.render	items	60	60	1.0000	reported	
+setup	MongoDb/ddl.render	mean_ns	53.9	65	1.2059	reported	
+setup	MongoDb/ddl.render	p50_ns	42	83	1.9762	reported	
+setup	MongoDb/ddl.render	p95_ns	83	84	1.0120	reported	
+setup	MongoDb/ddl.render	p99_ns	667	125	0.1874	reported	
+setup	MongoDb/ddl.render	pass_min_ns	956	2917	3.0513	reported	
+setup	MongoDb/ddl.render	pass_ns	3178	3831	1.2055	reported	
+setup	MongoDb/ddl.render	refused	0	0		reported	
+setup	MongoDb/ddl.render	warmup_s	0.03	0.196	6.5333	reported	
+setup	MongoDb/ddl.render	warmup_stable	1	1	1.0000	reported	
+setup	MongoDb/dml.render	bytes	13612	13612	1.0000	reported	
+setup	MongoDb/dml.render	calls	2008110	4200159	2.0916	reported	
+setup	MongoDb/dml.render	calls_per_s_1t	7891805.4	7918577.8	1.0034	reported	
+setup	MongoDb/dml.render	items	57	57	1.0000	reported	
+setup	MongoDb/dml.render	mean_ns	134.7	118.2	0.8775	reported	
+setup	MongoDb/dml.render	p50_ns	166	125	0.7530	reported	
+setup	MongoDb/dml.render	p95_ns	250	167	0.6680	reported	
+setup	MongoDb/dml.render	p99_ns	333	167	0.5015	reported	
+setup	MongoDb/dml.render	pass_min_ns	5666	5998	1.0586	reported	
+setup	MongoDb/dml.render	pass_ns	7126	6708	0.9413	reported	
+setup	MongoDb/dml.render	refused	0	0		reported	
+setup	MongoDb/dml.render	warmup_s	0.015	0.234	15.6000	reported	
+setup	MongoDb/dml.render	warmup_stable	1	1	1.0000	reported	
+setup	MongoDb/dml.renderStatement	bytes	191	191	1.0000	reported	
+setup	MongoDb/dml.renderStatement	calls	2118712	5000000	2.3599	reported	
+setup	MongoDb/dml.renderStatement	calls_per_s_1t	17090264.2	9870090.3	0.5775	reported	
+setup	MongoDb/dml.renderStatement	items	2	2	1.0000	reported	
+setup	MongoDb/dml.renderStatement	mean_ns	61.6	94.3	1.5308	reported	
+setup	MongoDb/dml.renderStatement	p50_ns	42	84	2.0000	reported	
+setup	MongoDb/dml.renderStatement	p95_ns	84	125	1.4881	reported	
+setup	MongoDb/dml.renderStatement	p99_ns	208	125	0.6010	reported	
+setup	MongoDb/dml.renderStatement	pass_min_ns	42	83	1.9762	reported	
+setup	MongoDb/dml.renderStatement	pass_ns	125	168	1.3440	reported	
+setup	MongoDb/dml.renderStatement	refused	0	0		reported	
+setup	MongoDb/dml.renderStatement	warmup_s	0.003	0.007	2.3333	reported	
+setup	MongoDb/dml.renderStatement	warmup_stable	1	1	1.0000	reported	
+setup	MongoDb/facts	bytes	0	0		reported	
+setup	MongoDb/facts	calls	951516	5000000	5.2548	reported	
+setup	MongoDb/facts	calls_per_s_1t	31815916.5	17226627.5	0.5414	reported	
+setup	MongoDb/facts	items	1	1	1.0000	reported	
+setup	MongoDb/facts	mean_ns	50.9	55	1.0806	reported	
+setup	MongoDb/facts	p50_ns	42	42	1.0000	reported	
+setup	MongoDb/facts	p95_ns	125	84	0.6720	reported	
+setup	MongoDb/facts	p99_ns	417	84	0.2014	reported	
+setup	MongoDb/facts	pass_min_ns	1	0	0.0000	reported	
+setup	MongoDb/facts	pass_ns	42	42	1.0000	reported	
+setup	MongoDb/facts	refused	0	0		reported	
+setup	MongoDb/facts	warmup_s	0.002	0.014	7.0000	reported	
+setup	MongoDb/facts	warmup_stable	1	1	1.0000	reported	
+setup	MongoDb/host	bytes	0	0		reported	
+setup	MongoDb/host	calls	289457	1758638	6.0756	reported	
+setup	MongoDb/host	calls_per_s_1t	773389.8	3549178	4.5891	reported	
+setup	MongoDb/host	items	1	1	1.0000	reported	
+setup	MongoDb/host	mean_ns	1443.5	272.9	0.1891	reported	
+setup	MongoDb/host	p50_ns	1334	250	0.1874	reported	
+setup	MongoDb/host	p95_ns	1709	334	0.1954	reported	
+setup	MongoDb/host	p99_ns	1792	375	0.2093	reported	
+setup	MongoDb/host	pass_min_ns	1125	166	0.1476	reported	
+setup	MongoDb/host	pass_ns	1334	250	0.1874	reported	
+setup	MongoDb/host	refused	0	0		reported	
+setup	MongoDb/host	warmup_s	0.007	0.022	3.1429	reported	
+setup	MongoDb/host	warmup_stable	1	1	1.0000	reported	
+setup	MongoDb/names	bytes	0	0		reported	
+setup	MongoDb/names	calls	581898	1243309	2.1366	reported	
+setup	MongoDb/names	calls_per_s_1t	3191310.1	2448079.1	0.7671	reported	
+setup	MongoDb/names	items	1	1	1.0000	reported	
+setup	MongoDb/names	mean_ns	319.9	405.4	1.2673	reported	
+setup	MongoDb/names	p50_ns	292	375	1.2842	reported	
+setup	MongoDb/names	p95_ns	417	500	1.1990	reported	
+setup	MongoDb/names	p99_ns	500	542	1.0840	reported	
+setup	MongoDb/names	pass_min_ns	167	291	1.7425	reported	
+setup	MongoDb/names	pass_ns	292	375	1.2842	reported	
+setup	MongoDb/names	refused	0	0		reported	
+setup	MongoDb/names	warmup_s	0.006	0.083	13.8333	reported	
+setup	MongoDb/names	warmup_stable	1	1	1.0000	reported	
+setup	MySql/catalog	bytes	0	0		reported	
+setup	MySql/catalog	calls	652208	5000000	7.6663	reported	
+setup	MySql/catalog	calls_per_s_1t	2966493.4	12310500.8	4.1498	reported	
+setup	MySql/catalog	items	1	1	1.0000	reported	
+setup	MySql/catalog	mean_ns	378.4	72.8	0.1924	reported	
+setup	MySql/catalog	p50_ns	375	83	0.2213	reported	
+setup	MySql/catalog	p95_ns	541	84	0.1553	reported	
+setup	MySql/catalog	p99_ns	584	84	0.1438	reported	
+setup	MySql/catalog	pass_min_ns	250	0	0.0000	reported	
+setup	MySql/catalog	pass_ns	375	83	0.2213	reported	
+setup	MySql/catalog	refused	0	0		reported	
+setup	MySql/catalog	warmup_s	0.002	0.03	15.0000	reported	
+setup	MySql/catalog	warmup_stable	1	1	1.0000	reported	
+setup	MySql/ddl.render	bytes	11930	11930	1.0000	reported	
+setup	MySql/ddl.render	calls	1488120	2676720	1.7987	reported	
+setup	MySql/ddl.render	calls_per_s_1t	5724580	4544370.6	0.7938	reported	
+setup	MySql/ddl.render	items	60	60	1.0000	reported	
+setup	MySql/ddl.render	mean_ns	213.1	186.5	0.8752	reported	
+setup	MySql/ddl.render	p50_ns	208	208	1.0000	reported	
+setup	MySql/ddl.render	p95_ns	333	292	0.8769	reported	
+setup	MySql/ddl.render	p99_ns	1417	375	0.2646	reported	
+setup	MySql/ddl.render	pass_min_ns	8710	9540	1.0953	reported	
+setup	MySql/ddl.render	pass_ns	10374	11124	1.0723	reported	
+setup	MySql/ddl.render	refused	0	0		reported	
+setup	MySql/ddl.render	warmup_s	0.055	0.115	2.0909	reported	
+setup	MySql/ddl.render	warmup_stable	1	1	1.0000	reported	
+setup	MySql/dml.render	bytes	16308	16308	1.0000	reported	
+setup	MySql/dml.render	calls	1490820	2088240	1.4007	reported	
+setup	MySql/dml.render	calls_per_s_1t	5045213.8	3941996.8	0.7813	reported	
+setup	MySql/dml.render	items	60	60	1.0000	reported	
+setup	MySql/dml.render	mean_ns	211.5	238.9	1.1296	reported	
+setup	MySql/dml.render	p50_ns	209	250	1.1962	reported	
+setup	MySql/dml.render	p95_ns	375	375	1.0000	reported	
+setup	MySql/dml.render	p99_ns	500	625	1.2500	reported	
+setup	MySql/dml.render	pass_min_ns	9998	12333	1.2335	reported	
+setup	MySql/dml.render	pass_ns	11833	14249	1.2042	reported	
+setup	MySql/dml.render	refused	0	0		reported	
+setup	MySql/dml.render	warmup_s	0.026	0.148	5.6923	reported	
+setup	MySql/dml.render	warmup_stable	1	1	1.0000	reported	
+setup	MySql/dml.renderStatement	bytes	3570	3570	1.0000	reported	
+setup	MySql/dml.renderStatement	calls	948310	2091890	2.2059	reported	
+setup	MySql/dml.renderStatement	calls_per_s_1t	5038256.3	3838197.3	0.7618	reported	
+setup	MySql/dml.renderStatement	items	10	10	1.0000	reported	
+setup	MySql/dml.renderStatement	mean_ns	217.6	242.4	1.1140	reported	
+setup	MySql/dml.renderStatement	p50_ns	208	208	1.0000	reported	
+setup	MySql/dml.renderStatement	p95_ns	459	583	1.2702	reported	
+setup	MySql/dml.renderStatement	p99_ns	625	584	0.9344	reported	
+setup	MySql/dml.renderStatement	pass_min_ns	1623	1998	1.2311	reported	
+setup	MySql/dml.renderStatement	pass_ns	2000	2416	1.2080	reported	
+setup	MySql/dml.renderStatement	refused	0	0		reported	
+setup	MySql/dml.renderStatement	warmup_s	0.011	0.072	6.5455	reported	
+setup	MySql/dml.renderStatement	warmup_stable	1	1	1.0000	reported	
+setup	MySql/facts	bytes	0	0		reported	
+setup	MySql/facts	calls	1910932	2780192	1.4549	reported	
+setup	MySql/facts	calls_per_s_1t	11384513.2	5609188	0.4927	reported	
+setup	MySql/facts	items	1	1	1.0000	reported	
+setup	MySql/facts	mean_ns	89.7	177.9	1.9833	reported	
+setup	MySql/facts	p50_ns	83	167	2.0120	reported	
+setup	MySql/facts	p95_ns	125	209	1.6720	reported	
+setup	MySql/facts	p99_ns	166	209	1.2590	reported	
+setup	MySql/facts	pass_min_ns	1	83	83.0000	reported	
+setup	MySql/facts	pass_ns	83	167	2.0120	reported	
+setup	MySql/facts	refused	0	0		reported	
+setup	MySql/facts	warmup_s	0.002	0.014	7.0000	reported	
+setup	MySql/facts	warmup_stable	1	1	1.0000	reported	
+setup	MySql/host	bytes	0	0		reported	
+setup	MySql/host	calls	270615	1917269	7.0849	reported	
+setup	MySql/host	calls_per_s_1t	811194.3	3619722.6	4.4622	reported	
+setup	MySql/host	items	1	1	1.0000	reported	
+setup	MySql/host	mean_ns	1349.9	261.6	0.1938	reported	
+setup	MySql/host	p50_ns	1333	250	0.1875	reported	
+setup	MySql/host	p95_ns	1625	292	0.1797	reported	
+setup	MySql/host	p99_ns	1709	292	0.1709	reported	
+setup	MySql/host	pass_min_ns	1084	166	0.1531	reported	
+setup	MySql/host	pass_ns	1333	250	0.1875	reported	
+setup	MySql/host	refused	0	0		reported	
+setup	MySql/host	warmup_s	0.005	0.023	4.6000	reported	
+setup	MySql/host	warmup_stable	1	1	1.0000	reported	
+setup	MySql/names	bytes	0	0		reported	
+setup	MySql/names	calls	793860	922007	1.1614	reported	
+setup	MySql/names	calls_per_s_1t	1657501	1719116.1	1.0372	reported	
+setup	MySql/names	items	1	1	1.0000	reported	
+setup	MySql/names	mean_ns	607.5	549.5	0.9045	reported	
+setup	MySql/names	p50_ns	584	542	0.9281	reported	
+setup	MySql/names	p95_ns	667	584	0.8756	reported	
+setup	MySql/names	p99_ns	750	667	0.8893	reported	
+setup	MySql/names	pass_min_ns	458	416	0.9083	reported	
+setup	MySql/names	pass_ns	584	542	0.9281	reported	
+setup	MySql/names	refused	0	0		reported	
+setup	MySql/names	warmup_s	0.016	0.133	8.3125	reported	
+setup	MySql/names	warmup_stable	1	1	1.0000	reported	
+setup	Postgres/catalog	bytes	0	0		reported	
+setup	Postgres/catalog	calls	870811	5000000	5.7418	reported	
+setup	Postgres/catalog	calls_per_s_1t	3381784	13984108.2	4.1351	reported	
+setup	Postgres/catalog	items	1	1	1.0000	reported	
+setup	Postgres/catalog	mean_ns	338.5	64.6	0.1908	reported	
+setup	Postgres/catalog	p50_ns	333	83	0.2492	reported	
+setup	Postgres/catalog	p95_ns	375	84	0.2240	reported	
+setup	Postgres/catalog	p99_ns	583	84	0.1441	reported	
+setup	Postgres/catalog	pass_min_ns	250	0	0.0000	reported	
+setup	Postgres/catalog	pass_ns	333	83	0.2492	reported	
+setup	Postgres/catalog	refused	0	0		reported	
+setup	Postgres/catalog	warmup_s	0.005	0.03	6.0000	reported	
+setup	Postgres/catalog	warmup_stable	1	1	1.0000	reported	
+setup	Postgres/ddl.render	bytes	13859	13859	1.0000	reported	
+setup	Postgres/ddl.render	calls	694860	2473920	3.5603	reported	
+setup	Postgres/ddl.render	calls_per_s_1t	4942037.6	4452648.3	0.9010	reported	
+setup	Postgres/ddl.render	items	60	60	1.0000	reported	
+setup	Postgres/ddl.render	mean_ns	280.6	201.8	0.7192	reported	
+setup	Postgres/ddl.render	p50_ns	208	208	1.0000	reported	
+setup	Postgres/ddl.render	p95_ns	708	375	0.5297	reported	
+setup	Postgres/ddl.render	p99_ns	1584	750	0.4735	reported	
+setup	Postgres/ddl.render	pass_min_ns	10542	11293	1.0712	reported	
+setup	Postgres/ddl.render	pass_ns	15999	12041	0.7526	reported	
+setup	Postgres/ddl.render	refused	0	0		reported	
+setup	Postgres/ddl.render	warmup_s	0.048	0.134	2.7917	reported	
+setup	Postgres/ddl.render	warmup_stable	1	1	1.0000	reported	
+setup	Postgres/dml.render	bytes	121201	121201	1.0000	reported	
+setup	Postgres/dml.render	calls	438540	462480	1.0546	reported	
+setup	Postgres/dml.render	calls_per_s_1t	1445334	865341.8	0.5987	reported	
+setup	Postgres/dml.render	items	60	60	1.0000	reported	
+setup	Postgres/dml.render	mean_ns	763.1	1084.8	1.4216	reported	
+setup	Postgres/dml.render	p50_ns	333	333	1.0000	reported	
+setup	Postgres/dml.render	p95_ns	3459	9084	2.6262	reported	
+setup	Postgres/dml.render	p99_ns	8667	17917	2.0673	reported	
+setup	Postgres/dml.render	pass_min_ns	38585	58500	1.5161	reported	
+setup	Postgres/dml.render	pass_ns	43286	64670	1.4940	reported	
+setup	Postgres/dml.render	refused	0	0		reported	
+setup	Postgres/dml.render	warmup_s	0.089	0.173	1.9438	reported	
+setup	Postgres/dml.render	warmup_stable	1	1	1.0000	reported	
+setup	Postgres/dml.renderStatement	bytes	1500847	1500847	1.0000	reported	
+setup	Postgres/dml.renderStatement	calls	63180	90180	1.4274	reported	
+setup	Postgres/dml.renderStatement	calls_per_s_1t	139716.2	173175.4	1.2395	reported	
+setup	Postgres/dml.renderStatement	items	60	60	1.0000	reported	
+setup	Postgres/dml.renderStatement	mean_ns	7532.1	5778.9	0.7672	reported	
+setup	Postgres/dml.renderStatement	p50_ns	5875	5000	0.8511	reported	
+setup	Postgres/dml.renderStatement	p95_ns	24083	20541	0.8529	reported	
+setup	Postgres/dml.renderStatement	p99_ns	47250	28167	0.5961	reported	
+setup	Postgres/dml.renderStatement	pass_min_ns	419249	330079	0.7873	reported	
+setup	Postgres/dml.renderStatement	pass_ns	444288	344918	0.7763	reported	
+setup	Postgres/dml.renderStatement	refused	0	0		reported	
+setup	Postgres/dml.renderStatement	warmup_s	0.184	0.414	2.2500	reported	
+setup	Postgres/dml.renderStatement	warmup_stable	1	1	1.0000	reported	
+setup	Postgres/facts	bytes	0	0		reported	
+setup	Postgres/facts	calls	2212144	5000000	2.2603	reported	
+setup	Postgres/facts	calls_per_s_1t	40387169.4	13265709.2	0.3285	reported	
+setup	Postgres/facts	items	1	1	1.0000	reported	
+setup	Postgres/facts	mean_ns	32	75.1	2.3469	reported	
+setup	Postgres/facts	p50_ns	41	83	2.0244	reported	
+setup	Postgres/facts	p95_ns	83	84	1.0120	reported	
+setup	Postgres/facts	p99_ns	208	84	0.4038	reported	
+setup	Postgres/facts	pass_min_ns	1	0	0.0000	reported	
+setup	Postgres/facts	pass_ns	41	83	2.0244	reported	
+setup	Postgres/facts	refused	0	0		reported	
+setup	Postgres/facts	warmup_s	0.002	0.011	5.5000	reported	
+setup	Postgres/facts	warmup_stable	1	1	1.0000	reported	
+setup	Postgres/host	bytes	0	0		reported	
+setup	Postgres/host	calls	175700	2040262	11.6122	reported	
+setup	Postgres/host	calls_per_s_1t	852853	3827342.9	4.4877	reported	
+setup	Postgres/host	items	1	1	1.0000	reported	
+setup	Postgres/host	mean_ns	1305	244.2	0.1871	reported	
+setup	Postgres/host	p50_ns	1250	250	0.2000	reported	
+setup	Postgres/host	p95_ns	1584	250	0.1578	reported	
+setup	Postgres/host	p99_ns	1708	292	0.1710	reported	
+setup	Postgres/host	pass_min_ns	1166	166	0.1424	reported	
+setup	Postgres/host	pass_ns	1250	250	0.2000	reported	
+setup	Postgres/host	refused	0	0		reported	
+setup	Postgres/host	warmup_s	0.003	0.015	5.0000	reported	
+setup	Postgres/host	warmup_stable	1	1	1.0000	reported	
+setup	Postgres/names	bytes	0	0		reported	
+setup	Postgres/names	calls	161073	706383	4.3855	reported	
+setup	Postgres/names	calls_per_s_1t	974463.7	1351507.1	1.3869	reported	
+setup	Postgres/names	items	1	1	1.0000	reported	
+setup	Postgres/names	mean_ns	1067.3	714	0.6690	reported	
+setup	Postgres/names	p50_ns	959	708	0.7383	reported	
+setup	Postgres/names	p95_ns	1417	750	0.5293	reported	
+setup	Postgres/names	p99_ns	1875	833	0.4443	reported	
+setup	Postgres/names	pass_min_ns	875	583	0.6663	reported	
+setup	Postgres/names	pass_ns	959	708	0.7383	reported	
+setup	Postgres/names	refused	0	0		reported	
+setup	Postgres/names	warmup_s	0.018	0.106	5.8889	reported	
+setup	Postgres/names	warmup_stable	1	1	1.0000	reported	
+setup	SQLite/catalog	bytes	0	0		reported	
+setup	SQLite/catalog	calls	713939	5000000	7.0034	reported	
+setup	SQLite/catalog	calls_per_s_1t	3190202.6	12477044.4	3.9111	reported	
+setup	SQLite/catalog	items	1	1	1.0000	reported	
+setup	SQLite/catalog	mean_ns	359.3	70.7	0.1968	reported	
+setup	SQLite/catalog	p50_ns	334	83	0.2485	reported	
+setup	SQLite/catalog	p95_ns	458	84	0.1834	reported	
+setup	SQLite/catalog	p99_ns	584	84	0.1438	reported	
+setup	SQLite/catalog	pass_min_ns	291	0	0.0000	reported	
+setup	SQLite/catalog	pass_ns	334	83	0.2485	reported	
+setup	SQLite/catalog	refused	0	0		reported	
+setup	SQLite/catalog	warmup_s	0.003	0.034	11.3333	reported	
+setup	SQLite/catalog	warmup_stable	1	1	1.0000	reported	
+setup	SQLite/ddl.render	bytes	22138	22138	1.0000	reported	
+setup	SQLite/ddl.render	calls	479040	1564020	3.2649	reported	
+setup	SQLite/ddl.render	calls_per_s_1t	3781564.9	2900236.9	0.7669	reported	
+setup	SQLite/ddl.render	items	60	60	1.0000	reported	
+setup	SQLite/ddl.render	mean_ns	366.8	318.6	0.8686	reported	
+setup	SQLite/ddl.render	p50_ns	250	250	1.0000	reported	
+setup	SQLite/ddl.render	p95_ns	1333	583	0.4374	reported	
+setup	SQLite/ddl.render	p99_ns	2000	1625	0.8125	reported	
+setup	SQLite/ddl.render	pass_min_ns	15663	16833	1.0747	reported	
+setup	SQLite/ddl.render	pass_ns	22375	19003	0.8493	reported	
+setup	SQLite/ddl.render	refused	0	0		reported	
+setup	SQLite/ddl.render	warmup_s	0.037	0.189	5.1081	reported	
+setup	SQLite/ddl.render	warmup_stable	1	1	1.0000	reported	
+setup	SQLite/dml.render	bytes	221872	221872	1.0000	reported	
+setup	SQLite/dml.render	calls	244140	279480	1.1448	reported	
+setup	SQLite/dml.render	calls_per_s_1t	1088714.5	524953.3	0.4822	reported	
+setup	SQLite/dml.render	items	60	60	1.0000	reported	
+setup	SQLite/dml.render	mean_ns	1084	1790.7	1.6519	reported	
+setup	SQLite/dml.render	p50_ns	333	459	1.3784	reported	
+setup	SQLite/dml.render	p95_ns	5791	9125	1.5757	reported	
+setup	SQLite/dml.render	p99_ns	9000	25500	2.8333	reported	
+setup	SQLite/dml.render	pass_min_ns	54331	95797	1.7632	reported	
+setup	SQLite/dml.render	pass_ns	58374	106913	1.8315	reported	
+setup	SQLite/dml.render	refused	0	0		reported	
+setup	SQLite/dml.render	warmup_s	0.068	0.223	3.2794	reported	
+setup	SQLite/dml.render	warmup_stable	1	1	1.0000	reported	
+setup	SQLite/dml.renderStatement	bytes	184988	184988	1.0000	reported	
+setup	SQLite/dml.renderStatement	calls	111720	188220	1.6847	reported	
+setup	SQLite/dml.renderStatement	calls_per_s_1t	315806	363303.8	1.1504	reported	
+setup	SQLite/dml.renderStatement	items	60	60	1.0000	reported	
+setup	SQLite/dml.renderStatement	mean_ns	3412.8	2659.5	0.7793	reported	
+setup	SQLite/dml.renderStatement	p50_ns	1333	1042	0.7817	reported	
+setup	SQLite/dml.renderStatement	p95_ns	8333	20583	2.4701	reported	
+setup	SQLite/dml.renderStatement	p99_ns	57875	32041	0.5536	reported	
+setup	SQLite/dml.renderStatement	pass_min_ns	182998	143503	0.7842	reported	
+setup	SQLite/dml.renderStatement	pass_ns	198044	158331	0.7995	reported	
+setup	SQLite/dml.renderStatement	refused	0	0		reported	
+setup	SQLite/dml.renderStatement	warmup_s	0.103	0.289	2.8058	reported	
+setup	SQLite/dml.renderStatement	warmup_stable	1	1	1.0000	reported	
+setup	SQLite/facts	bytes	0	0		reported	
+setup	SQLite/facts	calls	2211316	5000000	2.2611	reported	
+setup	SQLite/facts	calls_per_s_1t	21767921.8	11335773.9	0.5208	reported	
+setup	SQLite/facts	items	1	1	1.0000	reported	
+setup	SQLite/facts	mean_ns	49.4	83.3	1.6862	reported	
+setup	SQLite/facts	p50_ns	42	83	1.9762	reported	
+setup	SQLite/facts	p95_ns	84	84	1.0000	reported	
+setup	SQLite/facts	p99_ns	84	125	1.4881	reported	
+setup	SQLite/facts	pass_min_ns	1	0	0.0000	reported	
+setup	SQLite/facts	pass_ns	42	83	1.9762	reported	
+setup	SQLite/facts	refused	0	0		reported	
+setup	SQLite/facts	warmup_s	0.002	0.014	7.0000	reported	
+setup	SQLite/facts	warmup_stable	1	1	1.0000	reported	
+setup	SQLite/host	bytes	0	0		reported	
+setup	SQLite/host	calls	275348	1920070	6.9732	reported	
+setup	SQLite/host	calls_per_s_1t	837421.6	3720981.3	4.4434	reported	
+setup	SQLite/host	items	1	1	1.0000	reported	
+setup	SQLite/host	mean_ns	1337	253.9	0.1899	reported	
+setup	SQLite/host	p50_ns	1292	250	0.1935	reported	
+setup	SQLite/host	p95_ns	1583	292	0.1845	reported	
+setup	SQLite/host	p99_ns	1708	292	0.1710	reported	
+setup	SQLite/host	pass_min_ns	1083	166	0.1533	reported	
+setup	SQLite/host	pass_ns	1292	250	0.1935	reported	
+setup	SQLite/host	refused	0	0		reported	
+setup	SQLite/host	warmup_s	0.005	0.02	4.0000	reported	
+setup	SQLite/host	warmup_stable	1	1	1.0000	reported	
+setup	SQLite/names	bytes	0	0		reported	
+setup	SQLite/names	calls	423777	669167	1.5791	reported	
+setup	SQLite/names	calls_per_s_1t	867737.6	1271302.6	1.4651	reported	
+setup	SQLite/names	items	1	1	1.0000	reported	
+setup	SQLite/names	mean_ns	1171.9	751	0.6408	reported	
+setup	SQLite/names	p50_ns	1125	750	0.6667	reported	
+setup	SQLite/names	p95_ns	1291	792	0.6135	reported	
+setup	SQLite/names	p99_ns	1500	875	0.5833	reported	
+setup	SQLite/names	pass_min_ns	1041	625	0.6004	reported	
+setup	SQLite/names	pass_ns	1125	750	0.6667	reported	
+setup	SQLite/names	refused	0	0		reported	
+setup	SQLite/names	warmup_s	0.03	0.09	3.0000	reported	
+setup	SQLite/names	warmup_stable	1	1	1.0000	reported	
+setup	Snowflake/catalog	bytes	0	0		reported	
+setup	Snowflake/catalog	calls	344823	5000000	14.5002	reported	
+setup	Snowflake/catalog	calls_per_s_1t	3285526.6	12916022.3	3.9312	reported	
+setup	Snowflake/catalog	items	1	1	1.0000	reported	
+setup	Snowflake/catalog	mean_ns	362	69.2	0.1912	reported	
+setup	Snowflake/catalog	p50_ns	333	83	0.2492	reported	
+setup	Snowflake/catalog	p95_ns	542	84	0.1550	reported	
+setup	Snowflake/catalog	p99_ns	584	84	0.1438	reported	
+setup	Snowflake/catalog	pass_min_ns	250	0	0.0000	reported	
+setup	Snowflake/catalog	pass_ns	333	83	0.2492	reported	
+setup	Snowflake/catalog	refused	0	0		reported	
+setup	Snowflake/catalog	warmup_s	0.003	0.031	10.3333	reported	
+setup	Snowflake/catalog	warmup_stable	1	1	1.0000	reported	
+setup	Snowflake/ddl.render	bytes	21444	21444	1.0000	reported	
+setup	Snowflake/ddl.render	calls	525480	1697340	3.2301	reported	
+setup	Snowflake/ddl.render	calls_per_s_1t	3871184	3002807.4	0.7757	reported	
+setup	Snowflake/ddl.render	items	60	60	1.0000	reported	
+setup	Snowflake/ddl.render	mean_ns	369.3	295.3	0.7996	reported	
+setup	Snowflake/ddl.render	p50_ns	250	250	1.0000	reported	
+setup	Snowflake/ddl.render	p95_ns	1250	500	0.4000	reported	
+setup	Snowflake/ddl.render	p99_ns	1750	583	0.3331	reported	
+setup	Snowflake/ddl.render	pass_min_ns	14337	15374	1.0723	reported	
+setup	Snowflake/ddl.render	pass_ns	24040	17625	0.7332	reported	
+setup	Snowflake/ddl.render	refused	0	0		reported	
+setup	Snowflake/ddl.render	warmup_s	0.048	0.161	3.3542	reported	
+setup	Snowflake/ddl.render	warmup_stable	1	1	1.0000	reported	
+setup	Snowflake/dml.render	bytes	17830	17830	1.0000	reported	
+setup	Snowflake/dml.render	calls	1465380	1832160	1.2503	reported	
+setup	Snowflake/dml.render	calls_per_s_1t	5085443.6	3481760.6	0.6847	reported	
+setup	Snowflake/dml.render	items	60	60	1.0000	reported	
+setup	Snowflake/dml.render	mean_ns	206.9	273.4	1.3214	reported	
+setup	Snowflake/dml.render	p50_ns	208	291	1.3990	reported	
+setup	Snowflake/dml.render	p95_ns	375	417	1.1120	reported	
+setup	Snowflake/dml.render	p99_ns	500	792	1.5840	reported	
+setup	Snowflake/dml.render	pass_min_ns	9956	14166	1.4229	reported	
+setup	Snowflake/dml.render	pass_ns	11794	16210	1.3744	reported	
+setup	Snowflake/dml.render	refused	0	0		reported	
+setup	Snowflake/dml.render	warmup_s	0.031	0.216	6.9677	reported	
+setup	Snowflake/dml.render	warmup_stable	1	1	1.0000	reported	
+setup	Snowflake/dml.renderStatement	bytes	3570	3570	1.0000	reported	
+setup	Snowflake/dml.renderStatement	calls	1112000	1826970	1.6430	reported	
+setup	Snowflake/dml.renderStatement	calls_per_s_1t	5667590.3	3418065.2	0.6031	reported	
+setup	Snowflake/dml.renderStatement	items	10	10	1.0000	reported	
+setup	Snowflake/dml.renderStatement	mean_ns	194.6	275	1.4132	reported	
+setup	Snowflake/dml.renderStatement	p50_ns	167	208	1.2455	reported	
+setup	Snowflake/dml.renderStatement	p95_ns	458	750	1.6376	reported	
+setup	Snowflake/dml.renderStatement	p99_ns	625	792	1.2672	reported	
+setup	Snowflake/dml.renderStatement	pass_min_ns	1500	2291	1.5273	reported	
+setup	Snowflake/dml.renderStatement	pass_ns	1750	2749	1.5709	reported	
+setup	Snowflake/dml.renderStatement	refused	0	0		reported	
+setup	Snowflake/dml.renderStatement	warmup_s	0.01	0.098	9.8000	reported	
+setup	Snowflake/dml.renderStatement	warmup_stable	1	1	1.0000	reported	
+setup	Snowflake/facts	bytes	0	0		reported	
+setup	Snowflake/facts	calls	4022540	5000000	1.2430	reported	
+setup	Snowflake/facts	calls_per_s_1t	20294912.2	10856525.1	0.5349	reported	
+setup	Snowflake/facts	items	1	1	1.0000	reported	
+setup	Snowflake/facts	mean_ns	49.2	85.1	1.7297	reported	
+setup	Snowflake/facts	p50_ns	42	83	1.9762	reported	
+setup	Snowflake/facts	p95_ns	84	125	1.4881	reported	
+setup	Snowflake/facts	p99_ns	125	125	1.0000	reported	
+setup	Snowflake/facts	pass_min_ns	1	0	0.0000	reported	
+setup	Snowflake/facts	pass_ns	42	83	1.9762	reported	
+setup	Snowflake/facts	refused	0	0		reported	
+setup	Snowflake/facts	warmup_s	0.004	0.017	4.2500	reported	
+setup	Snowflake/facts	warmup_stable	1	1	1.0000	reported	
+setup	Snowflake/host	bytes	0	0		reported	
+setup	Snowflake/host	calls	272064	2004331	7.3671	reported	
+setup	Snowflake/host	calls_per_s_1t	840123.9	3730228.9	4.4401	reported	
+setup	Snowflake/host	items	1	1	1.0000	reported	
+setup	Snowflake/host	mean_ns	1332	246.3	0.1849	reported	
+setup	Snowflake/host	p50_ns	1292	250	0.1935	reported	
+setup	Snowflake/host	p95_ns	1625	291	0.1791	reported	
+setup	Snowflake/host	p99_ns	1709	292	0.1709	reported	
+setup	Snowflake/host	pass_min_ns	1125	166	0.1476	reported	
+setup	Snowflake/host	pass_ns	1292	250	0.1935	reported	
+setup	Snowflake/host	refused	0	0		reported	
+setup	Snowflake/host	warmup_s	0.004	0.016	4.0000	reported	
+setup	Snowflake/host	warmup_stable	1	1	1.0000	reported	
+setup	Snowflake/names	bytes	0	0		reported	
+setup	Snowflake/names	calls	834767	694725	0.8322	reported	
+setup	Snowflake/names	calls_per_s_1t	1750479.7	1343738.6	0.7676	reported	
+setup	Snowflake/names	items	1	1	1.0000	reported	
+setup	Snowflake/names	mean_ns	576.4	718.9	1.2472	reported	
+setup	Snowflake/names	p50_ns	542	708	1.3063	reported	
+setup	Snowflake/names	p95_ns	625	750	1.2000	reported	
+setup	Snowflake/names	p99_ns	750	875	1.1667	reported	
+setup	Snowflake/names	pass_min_ns	458	583	1.2729	reported	
+setup	Snowflake/names	pass_ns	542	708	1.3063	reported	
+setup	Snowflake/names	refused	0	0		reported	
+setup	Snowflake/names	warmup_s	0.013	0.116	8.9231	reported	
+setup	Snowflake/names	warmup_stable	1	1	1.0000	reported	
+setup	Trino/catalog	bytes	0	0		reported	
+setup	Trino/catalog	calls	678769	5000000	7.3663	reported	
+setup	Trino/catalog	calls_per_s_1t	3340661.2	12712026.3	3.8052	reported	
+setup	Trino/catalog	items	1	1	1.0000	reported	
+setup	Trino/catalog	mean_ns	346	70.5	0.2038	reported	
+setup	Trino/catalog	p50_ns	333	83	0.2492	reported	
+setup	Trino/catalog	p95_ns	458	84	0.1834	reported	
+setup	Trino/catalog	p99_ns	584	125	0.2140	reported	
+setup	Trino/catalog	pass_min_ns	250	0	0.0000	reported	
+setup	Trino/catalog	pass_ns	333	83	0.2492	reported	
+setup	Trino/catalog	refused	0	0		reported	
+setup	Trino/catalog	warmup_s	0.003	0.032	10.6667	reported	
+setup	Trino/catalog	warmup_stable	1	1	1.0000	reported	
+setup	Trino/ddl.render	bytes	22306	22306	1.0000	reported	
+setup	Trino/ddl.render	calls	661020	1944840	2.9422	reported	
+setup	Trino/ddl.render	calls_per_s_1t	3961575.7	3517391.6	0.8879	reported	
+setup	Trino/ddl.render	items	60	60	1.0000	reported	
+setup	Trino/ddl.render	mean_ns	337.7	253.1	0.7495	reported	
+setup	Trino/ddl.render	p50_ns	250	250	1.0000	reported	
+setup	Trino/ddl.render	p95_ns	875	375	0.4286	reported	
+setup	Trino/ddl.render	p99_ns	1625	500	0.3077	reported	
+setup	Trino/ddl.render	pass_min_ns	12795	13040	1.0191	reported	
+setup	Trino/ddl.render	pass_ns	20584	15123	0.7347	reported	
+setup	Trino/ddl.render	refused	0	0		reported	
+setup	Trino/ddl.render	warmup_s	0.043	0.174	4.0465	reported	
+setup	Trino/ddl.render	warmup_stable	1	1	1.0000	reported	
+setup	Trino/dml.render	bytes	16566	16566	1.0000	reported	
+setup	Trino/dml.render	calls	1136880	2085000	1.8340	reported	
+setup	Trino/dml.render	calls_per_s_1t	5703534.6	3889855.4	0.6820	reported	
+setup	Trino/dml.render	items	60	60	1.0000	reported	
+setup	Trino/dml.render	mean_ns	196.3	237.9	1.2119	reported	
+setup	Trino/dml.render	p50_ns	208	250	1.2019	reported	
+setup	Trino/dml.render	p95_ns	417	375	0.8993	reported	
+setup	Trino/dml.render	p99_ns	583	709	1.2161	reported	
+setup	Trino/dml.render	pass_min_ns	8504	11917	1.4013	reported	
+setup	Trino/dml.render	pass_ns	10582	14209	1.3428	reported	
+setup	Trino/dml.render	refused	0	0		reported	
+setup	Trino/dml.render	warmup_s	0.022	0.164	7.4545	reported	
+setup	Trino/dml.render	warmup_stable	1	1	1.0000	reported	
+setup	Trino/dml.renderStatement	bytes	3570	3570	1.0000	reported	
+setup	Trino/dml.renderStatement	calls	615700	2052530	3.3337	reported	
+setup	Trino/dml.renderStatement	calls_per_s_1t	5778848.6	3850184	0.6663	reported	
+setup	Trino/dml.renderStatement	items	10	10	1.0000	reported	
+setup	Trino/dml.renderStatement	mean_ns	220.2	245.5	1.1149	reported	
+setup	Trino/dml.renderStatement	p50_ns	167	208	1.2455	reported	
+setup	Trino/dml.renderStatement	p95_ns	625	625	1.0000	reported	
+setup	Trino/dml.renderStatement	p99_ns	1083	667	0.6159	reported	
+setup	Trino/dml.renderStatement	pass_min_ns	1292	2000	1.5480	reported	
+setup	Trino/dml.renderStatement	pass_ns	1708	2457	1.4385	reported	
+setup	Trino/dml.renderStatement	refused	0	0		reported	
+setup	Trino/dml.renderStatement	warmup_s	0.012	0.065	5.4167	reported	
+setup	Trino/dml.renderStatement	warmup_stable	1	1	1.0000	reported	
+setup	Trino/facts	bytes	0	0		reported	
+setup	Trino/facts	calls	4805890	5000000	1.0404	reported	
+setup	Trino/facts	calls_per_s_1t	41247133.2	12338796.3	0.2991	reported	
+setup	Trino/facts	items	1	1	1.0000	reported	
+setup	Trino/facts	mean_ns	28.1	79.8	2.8399	reported	
+setup	Trino/facts	p50_ns	41	83	2.0244	reported	
+setup	Trino/facts	p95_ns	42	84	2.0000	reported	
+setup	Trino/facts	p99_ns	84	125	1.4881	reported	
+setup	Trino/facts	pass_min_ns	1	0	0.0000	reported	
+setup	Trino/facts	pass_ns	41	83	2.0244	reported	
+setup	Trino/facts	refused	0	0		reported	
+setup	Trino/facts	warmup_s	0.003	0.073	24.3333	reported	
+setup	Trino/facts	warmup_stable	1	1	1.0000	reported	
+setup	Trino/host	bytes	0	0		reported	
+setup	Trino/host	calls	246374	1922222	7.8020	reported	
+setup	Trino/host	calls_per_s_1t	852409.7	3545594.9	4.1595	reported	
+setup	Trino/host	items	1	1	1.0000	reported	
+setup	Trino/host	mean_ns	1296.6	264.4	0.2039	reported	
+setup	Trino/host	p50_ns	1250	250	0.2000	reported	
+setup	Trino/host	p95_ns	1625	333	0.2049	reported	
+setup	Trino/host	p99_ns	1708	375	0.2196	reported	
+setup	Trino/host	pass_min_ns	1042	166	0.1593	reported	
+setup	Trino/host	pass_ns	1250	250	0.2000	reported	
+setup	Trino/host	refused	0	0		reported	
+setup	Trino/host	warmup_s	0.004	0.027	6.7500	reported	
+setup	Trino/host	warmup_stable	1	1	1.0000	reported	
+setup	Trino/names	bytes	0	0		reported	
+setup	Trino/names	calls	567524	937696	1.6523	reported	
+setup	Trino/names	calls_per_s_1t	1608835	1787089.2	1.1108	reported	
+setup	Trino/names	items	1	1	1.0000	reported	
+setup	Trino/names	mean_ns	631.6	535.3	0.8475	reported	
+setup	Trino/names	p50_ns	625	541	0.8656	reported	
+setup	Trino/names	p95_ns	708	542	0.7655	reported	
+setup	Trino/names	p99_ns	792	667	0.8422	reported	
+setup	Trino/names	pass_min_ns	500	416	0.8320	reported	
+setup	Trino/names	pass_ns	625	541	0.8656	reported	
+setup	Trino/names	refused	0	0		reported	
+setup	Trino/names	warmup_s	0.017	0.103	6.0588	reported	
+setup	Trino/names	warmup_stable	1	1	1.0000	reported	
+-	-	calibration_check		476552		reported	
+-	-	calibration_min_ns		9390333		reported	
+-	-	calibration_ns		10958416		reported	
