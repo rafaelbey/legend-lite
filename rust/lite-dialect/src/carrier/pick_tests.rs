@@ -325,6 +325,16 @@ fn a_nest_no_java_text_holds_is_refused_before_it_is_written_and_answered_where_
         assert_eq!(class, "java.lang.OutOfMemoryError", "{dialect}: {message}");
         assert!(message.starts_with("a CASE of "), "{dialect}: {message}");
     }
+    // 27 levels are 268,435,454 arms, past the bound, and the outermost pick's own list has ONE holder: counted from
+    // the walk's first meeting of it all the same (taken for unshared, the 26-level position under it was walked
+    // twice a pass: 216 s, measured at be210f53eb), so this is milliseconds
+    let at = std::time::Instant::now();
+    let (class, message) =
+        asked("H2", "query.renderStatement", &nest_args("LIST_AT", 27, false), super::PICK_SHARED_FROM)
+            .expect_err("a nest of 2^28 - 2 arms");
+    assert_eq!(class, "java.lang.OutOfMemoryError", "{message}");
+    assert!(message.starts_with("a CASE of 268435454 WHEN arms"), "{message}");
+    assert!(at.elapsed().as_secs() < 20, "{:?}: the nest was walked before it was refused", at.elapsed());
     for dialect in ["SQLite", "BigQuery"] {
         let answer = asked(dialect, "query.render", &nest_args("LIST_GET", 10, false), 0)
             .unwrap_or_else(|r| panic!("{dialect}: {} {}", r.0, r.1));
