@@ -3579,10 +3579,6 @@ struct Totals {
     /// the most resident memory a child was seen with, in MiB, and the case and the call it was at (printed;
     /// [`MEMORY_MIB`] judges)
     resident: (u64, usize, String),
-    /// the cases asked again in a child of their own (case, MiB, call): the child was past the memory bound there
-    /// AFTER other cases of its own, whose memory the allocator had not yet given back (printed; the case's verdict
-    /// is its second asking's, alone)
-    again: Vec<(usize, u64, String)>,
 }
 
 /// A process's resident memory in MiB, as `ps` reports it; `None` where there is no `ps` or no such process.
@@ -3632,8 +3628,6 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
         });
         let (mut last_case, mut last_call, mut done, mut silent) = (None::<usize>, String::new(), false, false);
         let mut heavy = None::<u64>;
-        // what the case under way has added to the printed lists, should it be asked again
-        let (mut first_case, mut lists) = (None::<usize>, (0usize, 0usize, 0usize));
         // the oracles are read through before the first case, and between a job's cases
         let mut wait = bound.max(Duration::from_secs(600));
         let mut deadline = Instant::now() + wait;
@@ -3647,8 +3641,6 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
                     match f[0] {
                         "@@c" => {
                             last_case = f[1].parse().ok();
-                            first_case = first_case.or(last_case);
-                            lists = (totals.scales.len(), totals.ladders.len(), totals.grown.len());
                             last_call = "(before its first call)".to_owned();
                             wait = bound;
                         }
@@ -3756,23 +3748,6 @@ fn supervise(test: &str, job: usize, jobs: usize, bound: Duration) -> Totals {
             ));
             return totals;
         };
-        // THE MEMORY BOUND IS A CALL'S, and `ps` reads a process: a child past the bound at a case that is not its
-        // first may hold what its earlier cases left (a 20 GB answer under the bound, freed, not yet given back to
-        // the host). Such a case is asked again as the first of a child of its own, and that asking is its verdict
-        // (MEASURED: case 546259, a DuckDb call of 50 MiB and 1.2 s alone, was stopped at 24,585 MiB in round 4's
-        // full-size run, in the child of job 3 that had asked every eighth case before it since case 0).
-        if let Some(mib) = heavy
-            && first_case != Some(case)
-        {
-            eprintln!("  case {case}: {mib} MiB resident at call {last_call}, after other cases of its child: asked again alone");
-            totals.scales.truncate(lists.0);
-            totals.ladders.truncate(lists.1);
-            totals.grown.truncate(lists.2);
-            totals.slow_calls.retain(|c| c.1 != case);
-            totals.again.push((case, mib, last_call.clone()));
-            from = case;
-            continue;
-        }
         let why = if let Some(mib) = heavy {
             format!("MEMORY {mib} MiB resident, more than the {memory} MiB a child may hold, at call {last_call}")
         } else if silent {
@@ -3948,14 +3923,6 @@ fn run_here(name: &str, test: &str, ask: &AskFn) {
         if t.resident.0 > all.resident.0 {
             all.resident = t.resident;
         }
-        all.again.extend(t.again);
-    }
-    all.again.sort_unstable();
-    for (case, mib, call) in &all.again {
-        println!(
-            "[{name}]   asked again alone: case {case} ({mib} MiB resident in a child that had asked other cases, at call {})",
-            head(call, 120)
-        );
     }
     all.slow_calls.sort_unstable_by(|a, b| b.cmp(a));
     for (micros, index, bytes, what) in all.slow_calls.iter().take(12) {
