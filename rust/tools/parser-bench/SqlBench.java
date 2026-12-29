@@ -155,6 +155,129 @@ public final class SqlBench {
         return answered ? ns : -ns;
     }
 
+    /** {@code k} back-to-back calls of one item under ONE pair of clock reads (the {@code finer} mode): the region's
+     *  nanoseconds, negative when a call refused. Each call as {@link #timed}'s: its dialect made inside the region
+     *  unless the mode holds one. */
+    private static long timedK(SqlDialect mine, Item item, int k) {
+        boolean answered = true;
+        long t0 = System.nanoTime();
+        for (int i = 0; i < k; i++) {
+            try {
+                sink = answer(mine != null ? mine : fresh(), item);
+            } catch (RuntimeException | StackOverflowError e) {
+                answered = false;
+            }
+        }
+        long ns = Math.max(1, System.nanoTime() - t0);
+        return answered ? ns : -ns;
+    }
+
+    /** Whether a duration is a whole number of the clock's 125/3 ns ticks (a difference of two readings each rounded
+     *  down to a nanosecond: within one of n * 125 / 3). A clock of nanosecond steps passes 5 values in 125. */
+    private static boolean onTick(long ns) {
+        long r = ns % 125;
+        return r == 0 || r == 41 || r == 42 || r == 83 || r == 84;
+    }
+
+    private static int passesOf(double passNs, int n, double measureS, int minPasses, int minSamples) {
+        int passes = (int) Math.ceil(measureS * 1e9 / passNs);
+        passes = Math.max(passes, minPasses);
+        passes = Math.max(passes, Math.min((minSamples + n - 1) / n, (int) Math.floor(3 * measureS * 1e9 / passNs)));
+        return Math.min(passes, Math.max(5_000_000 / n, minPasses));
+    }
+
+    /**
+     * THE {@code finer} MODE'S FIGURES of one op, after its warm-up: a process of its own, never part of a gated run
+     * (so no gated number's JIT profile moves). {@code p50/p95/p99_k1_ns}: every call timed alone, the gated
+     * definition again in this process. {@code p50/p95/p99_k<K>_ns} ({@code k=K}, default 16): a SAMPLE IS K
+     * BACK-TO-BACK CALLS OF ONE ITEM under one pair of clock reads, written as sample/K -- {@code System.nanoTime}
+     * ticks 125/3 ns here (mach_absolute_time), so a K-call sample resolves 125/(3K) ns a call. The sampled unit
+     * changes: a percentile of K-call means of one statement, not of single calls. The same definitions as
+     * rust/lite-dialect/benches/sql_bench.rs's {@code finer}.
+     */
+    private static void finer(String op, List<Item> items, String[] args, double passNs) throws Exception {
+        double measureS = option(args, "measure_s", 2);
+        int minPasses = (int) option(args, "min_passes", 5), minSamples = (int) option(args, "min_samples", 20000);
+        int k = (int) option(args, "k", 16);
+        if (k < 1) {
+            throw new IllegalArgumentException("k=K: at least 1");
+        }
+        SqlDialect mine = heldDialect();
+        int n = items.size();
+        int passes = passesOf(passNs, n, measureS, minPasses, minSamples);
+        long[] singles = new long[passes * n];
+        int at = 0, answered = 0;
+        for (int p = 0; p < passes; p++) {
+            for (Item item : items) {
+                long t = timed(mine, item);
+                if (t > 0) {
+                    answered++;
+                }
+                singles[at++] = Math.abs(t);
+            }
+        }
+        Arrays.sort(singles);
+        line(op, "finer_k", k);
+        line(op, "calls_k1", singles.length);
+        line(op, "refused_k1", singles.length - answered);
+        line(op, "p50_k1_ns", percentile(singles, 0.50));
+        line(op, "p95_k1_ns", percentile(singles, 0.95));
+        line(op, "p99_k1_ns", percentile(singles, 0.99));
+        java.util.TreeMap<Long, Integer> distinct = new java.util.TreeMap<>();
+        long on = 0;
+        for (long s : singles) {
+            distinct.merge(s, 1, Integer::sum);
+            if (onTick(s)) {
+                on++;
+            }
+        }
+        line(op, "distinct_durations_k1", distinct.size());
+        line(op, "tick_on_share_k1", String.format("%.4f", on / (double) singles.length));
+        String hist = text(args, "hist");
+        if (hist != null) {
+            StringBuilder text = new StringBuilder();
+            distinct.forEach((d, c) -> text.append(d).append('\t').append(c).append('\n'));
+            Files.writeString(Path.of(hist + "." + op + ".tsv"), text);
+        }
+        passes = passesOf(passNs * k, n, measureS, minPasses, minSamples);
+        long[] samples = new long[passes * n];
+        at = 0;
+        int whole = 0;
+        long total = 0;
+        for (int p = 0; p < passes; p++) {
+            for (Item item : items) {
+                long t = timedK(mine, item, k);
+                if (t > 0) {
+                    whole++;
+                }
+                samples[at++] = Math.abs(t);
+                total += Math.abs(t);
+            }
+        }
+        Arrays.sort(samples);
+        line(op, "samples_k" + k, samples.length);
+        line(op, "refused_k" + k, samples.length - whole);
+        line(op, "p50_k" + k + "_ns", String.format("%.1f", percentile(samples, 0.50) / (double) k));
+        line(op, "p95_k" + k + "_ns", String.format("%.1f", percentile(samples, 0.95) / (double) k));
+        line(op, "p99_k" + k + "_ns", String.format("%.1f", percentile(samples, 0.99) / (double) k));
+        line(op, "min_k" + k + "_ns", String.format("%.1f", samples[0] / (double) k));
+        line(op, "mean_k" + k + "_ns", String.format("%.1f", total / ((double) samples.length * k)));
+    }
+
+    private static void finerMode(List<Item> items, String[] args, boolean gating) throws Exception {
+        double batchMs = option(args, "batch_ms", 100), cap = option(args, "warm_cap_s", 20);
+        String only = text(args, "only");
+        for (String op : OPS) {
+            List<Item> of = of(items, op);
+            if (of.isEmpty() || (only != null && !only.equals(op))) {
+                continue;
+            }
+            double[] w = warmUp(heldDialect(), op, of, batchMs, cap, gating);
+            line(op, "warmup_stable_finer", (long) w[2]);
+            finer(op, of, args, w[4]);
+        }
+    }
+
     private static SqlDialect heldDialect() {
         return held ? fresh() : null;
     }
@@ -461,6 +584,7 @@ public final class SqlBench {
                     case "mem" -> mem(items, args);
                     case "rss" -> rss(items, args);
                     case "verify" -> verify(items);
+                    case "finer" -> finerMode(items, args, !setup);
                     default -> throw new IllegalArgumentException("no mode " + mode);
                 }
             } catch (Throwable t) {
