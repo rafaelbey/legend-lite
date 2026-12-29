@@ -406,7 +406,7 @@ pub enum SqlExpr {
     },
     /// `reason` (main's E-4, merged 2026-11-30): why it is in the SQL.
     Case {
-        whens: Vec<When>,
+        whens: Whens,
         otherwise: Option<Box<SqlExpr>>,
         reason: Reason,
         r#type: TypeFact,
@@ -661,6 +661,137 @@ pub struct StructLitField {
 pub struct When {
     pub condition: SqlExpr,
     pub then: SqlExpr,
+}
+
+/// A CASE's WHEN arms: Java's `List<When>`, which two CASEs may hold as ONE object (main's `CarrierStrategies.
+/// literalPick` writes its rewritten position once an element, and the hook hands the very object back: a nest of
+/// picks is a graph there, linear in the nesting). `Own` is the list by value, what every reader and builder makes;
+/// `Shared` is one list held by several CASEs (stage S, S3 round 3: the literal pick past
+/// `lite_dialect::carrier::PICK_SHARED_FROM` arms). The two are ONE VALUE to everything that reads: the arms as a
+/// slice (`Deref`), equal, hashed and printed as the slice is, so no pass, typing rule, identity or writer can tell
+/// them apart. Writing through a shared list copies it first (`DerefMut`: copy on write), so a change never reaches
+/// another holder; a clone of a shared list is a count, of an owned one the arms.
+#[derive(Clone)]
+pub enum Whens {
+    Own(Vec<When>),
+    Shared(std::sync::Arc<Vec<When>>),
+}
+
+impl Whens {
+    /// Whether another CASE holds these very arms (writing through would copy them).
+    pub fn is_shared(&self) -> bool {
+        match self {
+            Whens::Own(_) => false,
+            Whens::Shared(a) => std::sync::Arc::strong_count(a) > 1,
+        }
+    }
+
+    /// The arms by value: the list itself where no other holds it, a copy where one does.
+    pub fn into_vec(self) -> Vec<When> {
+        match self {
+            Whens::Own(v) => v,
+            Whens::Shared(a) => std::sync::Arc::unwrap_or_clone(a),
+        }
+    }
+
+    /// The arms as a list other CASEs may hold too (a clone of it is a count).
+    pub fn shared(self) -> Whens {
+        match self {
+            Whens::Own(v) => Whens::Shared(std::sync::Arc::new(v)),
+            shared => shared,
+        }
+    }
+
+    /// The arms as a slice.
+    pub fn as_slice(&self) -> &[When] {
+        self
+    }
+}
+
+impl std::ops::Deref for Whens {
+    type Target = [When];
+
+    fn deref(&self) -> &[When] {
+        match self {
+            Whens::Own(v) => v,
+            Whens::Shared(a) => a,
+        }
+    }
+}
+
+impl std::ops::DerefMut for Whens {
+    fn deref_mut(&mut self) -> &mut [When] {
+        match self {
+            Whens::Own(v) => v,
+            Whens::Shared(a) => std::sync::Arc::make_mut(a).as_mut_slice(),
+        }
+    }
+}
+
+impl From<Vec<When>> for Whens {
+    fn from(v: Vec<When>) -> Whens {
+        Whens::Own(v)
+    }
+}
+
+impl FromIterator<When> for Whens {
+    fn from_iter<I: IntoIterator<Item = When>>(i: I) -> Whens {
+        Whens::Own(i.into_iter().collect())
+    }
+}
+
+impl IntoIterator for Whens {
+    type Item = When;
+    type IntoIter = std::vec::IntoIter<When>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.into_vec().into_iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a Whens {
+    type Item = &'a When;
+    type IntoIter = std::slice::Iter<'a, When>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a mut Whens {
+    type Item = &'a mut When;
+    type IntoIter = std::slice::IterMut<'a, When>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter_mut()
+    }
+}
+
+/// The slice's equality (as `Vec<When>`'s was); one list is equal to itself (every component's equality is
+/// reflexive: a double compares by its text).
+impl PartialEq for Whens {
+    fn eq(&self, other: &Whens) -> bool {
+        if let (Whens::Shared(a), Whens::Shared(b)) = (self, other)
+            && std::sync::Arc::ptr_eq(a, b)
+        {
+            return true;
+        }
+        **self == **other
+    }
+}
+
+/// The slice's hash: what `Vec<When>` fed a hasher (its length, then each arm).
+impl std::hash::Hash for Whens {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        (**self).hash(state);
+    }
+}
+
+/// The slice's text: what `Vec<When>` printed.
+impl std::fmt::Debug for Whens {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        (**self).fmt(f)
+    }
 }
 
 /// Java's `SqlExpr.CheckedDefects.Hoist`.

@@ -2069,6 +2069,23 @@ impl CarrierStrategies {
         if matches!(position, SqlExpr::IntLit { .. }) {
             return Ok(None);
         }
+        // the arms this pick writes: the pick writes the position once an element, so a pick whose position is itself
+        // a pick multiplies (counted up to the sharing threshold, saturating)
+        let from = pick_shared_from();
+        let arms = (elements.len() as u64).saturating_mul(1 + whens_under(position, from));
+        PICK_ARMS_MOST.fetch_max(arms, std::sync::atomic::Ordering::Relaxed);
+        // A PICK PAST THE THRESHOLD (`PICK_SHARED_FROM`) HOLDS ARMS AS SHARED LISTS: the position's own CASEs first
+        // (so that writing it once an element copies their headers and counts their lists), then this pick's (so
+        // that an outer pick that reads at this one does the same). Main's Java holds the one rewritten position
+        // object under every arm, so a nest of picks is linear in its depth there as here. A shared list is the same
+        // VALUE as an owned one (`lite_sql::Whens`): what the hook is handed, and what every later pass and the
+        // writer read, is equal either way.
+        let shared_position = (arms > from).then(|| {
+            let mut p = position.clone();
+            share_whens(&mut p);
+            p
+        });
+        let position = shared_position.as_ref().unwrap_or(position);
         let mut whens = Vec::with_capacity(elements.len());
         for (i, el) in elements.iter().enumerate() {
             let pos = {
@@ -2076,20 +2093,6 @@ impl CarrierStrategies {
                 self.expr(&mut x)?;
                 x
             };
-            if i == 0 {
-                // THE PICK'S BOUND (`PICK_ARMS_MAX`), before the position is copied once more: the pick writes the
-                // position once an element, so a pick whose position is itself a pick multiplies -- main's Java
-                // shares the one position object (its hook hands the rewritten node back); here every copy is a tree
-                let arms = (elements.len() as u64).saturating_mul(1 + whens_under(&pos));
-                PICK_ARMS_MOST.fetch_max(arms, std::sync::atomic::Ordering::Relaxed);
-                if arms > PICK_ARMS_MAX {
-                    return Err(Refusal::out_of_memory(format!(
-                        "a literal array of {} elements read at a computed position would be written as a CASE of \
-                         {arms} WHEN arms, more than the {PICK_ARMS_MAX} this rewrite holds",
-                        elements.len()
-                    )));
-                }
-            }
             let then = {
                 let mut x = el.clone();
                 self.expr(&mut x)?;
@@ -2097,7 +2100,10 @@ impl CarrierStrategies {
             };
             whens.push(when(call(SqlFn::Equal, vec![pos, int_lit(i as i64 + 1)]), then));
         }
-        let pick = build::case(whens, None);
+        let mut pick = build::case(whens, None);
+        if arms > from {
+            share_whens(&mut pick);
+        }
         // the channel's slot type rides on the pick
         Ok(Some(match element {
             Some(t) => cast(pick, t.clone()),
@@ -2106,24 +2112,70 @@ impl CarrierStrategies {
     }
 }
 
-/// THE MOST WHEN ARMS A LITERAL PICK MAY HOLD (`literal_pick`; stage S, S3, the coordinator's call 5: a bound from
-/// main's own growth at the suite's heap; docs/rust-port/SQL_FUZZ.md "The pick's bound"). The pick writes its position
-/// once an element, so a pick whose position is a pick multiplies: 2 elements nested d times are 2^(d+1) - 2 arms.
-/// Main's Java shares the one position object and holds such a tree in no memory, but writes every arm (24.5 chars
-/// an arm measured at H2). MEASURED on main's jars at the 512 MB heap of core's own tests (`-Xmx512m`: the suite's
-/// smallest heap that renders; H2, `rust/oracles/mir/DepthMain.java`): the largest pick main answered is 8,388,606
-/// arms (22 levels of 2 elements, 205,520,884 chars, 27 s), and the smallest it was seen to fail on is 10,485,750
-/// arms (five picks of 20 levels in one statement, 257 MB of text): `java.lang.OutOfMemoryError: Java heap space`,
-/// as at 16,777,214 arms (23 levels). The bound is one arm under that smallest failure: a pick of more arms is
-/// refused here with main's class BEFORE its position is copied again, where this rewrite -- which holds the tree
-/// by value, 1.7 KB an arm -- would otherwise take the host's memory (fuzz case 366259: 50 GB in 25 s).
-/// NOT main's limit at a larger heap: with 4 GB main answers 25 levels (67,108,862 arms, 1,644,167,156 chars,
-/// 226 s) and ends at 26 with its `StringBuilder` (492 s); and a pick that a later fold drops main answers at any
-/// depth, since it never writes it. Both are listed (rust/oracles/mir/listed-differences.tsv) and open.
-pub const PICK_ARMS_MAX: u64 = 10_485_749;
+/// THE ARMS PAST WHICH A LITERAL PICK SHARES (`literal_pick`; stage S, S3 round 3, the coordinator's call 5 restated:
+/// Rust answers where main answers). The pick writes its position once an element, so a pick whose position is a
+/// pick multiplies: 2 elements nested d times are 2^(d+1) - 2 arms. Main's Java holds the one position object under
+/// every arm -- its tree is linear in the nesting, only its text doubles a level -- and answers such a nest as far as
+/// its heap holds the text (22 levels at 512 MB, 25 at 4,096 MB; its `StringBuilder` ends it at 26:
+/// docs/rust-port/SQL_FUZZ.md, round 5), and at any depth where a later fold drops the pick. A pick of more arms
+/// than this holds them as shared lists (`lite_sql::Whens::Shared`), so this tree is linear in the nesting too and
+/// what ends a nest is the writer's cap (`crate::writer`, `OUT_OF_MEMORY`), where main's writer ends.
+/// The threshold is above every saved and suite input (the oracles' largest pick is 42 arms:
+/// `tests/dialect_differential.rs` holds each dialect's largest under it), so those take the by-value path they
+/// always took, allocation for allocation; below it a pick is at most this many arms by value. A shared list is
+/// the same value as an owned one, so the threshold decides memory alone: `LITE_PICK_SHARED_FROM=0` in the
+/// environment (read once) makes every pick share, and the differential, the crash test and the mutation test answer
+/// the same under it (PARITY.md).
+pub const PICK_SHARED_FROM: u64 = 4096;
 
-/// The most arms any pick of this process was asked to write (the measure the saved and suite inputs are held
-/// under the bound by: `tests/dialect_differential.rs`).
+/// The threshold in force: [`PICK_SHARED_FROM`], or `LITE_PICK_SHARED_FROM` of the environment, or what a test set.
+static PICK_SHARED_FROM_NOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
+
+/// [`PICK_SHARED_FROM_NOW`]'s value (the environment read on the first call).
+pub fn pick_shared_from() -> u64 {
+    let now = PICK_SHARED_FROM_NOW.load(std::sync::atomic::Ordering::Relaxed);
+    if now != u64::MAX {
+        return now;
+    }
+    let from = std::env::var("LITE_PICK_SHARED_FROM")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .filter(|v| *v != u64::MAX)
+        .unwrap_or(PICK_SHARED_FROM);
+    PICK_SHARED_FROM_NOW.store(from, std::sync::atomic::Ordering::Relaxed);
+    from
+}
+
+/// Sets the threshold for this process (a test's: the shared path against the by-value path).
+pub fn pick_shared_from_set(from: u64) {
+    PICK_SHARED_FROM_NOW.store(from, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The CASEs of `e` that [`whens_under`] counts (reached through calls, casts, groups and CASEs' arms), each made to
+/// hold its arms as a shared list; a list already shared is left (what is under it is one object already).
+fn share_whens(e: &mut SqlExpr) {
+    match e {
+        SqlExpr::Case { whens, otherwise, .. } => {
+            if matches!(whens, lite_sql::Whens::Own(_)) {
+                for w in whens.iter_mut() {
+                    share_whens(&mut w.condition);
+                    share_whens(&mut w.then);
+                }
+                *whens = std::mem::replace(whens, Vec::new().into()).shared();
+            }
+            if let Some(o) = otherwise {
+                share_whens(o);
+            }
+        }
+        SqlExpr::Call { args, .. } => args.iter_mut().for_each(share_whens),
+        SqlExpr::Cast { value, .. } => share_whens(value),
+        SqlExpr::Group { inner, .. } => share_whens(inner),
+        _ => {}
+    }
+}
+
+/// The most arms any pick of this process was asked to write, counted up to the threshold (the measure the saved and
+/// suite inputs are held under the threshold by: `tests/dialect_differential.rs`).
 static PICK_ARMS_MOST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// [`PICK_ARMS_MOST`]'s value.
@@ -2132,15 +2184,15 @@ pub fn pick_arms_most() -> u64 {
 }
 
 /// The WHEN arms of the CASEs in `e` (its expression children's too; a subquery is not entered: its arms are
-/// written as well, so the count is never more than what is written), stopped once past the bound.
-fn whens_under(e: &SqlExpr) -> u64 {
+/// written as well, so the count is never more than what is written), stopped once past `stop`.
+fn whens_under(e: &SqlExpr, stop: u64) -> u64 {
     let mut arms = 0u64;
     let mut left: Vec<&SqlExpr> = vec![e];
     while let Some(x) = left.pop() {
         match x {
             SqlExpr::Case { whens, otherwise, .. } => {
                 arms += whens.len() as u64;
-                if arms > PICK_ARMS_MAX {
+                if arms > stop {
                     return arms;
                 }
                 for w in whens {

@@ -162,7 +162,7 @@ pub fn case(whens: Vec<When>, otherwise: Option<SqlExpr>) -> SqlExpr {
 pub fn case_reason(whens: Vec<When>, otherwise: Option<SqlExpr>, reason: Reason) -> SqlExpr {
     let r#type = typing::case_type(&whens, otherwise.as_ref());
     SqlExpr::Case {
-        whens,
+        whens: whens.into(),
         otherwise: otherwise.map(Box::new),
         reason,
         r#type,

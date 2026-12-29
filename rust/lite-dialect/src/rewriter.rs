@@ -492,6 +492,27 @@ fn pivot_usings<R: SqlRewriter + ?Sized>(
     Ok(())
 }
 
+/// A CASE's arms that another CASE holds too (`lite_sql::Whens::Shared`: Java's one list object under several
+/// CASEs, the literal pick's position): walked in a copy of the list -- the arms' own nodes, their shared lists a
+/// count each -- so the pass sees, arm by arm and in the same order, exactly the nodes it would be handed in place.
+/// A walk that changes none (Java's `==` on every child) drops the copy and the list stays the one object; one that
+/// changes an arm puts the copy in this CASE's place, by value, and no other holder sees it. (Walking the list
+/// itself in place would copy it on the first write access, and a nest of picks would be a tree again.)
+#[inline(never)]
+fn shared_whens<R: SqlRewriter + ?Sized>(r: &mut R, whens: &mut lite_sql::Whens, c: &mut bool) -> Result<(), Refusal> {
+    let mut copy: Vec<lite_sql::When> = whens.to_vec();
+    let mut ch = false;
+    for w in &mut copy {
+        ch |= rewrite_expr_mut(r, &mut w.condition)?;
+        ch |= rewrite_expr_mut(r, &mut w.then)?;
+    }
+    if ch {
+        *whens = lite_sql::Whens::Own(copy);
+        *c = true;
+    }
+    Ok(())
+}
+
 /// Java's `rewriteExpr`, in place: whether `e` is now another node.
 pub fn rewrite_expr_mut<R: SqlRewriter + ?Sized>(r: &mut R, e: &mut SqlExpr) -> Result<bool, Refusal> {
     let mut ch = false;
@@ -528,9 +549,13 @@ pub fn rewrite_expr_mut<R: SqlRewriter + ?Sized>(r: &mut R, e: &mut SqlExpr) -> 
         SqlExpr::StructGet { source, .. } => *c |= rewrite_expr_mut(r, source)?,
         SqlExpr::Call { args, .. } => exprs(r, args, c)?,
         SqlExpr::Case { whens, otherwise, .. } => {
-            for w in whens {
-                *c |= rewrite_expr_mut(r, &mut w.condition)?;
-                *c |= rewrite_expr_mut(r, &mut w.then)?;
+            if whens.is_shared() {
+                shared_whens(r, whens, c)?;
+            } else {
+                for w in whens {
+                    *c |= rewrite_expr_mut(r, &mut w.condition)?;
+                    *c |= rewrite_expr_mut(r, &mut w.then)?;
+                }
             }
             opt_boxed(r, otherwise, c)?;
         }
@@ -732,7 +757,7 @@ fn rebuilt_expr(e: &mut SqlExpr) -> Result<(), Refusal> {
             otherwise,
             reason,
             ..
-        } => build::case_reason(whens, otherwise.map(|o| *o), reason),
+        } => build::case_reason(whens.into_vec(), otherwise.map(|o| *o), reason),
         SqlExpr::Exists { subquery, .. } => build::exists(*subquery),
         SqlExpr::InSubquery { value, subquery, .. } => build::in_subquery(*value, *subquery),
         SqlExpr::Quantified {
