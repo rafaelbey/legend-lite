@@ -4,7 +4,7 @@
 // docs/rust-port/PHASE3_DESIGN.md §1.5 item 3: equal but not same; same after a copy; a node rebuilt with equal
 // children not same.
 
-use super::{IdMap, IdSet, Origin, same};
+use super::{IdMap, IdSet, Origin, addr_of, addr_of_list, same};
 use crate::arena::{Alloc, ModelArena, QueryArena};
 use std::sync::Arc;
 
@@ -161,4 +161,23 @@ fn identity_and_tokens_cross_threads() {
     let leaf = model.alloc(Leaf { name: "shared" });
     let alias = std::thread::scope(|s| s.spawn(|| leaf).join().unwrap());
     assert!(same(&leaf, &alias));
+}
+
+/// `addr_of` names the object a reference is to (not the reference, nor a box around it), and `addr_of_list` one
+/// list: a mark kept as an `Addr` finds its object again by any reference to it, and no other live object.
+#[test]
+fn an_address_kept_as_a_mark_names_its_object() {
+    let boxed: Box<(u64, u64)> = Box::new((1, 2));
+    let twin: Box<(u64, u64)> = Box::new((1, 2));
+    let mark = addr_of(&*boxed);
+    let by_another_reference: &(u64, u64) = &boxed;
+    assert!(mark == addr_of(by_another_reference));
+    assert!(mark != addr_of(&*twin), "an equal object is another object");
+    assert!(mark != addr_of(&boxed), "the box is not the object in it");
+    let list = vec![1u8, 2, 3];
+    let other = list.clone();
+    assert!(addr_of_list(&list) == addr_of_list(list.as_slice()));
+    assert!(addr_of_list(&list) != addr_of_list(&other));
+    assert!(addr_of_list(&list) != addr_of_list(&list[..2]), "a list's start is not the list");
+    assert_eq!(format!("{mark:?}"), "Addr(..)");
 }

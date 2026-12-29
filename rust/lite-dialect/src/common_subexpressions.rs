@@ -31,6 +31,7 @@ use crate::explosion_markers::{is_marker_select, is_unnest};
 use crate::refusal::Refusal;
 use crate::rewriter::{Rw, SqlRewriter};
 use crate::typing::children;
+use lite_base::identity::{IdMap, IdSet};
 use lite_sql::{Origin, Scalar, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, TypeFact};
 use std::collections::{HashMap, HashSet};
 
@@ -572,31 +573,34 @@ struct Dag {
     /// The nodes of the arms of each list of arms several CASEs hold (`lite_sql::Whens::Shared`: a literal pick's
     /// nest), by the list's address, in `children`'s order (an arm's condition, then its branch): a node is its
     /// subtree's alone, so the list met under another CASE has these nodes again and is not read again -- a nest
-    /// of picks is interned in the time of its distinct lists, where it has an arm a holder to read. (Addresses
-    /// of the expression interned, which outlives this.)
-    lists: HashMap<*const lite_sql::When, Vec<usize>>,
+    /// of picks is interned in the time of its distinct lists, where it has an arm a holder to read. (By the list's
+    /// identity: the map holds each list, as Java's `IdentityHashMap` its keys, so a list a child made for the
+    /// call holds cannot lend its address to another while this lives.)
+    lists: IdMap<SharedArms, Vec<usize>>,
 }
+
+/// A list of arms several CASEs hold, as [`lite_sql::Whens::Shared`] holds it.
+type SharedArms = std::sync::Arc<Vec<lite_sql::When>>;
 
 impl Dag {
     /// The node of `e`'s subtree, made on its first meeting.
     fn intern(&mut self, e: &SqlExpr) -> Result<usize, Refusal> {
         let mut kids = Vec::new();
         if let SqlExpr::Case {
-            whens: whens @ lite_sql::Whens::Shared(_),
+            whens: lite_sql::Whens::Shared(list),
             otherwise,
             ..
         } = e
         {
             // `children`'s order: each arm's condition and branch, then the ELSE
-            let list = whens.as_slice().as_ptr();
-            match self.lists.get(&list) {
+            match self.lists.get(list) {
                 Some(arms) => kids.extend_from_slice(arms),
                 None => {
-                    for w in whens.iter() {
+                    for w in list.iter() {
                         kids.push(self.intern(&w.condition)?);
                         kids.push(self.intern(&w.then)?);
                     }
-                    self.lists.insert(list, kids.clone());
+                    self.lists.insert(SharedArms::clone(list), kids.clone());
                 }
             }
             if let Some(o) = otherwise {
@@ -671,20 +675,19 @@ impl Dag {
             e: &SqlExpr,
             target: usize,
             found: &mut Option<SqlExpr>,
-            read: &mut HashSet<*const lite_sql::When>,
+            read: &mut IdSet<SharedArms>,
         ) -> Option<usize> {
             let mut kids = Vec::new();
             if let SqlExpr::Case {
-                whens: whens @ lite_sql::Whens::Shared(_),
+                whens: lite_sql::Whens::Shared(list),
                 otherwise,
                 ..
             } = e
             {
-                let list = whens.as_slice().as_ptr();
-                match dag.lists.get(&list) {
-                    Some(arms) if read.contains(&list) => kids.extend_from_slice(arms),
+                match dag.lists.get(list) {
+                    Some(arms) if read.contains(list) => kids.extend_from_slice(arms),
                     _ => {
-                        for w in whens.iter() {
+                        for w in list.iter() {
                             for k in [&w.condition, &w.then] {
                                 kids.push(find(dag, k, target, found, read)?);
                                 if found.is_some() {
@@ -692,7 +695,7 @@ impl Dag {
                                 }
                             }
                         }
-                        read.insert(list);
+                        read.insert(SharedArms::clone(list));
                     }
                 }
                 if let Some(o) = otherwise {
@@ -717,7 +720,7 @@ impl Dag {
             Some(id)
         }
         let mut found = None;
-        find(self, e, target, &mut found, &mut HashSet::new());
+        find(self, e, target, &mut found, &mut IdSet::new());
         found.ok_or_else(|| Refusal::illegal_state("a bound node is no subtree of its expression"))
     }
 

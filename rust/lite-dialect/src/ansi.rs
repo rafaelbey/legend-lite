@@ -2349,7 +2349,7 @@ fn shared_case<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr) -> Res
     if UNDER.get() {
         return d.case_expr(w, whens, otherwise.as_deref(), r#type);
     }
-    let arms = crate::rewriter::arms_written(e, &mut std::collections::HashMap::new());
+    let arms = crate::rewriter::arms_written(e, &mut crate::rewriter::ArmsSeen::new());
     w.holds(arms.saturating_mul(CASE_ARM_CHARS), || crate::rewriter::arms_named(arms))?;
     UNDER.set(true);
     let _counted = Counted;

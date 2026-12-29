@@ -9,6 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 lite-javacompat = { path = "../lite-javacompat" }
+lite-base = { path = "../lite-base" }
 lite-json = { path = "../lite-json" }
 lite-sql = { path = "../lite-sql" }
 

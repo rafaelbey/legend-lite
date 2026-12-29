@@ -83,6 +83,19 @@ impl<T> Identity for Arc<[T]> {
     }
 }
 
+/// The identity of the object `r` refers to, for a caller that keeps a set of marks and cannot keep the references
+/// themselves (a dialect's state across the writer's calls). THE CALLER'S DUTY, said at each call: the object is
+/// neither moved nor freed while the address is kept, so no other object of its type can have it. Named, so that the
+/// object is the one written (a method call would take the address of whatever auto-referencing lands on).
+pub fn addr_of<T>(r: &T) -> Addr {
+    <&T as Identity>::address(&r)
+}
+
+/// The identity of the list `list` is (its start and its length: one list is one object), under [`addr_of`]'s duty.
+pub fn addr_of_list<T>(list: &[T]) -> Addr {
+    <&[T] as Identity>::address(&list)
+}
+
 /// Java's `a == b` on two references: the same object, not two equal ones.
 pub fn same<K: Identity>(a: &K, b: &K) -> bool {
     a.address() == b.address()

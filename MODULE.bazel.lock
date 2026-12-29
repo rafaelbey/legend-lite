@@ -852,11 +852,11 @@
           "REPO_MAPPING:rules_rust+,bazel_tools bazel_tools",
           "REPO_MAPPING:rules_rust+,rules_cc rules_cc+",
           "REPO_MAPPING:rules_rust+,rules_rust rules_rust+",
-          "FILE:@@//rust/Cargo.lock 1599c30b31ecd06fc0ca07c97d766f99ec32b859c3cff0f455fad2411b39d841",
+          "FILE:@@//rust/Cargo.lock 2715488ded412bfda4d77d26e73fe4f7664d68a25208c443fdbfb7de63022fde",
           "FILE:@@//rust/Cargo.toml 18fb3ed2c1c7f3600fab214a5755094e3144ba720dd7d46914ba6165a63033d7",
           "FILE:@@//rust/lite-base/Cargo.toml 7908388be869f7fe32484d1a6ecd0792e871dfefee42b3739d63a1fe223702b4",
           "FILE:@@//rust/lite-builtin/Cargo.toml 0cd16c868c3812b681fcbb38306f75245e08d29f82a1f5009552898f02807f66",
-          "FILE:@@//rust/lite-dialect/Cargo.toml d151c0db74d40101f3de823681d6da060ded8dc0af33c2bea146635cf313a06c",
+          "FILE:@@//rust/lite-dialect/Cargo.toml be539413330e98eaf11a1ee1ec2aefca848825036a9d64aa2128835d807337db",
           "FILE:@@//rust/lite-element/Cargo.toml 648f4afe32a43c06b170fdb292d7f4adbd8d4c03db3af4f1b8afedc2d0a3bea6",
           "FILE:@@//rust/lite-error/Cargo.toml 1479947a4d14bbe4a471204726849a33d48c9c89a7781732d32a5d74bacf7660",
           "FILE:@@//rust/lite-ffi/Cargo.toml 10da0ef6e164a5a2d8a0b8b5e8bdd75f437cedaf688fdc4c29078edef6c01ccb",
@@ -868,7 +868,7 @@
           "FILE:@@//rust/lite-names/Cargo.toml d20ae08b18b2e5e4899aaf0fd706319a3a8b6f94f07a8150021d7a817ab57bcb",
           "FILE:@@//rust/lite-normalizer/Cargo.toml e7e812e126eeb583301523bc30ada60b75d03b3ed8313c4cfc6109dee1ff1d73",
           "FILE:@@//rust/lite-platform/Cargo.toml e11bb8a809dba7dbdb2bafa9fb6a969c249820f0c7d7d96789ed04b9c197488d",
-          "FILE:@@//rust/lite-sql/Cargo.toml 172157227159eee75c59e41a8e4432cae034f4ec2d85c8ddd1ffb50113d45728",
+          "FILE:@@//rust/lite-sql/Cargo.toml 6581d93aa2b40db53e42c6bf5c4a49262291cfa32e8717e8240358d46f7aba20",
           "FILE:@@//rust/lite-types/Cargo.toml f161c86375c13a4019ad72f2ffb279f5de93134b02194ceedca3bc9e7fc47bb7"
         ],
         "generatedRepoSpecs": {

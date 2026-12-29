@@ -22,6 +22,7 @@ rust_library(
     version = "0.1.0",
     visibility = ["//rust:__subpackages__"],
     deps = [
+        "//rust/lite-base:lite_base",
         "//rust/lite-javacompat:lite_javacompat",
         "//rust/lite-json:lite_json",
         "//rust/lite-sql:lite_sql",
@@ -168,6 +169,7 @@ rust_test(
     visibility = ["//gates:__pkg__"],
     deps = [
         ":lite_dialect",
+        "//rust/lite-base:lite_base",
         "//rust/lite-json:lite_json",
         "//rust/lite-sql:lite_sql",
     ],
@@ -197,6 +199,7 @@ rust_test(
     visibility = ["//gates:__pkg__"],
     deps = [
         ":lite_dialect",
+        "//rust/lite-base:lite_base",
         "//rust/lite-json:lite_json",
         "//rust/lite-sql:lite_sql",
     ],

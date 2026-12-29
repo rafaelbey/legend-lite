@@ -1883,7 +1883,7 @@ fn a_shared_list_of_arms_is_the_value_an_owned_one_is_and_a_write_through_it_cop
         panic!("a CASE")
     };
     assert!(matches!(w1, Whens::Shared(_)) && w1.is_shared() && wt.is_shared(), "a clone is a count of the list");
-    assert!(std::ptr::eq(w1.as_slice().as_ptr(), wt.as_slice().as_ptr()), "the very list");
+    assert!(lite_base::identity::same(&w1.as_slice(), &wt.as_slice()), "the very list");
     for x in [&a1, &a2, &twin] {
         assert_eq!(x, &own);
         assert_eq!(&own, x);
@@ -1902,9 +1902,11 @@ fn a_shared_list_of_arms_is_the_value_an_owned_one_is_and_a_write_through_it_cop
     // a list no other holds is written in place, and taken by value without a copy
     if let SqlExpr::Case { whens, .. } = &mut a2 {
         assert!(!whens.is_shared());
-        let at = whens.as_slice().as_ptr();
+        // (the list's identity, asked while the list lives: it is moved out of `whens` and held as `taken`)
+        let at = lite_base::identity::addr_of_list(whens.as_slice());
         whens[0].then = whens[1].then.clone();
-        assert!(std::ptr::eq(at, whens.as_slice().as_ptr()));
-        assert!(std::ptr::eq(at, std::mem::replace(whens, Vec::new().into()).into_vec().as_ptr()));
+        assert!(at == lite_base::identity::addr_of_list(whens.as_slice()));
+        let taken = std::mem::replace(whens, Vec::new().into()).into_vec();
+        assert!(at == lite_base::identity::addr_of_list(&taken));
     }
 }
