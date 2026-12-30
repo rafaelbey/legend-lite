@@ -1,0 +1,528 @@
+S4 helper canon23, PART A (2026-12-30, AC power, through heavy.sh, one JVM at a time): MAIN'S JAVA MEASURED where Rust's 23-level DATETIME_CANON_TEXT rule refuses.
+main = main's jars (port-scratch/stageS/s3/depth/jars, JDK 25.0.4, a fresh JVM a cell, -Xmx as named, default 2 MB stack), query.renderStatement (DepthMain hash).
+rust native = handoff's release probe, BUILT AT dccbc23624 (2026-12-29 21:40; the raw files' header lines say 62f78777ac: wrong, corrected here); `git diff --name-only
+  dccbc23624 cf5e465a72` holds no file under rust/lite-dialect/src, rust/lite-sql/src, rust/lite-ffi/src: the code is the lead tip's (cf5e465a72).
+swap = THE SWAPPED CLASSPATH OF 62f78777ac with handoff's liblite_ffi.dylib (built at dccbc23624, same src as the tip); core_rust's CatalogModel, RustDialects,
+  RustDialectProvider changed after 62f78777ac: NOT rebuilt in this call, so the swap column is not the tip's Java.
+Inputs: port-scratch/stageS/s4/canon23/tools/gen.py -- a nest of DATETIME_CANON_TEXT N deep over the column t0.ts:
+  unreadN  SELECT s.a FROM (SELECT t0.n AS a, <nest> AS b FROM t AS t0) AS s     readN   SELECT s.b FROM (same) AS s
+  upperN   SELECT UPPER(<nest>) AS v FROM t AS t0                                  whereN  ... WHERE <nest> IS NULL
+  onN      ... FROM t AS t0 INNER JOIN t AS t1 ON <nest> IS NULL                   orderN  ... ORDER BY <nest>
+A line `R A chars fnv ms` is an answer; `R E` an error; `NO ANSWER in 300 s` is the runner's cut-off, NOT an end of main's.
+
+== VERDICT OF PART A (each line MEASURED or INFERRED) ==
+Rust (natively, and the swapped JVM where run) refuses EVERY cell at 23, 24, 26, 30 levels with the 23-level rule's words in under a millisecond: 288/288 natively
+(six positions x 12 dialects x four levels; MEASURED); the swapped JVM (classpath of 62f78777ac) the same words at the cells run (MEASURED).
+1. MEASURED: AT 23 LEVELS MAIN NEITHER ANSWERED NOR FAILED IN THE TIME GIVEN, in any of the 8 cells run (7 at 300 s, 1 at 120 s): each was cut off working. So no
+   cell is MEASURED where main answers and Rust refuses -- and none is measured where main fails. "Main would not answer" stays an inference at every cell.
+   MAIN'S LEVEL-23 CELLS RUN, each cut off WORKING (300 s unless said): unread23 at -Xmx512m SQLite, BigQuery, H2, DuckDb; unread23 at -Xmx4096m DuckDb; where23 and
+   order23 at -Xmx512m DuckDb; SQLite on23 at -Xmx512m (120 s). The swapped JVM beside each: the 23-level refusal in 5 to 9 ms.
+2. THE SIX DROPPED CELLS ARE NOT "BOTH FAIL": a never-read subselect column at DuckDb, SQLite, H2, Postgres, ClickHouse, Snowflake (the dialects whose SelectMerge
+   leaves the column out). MEASURED: main's statement there is 29 to 343 chars at every level run (9 to 16), the same chars and fnv as Rust's; its JVM stays at
+   371-399 MiB resident at -Xmx512m (no heap growth with the level); its time is 2.9 to 3.5 times a level at 512m and 4096m alike (MEASURED by jstack at 240 s, six cells:
+   the thread is in AnsiSqlRenderer.passed -> SqlRewriter.rewriteRoot -> rewriteExpr, 108 to 121 SqlRewriter.rewriteExpr frames deep; WHICH pass is not identified, the frames are the
+   base class's. INFERRED from main's source: every pass after DateTimeCanonText.Expansion walks the shared composition as a tree, 3 children a level, no memo).
+   INFERRED: main has NO failure point there -- at 23 levels it would answer the same short statement after about 3.4 days at H2 (99.5 s at 16 levels, x3.13 a level) and weeks to months at the other
+   five (x3.0 to x3.5 a level from 27-29 s at 13). NOT CONVERTED TO A MEASUREMENT in this call: levels 17 to 22 do not fit a 300 s cell. Only H2 is feasible: 17 about
+   5 minutes, 18 about 16 minutes, 23 about 3.4 days. Rust refuses these in 0.2 ms.
+   Whether "an answer after days" is an answer is the owner's ruling; by "only both-fail cells may stay listed" these six cells cannot stay listed as both-fail.
+   WHAT A FIX NEEDS (not done in this call): rust/lite-dialect/src/texts.rs CanonNest::expr (the 23 rule, read of the whole tree before the walk) must not fire for
+   a nest held only by a subselect column that the dialect's SelectMerge (select_levels.rs) drops; un-refused, Rust walks 3x a level as main does (MEASURED natively:
+   DuckDb 1.8 / 5.7 / 18.5 s, H2 1.2 / 3.8 / 11.1 s at 12 / 13 / 14) -- days at 23 -- unless the passes' walk is memoised over the shared composition lists
+   (lite_sql::Args::Shared), which would answer in the nest's time; main's answer at 23 cannot be compared (not measurable), only predicted (the same short text).
+3. EVERY OTHER CELL WRITES THE NEST'S TEXT (MEASURED, 66 of the 72 shape x dialect cells: 58 answered at 9 and 11 levels with a text x3 a level, x2 where
+   CommonSubexpressions binds -- BigQuery at unread/read/upper/where, SQLite at read/upper/where; Databricks' six x4 a level: main answers 9, ends in its 512 MB heap
+   at 11 where Rust natively writes 448.8 million chars; SQLite's ON and ORDER BY are past a StringBuilder at 9 levels already). INFERRED from that exact growth: at
+   23 levels the text is past a Java StringBuilder's 2,147,483,645 chars at every one (the least: BigQuery 1,032,076 chars at 11 -> 4.23e9 at 23), so main cannot
+   answer; its end itself is NOT measured at 23 (cut off at 300 s, in its passes: they walk 3x a level before the writer starts). Main's end MEASURED lower: SQLite
+   ON / ORDER BY at 9 levels (heap space after 1 s at 512m; StringBuilder `Required array length 2147483639 + 32 is too large` after 6.8 s at 4096m; Rust the cap's
+   refusal after 13 s); DuckDb 16 at the root (489 s, sql-fuzz/s4.heap-*).
+   BigQuery does NOT drop the never-read column (no SelectMerge in its passes): a bind cell, its text written.
+SCOPE OF THE SCREEN: six positions, a COLUMN leaf, the nest DIRECT (each call the first argument of the one above). Not screened, where a quick answer of main's could
+still hide: a nest THROUGH other expressions (an early pass may fold or drop what stands between), a LITERAL leaf, the (d) positions below. The root column natively at
+23 (runs/rustroot23.txt): SQLite and BigQuery the 23 rule's words, DuckDb the count's (the cap's words); main there not run (read/upper stand in: text written).
+//rust/lite-guards:all was NOT run on these docs commits (owed; no source, no tsv touched).
+NOT REACHED in this call: main at 24, 26, 30 (Rust natively: measured); main's level-23 cells at 256m/1024m/2048m; where/on/order/upper 23 at dialects other than
+DuckDb; read23; positions (d): GROUP BY, window and reducer arguments, CTE and set-operation arms, the nest through other expressions; the swapped classpath at the tip.
+
+== GROWTH (tools/growth.py) ==
+main, a never-read subselect column (unreadN), the cells where the text is gone: seconds by level; ratio a level; level 23 INFERRED = last time x (last ratio)^(23-last)
+-Xmx4096m DuckDb     chars 29 fnv c24921b86356f004 | 10:0.89s 11:2.64s 12:8.23s 13:27.99s | x a level 2.98 3.12 3.40 | 23: 5761911 s = 66.7 days INFERRED | MEASURED at 23: no answer in 300 s
+-Xmx4096m SQLite     chars 29 fnv c24921b86356f004 | 10:0.91s 11:2.74s 12:8.57s 13:27.84s | x a level 3.00 3.13 3.25 | 23: 3642350 s = 42.2 days INFERRED
+-Xmx512m  ClickHouse chars 343 fnv 500f4fdfca2dbb38 | 9:0.30s 11:2.63s 12:8.56s | x a level 2.94 3.26 | 23: 3737562 s = 43.3 days INFERRED
+-Xmx512m  DuckDb     chars 29 fnv c24921b86356f004 | 9:0.30s 10:0.85s 11:2.62s 12:8.32s 13:29.21s | x a level 2.86 3.09 3.17 3.51 | 23: 8307117 s = 96.1 days INFERRED | MEASURED at 23: no answer in 300 s
+-Xmx512m  H2         chars 35 fnv d5a3d51915ffb196 | 9:0.08s 11:0.36s 12:1.04s 13:3.13s 14:10.16s 15:31.82s 16:99.50s | x a level 2.18 2.89 3.00 3.24 3.13 3.13 | 23: 290615 s = 3.4 days INFERRED | MEASURED at 23: no answer in 300 s
+-Xmx512m  Postgres   chars 35 fnv d5a3d51915ffb196 | 9:0.31s 11:2.77s 12:8.77s | x a level 2.97 3.17 | 23: 2851195 s = 33.0 days INFERRED
+-Xmx512m  SQLite     chars 29 fnv c24921b86356f004 | 9:0.32s 10:0.89s 11:2.68s 12:8.39s 13:27.05s | x a level 2.82 3.02 3.13 3.22 | 23: 3272141 s = 37.9 days INFERRED | MEASURED at 23: no answer in 300 s
+-Xmx512m  Snowflake  chars 39 fnv 3abd8562c14f7d86 | 9:0.30s 11:2.64s 12:8.47s | x a level 2.97 3.21 | 23: 3188498 s = 36.9 days INFERRED
+
+== RAW: Rust natively at the dropped cells, levels 12 to 14 (runs/rustladder.txt) ==
+rust native DuckDb unread12: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 1777.6 ms | wall 2.1 s rss 4 MiB | load 4.29 4.18 4.04
+rust native DuckDb unread13: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 5748.8 ms | wall 5.8 s rss 4 MiB | load 4.26 4.17 4.04
+rust native DuckDb unread14: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 18493.3 ms | wall 18.9 s rss 4 MiB | load 4.30 4.19 4.05
+rust native H2 unread12: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 1241.7 ms | wall 1.6 s rss 4 MiB | load 4.30 4.19 4.05
+rust native H2 unread13: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 3755.0 ms | wall 4.2 s rss 5 MiB | load 4.20 4.17 4.04
+rust native H2 unread14: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 11122.8 ms | wall 11.6 s rss 5 MiB | load 4.39 4.22 4.06
+rust native SQLite unread12: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 2020.7 ms | wall 2.1 s rss 4 MiB | load 4.44 4.23 4.06
+rust native SQLite unread13: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 6455.4 ms | wall 6.8 s rss 4 MiB | load 4.48 4.24 4.07
+rust native SQLite unread14: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 20325.1 ms | wall 20.5 s rss 5 MiB | load 4.81 4.34 4.11
+
+== SCREEN (tools/screen.py over runs/screen.txt + runs/rust911.txt): main -Xmx512m, levels 9 and 11, six shapes x 12 dialects; Rust natively beside ==
+shape dialect | main chars@9 ms@9 | chars@11 ms@11 | text x | time x | rust same@9,@11 | flag
+unread DuckDb | 29 297 | 29 2621 | 1.0 | 8.8 | same,same |  DROPPED
+unread SQLite | 29 315 | 29 2678 | 1.0 | 8.5 | same,same |  DROPPED
+unread BigQuery | 257548 116 | 1032076 419 | 4.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+unread H2 | 35 76 | 35 361 | 1.0 | 4.8 | same,same |  DROPPED
+unread Postgres | 35 314 | 35 2766 | 1.0 | 8.8 | same,same |  DROPPED
+unread MariaDb | 2667010 121 | 24003382 423 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+unread MySql | 2667010 123 | 24003382 455 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+unread MongoDb | 6685759 123 | 60171031 411 | 9.0 | 3.3 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+unread ClickHouse | 343 305 | 343 2628 | 1.0 | 8.6 | same,same |  DROPPED
+unread Snowflake | 39 299 | 39 2636 | 1.0 | 8.8 | same,same |  DROPPED
+unread Trino | 2745738 109 | 24711966 420 | 9.0 | 3.9 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+unread Databricks | 28049400 223 | ERR 1500.0 | - | - | same,DIFF:(448790520, 'eece8045035837b8') | ERR R E java.lang.OutOfMemoryError: Java heap space 1413 = main ends in its 512 MB heap where Rust NATIVELY (no JVM heap) answers: the heap-dependent row, not the 23 rule
+read DuckDb | 1554908 450 | 13994564 3973 | 9.0 | 8.8 | same,same | 
+read SQLite | 1257548 528 | 5058548 4235 | 4.0 | 8.0 | same,same | 
+read BigQuery | 257548 118 | 1032076 416 | 4.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+read H2 | 2125692 226 | 19131804 1561 | 9.0 | 6.9 | same,same | 
+read Postgres | 1987899 467 | 17891763 4121 | 9.0 | 8.8 | same,same | 
+read MariaDb | 2667010 120 | 24003382 436 | 9.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+read MySql | 2667010 122 | 24003382 459 | 9.0 | 3.8 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+read MongoDb | 6685759 125 | 60171031 419 | 9.0 | 3.4 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+read ClickHouse | 3287238 484 | 29583726 4206 | 9.0 | 8.7 | same,same | 
+read Snowflake | 2401221 478 | 21611829 4127 | 9.0 | 8.6 | same,same | 
+read Trino | 2745738 105 | 24711966 422 | 9.0 | 4.0 | same,same | 
+read Databricks | 28049400 223 | ERR 1500.0 | - | - | same,DIFF:(448790520, '8a7300b48653a632') | ERR R E java.lang.OutOfMemoryError: Java heap space 1400 = main ends in its 512 MB heap where Rust NATIVELY (no JVM heap) answers: the heap-dependent row, not the 23 rule
+upper DuckDb | 1554915 212 | 13994571 1512 | 9.0 | 7.1 | same,same | 
+upper SQLite | 1257555 279 | 5058555 1717 | 4.0 | 6.2 | same,same | 
+upper BigQuery | 257496 118 | 1032024 409 | 4.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+upper H2 | 2125699 230 | 19131811 1565 | 9.0 | 6.8 | same,same | 
+upper Postgres | 1987906 239 | 17891770 1595 | 9.0 | 6.7 | same,same | 
+upper MariaDb | 2666958 119 | 24003330 396 | 9.0 | 3.3 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+upper MySql | 2666958 123 | 24003330 431 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+upper MongoDb | 6685733 126 | 60171005 432 | 9.0 | 3.4 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+upper ClickHouse | 3287249 234 | 29583737 1610 | 9.0 | 6.9 | same,same | 
+upper Snowflake | 2401228 239 | 21611836 1620 | 9.0 | 6.8 | same,same | 
+upper Trino | 2745686 105 | 24711914 380 | 9.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+upper Databricks | 28049348 243 | ERR 1500.0 | - | - | same,DIFF:(448790468, 'c4421ab0914dd117') | ERR R E java.lang.OutOfMemoryError: Java heap space 1422 = main ends in its 512 MB heap where Rust NATIVELY (no JVM heap) answers: the heap-dependent row, not the 23 rule
+where DuckDb | 1554927 90 | 13994583 340 | 9.0 | 3.8 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where SQLite | 1257567 143 | 5058567 479 | 4.0 | 3.3 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where BigQuery | 257512 117 | 1032040 416 | 4.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where H2 | 2125713 107 | 19131825 399 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where Postgres | 1987920 99 | 17891784 338 | 9.0 | 3.4 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where MariaDb | 2666974 105 | 24003346 348 | 9.0 | 3.3 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where MySql | 2666974 104 | 24003346 352 | 9.0 | 3.4 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where MongoDb | 6685752 108 | 60171024 348 | 9.0 | 3.2 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where ClickHouse | 3287261 115 | 29583749 426 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where Snowflake | 2401244 112 | 21611852 405 | 9.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where Trino | 2745702 104 | 24711930 385 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where Databricks | 28049364 227 | ERR 1500.0 | - | - | same,DIFF:(448790484, '0ea86ecb99f10ba7') | ERR R E java.lang.OutOfMemoryError: Java heap space 1431 = main ends in its 512 MB heap where Rust NATIVELY (no JVM heap) answers: the heap-dependent row, not the 23 rule
+on DuckDb | 1554937 89 | 13994593 343 | 9.0 | 3.9 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on SQLite | ERR 1100.0 | ERR 1300.0 | - | - | both-err,both-err | ERR R E java.lang.OutOfMemoryError: Java heap space 1224
+on BigQuery | 3985682 128 | 35872142 408 | 9.0 | 3.2 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on H2 | 2125725 107 | 19131837 400 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on Postgres | 1987932 99 | 17891796 338 | 9.0 | 3.4 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on MariaDb | 2666988 109 | 24003360 352 | 9.0 | 3.2 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on MySql | 2666988 101 | 24003360 357 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on MongoDb | 6745200 94 | 60702864 305 | 9.0 | 3.2 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on ClickHouse | 3287275 124 | 29583763 435 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on Snowflake | 2401258 113 | 21611866 393 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on Trino | 2745716 105 | 24711944 394 | 9.0 | 3.8 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on Databricks | 28049378 241 | ERR 1500.0 | - | - | same,DIFF:(448790498, 'd7e03c496f3fba18') | ERR R E java.lang.OutOfMemoryError: Java heap space 1439 = main ends in its 512 MB heap where Rust NATIVELY (no JVM heap) answers: the heap-dependent row, not the 23 rule
+order DuckDb | 1554933 95 | 13994589 347 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order SQLite | ERR 1100.0 | ERR 1300.0 | - | - | both-err,both-err | ERR R E java.lang.OutOfMemoryError: Java heap space 1230
+order BigQuery | 3985674 126 | 35872134 406 | 9.0 | 3.2 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order H2 | 2125719 108 | 19131831 398 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order Postgres | 1987926 99 | 17891790 343 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order MariaDb | 5333901 123 | 48006645 445 | 9.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order MySql | 5333901 119 | 48006645 447 | 9.0 | 3.8 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order MongoDb | 13371210 155 | 120341754 566 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order ClickHouse | 3287267 117 | 29583755 426 | 9.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order Snowflake | 2401250 125 | 21611858 434 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order Trino | 2745708 109 | 24711936 388 | 9.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order Databricks | 28049370 240 | ERR 1500.0 | - | - | same,DIFF:(448790490, '42aa8cdf9edcff46') | ERR R E java.lang.OutOfMemoryError: Java heap space 1416 = main ends in its 512 MB heap where Rust NATIVELY (no JVM heap) answers: the heap-dependent row, not the 23 rule
+
+== RAW: run1 (unread ladders 10..13 at 512m/4096m; level 23 at SQLite, BigQuery) ==
+# 2026-12-30 18:59:00 Now drawing from 'AC Power' load 2.06 2.19 3.21 lead tip cf5e465a72
+main -Xmx512m SQLite unread10: R A 29 c24921b86356f004 887 | wall 1.0 s rss 395 MiB | maxMemory 512 MiB | load 2.06 2.19 3.21
+main -Xmx512m SQLite unread11: R A 29 c24921b86356f004 2690 | wall 2.8 s rss 395 MiB | maxMemory 512 MiB | load 2.06 2.19 3.20
+main -Xmx512m SQLite unread12: R A 29 c24921b86356f004 8392 | wall 8.5 s rss 396 MiB | maxMemory 512 MiB | load 2.37 2.25 3.22
+main -Xmx512m SQLite unread13: R A 29 c24921b86356f004 27048 | wall 27.1 s rss 399 MiB | maxMemory 512 MiB | load 3.05 2.43 3.25
+main -Xmx512m BigQuery unread10: R A 515724 df94db74189e5f0f 201 | wall 0.3 s rss 133 MiB | maxMemory 512 MiB | load 3.05 2.43 3.25
+main -Xmx512m BigQuery unread11: R A 1032076 60d1b1bf4336c80c 424 | wall 0.5 s rss 229 MiB | maxMemory 512 MiB | load 3.05 2.43 3.25
+main -Xmx512m BigQuery unread12: R A 2064849 98f8e04084d329d1 1057 | wall 1.1 s rss 343 MiB | maxMemory 512 MiB | load 3.05 2.43 3.25
+main -Xmx512m BigQuery unread13: R A 4133329 17fb2a845e7e35ba 3040 | wall 3.1 s rss 432 MiB | maxMemory 512 MiB | load 3.12 2.46 3.26
+main -Xmx512m DuckDb unread10: R A 29 c24921b86356f004 848 | wall 0.9 s rss 371 MiB | maxMemory 512 MiB | load 3.12 2.46 3.26
+main -Xmx512m DuckDb unread11: R A 29 c24921b86356f004 2649 | wall 2.7 s rss 371 MiB | maxMemory 512 MiB | load 3.03 2.45 3.25
+main -Xmx512m DuckDb unread12: R A 29 c24921b86356f004 8320 | wall 8.4 s rss 374 MiB | maxMemory 512 MiB | load 3.19 2.49 3.26
+main -Xmx512m DuckDb unread13: R A 29 c24921b86356f004 29209 | wall 29.3 s rss 372 MiB | maxMemory 512 MiB | load 3.45 2.63 3.28
+main -Xmx4096m SQLite unread10: R A 29 c24921b86356f004 914 | wall 1.0 s rss 708 MiB | maxMemory 4096 MiB | load 3.45 2.63 3.28
+main -Xmx4096m SQLite unread11: R A 29 c24921b86356f004 2742 | wall 2.8 s rss 705 MiB | maxMemory 4096 MiB | load 3.66 2.69 3.30
+main -Xmx4096m SQLite unread12: R A 29 c24921b86356f004 8570 | wall 8.6 s rss 701 MiB | maxMemory 4096 MiB | load 3.71 2.73 3.31
+main -Xmx4096m SQLite unread13: R A 29 c24921b86356f004 27839 | wall 27.9 s rss 709 MiB | maxMemory 4096 MiB | load 3.80 2.83 3.32
+main -Xmx4096m BigQuery unread10: R A 515724 df94db74189e5f0f 200 | wall 0.3 s rss 137 MiB | maxMemory 4096 MiB | load 3.80 2.83 3.32
+main -Xmx4096m BigQuery unread11: R A 1032076 60d1b1bf4336c80c 429 | wall 0.5 s rss 228 MiB | maxMemory 4096 MiB | load 3.80 2.83 3.32
+main -Xmx4096m BigQuery unread12: R A 2064849 98f8e04084d329d1 1062 | wall 1.1 s rss 519 MiB | maxMemory 4096 MiB | load 4.05 2.90 3.35
+main -Xmx4096m BigQuery unread13: R A 4133329 17fb2a845e7e35ba 3058 | wall 3.1 s rss 733 MiB | maxMemory 4096 MiB | load 4.05 2.90 3.35
+main -Xmx4096m DuckDb unread10: R A 29 c24921b86356f004 886 | wall 1.0 s rss 679 MiB | maxMemory 4096 MiB | load 4.05 2.90 3.35
+main -Xmx4096m DuckDb unread11: R A 29 c24921b86356f004 2636 | wall 2.7 s rss 680 MiB | maxMemory 4096 MiB | load 3.97 2.90 3.34
+main -Xmx4096m DuckDb unread12: R A 29 c24921b86356f004 8235 | wall 8.3 s rss 682 MiB | maxMemory 4096 MiB | load 3.75 2.89 3.33
+main -Xmx4096m DuckDb unread13: R A 29 c24921b86356f004 27991 | wall 28.1 s rss 682 MiB | maxMemory 4096 MiB | load 4.00 3.01 3.36
+swap -Xmx512m SQLite unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 9 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.00 3.01 3.36
+main -Xmx512m SQLite unread23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 4.41 3.90 3.67
+swap -Xmx512m BigQuery unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 5 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.41 3.90 3.67
+main -Xmx512m BigQuery unread23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 4.72 4.16 3.84
+swap -Xmx512m DuckDb unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 4 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.72 4.16 3.84
+# run1.sh ended BY ME after the BigQuery cell (the DuckDb unread23 cell moves to run2.sh behind the screen)
+# (a main DuckDb unread23 512m cell begun by run1.sh was killed by me after ~15 s: VOID, re-run in run2.sh)
+
+== RAW: run3 (dropped-cell ladders; SQLite ON / ORDER BY; level-23 cells) ==
+# 2026-12-30 19:15:06 Now drawing from 'AC Power' load 4.57 4.34 3.97 lead tip cf5e465a72; main = s3/depth/jars; swap = handoff/sjars (62f78777ac)
+main -Xmx512m H2 unread12: R A 35 d5a3d51915ffb196 1043 | wall 1.1 s rss 371 MiB | maxMemory 512 MiB | load 4.57 4.34 3.97
+main -Xmx512m H2 unread13: R A 35 d5a3d51915ffb196 3131 | wall 3.2 s rss 371 MiB | maxMemory 512 MiB | load 4.76 4.38 3.99
+main -Xmx512m H2 unread14: R A 35 d5a3d51915ffb196 10157 | wall 10.2 s rss 372 MiB | maxMemory 512 MiB | load 4.43 4.32 3.97
+main -Xmx512m SQLite on9: R E java.lang.OutOfMemoryError: Java heap space 1041 | wall 1.1 s rss 612 MiB | maxMemory 512 MiB | load 4.43 4.32 3.97
+main -Xmx512m SQLite on23: NO ANSWER in 120 s (cut off by the runner: not an end) | load 4.17 4.29 4.00
+main -Xmx512m SQLite order9: R E java.lang.OutOfMemoryError: Java heap space 1045 | wall 1.1 s rss 613 MiB | maxMemory 512 MiB | load 4.17 4.29 4.00
+# run3.sh ended BY ME after SQLite on23 (any cell after this line is void); the rest in run4.sh
+
+== RAW: run4 ==
+# 2026-12-30 19:17:29 Now drawing from 'AC Power' load 4.16 4.28 4.00 lead tip cf5e465a72; main = s3/depth/jars; swap = handoff/sjars (62f78777ac)
+main -Xmx512m SQLite order9: R E java.lang.OutOfMemoryError: Java heap space 1010 | wall 1.1 s rss 613 MiB | maxMemory 512 MiB | load 4.16 4.28 4.00
+main -Xmx4096m SQLite on9: R E java.lang.OutOfMemoryError: Required array length 2147483639 + 32 is too large 6794 | wall 6.9 s rss 4264 MiB | maxMemory 4096 MiB | load 4.30 4.31 4.02
+main -Xmx4096m SQLite order9: R E java.lang.OutOfMemoryError: Required array length 2147483639 + 25 is too large 6814 | wall 6.9 s rss 4265 MiB | maxMemory 4096 MiB | load 4.20 4.29 4.01
+swap -Xmx512m SQLite on23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 5 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.18 4.29 4.01
+swap -Xmx512m SQLite order23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 5 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.18 4.29 4.01
+swap -Xmx512m H2 unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 7 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.18 4.29 4.01
+main -Xmx512m Postgres unread12: R A 35 d5a3d51915ffb196 8769 | wall 8.8 s rss 399 MiB | maxMemory 512 MiB | load 4.17 4.28 4.01
+main -Xmx512m ClickHouse unread12: R A 343 500f4fdfca2dbb38 8558 | wall 8.6 s rss 374 MiB | maxMemory 512 MiB | load 4.20 4.29 4.01
+main -Xmx512m Snowflake unread12: R A 39 3abd8562c14f7d86 8469 | wall 8.5 s rss 374 MiB | maxMemory 512 MiB | load 4.33 4.31 4.02
+main -Xmx4096m H2 unread13: R A 35 d5a3d51915ffb196 3164 | wall 3.2 s rss 679 MiB | maxMemory 4096 MiB | load 4.33 4.31 4.02
+swap -Xmx512m H2 unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 5 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.33 4.31 4.02
+main -Xmx512m H2 unread23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 3.96 4.12 4.01
+swap -Xmx512m DuckDb unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 4 | wall 0.1 s rss 74 MiB | maxMemory 512 MiB | load 3.96 4.12 4.01
+main -Xmx512m DuckDb unread23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 4.03 4.19 4.08
+swap -Xmx4096m DuckDb unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 3 | wall 0.1 s rss 76 MiB | maxMemory 4096 MiB | load 4.03 4.19 4.08
+main -Xmx4096m DuckDb unread23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 3.87 4.09 4.07
+# STOP 19:33:14
+
+== RAW: run5 ==
+# 2026-12-30 19:33:16 Now drawing from 'AC Power' load 3.88 4.08 4.06 lead tip cf5e465a72; main = s3/depth/jars; swap = handoff/sjars (62f78777ac)
+main -Xmx512m H2 unread15: R A 35 d5a3d51915ffb196 31822 | wall 31.9 s rss 372 MiB | maxMemory 512 MiB | load 4.05 4.11 4.07
+main -Xmx512m H2 unread16: R A 35 d5a3d51915ffb196 99495 | wall 99.6 s rss 371 MiB | maxMemory 512 MiB | load 4.06 4.05 4.05
+swap -Xmx512m DuckDb where23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 3 | wall 0.1 s rss 74 MiB | maxMemory 512 MiB | load 4.06 4.05 4.05
+main -Xmx512m DuckDb where23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 4.35 4.19 4.11
+swap -Xmx512m DuckDb order23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 3 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.35 4.19 4.11
+main -Xmx512m DuckDb order23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 5.03 4.52 4.26
+# STOP 19:45:28
+
+== RAW: run2 ==
+# 2026-12-30 19:12:32 Now drawing from 'AC Power' load 3.99 4.05 3.81 lead tip cf5e465a72; main = s3/depth/jars; swap = handoff/sjars (62f78777ac)
+swap -Xmx512m DuckDb unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 3 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.84 4.32 3.94
+# run2.sh ended BY ME 19:15 after the screen (a main DuckDb unread23 512m cell killed at ~45 s: VOID); the cells go on in run3.sh
+
+== RUST NATIVELY at 23, 24, 26, 30 (runs/rust23.txt): 288 cells, the refusal's words counted ==
+   1 # 2026-12-30 19:04:17 Now drawing from 'AC Power' probe of 62f78777ac (rust src == cf5e465a72)
+  48 on: E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are 
+  48 order: E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are 
+  48 read: E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are 
+  48 unread: E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are 
+  48 upper: E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are 
+  48 where: E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are 
+
+== RAW: Rust natively, the ROOT column at 23 (runs/rustroot23.txt; input s4/heap/in/dk23.json) ==
+rust native SQLite dk23: PROBE E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars a Java StringBuilder holds 0.1 ms | wa
+rust native BigQuery dk23: PROBE E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars a Java StringBuilder holds 0.2 ms | 
+rust native DuckDb dk23: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.2 ms | wall 0.5 s rss 3 MiB | load 2.17 3.68 3.99
+
+== RAW: screen ==
+main -Xmx512m DuckDb unread9: R A 29 c24921b86356f004 297 | wall 0.4 s rss 349 MiB | maxMemory 512 MiB | load 3.99 4.05 3.81
+main -Xmx512m DuckDb unread11: R A 29 c24921b86356f004 2621 | wall 2.7 s rss 371 MiB | maxMemory 512 MiB | load 4.07 4.07 3.82
+main -Xmx512m SQLite unread9: R A 29 c24921b86356f004 315 | wall 0.4 s rss 376 MiB | maxMemory 512 MiB | load 4.07 4.07 3.82
+main -Xmx512m SQLite unread11: R A 29 c24921b86356f004 2678 | wall 2.7 s rss 394 MiB | maxMemory 512 MiB | load 4.07 4.07 3.82
+main -Xmx512m BigQuery unread9: R A 257548 ef9f4307f0af212f 116 | wall 0.2 s rss 113 MiB | maxMemory 512 MiB | load 4.07 4.07 3.82
+main -Xmx512m BigQuery unread11: R A 1032076 60d1b1bf4336c80c 419 | wall 0.5 s rss 230 MiB | maxMemory 512 MiB | load 4.07 4.07 3.82
+main -Xmx512m H2 unread9: R A 35 d5a3d51915ffb196 76 | wall 0.1 s rss 110 MiB | maxMemory 512 MiB | load 4.07 4.07 3.82
+main -Xmx512m H2 unread11: R A 35 d5a3d51915ffb196 361 | wall 0.4 s rss 346 MiB | maxMemory 512 MiB | load 4.07 4.07 3.82
+main -Xmx512m Postgres unread9: R A 35 d5a3d51915ffb196 314 | wall 0.4 s rss 369 MiB | maxMemory 512 MiB | load 4.07 4.07 3.82
+main -Xmx512m Postgres unread11: R A 35 d5a3d51915ffb196 2766 | wall 2.8 s rss 399 MiB | maxMemory 512 MiB | load 4.07 4.07 3.82
+main -Xmx512m MariaDb unread9: R A 2667010 743afe68ee6ae68b 121 | wall 0.2 s rss 150 MiB | maxMemory 512 MiB | load 4.07 4.07 3.82
+main -Xmx512m MariaDb unread11: R A 24003382 ab30bb6fa37d1653 423 | wall 0.5 s rss 403 MiB | maxMemory 512 MiB | load 4.07 4.07 3.82
+main -Xmx512m MySql unread9: R A 2667010 743afe68ee6ae68b 123 | wall 0.2 s rss 131 MiB | maxMemory 512 MiB | load 4.07 4.07 3.82
+main -Xmx512m MySql unread11: R A 24003382 ab30bb6fa37d1653 455 | wall 0.5 s rss 441 MiB | maxMemory 512 MiB | load 4.30 4.12 3.84
+main -Xmx512m MongoDb unread9: R A 6685759 ce4bab774f18bc6d 123 | wall 0.2 s rss 174 MiB | maxMemory 512 MiB | load 4.30 4.12 3.84
+main -Xmx512m MongoDb unread11: R A 60171031 77c3101002dc37fd 411 | wall 0.5 s rss 554 MiB | maxMemory 512 MiB | load 4.30 4.12 3.84
+main -Xmx512m ClickHouse unread9: R A 343 500f4fdfca2dbb38 305 | wall 0.4 s rss 347 MiB | maxMemory 512 MiB | load 4.30 4.12 3.84
+main -Xmx512m ClickHouse unread11: R A 343 500f4fdfca2dbb38 2628 | wall 2.7 s rss 373 MiB | maxMemory 512 MiB | load 4.30 4.12 3.84
+main -Xmx512m Snowflake unread9: R A 39 3abd8562c14f7d86 299 | wall 0.4 s rss 346 MiB | maxMemory 512 MiB | load 4.30 4.12 3.84
+main -Xmx512m Snowflake unread11: R A 39 3abd8562c14f7d86 2636 | wall 2.7 s rss 371 MiB | maxMemory 512 MiB | load 4.20 4.10 3.83
+main -Xmx512m Trino unread9: R A 2745738 1c4b2aad47ce1598 109 | wall 0.2 s rss 140 MiB | maxMemory 512 MiB | load 4.20 4.10 3.83
+main -Xmx512m Trino unread11: R A 24711966 c74b29ba440e1bae 420 | wall 0.5 s rss 401 MiB | maxMemory 512 MiB | load 4.20 4.10 3.83
+main -Xmx512m Databricks unread9: R A 28049400 fa91699b8841e378 223 | wall 0.3 s rss 388 MiB | maxMemory 512 MiB | load 4.20 4.10 3.83
+main -Xmx512m Databricks unread11: R E java.lang.OutOfMemoryError: Java heap space 1413 | wall 1.5 s rss 615 MiB | maxMemory 512 MiB | load 4.20 4.10 3.83
+main -Xmx512m DuckDb read9: R A 1554908 e49030c998e2fa4b 450 | wall 0.5 s rss 400 MiB | maxMemory 512 MiB | load 4.42 4.15 3.85
+main -Xmx512m DuckDb read11: R A 13994564 293093d123d27def 3973 | wall 4.0 s rss 436 MiB | maxMemory 512 MiB | load 4.42 4.15 3.85
+main -Xmx512m SQLite read9: R A 1257548 1802c480eb5304b2 528 | wall 0.6 s rss 413 MiB | maxMemory 512 MiB | load 5.11 4.29 3.91
+main -Xmx512m SQLite read11: R A 5058548 4c713a8aa67dfbc9 4235 | wall 4.3 s rss 460 MiB | maxMemory 512 MiB | load 5.11 4.29 3.91
+main -Xmx512m BigQuery read9: R A 257548 613390ff623aaad9 118 | wall 0.2 s rss 112 MiB | maxMemory 512 MiB | load 5.11 4.29 3.91
+main -Xmx512m BigQuery read11: R A 1032076 04bf14e5d101733e 416 | wall 0.5 s rss 231 MiB | maxMemory 512 MiB | load 4.86 4.25 3.89
+main -Xmx512m H2 read9: R A 2125692 7fe8c5ed9599b4bd 226 | wall 0.3 s rss 306 MiB | maxMemory 512 MiB | load 4.86 4.25 3.89
+main -Xmx512m H2 read11: R A 19131804 6bec71fa6dc46493 1561 | wall 1.6 s rss 485 MiB | maxMemory 512 MiB | load 4.86 4.25 3.89
+main -Xmx512m Postgres read9: R A 1987899 74201885088e8fb1 467 | wall 0.5 s rss 404 MiB | maxMemory 512 MiB | load 4.86 4.25 3.89
+main -Xmx512m Postgres read11: R A 17891763 888571657b642709 4121 | wall 4.2 s rss 467 MiB | maxMemory 512 MiB | load 4.87 4.27 3.90
+main -Xmx512m MariaDb read9: R A 2667010 dbeb6324958b0385 120 | wall 0.2 s rss 150 MiB | maxMemory 512 MiB | load 4.87 4.27 3.90
+main -Xmx512m MariaDb read11: R A 24003382 9f7494569ddb2645 436 | wall 0.5 s rss 412 MiB | maxMemory 512 MiB | load 4.87 4.27 3.90
+main -Xmx512m MySql read9: R A 2667010 dbeb6324958b0385 122 | wall 0.2 s rss 132 MiB | maxMemory 512 MiB | load 4.87 4.27 3.90
+main -Xmx512m MySql read11: R A 24003382 9f7494569ddb2645 459 | wall 0.5 s rss 446 MiB | maxMemory 512 MiB | load 4.87 4.27 3.90
+main -Xmx512m MongoDb read9: R A 6685759 ca6a1efaacc13235 125 | wall 0.2 s rss 174 MiB | maxMemory 512 MiB | load 4.87 4.27 3.90
+main -Xmx512m MongoDb read11: R A 60171031 c801896127301345 419 | wall 0.5 s rss 565 MiB | maxMemory 512 MiB | load 4.87 4.27 3.90
+main -Xmx512m ClickHouse read9: R A 3287238 6f3aa366b198a26c 484 | wall 0.6 s rss 401 MiB | maxMemory 512 MiB | load 4.87 4.27 3.90
+main -Xmx512m ClickHouse read11: R A 29583726 1707e2b7ccfa6058 4206 | wall 4.3 s rss 494 MiB | maxMemory 512 MiB | load 4.72 4.25 3.90
+main -Xmx512m Snowflake read9: R A 2401221 4e2f4b4b4f435990 478 | wall 0.5 s rss 404 MiB | maxMemory 512 MiB | load 4.72 4.25 3.90
+main -Xmx512m Snowflake read11: R A 21611829 259d75c69f4bb73a 4127 | wall 4.2 s rss 484 MiB | maxMemory 512 MiB | load 4.42 4.19 3.88
+main -Xmx512m Trino read9: R A 2745738 ebfa9b4efaf0db3a 105 | wall 0.2 s rss 143 MiB | maxMemory 512 MiB | load 4.42 4.19 3.88
+main -Xmx512m Trino read11: R A 24711966 d839a450365c8d88 422 | wall 0.5 s rss 399 MiB | maxMemory 512 MiB | load 4.42 4.19 3.88
+main -Xmx512m Databricks read9: R A 28049400 78e4838e6d3f0372 223 | wall 0.3 s rss 385 MiB | maxMemory 512 MiB | load 4.42 4.19 3.88
+main -Xmx512m Databricks read11: R E java.lang.OutOfMemoryError: Java heap space 1400 | wall 1.5 s rss 643 MiB | maxMemory 512 MiB | load 4.39 4.19 3.88
+main -Xmx512m DuckDb upper9: R A 1554915 28abff3266905d8a 212 | wall 0.3 s rss 311 MiB | maxMemory 512 MiB | load 4.39 4.19 3.88
+main -Xmx512m DuckDb upper11: R A 13994571 e1ad539821ddb16e 1512 | wall 1.6 s rss 450 MiB | maxMemory 512 MiB | load 4.39 4.19 3.88
+main -Xmx512m SQLite upper9: R A 1257555 5a59027d87983ea9 279 | wall 0.3 s rss 324 MiB | maxMemory 512 MiB | load 4.39 4.19 3.88
+main -Xmx512m SQLite upper11: R A 5058555 f475d6d065810de2 1717 | wall 1.8 s rss 455 MiB | maxMemory 512 MiB | load 4.36 4.18 3.88
+main -Xmx512m BigQuery upper9: R A 257496 38f1aa4297a93e78 118 | wall 0.2 s rss 98 MiB | maxMemory 512 MiB | load 4.36 4.18 3.88
+main -Xmx512m BigQuery upper11: R A 1032024 c15bb659c4ba6881 409 | wall 0.5 s rss 158 MiB | maxMemory 512 MiB | load 4.36 4.18 3.88
+main -Xmx512m H2 upper9: R A 2125699 30c5705541861078 230 | wall 0.3 s rss 307 MiB | maxMemory 512 MiB | load 4.36 4.18 3.88
+main -Xmx512m H2 upper11: R A 19131811 7fd7c7d563659f0a 1565 | wall 1.6 s rss 466 MiB | maxMemory 512 MiB | load 4.36 4.18 3.88
+main -Xmx512m Postgres upper9: R A 1987906 c901e767fe2700ac 239 | wall 0.3 s rss 314 MiB | maxMemory 512 MiB | load 4.36 4.18 3.88
+main -Xmx512m Postgres upper11: R A 17891770 db8a02c87ea809b4 1595 | wall 1.7 s rss 455 MiB | maxMemory 512 MiB | load 4.25 4.16 3.87
+main -Xmx512m MariaDb upper9: R A 2666958 b157c4abb891f67c 119 | wall 0.2 s rss 149 MiB | maxMemory 512 MiB | load 4.25 4.16 3.87
+main -Xmx512m MariaDb upper11: R A 24003330 c9040ccd118e0b54 396 | wall 0.5 s rss 396 MiB | maxMemory 512 MiB | load 4.25 4.16 3.87
+main -Xmx512m MySql upper9: R A 2666958 b157c4abb891f67c 123 | wall 0.2 s rss 132 MiB | maxMemory 512 MiB | load 4.25 4.16 3.87
+main -Xmx512m MySql upper11: R A 24003330 c9040ccd118e0b54 431 | wall 0.5 s rss 391 MiB | maxMemory 512 MiB | load 4.25 4.16 3.87
+main -Xmx512m MongoDb upper9: R A 6685733 39c3411ca3254b79 126 | wall 0.2 s rss 176 MiB | maxMemory 512 MiB | load 4.25 4.16 3.87
+main -Xmx512m MongoDb upper11: R A 60171005 795fe638dffc1f59 432 | wall 0.5 s rss 532 MiB | maxMemory 512 MiB | load 4.25 4.16 3.87
+main -Xmx512m ClickHouse upper9: R A 3287249 f35f0a27a16af83a 234 | wall 0.3 s rss 309 MiB | maxMemory 512 MiB | load 4.25 4.16 3.87
+main -Xmx512m ClickHouse upper11: R A 29583737 17e2fe439ccad8ee 1610 | wall 1.7 s rss 490 MiB | maxMemory 512 MiB | load 4.25 4.16 3.87
+main -Xmx512m Snowflake upper9: R A 2401228 5083525d9aad466b 239 | wall 0.3 s rss 314 MiB | maxMemory 512 MiB | load 4.31 4.18 3.88
+main -Xmx512m Snowflake upper11: R A 21611836 f19b914f3769e889 1620 | wall 1.7 s rss 483 MiB | maxMemory 512 MiB | load 4.31 4.18 3.88
+main -Xmx512m Trino upper9: R A 2745686 e05b3d6a59b1038b 105 | wall 0.2 s rss 141 MiB | maxMemory 512 MiB | load 4.31 4.18 3.88
+main -Xmx512m Trino upper11: R A 24711914 52fa5bece146261d 380 | wall 0.4 s rss 378 MiB | maxMemory 512 MiB | load 4.31 4.18 3.88
+main -Xmx512m Databricks upper9: R A 28049348 969ab66125cee257 243 | wall 0.3 s rss 399 MiB | maxMemory 512 MiB | load 4.31 4.18 3.88
+main -Xmx512m Databricks upper11: R E java.lang.OutOfMemoryError: Java heap space 1422 | wall 1.5 s rss 639 MiB | maxMemory 512 MiB | load 4.31 4.18 3.88
+main -Xmx512m DuckDb where9: R A 1554927 fbedc96556d62b5e 90 | wall 0.2 s rss 120 MiB | maxMemory 512 MiB | load 4.31 4.18 3.88
+main -Xmx512m DuckDb where11: R A 13994583 a1756e888b0312aa 340 | wall 0.4 s rss 258 MiB | maxMemory 512 MiB | load 4.31 4.18 3.88
+main -Xmx512m SQLite where9: R A 1257567 282c0dbc1b0fad1b 143 | wall 0.2 s rss 134 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m SQLite where11: R A 5058567 d88e258e0318bb54 479 | wall 0.6 s rss 206 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m BigQuery where9: R A 257512 6c659c9bd1823ebe 117 | wall 0.2 s rss 101 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m BigQuery where11: R A 1032040 1426c84ce8904ecf 416 | wall 0.5 s rss 160 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m H2 where9: R A 2125713 93bc85fc92c5214a 107 | wall 0.2 s rss 136 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m H2 where11: R A 19131825 49caa5944d70e9c4 399 | wall 0.5 s rss 436 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m Postgres where9: R A 1987920 73be8721ffa9704a 99 | wall 0.2 s rss 120 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m Postgres where11: R A 17891784 9f6a3f6d2d0c13fa 338 | wall 0.4 s rss 256 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m MariaDb where9: R A 2666974 289f709aae637916 105 | wall 0.2 s rss 147 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m MariaDb where11: R A 24003346 4e4906a8c43117d6 348 | wall 0.4 s rss 363 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m MySql where9: R A 2666974 289f709aae637916 104 | wall 0.2 s rss 123 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m MySql where11: R A 24003346 4e4906a8c43117d6 352 | wall 0.4 s rss 333 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m MongoDb where9: R A 6685752 4fbfdd51df0fe881 108 | wall 0.2 s rss 167 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m MongoDb where11: R A 60171024 13c6e3f3050bc159 348 | wall 0.4 s rss 469 MiB | maxMemory 512 MiB | load 4.44 4.21 3.89
+main -Xmx512m ClickHouse where9: R A 3287261 1cea59fcd5d5a86b 115 | wall 0.2 s rss 137 MiB | maxMemory 512 MiB | load 4.25 4.17 3.88
+main -Xmx512m ClickHouse where11: R A 29583749 e879650408c708cf 426 | wall 0.5 s rss 373 MiB | maxMemory 512 MiB | load 4.25 4.17 3.88
+main -Xmx512m Snowflake where9: R A 2401244 0c1574e0fbde89df 112 | wall 0.2 s rss 132 MiB | maxMemory 512 MiB | load 4.25 4.17 3.88
+main -Xmx512m Snowflake where11: R A 21611852 9a4b7e37f653f175 405 | wall 0.5 s rss 338 MiB | maxMemory 512 MiB | load 4.25 4.17 3.88
+main -Xmx512m Trino where9: R A 2745702 771945150b226ff3 104 | wall 0.2 s rss 139 MiB | maxMemory 512 MiB | load 4.25 4.17 3.88
+main -Xmx512m Trino where11: R A 24711930 e8859d59821c0cdd 385 | wall 0.5 s rss 378 MiB | maxMemory 512 MiB | load 4.25 4.17 3.88
+main -Xmx512m Databricks where9: R A 28049364 675ac7b983e89ba7 227 | wall 0.3 s rss 384 MiB | maxMemory 512 MiB | load 4.25 4.17 3.88
+main -Xmx512m Databricks where11: R E java.lang.OutOfMemoryError: Java heap space 1431 | wall 1.5 s rss 628 MiB | maxMemory 512 MiB | load 4.25 4.17 3.88
+main -Xmx512m DuckDb on9: R A 1554937 a72fe06ced2258a5 89 | wall 0.2 s rss 126 MiB | maxMemory 512 MiB | load 4.25 4.17 3.88
+main -Xmx512m DuckDb on11: R A 13994593 a2f25fbd3f303209 343 | wall 0.4 s rss 259 MiB | maxMemory 512 MiB | load 4.25 4.17 3.88
+main -Xmx512m SQLite on9: R E java.lang.OutOfMemoryError: Java heap space 1039 | wall 1.1 s rss 614 MiB | maxMemory 512 MiB | load 4.31 4.18 3.89
+main -Xmx512m SQLite on11: R E java.lang.OutOfMemoryError: Java heap space 1224 | wall 1.3 s rss 612 MiB | maxMemory 512 MiB | load 4.31 4.18 3.89
+main -Xmx512m BigQuery on9: R A 3985682 cd9f3d8ad9f863c7 128 | wall 0.2 s rss 153 MiB | maxMemory 512 MiB | load 4.31 4.18 3.89
+main -Xmx512m BigQuery on11: R A 35872142 cdb6fb2c5fb1ab4d 408 | wall 0.5 s rss 389 MiB | maxMemory 512 MiB | load 4.31 4.18 3.89
+main -Xmx512m H2 on9: R A 2125725 b92d6486145d9ebf 107 | wall 0.2 s rss 137 MiB | maxMemory 512 MiB | load 4.31 4.18 3.89
+main -Xmx512m H2 on11: R A 19131837 b83221122fff1c5d 400 | wall 0.5 s rss 443 MiB | maxMemory 512 MiB | load 4.31 4.18 3.89
+main -Xmx512m Postgres on9: R A 1987932 c2d2623412f89851 99 | wall 0.2 s rss 118 MiB | maxMemory 512 MiB | load 4.31 4.18 3.89
+main -Xmx512m Postgres on11: R A 17891796 06288f8166fb1929 338 | wall 0.4 s rss 257 MiB | maxMemory 512 MiB | load 4.31 4.18 3.89
+main -Xmx512m MariaDb on9: R A 2666988 56d44ce1315a97a9 109 | wall 0.2 s rss 152 MiB | maxMemory 512 MiB | load 4.31 4.18 3.89
+main -Xmx512m MariaDb on11: R A 24003360 121687afa4917d8d 352 | wall 0.4 s rss 365 MiB | maxMemory 512 MiB | load 4.31 4.18 3.89
+main -Xmx512m MySql on9: R A 2666988 56d44ce1315a97a9 101 | wall 0.2 s rss 122 MiB | maxMemory 512 MiB | load 4.68 4.26 3.92
+main -Xmx512m MySql on11: R A 24003360 121687afa4917d8d 357 | wall 0.4 s rss 329 MiB | maxMemory 512 MiB | load 4.68 4.26 3.92
+main -Xmx512m MongoDb on9: R A 6745200 f569311298e2052a 94 | wall 0.2 s rss 151 MiB | maxMemory 512 MiB | load 4.68 4.26 3.92
+main -Xmx512m MongoDb on11: R A 60702864 d792d18fb8fb003a 305 | wall 0.4 s rss 490 MiB | maxMemory 512 MiB | load 4.68 4.26 3.92
+main -Xmx512m ClickHouse on9: R A 3287275 47595b9394d1c8e2 124 | wall 0.2 s rss 138 MiB | maxMemory 512 MiB | load 4.68 4.26 3.92
+main -Xmx512m ClickHouse on11: R A 29583763 3206ac87cc87cc8e 435 | wall 0.5 s rss 373 MiB | maxMemory 512 MiB | load 4.68 4.26 3.92
+main -Xmx512m Snowflake on9: R A 2401258 3302702f3376e690 113 | wall 0.2 s rss 132 MiB | maxMemory 512 MiB | load 4.68 4.26 3.92
+main -Xmx512m Snowflake on11: R A 21611866 b5a8afd6bf143726 393 | wall 0.5 s rss 338 MiB | maxMemory 512 MiB | load 4.68 4.26 3.92
+main -Xmx512m Trino on9: R A 2745716 b05b88e6ffe5a310 105 | wall 0.2 s rss 138 MiB | maxMemory 512 MiB | load 4.68 4.26 3.92
+main -Xmx512m Trino on11: R A 24711944 99ab1dee6fe6de5e 394 | wall 0.5 s rss 389 MiB | maxMemory 512 MiB | load 4.68 4.26 3.92
+main -Xmx512m Databricks on9: R A 28049378 6a788ab4f4870218 241 | wall 0.3 s rss 398 MiB | maxMemory 512 MiB | load 4.68 4.26 3.92
+main -Xmx512m Databricks on11: R E java.lang.OutOfMemoryError: Java heap space 1439 | wall 1.5 s rss 614 MiB | maxMemory 512 MiB | load 4.47 4.23 3.91
+main -Xmx512m DuckDb order9: R A 1554933 e86051d105447a4d 95 | wall 0.2 s rss 123 MiB | maxMemory 512 MiB | load 4.47 4.23 3.91
+main -Xmx512m DuckDb order11: R A 13994589 3bd0999a5a0aaae9 347 | wall 0.4 s rss 259 MiB | maxMemory 512 MiB | load 4.47 4.23 3.91
+main -Xmx512m SQLite order9: R E java.lang.OutOfMemoryError: Java heap space 1070 | wall 1.1 s rss 615 MiB | maxMemory 512 MiB | load 4.47 4.23 3.91
+main -Xmx512m SQLite order11: R E java.lang.OutOfMemoryError: Java heap space 1230 | wall 1.3 s rss 612 MiB | maxMemory 512 MiB | load 4.47 4.23 3.91
+main -Xmx512m BigQuery order9: R A 3985674 b84802495909a58f 126 | wall 0.2 s rss 152 MiB | maxMemory 512 MiB | load 4.47 4.23 3.91
+main -Xmx512m BigQuery order11: R A 35872134 d1d97bea48152a0d 406 | wall 0.5 s rss 394 MiB | maxMemory 512 MiB | load 4.47 4.23 3.91
+main -Xmx512m H2 order9: R A 2125719 f811027523cfc919 108 | wall 0.2 s rss 137 MiB | maxMemory 512 MiB | load 4.47 4.23 3.91
+main -Xmx512m H2 order11: R A 19131831 c0694109286d4063 398 | wall 0.5 s rss 435 MiB | maxMemory 512 MiB | load 4.47 4.23 3.91
+main -Xmx512m Postgres order9: R A 1987926 1a4cc7dba0bb5a1d 99 | wall 0.2 s rss 120 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m Postgres order11: R A 17891790 bd7bd3c408d6a3a5 343 | wall 0.4 s rss 253 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m MariaDb order9: R A 5333901 f113b418d181006b 123 | wall 0.2 s rss 159 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m MariaDb order11: R A 48006645 806d53c49140cd4b 445 | wall 0.5 s rss 490 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m MySql order9: R A 5333901 f113b418d181006b 119 | wall 0.2 s rss 142 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m MySql order11: R A 48006645 806d53c49140cd4b 447 | wall 0.5 s rss 481 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m MongoDb order9: R A 13371210 ab6999df37efe8d6 155 | wall 0.2 s rss 202 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m MongoDb order11: R A 120341754 32de0379a7cbb6fe 566 | wall 0.6 s rss 537 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m ClickHouse order9: R A 3287267 811d6795cd6e259a 117 | wall 0.2 s rss 139 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m ClickHouse order11: R A 29583755 0da34bd9b64419b6 426 | wall 0.5 s rss 375 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m Snowflake order9: R A 2401250 c7a31372ca1d4622 125 | wall 0.2 s rss 136 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m Snowflake order11: R A 21611858 51b854b5425ec310 434 | wall 0.5 s rss 372 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m Trino order9: R A 2745708 3d731ecd1b584f82 109 | wall 0.2 s rss 142 MiB | maxMemory 512 MiB | load 4.83 4.31 3.94
+main -Xmx512m Trino order11: R A 24711936 9b91c1a871a95944 388 | wall 0.5 s rss 380 MiB | maxMemory 512 MiB | load 4.84 4.32 3.94
+main -Xmx512m Databricks order9: R A 28049370 f8439b717f738186 240 | wall 0.3 s rss 405 MiB | maxMemory 512 MiB | load 4.84 4.32 3.94
+main -Xmx512m Databricks order11: R E java.lang.OutOfMemoryError: Java heap space 1416 | wall 1.5 s rss 638 MiB | maxMemory 512 MiB | load 4.84 4.32 3.94
+
+== RAW: Rust natively at 9 and 11 ==
+rust native DuckDb unread9: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 52.7 ms | wall 0.5 s rss 4 MiB | load 4.39 4.19 3.88
+rust native DuckDb unread11: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 554.8 ms | wall 1.0 s rss 4 MiB | load 4.39 4.19 3.88
+rust native SQLite unread9: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 61.8 ms | wall 0.5 s rss 4 MiB | load 4.39 4.19 3.88
+rust native SQLite unread11: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 628.8 ms | wall 1.0 s rss 4 MiB | load 4.39 4.19 3.88
+rust native BigQuery unread9: PROBE A sql 257548 utf8-bytes fnv1a64 ef9f4307f0af212f (answer 257597 bytes) 53.5 ms | wall 0.5 s rss 8 MiB | load 4.39 4.19 3.88
+rust native BigQuery unread11: PROBE A sql 1032076 utf8-bytes fnv1a64 60d1b1bf4336c80c (answer 1032125 bytes) 412.4 ms | wall 0.5 s rss 14 MiB | load 4.39 4.19 3.88
+rust native H2 unread9: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 46.4 ms | wall 0.5 s rss 4 MiB | load 4.36 4.18 3.88
+rust native H2 unread11: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 412.6 ms | wall 0.5 s rss 5 MiB | load 4.36 4.18 3.88
+rust native Postgres unread9: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 63.0 ms | wall 0.5 s rss 4 MiB | load 4.36 4.18 3.88
+rust native Postgres unread11: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 642.2 ms | wall 1.0 s rss 4 MiB | load 4.36 4.18 3.88
+rust native MariaDb unread9: PROBE A sql 2667010 utf8-bytes fnv1a64 743afe68ee6ae68b (answer 2745811 bytes) 42.0 ms | wall 0.5 s rss 12 MiB | load 4.36 4.18 3.88
+rust native MariaDb unread11: PROBE A sql 24003382 utf8-bytes fnv1a64 ab30bb6fa37d1653 (answer 24712039 bytes) 370.8 ms | wall 0.5 s rss 78 MiB | load 4.36 4.18 3.88
+rust native MySql unread9: PROBE A sql 2667010 utf8-bytes fnv1a64 743afe68ee6ae68b (answer 2745811 bytes) 36.7 ms | wall 0.5 s rss 12 MiB | load 4.36 4.18 3.88
+rust native MySql unread11: PROBE A sql 24003382 utf8-bytes fnv1a64 ab30bb6fa37d1653 (answer 24712039 bytes) 324.0 ms | wall 0.5 s rss 76 MiB | load 4.36 4.18 3.88
+rust native MongoDb unread9: PROBE A sql 6685759 utf8-bytes fnv1a64 ce4bab774f18bc6d (answer 7906168 bytes) 25.5 ms | wall 0.5 s rss 26 MiB | load 4.25 4.16 3.87
+rust native MongoDb unread11: PROBE A sql 60171031 utf8-bytes fnv1a64 77c3101002dc37fd (answer 71154208 bytes) 219.3 ms | wall 0.5 s rss 189 MiB | load 4.25 4.16 3.87
+rust native ClickHouse unread9: PROBE A sql 343 utf8-bytes fnv1a64 500f4fdfca2dbb38 (answer 400 bytes) 77.8 ms | wall 0.5 s rss 4 MiB | load 4.25 4.16 3.87
+rust native ClickHouse unread11: PROBE A sql 343 utf8-bytes fnv1a64 500f4fdfca2dbb38 (answer 400 bytes) 785.8 ms | wall 1.0 s rss 4 MiB | load 4.25 4.16 3.87
+rust native Snowflake unread9: PROBE A sql 39 utf8-bytes fnv1a64 3abd8562c14f7d86 (answer 95 bytes) 52.9 ms | wall 0.5 s rss 4 MiB | load 4.25 4.16 3.87
+rust native Snowflake unread11: PROBE A sql 39 utf8-bytes fnv1a64 3abd8562c14f7d86 (answer 95 bytes) 563.8 ms | wall 1.0 s rss 4 MiB | load 4.25 4.16 3.87
+rust native Trino unread9: PROBE A sql 2745738 utf8-bytes fnv1a64 1c4b2aad47ce1598 (answer 2824539 bytes) 21.4 ms | wall 0.5 s rss 12 MiB | load 4.25 4.16 3.87
+rust native Trino unread11: PROBE A sql 24711966 utf8-bytes fnv1a64 c74b29ba440e1bae (answer 25420623 bytes) 196.9 ms | wall 0.5 s rss 78 MiB | load 4.25 4.16 3.87
+rust native Databricks unread9: PROBE A sql 28049400 utf8-bytes fnv1a64 fa91699b8841e378 (answer 29272783 bytes) 274.6 ms | wall 0.5 s rss 90 MiB | load 4.31 4.18 3.88
+rust native Databricks unread11: PROBE A sql 448790520 utf8-bytes fnv1a64 eece8045035837b8 (answer 468363983 bytes) 4279.8 ms | wall 5.2 s rss 1311 MiB | load 4.44 4.21 3.89
+rust native DuckDb read9: PROBE A sql 1554908 utf8-bytes fnv1a64 e49030c998e2fa4b (answer 1554954 bytes) 75.4 ms | wall 0.5 s rss 8 MiB | load 4.44 4.21 3.89
+rust native DuckDb read11: PROBE A sql 13994564 utf8-bytes fnv1a64 293093d123d27def (answer 13994610 bytes) 761.2 ms | wall 1.0 s rss 47 MiB | load 4.44 4.21 3.89
+rust native SQLite read9: PROBE A sql 1257548 utf8-bytes fnv1a64 1802c480eb5304b2 (answer 1257594 bytes) 105.9 ms | wall 0.5 s rss 10 MiB | load 4.44 4.21 3.89
+rust native SQLite read11: PROBE A sql 5058548 utf8-bytes fnv1a64 4c713a8aa67dfbc9 (answer 5058594 bytes) 971.5 ms | wall 1.0 s rss 26 MiB | load 4.44 4.21 3.89
+rust native BigQuery read9: PROBE A sql 257548 utf8-bytes fnv1a64 613390ff623aaad9 (answer 257597 bytes) 50.5 ms | wall 0.5 s rss 8 MiB | load 4.44 4.21 3.89
+rust native BigQuery read11: PROBE A sql 1032076 utf8-bytes fnv1a64 04bf14e5d101733e (answer 1032125 bytes) 430.2 ms | wall 0.5 s rss 14 MiB | load 4.25 4.17 3.88
+rust native H2 read9: PROBE A sql 2125692 utf8-bytes fnv1a64 7fe8c5ed9599b4bd (answer 2165108 bytes) 92.3 ms | wall 0.5 s rss 13 MiB | load 4.25 4.17 3.88
+rust native H2 read11: PROBE A sql 19131804 utf8-bytes fnv1a64 6bec71fa6dc46493 (answer 19486148 bytes) 869.2 ms | wall 1.0 s rss 62 MiB | load 4.25 4.17 3.88
+rust native Postgres read9: PROBE A sql 1987899 utf8-bytes fnv1a64 74201885088e8fb1 (answer 2165089 bytes) 87.7 ms | wall 0.5 s rss 11 MiB | load 4.25 4.17 3.88
+rust native Postgres read11: PROBE A sql 17891763 utf8-bytes fnv1a64 888571657b642709 (answer 19486129 bytes) 878.0 ms | wall 1.0 s rss 60 MiB | load 4.25 4.17 3.88
+rust native MariaDb read9: PROBE A sql 2667010 utf8-bytes fnv1a64 dbeb6324958b0385 (answer 2745811 bytes) 40.5 ms | wall 0.5 s rss 12 MiB | load 4.25 4.17 3.88
+rust native MariaDb read11: PROBE A sql 24003382 utf8-bytes fnv1a64 9f7494569ddb2645 (answer 24712039 bytes) 378.6 ms | wall 0.5 s rss 76 MiB | load 4.25 4.17 3.88
+rust native MySql read9: PROBE A sql 2667010 utf8-bytes fnv1a64 dbeb6324958b0385 (answer 2745811 bytes) 36.3 ms | wall 0.5 s rss 12 MiB | load 4.31 4.18 3.89
+rust native MySql read11: PROBE A sql 24003382 utf8-bytes fnv1a64 9f7494569ddb2645 (answer 24712039 bytes) 327.5 ms | wall 0.5 s rss 76 MiB | load 4.31 4.18 3.89
+rust native MongoDb read9: PROBE A sql 6685759 utf8-bytes fnv1a64 ca6a1efaacc13235 (answer 7906168 bytes) 24.1 ms | wall 0.5 s rss 26 MiB | load 4.31 4.18 3.89
+rust native MongoDb read11: PROBE A sql 60171031 utf8-bytes fnv1a64 c801896127301345 (answer 71154208 bytes) 215.0 ms | wall 0.5 s rss 189 MiB | load 4.31 4.18 3.89
+rust native ClickHouse read9: PROBE A sql 3287238 utf8-bytes fnv1a64 6f3aa366b198a26c (answer 3366023 bytes) 115.3 ms | wall 0.5 s rss 13 MiB | load 4.31 4.18 3.89
+rust native ClickHouse read11: PROBE A sql 29583726 utf8-bytes fnv1a64 1707e2b7ccfa6058 (answer 30292367 bytes) 1112.7 ms | wall 1.6 s rss 92 MiB | load 4.31 4.18 3.89
+rust native Snowflake read9: PROBE A sql 2401221 utf8-bytes fnv1a64 4e2f4b4b4f435990 (answer 2578415 bytes) 99.3 ms | wall 0.5 s rss 12 MiB | load 4.31 4.18 3.89
+rust native Snowflake read11: PROBE A sql 21611829 utf8-bytes fnv1a64 259d75c69f4bb73a (answer 23206199 bytes) 976.9 ms | wall 1.0 s rss 70 MiB | load 4.68 4.26 3.92
+rust native Trino read9: PROBE A sql 2745738 utf8-bytes fnv1a64 ebfa9b4efaf0db3a (answer 2824539 bytes) 21.9 ms | wall 0.5 s rss 12 MiB | load 4.68 4.26 3.92
+rust native Trino read11: PROBE A sql 24711966 utf8-bytes fnv1a64 d839a450365c8d88 (answer 25420623 bytes) 201.1 ms | wall 0.5 s rss 78 MiB | load 4.68 4.26 3.92
+rust native Databricks read9: PROBE A sql 28049400 utf8-bytes fnv1a64 78e4838e6d3f0372 (answer 29272783 bytes) 273.8 ms | wall 0.5 s rss 88 MiB | load 4.68 4.26 3.92
+rust native Databricks read11: PROBE A sql 448790520 utf8-bytes fnv1a64 8a7300b48653a632 (answer 468363983 bytes) 4301.5 ms | wall 5.2 s rss 1311 MiB | load 4.47 4.23 3.91
+rust native DuckDb upper9: PROBE A sql 1554915 utf8-bytes fnv1a64 28abff3266905d8a (answer 1554961 bytes) 30.6 ms | wall 0.5 s rss 8 MiB | load 4.47 4.23 3.91
+rust native DuckDb upper11: PROBE A sql 13994571 utf8-bytes fnv1a64 e1ad539821ddb16e (answer 13994617 bytes) 267.6 ms | wall 0.5 s rss 46 MiB | load 4.47 4.23 3.91
+rust native SQLite upper9: PROBE A sql 1257555 utf8-bytes fnv1a64 5a59027d87983ea9 (answer 1257601 bytes) 61.8 ms | wall 0.5 s rss 9 MiB | load 4.47 4.23 3.91
+rust native SQLite upper11: PROBE A sql 5058555 utf8-bytes fnv1a64 f475d6d065810de2 (answer 5058601 bytes) 481.4 ms | wall 0.5 s rss 26 MiB | load 4.47 4.23 3.91
+rust native BigQuery upper9: PROBE A sql 257496 utf8-bytes fnv1a64 38f1aa4297a93e78 (answer 257542 bytes) 46.1 ms | wall 0.5 s rss 7 MiB | load 4.83 4.31 3.94
+rust native BigQuery upper11: PROBE A sql 1032024 utf8-bytes fnv1a64 c15bb659c4ba6881 (answer 1032070 bytes) 379.0 ms | wall 0.5 s rss 11 MiB | load 4.83 4.31 3.94
+rust native H2 upper9: PROBE A sql 2125699 utf8-bytes fnv1a64 30c5705541861078 (answer 2165115 bytes) 92.2 ms | wall 0.5 s rss 11 MiB | load 4.83 4.31 3.94
+rust native H2 upper11: PROBE A sql 19131811 utf8-bytes fnv1a64 7fd7c7d563659f0a (answer 19486155 bytes) 844.2 ms | wall 1.0 s rss 62 MiB | load 4.83 4.31 3.94
+rust native Postgres upper9: PROBE A sql 1987906 utf8-bytes fnv1a64 c901e767fe2700ac (answer 2165096 bytes) 44.0 ms | wall 0.5 s rss 11 MiB | load 4.83 4.31 3.94
+rust native Postgres upper11: PROBE A sql 17891770 utf8-bytes fnv1a64 db8a02c87ea809b4 (answer 19486136 bytes) 413.1 ms | wall 0.5 s rss 59 MiB | load 4.83 4.31 3.94
+rust native MariaDb upper9: PROBE A sql 2666958 utf8-bytes fnv1a64 b157c4abb891f67c (answer 2745742 bytes) 40.8 ms | wall 0.5 s rss 12 MiB | load 4.83 4.31 3.94
+rust native MariaDb upper11: PROBE A sql 24003330 utf8-bytes fnv1a64 c9040ccd118e0b54 (answer 24711970 bytes) 372.6 ms | wall 0.5 s rss 76 MiB | load 4.83 4.31 3.94
+rust native MySql upper9: PROBE A sql 2666958 utf8-bytes fnv1a64 b157c4abb891f67c (answer 2745742 bytes) 36.9 ms | wall 0.5 s rss 12 MiB | load 4.84 4.32 3.94
+rust native MySql upper11: PROBE A sql 24003330 utf8-bytes fnv1a64 c9040ccd118e0b54 (answer 24711970 bytes) 326.4 ms | wall 0.5 s rss 76 MiB | load 4.84 4.32 3.94
+rust native MongoDb upper9: PROBE A sql 6685733 utf8-bytes fnv1a64 39c3411ca3254b79 (answer 7906138 bytes) 24.9 ms | wall 0.5 s rss 27 MiB | load 4.84 4.32 3.94
+rust native MongoDb upper11: PROBE A sql 60171005 utf8-bytes fnv1a64 795fe638dffc1f59 (answer 71154178 bytes) 212.1 ms | wall 0.5 s rss 189 MiB | load 4.84 4.32 3.94
+rust native ClickHouse upper9: PROBE A sql 3287249 utf8-bytes fnv1a64 f35f0a27a16af83a (answer 3366034 bytes) 71.3 ms | wall 0.5 s rss 13 MiB | load 4.84 4.32 3.94
+rust native ClickHouse upper11: PROBE A sql 29583737 utf8-bytes fnv1a64 17e2fe439ccad8ee (answer 30292378 bytes) 608.6 ms | wall 1.0 s rss 92 MiB | load 4.84 4.32 3.94
+rust native Snowflake upper9: PROBE A sql 2401228 utf8-bytes fnv1a64 5083525d9aad466b (answer 2578422 bytes) 55.1 ms | wall 0.5 s rss 11 MiB | load 4.84 4.32 3.94
+rust native Snowflake upper11: PROBE A sql 21611836 utf8-bytes fnv1a64 f19b914f3769e889 (answer 23206206 bytes) 489.3 ms | wall 0.5 s rss 70 MiB | load 4.84 4.32 3.94
+rust native Trino upper9: PROBE A sql 2745686 utf8-bytes fnv1a64 e05b3d6a59b1038b (answer 2824470 bytes) 21.5 ms | wall 0.5 s rss 12 MiB | load 4.86 4.33 3.95
+rust native Trino upper11: PROBE A sql 24711914 utf8-bytes fnv1a64 52fa5bece146261d (answer 25420554 bytes) 193.6 ms | wall 0.5 s rss 78 MiB | load 4.86 4.33 3.95
+rust native Databricks upper9: PROBE A sql 28049348 utf8-bytes fnv1a64 969ab66125cee257 (answer 29272728 bytes) 267.3 ms | wall 0.5 s rss 88 MiB | load 4.86 4.33 3.95
+rust native Databricks upper11: PROBE A sql 448790468 utf8-bytes fnv1a64 c4421ab0914dd117 (answer 468363928 bytes) 4158.2 ms | wall 4.7 s rss 1311 MiB | load 5.03 4.37 3.96
+rust native DuckDb where9: PROBE A sql 1554927 utf8-bytes fnv1a64 fbedc96556d62b5e (answer 1554974 bytes) 30.9 ms | wall 0.5 s rss 8 MiB | load 5.03 4.37 3.96
+rust native DuckDb where11: PROBE A sql 13994583 utf8-bytes fnv1a64 a1756e888b0312aa (answer 13994630 bytes) 261.6 ms | wall 0.5 s rss 46 MiB | load 5.03 4.37 3.96
+rust native SQLite where9: PROBE A sql 1257567 utf8-bytes fnv1a64 282c0dbc1b0fad1b (answer 1257614 bytes) 63.5 ms | wall 0.5 s rss 9 MiB | load 5.03 4.37 3.96
+rust native SQLite where11: PROBE A sql 5058567 utf8-bytes fnv1a64 d88e258e0318bb54 (answer 5058614 bytes) 481.8 ms | wall 0.5 s rss 26 MiB | load 5.03 4.37 3.96
+rust native BigQuery where9: PROBE A sql 257512 utf8-bytes fnv1a64 6c659c9bd1823ebe (answer 257559 bytes) 45.0 ms | wall 0.5 s rss 7 MiB | load 5.03 4.37 3.96
+rust native BigQuery where11: PROBE A sql 1032040 utf8-bytes fnv1a64 1426c84ce8904ecf (answer 1032087 bytes) 367.2 ms | wall 0.5 s rss 11 MiB | load 5.03 4.37 3.96
+rust native H2 where9: PROBE A sql 2125713 utf8-bytes fnv1a64 93bc85fc92c5214a (answer 2165132 bytes) 95.4 ms | wall 0.5 s rss 11 MiB | load 5.03 4.37 3.96
+rust native H2 where11: PROBE A sql 19131825 utf8-bytes fnv1a64 49caa5944d70e9c4 (answer 19486172 bytes) 815.4 ms | wall 1.0 s rss 62 MiB | load 5.02 4.38 3.97
+rust native Postgres where9: PROBE A sql 1987920 utf8-bytes fnv1a64 73be8721ffa9704a (answer 2165113 bytes) 44.1 ms | wall 0.5 s rss 11 MiB | load 5.02 4.38 3.97
+rust native Postgres where11: PROBE A sql 17891784 utf8-bytes fnv1a64 9f6a3f6d2d0c13fa (answer 19486153 bytes) 395.0 ms | wall 0.5 s rss 59 MiB | load 5.02 4.38 3.97
+rust native MariaDb where9: PROBE A sql 2666974 utf8-bytes fnv1a64 289f709aae637916 (answer 2745763 bytes) 45.1 ms | wall 0.5 s rss 12 MiB | load 5.02 4.38 3.97
+rust native MariaDb where11: PROBE A sql 24003346 utf8-bytes fnv1a64 4e4906a8c43117d6 (answer 24711991 bytes) 360.1 ms | wall 0.5 s rss 76 MiB | load 5.02 4.38 3.97
+rust native MySql where9: PROBE A sql 2666974 utf8-bytes fnv1a64 289f709aae637916 (answer 2745763 bytes) 37.2 ms | wall 0.5 s rss 12 MiB | load 5.02 4.38 3.97
+rust native MySql where11: PROBE A sql 24003346 utf8-bytes fnv1a64 4e4906a8c43117d6 (answer 24711991 bytes) 323.6 ms | wall 0.5 s rss 76 MiB | load 5.02 4.38 3.97
+rust native MongoDb where9: PROBE A sql 6685752 utf8-bytes fnv1a64 4fbfdd51df0fe881 (answer 7906159 bytes) 22.6 ms | wall 0.5 s rss 27 MiB | load 5.02 4.38 3.97
+rust native MongoDb where11: PROBE A sql 60171024 utf8-bytes fnv1a64 13c6e3f3050bc159 (answer 71154199 bytes) 197.0 ms | wall 0.5 s rss 189 MiB | load 4.94 4.38 3.97
+rust native ClickHouse where9: PROBE A sql 3287261 utf8-bytes fnv1a64 1cea59fcd5d5a86b (answer 3366051 bytes) 66.1 ms | wall 0.5 s rss 13 MiB | load 4.94 4.38 3.97
+rust native ClickHouse where11: PROBE A sql 29583749 utf8-bytes fnv1a64 e879650408c708cf (answer 30292395 bytes) 598.1 ms | wall 1.0 s rss 92 MiB | load 4.94 4.38 3.97
+rust native Snowflake where9: PROBE A sql 2401244 utf8-bytes fnv1a64 0c1574e0fbde89df (answer 2578443 bytes) 50.8 ms | wall 0.5 s rss 11 MiB | load 4.94 4.38 3.97
+rust native Snowflake where11: PROBE A sql 21611852 utf8-bytes fnv1a64 9a4b7e37f653f175 (answer 23206227 bytes) 480.5 ms | wall 0.5 s rss 70 MiB | load 4.94 4.38 3.97
+rust native Trino where9: PROBE A sql 2745702 utf8-bytes fnv1a64 771945150b226ff3 (answer 2824491 bytes) 21.1 ms | wall 0.5 s rss 12 MiB | load 4.94 4.38 3.97
+rust native Trino where11: PROBE A sql 24711930 utf8-bytes fnv1a64 e8859d59821c0cdd (answer 25420575 bytes) 197.2 ms | wall 0.5 s rss 78 MiB | load 4.94 4.38 3.97
+rust native Databricks where9: PROBE A sql 28049364 utf8-bytes fnv1a64 675ac7b983e89ba7 (answer 29272745 bytes) 264.3 ms | wall 0.5 s rss 88 MiB | load 4.94 4.38 3.97
+rust native Databricks where11: PROBE A sql 448790484 utf8-bytes fnv1a64 0ea86ecb99f10ba7 (answer 468363945 bytes) 4214.7 ms | wall 5.2 s rss 1311 MiB | load 4.87 4.37 3.97
+rust native DuckDb on9: PROBE A sql 1554937 utf8-bytes fnv1a64 a72fe06ced2258a5 (answer 1554984 bytes) 33.2 ms | wall 0.5 s rss 8 MiB | load 4.80 4.36 3.97
+rust native DuckDb on11: PROBE A sql 13994593 utf8-bytes fnv1a64 a2f25fbd3f303209 (answer 13994640 bytes) 270.4 ms | wall 0.5 s rss 47 MiB | load 4.80 4.36 3.97
+rust native SQLite on9: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 13080.5 ms | wall 13.5 s rss 2055 MiB | load 4.75 4.37 3.98
+rust native SQLite on11: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 13469.9 ms | wall 13.5 s rss 2055 MiB | load 4.76 4.38 3.99
+rust native BigQuery on9: PROBE A sql 3985682 utf8-bytes fnv1a64 cd9f3d8ad9f863c7 (answer 3985729 bytes) 62.5 ms | wall 0.5 s rss 14 MiB | load 4.76 4.38 3.99
+rust native BigQuery on11: PROBE A sql 35872142 utf8-bytes fnv1a64 cdb6fb2c5fb1ab4d (answer 35872189 bytes) 537.4 ms | wall 1.0 s rss 109 MiB | load 4.76 4.38 3.99
+rust native H2 on9: PROBE A sql 2125725 utf8-bytes fnv1a64 b92d6486145d9ebf (answer 2165146 bytes) 102.1 ms | wall 0.5 s rss 11 MiB | load 4.46 4.33 3.97
+rust native H2 on11: PROBE A sql 19131837 utf8-bytes fnv1a64 b83221122fff1c5d (answer 19486186 bytes) 796.6 ms | wall 1.0 s rss 62 MiB | load 4.46 4.33 3.97
+rust native Postgres on9: PROBE A sql 1987932 utf8-bytes fnv1a64 c2d2623412f89851 (answer 2165127 bytes) 43.9 ms | wall 0.5 s rss 11 MiB | load 4.46 4.33 3.97
+rust native Postgres on11: PROBE A sql 17891796 utf8-bytes fnv1a64 06288f8166fb1929 (answer 19486167 bytes) 407.6 ms | wall 0.5 s rss 59 MiB | load 4.46 4.33 3.97
+rust native MariaDb on9: PROBE A sql 2666988 utf8-bytes fnv1a64 56d44ce1315a97a9 (answer 2745781 bytes) 40.3 ms | wall 0.5 s rss 12 MiB | load 4.46 4.33 3.97
+rust native MariaDb on11: PROBE A sql 24003360 utf8-bytes fnv1a64 121687afa4917d8d (answer 24712009 bytes) 356.9 ms | wall 0.5 s rss 76 MiB | load 4.46 4.33 3.97
+rust native MySql on9: PROBE A sql 2666988 utf8-bytes fnv1a64 56d44ce1315a97a9 (answer 2745781 bytes) 36.6 ms | wall 0.5 s rss 12 MiB | load 4.46 4.33 3.97
+rust native MySql on11: PROBE A sql 24003360 utf8-bytes fnv1a64 121687afa4917d8d (answer 24712009 bytes) 312.9 ms | wall 0.5 s rss 76 MiB | load 4.46 4.33 3.97
+rust native MongoDb on9: PROBE A sql 6745200 utf8-bytes fnv1a64 f569311298e2052a (answer 7965679 bytes) 22.1 ms | wall 0.5 s rss 27 MiB | load 4.43 4.32 3.97
+rust native MongoDb on11: PROBE A sql 60702864 utf8-bytes fnv1a64 d792d18fb8fb003a (answer 71686111 bytes) 195.1 ms | wall 0.5 s rss 190 MiB | load 4.43 4.32 3.97
+rust native ClickHouse on9: PROBE A sql 3287275 utf8-bytes fnv1a64 47595b9394d1c8e2 (answer 3366069 bytes) 69.1 ms | wall 0.5 s rss 13 MiB | load 4.43 4.32 3.97
+rust native ClickHouse on11: PROBE A sql 29583763 utf8-bytes fnv1a64 3206ac87cc87cc8e (answer 30292413 bytes) 618.0 ms | wall 1.0 s rss 94 MiB | load 4.43 4.32 3.97
+rust native Snowflake on9: PROBE A sql 2401258 utf8-bytes fnv1a64 3302702f3376e690 (answer 2578461 bytes) 53.7 ms | wall 0.5 s rss 11 MiB | load 4.43 4.32 3.97
+rust native Snowflake on11: PROBE A sql 21611866 utf8-bytes fnv1a64 b5a8afd6bf143726 (answer 23206245 bytes) 451.0 ms | wall 0.5 s rss 70 MiB | load 4.43 4.32 3.97
+rust native Trino on9: PROBE A sql 2745716 utf8-bytes fnv1a64 b05b88e6ffe5a310 (answer 2824509 bytes) 21.2 ms | wall 0.5 s rss 12 MiB | load 4.43 4.32 3.97
+rust native Trino on11: PROBE A sql 24711944 utf8-bytes fnv1a64 99ab1dee6fe6de5e (answer 25420593 bytes) 198.0 ms | wall 0.5 s rss 78 MiB | load 4.43 4.32 3.97
+rust native Databricks on9: PROBE A sql 28049378 utf8-bytes fnv1a64 6a788ab4f4870218 (answer 29272759 bytes) 267.8 ms | wall 0.5 s rss 88 MiB | load 4.43 4.32 3.97
+rust native Databricks on11: PROBE A sql 448790498 utf8-bytes fnv1a64 d7e03c496f3fba18 (answer 468363959 bytes) 4197.4 ms | wall 4.7 s rss 1311 MiB | load 4.47 4.33 3.98
+rust native DuckDb order9: PROBE A sql 1554933 utf8-bytes fnv1a64 e86051d105447a4d (answer 1554980 bytes) 29.9 ms | wall 0.5 s rss 8 MiB | load 4.67 4.38 3.99
+rust native DuckDb order11: PROBE A sql 13994589 utf8-bytes fnv1a64 3bd0999a5a0aaae9 (answer 13994636 bytes) 286.7 ms | wall 0.5 s rss 47 MiB | load 4.67 4.38 3.99
+rust native SQLite order9: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 13086.1 ms | wall 13.5 s rss 2055 MiB | load 4.64 4.38 4.00
+rust native SQLite order11: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 13367.7 ms | wall 13.5 s rss 2055 MiB | load 4.84 4.43 4.02
+rust native BigQuery order9: PROBE A sql 3985674 utf8-bytes fnv1a64 b84802495909a58f (answer 3985721 bytes) 60.5 ms | wall 0.5 s rss 14 MiB | load 4.84 4.43 4.02
+rust native BigQuery order11: PROBE A sql 35872134 utf8-bytes fnv1a64 d1d97bea48152a0d (answer 35872181 bytes) 541.9 ms | wall 1.0 s rss 110 MiB | load 4.84 4.43 4.02
+rust native H2 order9: PROBE A sql 2125719 utf8-bytes fnv1a64 f811027523cfc919 (answer 2165138 bytes) 91.4 ms | wall 0.5 s rss 11 MiB | load 4.77 4.42 4.02
+rust native H2 order11: PROBE A sql 19131831 utf8-bytes fnv1a64 c0694109286d4063 (answer 19486178 bytes) 800.4 ms | wall 1.0 s rss 62 MiB | load 4.77 4.42 4.02
+rust native Postgres order9: PROBE A sql 1987926 utf8-bytes fnv1a64 1a4cc7dba0bb5a1d (answer 2165119 bytes) 46.3 ms | wall 0.5 s rss 11 MiB | load 4.77 4.42 4.02
+rust native Postgres order11: PROBE A sql 17891790 utf8-bytes fnv1a64 bd7bd3c408d6a3a5 (answer 19486159 bytes) 389.0 ms | wall 0.5 s rss 59 MiB | load 4.77 4.42 4.02
+rust native MariaDb order9: PROBE A sql 5333901 utf8-bytes fnv1a64 f113b418d181006b (answer 5491422 bytes) 75.3 ms | wall 0.5 s rss 22 MiB | load 4.77 4.42 4.02
+rust native MariaDb order11: PROBE A sql 48006645 utf8-bytes fnv1a64 806d53c49140cd4b (answer 49423878 bytes) 647.4 ms | wall 1.0 s rss 145 MiB | load 4.77 4.42 4.02
+rust native MySql order9: PROBE A sql 5333901 utf8-bytes fnv1a64 f113b418d181006b (answer 5491422 bytes) 63.8 ms | wall 0.5 s rss 22 MiB | load 4.77 4.42 4.02
+rust native MySql order11: PROBE A sql 48006645 utf8-bytes fnv1a64 806d53c49140cd4b (answer 49423878 bytes) 539.5 ms | wall 1.0 s rss 177 MiB | load 4.71 4.41 4.02
+rust native MongoDb order9: PROBE A sql 13371210 utf8-bytes fnv1a64 ab6999df37efe8d6 (answer 15811921 bytes) 43.6 ms | wall 0.5 s rss 47 MiB | load 4.71 4.41 4.02
+rust native MongoDb order11: PROBE A sql 120341754 utf8-bytes fnv1a64 32de0379a7cbb6fe (answer 142308001 bytes) 381.8 ms | wall 0.5 s rss 372 MiB | load 4.71 4.41 4.02
+rust native ClickHouse order9: PROBE A sql 3287267 utf8-bytes fnv1a64 811d6795cd6e259a (answer 3366057 bytes) 69.5 ms | wall 0.5 s rss 15 MiB | load 4.71 4.41 4.02
+rust native ClickHouse order11: PROBE A sql 29583755 utf8-bytes fnv1a64 0da34bd9b64419b6 (answer 30292401 bytes) 619.3 ms | wall 1.0 s rss 92 MiB | load 4.71 4.41 4.02
+rust native Snowflake order9: PROBE A sql 2401250 utf8-bytes fnv1a64 c7a31372ca1d4622 (answer 2578449 bytes) 58.0 ms | wall 0.5 s rss 12 MiB | load 4.71 4.41 4.02
+rust native Snowflake order11: PROBE A sql 21611858 utf8-bytes fnv1a64 51b854b5425ec310 (answer 23206233 bytes) 499.9 ms | wall 1.0 s rss 70 MiB | load 4.71 4.41 4.02
+rust native Trino order9: PROBE A sql 2745708 utf8-bytes fnv1a64 3d731ecd1b584f82 (answer 2824497 bytes) 21.3 ms | wall 0.5 s rss 12 MiB | load 4.57 4.39 4.02
+rust native Trino order11: PROBE A sql 24711936 utf8-bytes fnv1a64 9b91c1a871a95944 (answer 25420581 bytes) 187.5 ms | wall 0.5 s rss 78 MiB | load 4.57 4.39 4.02
+rust native Databricks order9: PROBE A sql 28049370 utf8-bytes fnv1a64 f8439b717f738186 (answer 29272751 bytes) 274.5 ms | wall 0.5 s rss 88 MiB | load 4.57 4.39 4.02
+rust native Databricks order11: PROBE A sql 448790490 utf8-bytes fnv1a64 42aa8cdf9edcff46 (answer 468363951 bytes) 4230.4 ms | wall 5.2 s rss 1311 MiB | load 4.37 4.35 4.00
