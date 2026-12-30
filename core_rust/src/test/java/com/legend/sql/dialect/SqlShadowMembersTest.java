@@ -95,28 +95,240 @@ class SqlShadowMembersTest {
         assertTrue(assertThrows(com.legend.sql.DialectCapability.class,
                 () -> CatalogModel.database("t::DB", null, "T", one, new SQLite(), true)).getMessage()
                 .startsWith("column 'c': "));
-        // a dialect that is not the library's is refused by name; a null argument before the seam
-        SqlDialect foreign = (SqlDialect) Proxy.newProxyInstance(SqlDialect.class.getClassLoader(),
-                new Class<?>[] {SqlDialect.class}, (proxy, method, args) -> {
-                    throw new AssertionError(method.getName());
-                });
-        assertTrue(assertThrows(IllegalStateException.class,
-                () -> CatalogModel.database("t::DB", null, "T", one, foreign, true)).getMessage()
-                .contains("is not one"));
-        // ... and so is a subclass of a shadow that answers catalogType itself (main's class would ask that object)
-        SqlDialect overriding = new DuckDb() {
-            @Override
-            public CatalogType catalogType(CatalogModel.Column column) {
-                return CatalogType.asStored("Integer");
-            }
-        };
-        assertTrue(assertThrows(IllegalStateException.class,
-                () -> CatalogModel.database("t::DB", null, "T", one, overriding, true)).getMessage()
-                .contains("answers catalogType or bareNameReaches itself"));
+        // (a dialect that is not the layer's own, and a subclass that answers catalogType or bareNameReaches itself:
+        // answered as main's class answers it -- catalogModelAnswersADialectThatIsNotTheLayersOwn_asMainsClassDoes)
         // a subclass that overrides neither is the shadow it extends
         assertEquals(CatalogModel.database("t::DB", null, "T", one, new DuckDb(), true),
                 CatalogModel.database("t::DB", null, "T", one, new DuckDb() { }, true));
         assertThrows(NullPointerException.class, () -> CatalogModel.database("t::DB", null, "T", null, new DuckDb(), true));
+    }
+
+    // ---- CatalogModel and a dialect that is not the layer's own (stage S step S4, the coordinator's call 2,
+    // 2026-12-30): main's class asks the object it is given, and so does the shadow
+
+    /** What a test dialect says of a column, by the column's {@code dataType}: every {@link CatalogType.Read}, a
+     *  conversion with no, one and two places for the column, a refusal; any other type name as stored. */
+    private static CatalogType testCatalogType(CatalogModel.Column c) {
+        return switch (c.dataType()) {
+            case "CONV" -> CatalogType.converted("String", "to_json(%s)");
+            case "CONV2" -> CatalogType.converted("Decimal(20, 0)", "CAST(%s AS DECIMAL(20,0)) /* %s */");
+            case "CONV0" -> CatalogType.converted("Integer", "42");
+            case "COPY" -> CatalogType.copyConverted("DateTime", "timezone('UTC', %s)");
+            case "OUT" -> CatalogType.leftOut("no Database type holds bytes");
+            case "REFUSE" -> throw new com.legend.sql.DialectCapability("no catalog type REFUSE here");
+            default -> CatalogType.asStored(c.dataType());
+        };
+    }
+
+    /** An outcome: the answer, or its refusal as "threw class: message" (a NullPointerException by its class alone:
+     *  its message is the JVM's, which names the local variable or slot that was null). */
+    private static Object outcome(java.util.concurrent.Callable<Object> call) {
+        try {
+            return call.call();
+        } catch (Exception | Error thrown) {
+            Throwable e = thrown instanceof java.lang.reflect.InvocationTargetException t ? t.getCause() : thrown;
+            return "threw " + e.getClass().getName() + ": " + (e instanceof NullPointerException ? "" : e.getMessage());
+        }
+    }
+
+    private static CatalogModel.Column col(String name, String type, boolean notNull) {
+        return new CatalogModel.Column(name, type, type, null, null, notNull);
+    }
+
+    /** THE DIFFERENTIAL: MAIN'S {@code CatalogModel} ITSELF (main's jar's bytes, flag or no flag) beside the shadow,
+     *  over dialects that are NOT the layer's own -- (1) an implementation of {@link SqlDialect} the layer does not
+     *  have, (2) a subclass of a shadow that answers {@code catalogType} itself, (3) one that answers
+     *  {@code bareNameReaches} itself (its catalog types the library's Postgres's) -- and every member: the Database
+     *  of one table and of several, {@code copyConversions}, {@code ident}; convertible and not, with and without
+     *  schemas, names that need quotes or cannot be carried, every way a column reads, and each refusal. Answers
+     *  are equal as records, refusals in class and message. */
+    @Test
+    void catalogModelAnswersADialectThatIsNotTheLayersOwn_asMainsClassDoes() throws Exception {
+        String model = "com.legend.sql.dialect.CatalogModel";
+        // main's class, its private Part and its switch table from main's bytes; the five public records are the ones
+        // SqlDialect.catalogType and this test name (the overlay's: main's declarations, member for member)
+        Class<?> mains = mains(model, java.util.Set.of(model + "$Column", model + "$Conversion", model + "$Database",
+                model + "$Table", model + "$Several"));
+        java.lang.reflect.Method one = mains.getMethod("database", String.class, String.class, String.class,
+                List.class, SqlDialect.class, boolean.class);
+        java.lang.reflect.Method several = mains.getMethod("database", String.class, List.class, SqlDialect.class);
+        java.lang.reflect.Method copy = mains.getMethod("copyConversions", List.class, SqlDialect.class);
+        java.lang.reflect.Method ident = mains.getDeclaredMethod("ident", String.class, SqlDialect.class);
+        ident.setAccessible(true);
+
+        List<String> asked = new ArrayList<>();
+        SqlDialect foreign = (SqlDialect) Proxy.newProxyInstance(SqlDialect.class.getClassLoader(),
+                new Class<?>[] {SqlDialect.class}, (proxy, method, args) -> {
+                    asked.add(method.getName());
+                    return switch (method.getName()) {
+                        case "catalogType" -> testCatalogType((CatalogModel.Column) args[0]);
+                        case "bareNameReaches" -> ((String) args[0]).equals(((String) args[0]).toLowerCase(java.util.Locale.ROOT));
+                        default -> throw new AssertionError(method.getName());
+                    };
+                });
+        SqlDialect answersCatalogType = new DuckDb() {
+            @Override
+            public CatalogType catalogType(CatalogModel.Column column) {
+                return testCatalogType(column);
+            }
+        };
+        SqlDialect answersBareNames = new Postgres() {
+            @Override
+            public boolean bareNameReaches(String catalogName) {
+                return catalogName.startsWith("o");
+            }
+        };
+        Map<String, SqlDialect> dialects = new LinkedHashMap<>();
+        dialects.put("another implementation", foreign);
+        dialects.put("a shadow's subclass answering catalogType", answersCatalogType);
+        dialects.put("a shadow's subclass answering bareNameReaches", answersBareNames);
+
+        List<CatalogModel.Column> mixed = List.of(col("id", "Integer", true), col("Items", "CONV", false),
+                col("ts z", "COPY", true), col("blob", "OUT", false), col("q\"uote", "CONV2", false),
+                col("line\nbreak", "Varchar(10)", false), col("back\\slash", "CONV0", false));
+        List<CatalogModel.Column> postgres = List.of(col("Name", "VARCHAR", true), col("n", "INT4", false),
+                col("j", "JSON", false), col("order id", "INT4", false));
+        List<List<CatalogModel.Column>> columnLists = new ArrayList<>(List.of(mixed, postgres,
+                List.of(col("only", "CONV", false)), List.of(col("a", "INT4", false), col("A", "INT4", false)),
+                List.of(), List.of(col("x", "REFUSE", false)), List.of(col("gone", "OUT", false), col("o", "OUT", true)),
+                List.of(col("ok", "INT4", false), col("x", "REFUSE", false), col("ok", "INT4", false))));
+        List<String> paths = java.util.Arrays.asList("t::DB", "local::My::DB", null);
+        List<String> schemas = java.util.Arrays.asList(null, "s", "other", "My Schema", "bad.schema", "q\"s");
+        List<String> tables = List.of("orders", "Orders", "a\"b\\c", "t(1)", "two words", "x=y");
+
+        int compared = 0;
+        int answers = 0;
+        java.util.Set<String> refusals = new TreeSet<>();
+        for (Map.Entry<String, SqlDialect> d : dialects.entrySet()) {
+            SqlDialect dialect = d.getValue();
+            List<Object[]> calls = new ArrayList<>();   // what was asked, main's outcome, the shadow's
+            for (List<CatalogModel.Column> columns : columnLists) {
+                for (boolean convertible : new boolean[] {true, false}) {
+                    for (String schema : schemas) {
+                        for (String table : tables) {
+                            String path = paths.get((calls.size() / 7) % paths.size());
+                            calls.add(new Object[] {"database " + path + " " + schema + " " + table + " " + columns
+                                    + " " + convertible,
+                                    outcome(() -> one.invoke(null, path, schema, table, columns, dialect, convertible)),
+                                    outcome(() -> CatalogModel.database(path, schema, table, columns, dialect,
+                                            convertible))});
+                        }
+                    }
+                }
+                calls.add(new Object[] {"copyConversions " + columns,
+                        outcome(() -> copy.invoke(null, columns, dialect)),
+                        outcome(() -> CatalogModel.copyConversions(columns, dialect))});
+            }
+            List<List<CatalogModel.Table>> tableLists = List.of(
+                    List.of(new CatalogModel.Table("s", "orders", mixed, true),
+                            new CatalogModel.Table(null, "t2", postgres, false),
+                            new CatalogModel.Table("s", "T3", postgres, true),
+                            new CatalogModel.Table("Other One", "orders", mixed, false),
+                            new CatalogModel.Table(null, "Orders", mixed, true)),
+                    List.of(new CatalogModel.Table(null, "t", postgres, true)),
+                    List.of(),
+                    List.of(new CatalogModel.Table(null, "t", postgres, true),
+                            new CatalogModel.Table(null, "t", mixed, false)),
+                    List.of(new CatalogModel.Table("s", "t", postgres, true),
+                            new CatalogModel.Table("s", "t", postgres, true)),
+                    List.of(new CatalogModel.Table("s", "t", postgres, true), new CatalogModel.Table("s", "u", List.of(), true)),
+                    List.of(new CatalogModel.Table("a.b", "t", postgres, true)),
+                    List.of(new CatalogModel.Table(null, "only", List.of(col("only", "CONV", false)), false)));
+            for (List<CatalogModel.Table> list : tableLists) {
+                for (String path : paths) {
+                    calls.add(new Object[] {"several " + path + " " + list,
+                            outcome(() -> several.invoke(null, path, list, dialect)),
+                            outcome(() -> CatalogModel.database(path, list, dialect))});
+                }
+            }
+            for (String name : List.of("a", "A", "orders", "Orders", "a b", "a\"b", "a\\b", "", "_x1", "1x", "o\n")) {
+                calls.add(new Object[] {"ident " + name, outcome(() -> ident.invoke(null, name, dialect)),
+                        outcome(() -> CatalogModel.ident(name, dialect))});
+            }
+            // a null where main's class reads an argument: main's NullPointerException, where main throws it (after its
+            // earlier refusals), the arguments going to main's logic as they came
+            List<CatalogModel.Column> holdsNull = java.util.Arrays.asList(col("a", "INT4", false), null);
+            List<CatalogModel.Table> tableNull = java.util.Arrays.asList(
+                    new CatalogModel.Table(null, "t", postgres, true), null);
+            calls.add(new Object[] {"database, a null table", outcome(() -> one.invoke(null, "p", "s", null, postgres, dialect, true)),
+                    outcome(() -> CatalogModel.database("p", "s", null, postgres, dialect, true))});
+            calls.add(new Object[] {"database, a null table, no columns",
+                    outcome(() -> one.invoke(null, "p", "s", null, List.of(), dialect, true)),
+                    outcome(() -> CatalogModel.database("p", "s", null, List.of(), dialect, true))});
+            calls.add(new Object[] {"database, null columns", outcome(() -> one.invoke(null, "p", "s", "t", null, dialect, true)),
+                    outcome(() -> CatalogModel.database("p", "s", "t", null, dialect, true))});
+            calls.add(new Object[] {"database, a null column",
+                    outcome(() -> one.invoke(null, "p", "bad.schema", "t", holdsNull, dialect, true)),
+                    outcome(() -> CatalogModel.database("p", "bad.schema", "t", holdsNull, dialect, true))});
+            calls.add(new Object[] {"several, null tables", outcome(() -> several.invoke(null, "p", null, dialect)),
+                    outcome(() -> CatalogModel.database("p", null, dialect))});
+            calls.add(new Object[] {"several, a null table", outcome(() -> several.invoke(null, "p", tableNull, dialect)),
+                    outcome(() -> CatalogModel.database("p", tableNull, dialect))});
+            calls.add(new Object[] {"copyConversions, null columns", outcome(() -> copy.invoke(null, null, dialect)),
+                    outcome(() -> CatalogModel.copyConversions(null, dialect))});
+            calls.add(new Object[] {"copyConversions, a null column", outcome(() -> copy.invoke(null, holdsNull, dialect)),
+                    outcome(() -> CatalogModel.copyConversions(holdsNull, dialect))});
+            calls.add(new Object[] {"ident, a null name", outcome(() -> ident.invoke(null, null, dialect)),
+                    outcome(() -> CatalogModel.ident(null, dialect))});
+            int before = answers;
+            for (Object[] call : calls) {
+                assertEquals(call[1], call[2], d.getKey() + ": " + call[0]);
+                compared++;
+                if (call[1] instanceof String s && s.startsWith("threw ")) {
+                    assertTrue(!s.contains("IllegalStateException: CatalogModel's Database writer"), s);
+                    refusals.add(s.substring(6, s.indexOf(':')));
+                } else {
+                    answers++;
+                }
+            }
+            System.out.println("SqlShadowMembersTest: CatalogModel, " + d.getKey() + ": " + calls.size()
+                    + " calls equal to main's class's, " + (answers - before) + " of them answers");
+            assertTrue(answers - before > 50, d.getKey() + " answers: " + (answers - before));
+        }
+        // per dialect: 8 column lists x (2 x 6 schemas x 6 tables + 1) + 8 table lists x 3 paths + 11 names + 9 nulls
+        assertEquals(3 * (8 * 73 + 24 + 11 + 9), compared);
+        assertEquals(new TreeSet<>(List.of("com.legend.sql.DialectCapability", "java.lang.IllegalArgumentException",
+                "java.lang.NullPointerException")), refusals, "the refusals' classes");
+        assertTrue(asked.contains("catalogType") && asked.contains("bareNameReaches"), "the given object was asked");
+
+        // main's answers, said once (the comparison above is with main's class; these say what it is about)
+        CatalogModel.Database db = CatalogModel.database("t::DB", "My Schema", "Orders", mixed, foreign, false);
+        assertEquals("###Relational\nDatabase t::DB\n(\n    Schema \"My Schema\"\n    (\n        Table \"Orders\"\n"
+                + "        (\n            id Integer NOT NULL,\n            \"ts z\" DateTime NOT NULL,\n"
+                + "            \"line\nbreak\" Varchar(10)\n        )\n    )\n)\n", db.text());
+        assertEquals("#>{t::DB.\"My Schema\".\"Orders\"}#", db.accessor());
+        assertEquals(List.of(new CatalogModel.Conversion("ts z", "timezone('UTC', \"ts z\")")), db.conversions());
+        assertEquals(List.of("Items", "blob", "q\"uote", "back\\slash"), db.excluded());
+        assertEquals(List.of(new CatalogModel.Conversion("Items", "to_json(\"Items\")"),
+                new CatalogModel.Conversion("ts z", "timezone('UTC', \"ts z\")"),
+                new CatalogModel.Conversion("q\"uote", "CAST(\"q\"\"uote\" AS DECIMAL(20,0)) /* \"q\"\"uote\" */"),
+                new CatalogModel.Conversion("back\\slash", "42")), CatalogModel.copyConversions(mixed, answersCatalogType));
+        // the layer's own are still the library's: Postgres folds a bare name, the subclass above says otherwise
+        assertEquals("\"Orders\"", CatalogModel.ident("Orders", new Postgres()));
+        assertEquals("\"Orders\"", CatalogModel.ident("Orders", answersBareNames));
+        assertEquals("orders", CatalogModel.ident("orders", answersBareNames));
+        assertEquals("\"T\"", CatalogModel.ident("T", foreign));
+
+        // WHICH WAY A CALL WENT, by the one thing that tells: a null name is refused by the shadow BEFORE the seam with
+        // the message `name` on the library's way (the listed null-argument row), and by main's logic with the JVM's
+        // own message on the other. The layer's own -- each of the twelve shadows, a subclass that answers neither
+        // method itself, the library's dialect object -- go to the library; the three dialects above do not.
+        Map<String, SqlDialect> own = new LinkedHashMap<>();
+        for (SqlDialect shadow : List.of(new BigQuery(), new ClickHouse(), new Databricks(), new DuckDb(), new H2(),
+                new MariaDb(), new MongoDb(), new MySql(), new Postgres(), new SQLite(), new Snowflake(), new Trino())) {
+            own.put(shadow.getClass().getSimpleName(), shadow);
+        }
+        assertEquals(12, own.size());
+        own.put("a subclass of DuckDb answering neither", new DuckDb() { });
+        own.put("the library's DuckDb", RustDialects.provider().dialect("DuckDb"));
+        for (Map.Entry<String, SqlDialect> d : own.entrySet()) {
+            assertEquals("name", assertThrows(NullPointerException.class,
+                    () -> CatalogModel.ident(null, d.getValue())).getMessage(), d.getKey() + " goes to the library");
+        }
+        for (Map.Entry<String, SqlDialect> d : dialects.entrySet()) {
+            assertTrue(!"name".equals(assertThrows(NullPointerException.class,
+                    () -> CatalogModel.ident(null, d.getValue())).getMessage()), d.getKey() + " is asked as main asks");
+        }
     }
 
     // ---- main's own class beside its shadow
@@ -125,6 +337,12 @@ class SqlShadowMembersTest {
      *  overlay's class of the name first (the one this test links) and main's second. Its nested classes are defined
      *  the same way; every other class is the test's own (main's {@code SqlRewriter}, the records). */
     private static Class<?> mains(String name) throws Exception {
+        return mains(name, java.util.Set.of());
+    }
+
+    /** As {@link #mains(String)}, but the nested classes {@code shared} are the test's own (the overlay's): the types
+     *  a class of the test's loader hands main's class and reads back. */
+    private static Class<?> mains(String name, java.util.Set<String> shared) throws Exception {
         ClassLoader here = SqlShadowMembersTest.class.getClassLoader();
         List<java.net.URL> hits = java.util.Collections.list(here.getResources(name.replace('.', '/') + ".class"));
         assertEquals(2, hits.size(), name + " on the class path: " + hits);
@@ -135,7 +353,7 @@ class SqlShadowMembersTest {
         ClassLoader mains = new ClassLoader(here) {
             @Override
             protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {
-                if (!n.equals(name) && !n.startsWith(name + "$")) {
+                if ((!n.equals(name) && !n.startsWith(name + "$")) || shared.contains(n)) {
                     return super.loadClass(n, resolve);
                 }
                 synchronized (getClassLoadingLock(n)) {
