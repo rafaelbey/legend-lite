@@ -1860,6 +1860,22 @@ fn a_type_name_longer_than_a_java_string_is_refused_as_the_writers_cap_refuses()
     assert_eq!(crate::ansi::type_name_within(name.clone(), 8).unwrap(), name);
     let refused = crate::ansi::type_name_within("ā".repeat(9), 8).unwrap_err();
     assert_eq!(refused.message, crate::writer::text_past_the_cap(8, true).message);
+    // A NAME THAT IS A CONSTANT IS SPELLED ONCE A SHARED TYPE (`ansi::struct_name`): Snowflake's `OBJECT` over 40 and
+    // 200 doubling levels, each field's own name still asked (its refusals), in as many spellings as there are types
+    let started = std::time::Instant::now();
+    let snowflake = crate::snowflake::Snowflake::default();
+    for levels in [2, 10, 40, 200] {
+        assert_eq!(crate::ansi::cast_type_name(&snowflake, &doubled(levels)).unwrap(), "OBJECT", "{levels} levels");
+    }
+    // and a name spelled in full is the same text held or not (10 levels are 1,023 struct types, held from the 65th)
+    let mut by_hand = crate::ansi::cast_type_name(&d, &SqlType::Scalar(Scalar::Bigint)).unwrap();
+    for _ in 0..10 {
+        let field = if by_hand.starts_with("Tuple(") { format!("Variant({by_hand})") } else { by_hand.clone() };
+        by_hand = format!("Tuple(\"f\" {field}, \"g\" {field})");
+    }
+    assert!(ten == by_hand, "the held names are the spelled ones: {} and {} chars", ten.len(), by_hand.len());
+    assert!(started.elapsed().as_secs() < 20, "spelled once a shared type");
+
     // THE TYPE'S TEXT IN A REFUSAL'S MESSAGE (`java::sql_type_text`, Java's `toString`): the same text as ever under
     // the limit; past it the text is cut, the thread marked, and a further text empty until the mark is taken (the
     // seam takes it and ends the call with the cap's refusal)

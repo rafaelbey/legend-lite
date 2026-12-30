@@ -2914,7 +2914,7 @@ pub fn cast_type_name<D: AnsiSqlRenderer>(d: &D, t: &SqlType) -> Result<String, 
             let v = cast_type_name(d, value)?;
             d.map_type_name(&k, &v)
         }
-        SqlType::Struct { fields } => d.struct_type_name(fields)?,
+        SqlType::Struct { fields } => struct_name(d, fields)?,
         SqlType::Tagged { .. } => {
             return Err(Refusal::illegal_state(
                 "a tagged value is never cast or stored: its tag and slots are its query's columns \
@@ -2923,6 +2923,75 @@ pub fn cast_type_name<D: AnsiSqlRenderer>(d: &D, t: &SqlType) -> Result<String, 
         }
     };
     type_name_within(name, type_name_most())
+}
+
+/// How many struct names one outermost [`cast_type_name`] spells before it starts to hold them: a type of fewer
+/// struct types is spelled as it always was, nothing held and nothing allocated for it.
+const STRUCT_NAMES_HELD_FROM: usize = 64;
+
+/// The struct names being held under one outermost [`cast_type_name`]: how many struct names deep the call is, how
+/// many it has spelled, and -- past [`STRUCT_NAMES_HELD_FROM`] -- each struct type's name by the IDENTITY of its
+/// fields (the map holds the fields, so one identity is one type while it lives) and by the dialect that spelled it.
+struct StructNames {
+    depth: usize,
+    spelled: usize,
+    held: Option<lite_base::identity::IdMap<std::sync::Arc<[StructField]>, Vec<(lite_base::identity::Addr, String)>>>,
+}
+
+thread_local! {
+    static STRUCT_NAMES: std::cell::RefCell<StructNames> =
+        const { std::cell::RefCell::new(StructNames { depth: 0, spelled: 0, held: None }) };
+}
+
+/// One level of [`StructNames`]' depth, left on every path (a refusal, a panic): what is held is dropped with the
+/// outermost.
+struct StructNamesLevel;
+
+impl Drop for StructNamesLevel {
+    fn drop(&mut self) {
+        STRUCT_NAMES.with(|n| {
+            let mut n = n.borrow_mut();
+            n.depth -= 1;
+            if n.depth == 0 {
+                n.spelled = 0;
+                n.held = None;
+            }
+        });
+    }
+}
+
+/// A struct type's name, SPELLED ONCE A SHARED TYPE under one outermost [`cast_type_name`]. A type is shared, not
+/// copied (the seam's type table): a struct that holds one type twice a level is as many records as it has levels,
+/// and spelled through it is two to the levels of work even where the name is a constant (MEASURED: Snowflake's
+/// `OBJECT`, a `StructGet` chain over such a type, 40 levels: no end in 90 s at 177 MiB, and none in main's Java,
+/// which walks the same way). Past [`STRUCT_NAMES_HELD_FROM`] struct names a name is taken from what the call has
+/// already spelled for the same fields and the same dialect: the same text, by as many spellings as there are types.
+fn struct_name<D: AnsiSqlRenderer>(d: &D, fields: &std::sync::Arc<[StructField]>) -> Result<String, Refusal> {
+    let dialect = lite_base::identity::addr_of(d);
+    let held = STRUCT_NAMES.with(|n| {
+        let mut n = n.borrow_mut();
+        n.depth += 1;
+        n.spelled += 1;
+        n.held
+            .as_ref()
+            .and_then(|h| h.get(fields))
+            .and_then(|names| names.iter().find(|(at, _)| *at == dialect).map(|(_, name)| name.clone()))
+    });
+    let _level = StructNamesLevel;
+    if let Some(name) = held {
+        return Ok(name);
+    }
+    let name = d.struct_type_name(fields)?;
+    STRUCT_NAMES.with(|n| {
+        let mut n = n.borrow_mut();
+        if n.spelled > STRUCT_NAMES_HELD_FROM {
+            n.held
+                .get_or_insert_with(lite_base::identity::IdMap::new)
+                .get_or_insert_with(fields.clone(), Vec::new)
+                .push((dialect, name.clone()));
+        }
+    });
+    Ok(name)
 }
 
 /// The most chars a type's name is (the writer's larger limit; a unit test sets a smaller one for its thread,
