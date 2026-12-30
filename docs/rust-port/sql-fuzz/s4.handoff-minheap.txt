@@ -1,0 +1,771 @@
+# S4 helper handoff, 2026-12-29/30, AC through heavy.sh, tip 62f78777ac: THE SMALLEST -Xmx THAT ANSWERS, main's Java against the swapped JVM, bisected to 8 MiB (tools/minheap.py: a fresh JVM a try; a try line: side -Xmx dialect input: 
+# SUMMARY:
+# MIN main H2 k2d20: 121 MiB (answer 51380212 chars; 2.469 of the text as Latin-1)
+# MIN swap H2 k2d20: 97 MiB (answer 51380212 chars; 1.980 of the text as Latin-1)
+# MIN main H2 k2d21: 241 MiB (answer 102760436 chars; 2.459 of the text as Latin-1)
+# MIN swap H2 k2d21: 201 MiB (answer 102760436 chars; 2.051 of the text as Latin-1)
+# MIN main MariaDb g2d20: 121 MiB (answer 53477366 chars; 2.373 of the text as Latin-1)
+# MIN swap MariaDb g2d20: 105 MiB (answer 53477366 chars; 2.059 of the text as Latin-1)
+# MIN main MariaDb g2d21: 249 MiB (answer 106954742 chars; 2.441 of the text as Latin-1)
+# MIN swap MariaDb g2d21: 209 MiB (answer 106954742 chars; 2.049 of the text as Latin-1)
+# MIN main DuckDb dc11: 57 MiB (answer 20903297 chars; 2.859 of the text as Latin-1)
+# MIN swap DuckDb dc11: 41 MiB (answer 20903297 chars; 2.057 of the text as Latin-1)
+# MIN main DuckDb dc12: 129 MiB (answer 62709989 chars; 2.157 of the text as Latin-1)
+# MIN swap DuckDb dc12: 121 MiB (answer 62709989 chars; 2.023 of the text as Latin-1)
+# MIN main DuckDb dc13: 465 MiB (answer 188130065 chars; 2.592 of the text as Latin-1)
+# MIN swap DuckDb dc13: 361 MiB (answer 188130065 chars; 2.012 of the text as Latin-1)
+# MIN main Databricks dk9: 65 MiB (answer 28049341 chars; 2.430 of the text as Latin-1)
+# MIN swap Databricks dk9: 57 MiB (answer 28049341 chars; 2.131 of the text as Latin-1)
+# MIN main Databricks dk10: 249 MiB (answer 112197565 chars; 2.327 of the text as Latin-1)
+# MIN swap Databricks dk10: 217 MiB (answer 112197565 chars; 2.028 of the text as Latin-1)
+# MIN main SQLite dc12: 33 MiB (answer 14038389 chars; 2.465 of the text as Latin-1)
+# MIN swap SQLite dc12: 25 MiB (answer 14038389 chars; 1.867 of the text as Latin-1)
+# MIN main SQLite dc13: 65 MiB (answer 28096581 chars; 2.426 of the text as Latin-1)
+# MIN swap SQLite dc13: 57 MiB (answer 28096581 chars; 2.127 of the text as Latin-1)
+# MIN main BigQuery dk13: 9 MiB (answer 4133270 chars; 2.283 of the text as Latin-1)
+# MIN swap BigQuery dk13: 9 MiB (answer 4133270 chars; 2.283 of the text as Latin-1)
+# MIN main BigQuery dk14: 17 MiB (answer 8270230 chars; 2.155 of the text as Latin-1)
+# MIN swap BigQuery dk14: 17 MiB (answer 8270230 chars; 2.155 of the text as Latin-1)
+# MIN main H2 cte11200: 569 MiB (answer 251440037 chars; 2.373 of the text as Latin-1)
+# MIN swap H2 cte11200: 513 MiB (answer 251440037 chars; 2.139 of the text as Latin-1)
+# MIN main ClickHouse cte11193: 569 MiB (answer 251171265 chars; 2.375 of the text as Latin-1)
+# MIN swap ClickHouse cte11193: 513 MiB (answer 251171265 chars; 2.142 of the text as Latin-1)
+# MIN main Trino cte13696: 977 MiB (answer 375900457 chars; 2.725 of the text as Latin-1)
+# MIN swap Trino cte13696: 761 MiB (answer 375900457 chars; 2.123 of the text as Latin-1)
+# MIN main MariaDb cte13696: 977 MiB (answer 375900457 chars; 2.725 of the text as Latin-1)
+# MIN swap MariaDb cte13696: 761 MiB (answer 375900457 chars; 2.123 of the text as Latin-1)
+# MIN main SQLite cte12320: 905 MiB (answer 304106911 chars; 3.120 of the text as Latin-1)
+# MIN swap SQLite cte12320: 625 MiB (answer 304106911 chars; 2.155 of the text as Latin-1)
+# MIN main Databricks cte12320: 905 MiB (answer 304230121 chars; 3.119 of the text as Latin-1)
+# MIN swap Databricks cte12320: 625 MiB (answer 304230121 chars; 2.154 of the text as Latin-1)
+# MIN main MongoDb joinsleft8800: 1169 MiB (answer 583726116 chars; 2.100 of the text as Latin-1)
+# MIN swap MongoDb joinsleft8800: 1145 MiB (answer 583726116 chars; 2.057 of the text as Latin-1)
+# MIN main H2 wendk2d20: 241 MiB (answer 51380214 chars; 4.918 of the text as Latin-1)
+# MIN swap H2 wendk2d20: 193 MiB (answer 51380214 chars; 3.939 of the text as Latin-1)
+# MIN main H2 wallk2d20: 241 MiB (answer 52428789 chars; 4.820 of the text as Latin-1)
+# MIN swap H2 wallk2d20: 193 MiB (answer 52428789 chars; 3.860 of the text as Latin-1)
+# MIN main H2 wendk2d21: 481 MiB (answer 102760438 chars; 4.908 of the text as Latin-1)
+# MIN swap H2 wendk2d21: 393 MiB (answer 102760438 chars; 4.010 of the text as Latin-1)
+# 2026-12-29 22:46:13 Now drawing from 'AC Power' load 13.52 14.04 15.18 tip 62f78777ac sjars 62f78777ac dylib 80d5174fabf6a64e
+  main -Xmx2048m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 13457 | wall 13.7 s rss 878 MiB | maxMemory 2048 MiB | load 18.50 15.13 15.55
+  main -Xmx1028m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 13168 | wall 13.4 s rss 884 MiB | maxMemory 1032 MiB | load 23.80 16.48 16.02
+  main -Xmx518m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 12831 | wall 13.0 s rss 580 MiB | maxMemory 520 MiB | load 27.86 17.73 16.47
+  main -Xmx263m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 13662 | wall 13.8 s rss 345 MiB | maxMemory 264 MiB | load 29.23 18.35 16.71
+  main -Xmx135m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 13903 | wall 14.1 s rss 252 MiB | maxMemory 136 MiB | load 31.72 19.42 17.12
+  main -Xmx71m H2 k2d20: R E java.lang.OutOfMemoryError: Java heap space 15999 | wall 16.3 s rss 186 MiB | maxMemory 72 MiB | load 32.84 20.51 17.56
+  main -Xmx103m H2 k2d20: R E java.lang.OutOfMemoryError: Java heap space 17454 | wall 17.7 s rss 221 MiB | maxMemory 104 MiB | load 34.49 21.45 17.95
+  main -Xmx119m H2 k2d20: R E java.lang.OutOfMemoryError: Java heap space 14095 | wall 14.3 s rss 239 MiB | maxMemory 120 MiB | load 33.62 21.91 18.18
+  main -Xmx127m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 13090 | wall 13.3 s rss 244 MiB | maxMemory 128 MiB | load 33.43 22.44 18.43
+  main -Xmx123m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 11544 | wall 11.7 s rss 209 MiB | maxMemory 128 MiB | load 32.53 22.61 18.53
+  main -Xmx121m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 12661 | wall 12.8 s rss 244 MiB | maxMemory 128 MiB | load 33.67 23.33 18.86
+  main -Xmx120m H2 k2d20: R E java.lang.OutOfMemoryError: Java heap space 11572 | wall 11.8 s rss 239 MiB | maxMemory 120 MiB | load 35.32 24.04 19.17
+MIN main H2 k2d20: 121 MiB (answer 51380212 chars; 2.469 of the text as Latin-1)
+  main -Xmx122m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 11573 | wall 11.7 s rss 211 MiB | maxMemory 128 MiB | load 35.60 24.64 19.47
+  main -Xmx123m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 11464 | wall 11.6 s rss 247 MiB | maxMemory 128 MiB | load 35.29 24.94 19.63
+  swap -Xmx2048m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 3217 | wall 3.6 s rss 381 MiB | maxMemory 2048 MiB | load 34.86 25.02 19.69
+  swap -Xmx1028m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 3239 | wall 3.6 s rss 381 MiB | maxMemory 1032 MiB | load 35.35 25.28 19.81
+  swap -Xmx518m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 3043 | wall 3.3 s rss 381 MiB | maxMemory 520 MiB | load 35.35 25.28 19.81
+  swap -Xmx263m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 3128 | wall 3.4 s rss 379 MiB | maxMemory 264 MiB | load 39.09 26.23 20.18
+  swap -Xmx135m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 3331 | wall 3.6 s rss 380 MiB | maxMemory 136 MiB | load 39.32 26.49 20.31
+  swap -Xmx71m H2 k2d20: R E java.lang.OutOfMemoryError: Java heap space 3161 | wall 3.5 s rss 335 MiB | maxMemory 72 MiB | load 38.42 26.51 20.35
+  swap -Xmx103m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 3414 | wall 3.8 s rss 371 MiB | maxMemory 104 MiB | load 38.42 26.51 20.35
+  swap -Xmx87m H2 k2d20: R E java.lang.OutOfMemoryError: Java heap space 3035 | wall 3.3 s rss 335 MiB | maxMemory 88 MiB | load 37.50 26.52 20.39
+  swap -Xmx95m H2 k2d20: R E java.lang.OutOfMemoryError: Java heap space 3094 | wall 3.5 s rss 335 MiB | maxMemory 96 MiB | load 36.74 26.54 20.43
+  swap -Xmx99m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 3090 | wall 3.4 s rss 372 MiB | maxMemory 104 MiB | load 37.96 26.97 20.62
+  swap -Xmx97m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 2957 | wall 3.2 s rss 371 MiB | maxMemory 104 MiB | load 37.96 26.97 20.62
+  swap -Xmx96m H2 k2d20: R E java.lang.OutOfMemoryError: Java heap space 3104 | wall 3.4 s rss 334 MiB | maxMemory 96 MiB | load 38.20 27.20 20.74
+MIN swap H2 k2d20: 97 MiB (answer 51380212 chars; 1.980 of the text as Latin-1)
+  swap -Xmx98m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 2941 | wall 3.2 s rss 371 MiB | maxMemory 104 MiB | load 37.47 27.23 20.79
+  swap -Xmx99m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 3488 | wall 3.8 s rss 371 MiB | maxMemory 104 MiB | load 36.79 27.26 20.83
+  main -Xmx2048m H2 k2d21: R A 102760436 92ae77021f616f3b 23479 | wall 23.6 s rss 1030 MiB | maxMemory 2048 MiB | load 36.37 27.76 21.16
+  main -Xmx1028m H2 k2d21: R A 102760436 92ae77021f616f3b 20466 | wall 20.7 s rss 1031 MiB | maxMemory 1032 MiB | load 35.10 28.19 21.51
+  main -Xmx518m H2 k2d21: R A 102760436 92ae77021f616f3b 19841 | wall 20.0 s rss 636 MiB | maxMemory 520 MiB | load 35.37 28.68 21.84
+  main -Xmx263m H2 k2d21: R A 102760436 92ae77021f616f3b 21366 | wall 21.5 s rss 351 MiB | maxMemory 264 MiB | load 34.91 28.98 22.10
+  main -Xmx135m H2 k2d21: R E java.lang.OutOfMemoryError: Java heap space 20147 | wall 20.4 s rss 255 MiB | maxMemory 136 MiB | load 32.44 28.81 22.20
+  main -Xmx199m H2 k2d21: R E java.lang.OutOfMemoryError: Java heap space 19785 | wall 19.9 s rss 284 MiB | maxMemory 200 MiB | load 31.49 28.84 22.37
+  main -Xmx231m H2 k2d21: R E java.lang.OutOfMemoryError: Java heap space 20565 | wall 20.7 s rss 358 MiB | maxMemory 232 MiB | load 31.29 28.97 22.56
+  main -Xmx247m H2 k2d21: R A 102760436 92ae77021f616f3b 19259 | wall 19.5 s rss 366 MiB | maxMemory 248 MiB | load 29.26 28.67 22.60
+  main -Xmx239m H2 k2d21: R E java.lang.OutOfMemoryError: Java heap space 18738 | wall 18.9 s rss 364 MiB | maxMemory 240 MiB | load 31.21 29.17 22.93
+  main -Xmx243m H2 k2d21: R A 102760436 92ae77021f616f3b 18620 | wall 18.8 s rss 370 MiB | maxMemory 248 MiB | load 29.45 28.89 22.97
+  main -Xmx241m H2 k2d21: R A 102760436 92ae77021f616f3b 16705 | wall 16.9 s rss 369 MiB | maxMemory 248 MiB | load 28.23 28.66 22.99
+  main -Xmx240m H2 k2d21: R E java.lang.OutOfMemoryError: Java heap space 16745 | wall 16.9 s rss 324 MiB | maxMemory 240 MiB | load 27.59 28.49 23.03
+MIN main H2 k2d21: 241 MiB (answer 102760436 chars; 2.459 of the text as Latin-1)
+  main -Xmx242m H2 k2d21: R A 102760436 92ae77021f616f3b 16977 | wall 17.2 s rss 373 MiB | maxMemory 248 MiB | load 27.20 28.35 23.10
+  main -Xmx245m H2 k2d21: R A 102760436 92ae77021f616f3b 17476 | wall 17.7 s rss 332 MiB | maxMemory 248 MiB | load 26.70 28.16 23.13
+  swap -Xmx2048m H2 k2d21: R A 102760436 92ae77021f616f3b 4973 | wall 5.2 s rss 691 MiB | maxMemory 2048 MiB | load 26.44 28.06 23.15
+  swap -Xmx1028m H2 k2d21: R A 102760436 92ae77021f616f3b 4794 | wall 5.0 s rss 690 MiB | maxMemory 1032 MiB | load 25.69 27.87 23.11
+  swap -Xmx518m H2 k2d21: R A 102760436 92ae77021f616f3b 4917 | wall 5.2 s rss 689 MiB | maxMemory 520 MiB | load 25.23 27.74 23.09
+  swap -Xmx263m H2 k2d21: R A 102760436 92ae77021f616f3b 4774 | wall 5.1 s rss 690 MiB | maxMemory 264 MiB | load 24.89 27.63 23.08
+  swap -Xmx135m H2 k2d21: R E java.lang.OutOfMemoryError: Java heap space 4477 | wall 4.8 s rss 596 MiB | maxMemory 136 MiB | load 24.82 27.57 23.09
+  swap -Xmx199m H2 k2d21: R E java.lang.OutOfMemoryError: Java heap space 4583 | wall 4.9 s rss 599 MiB | maxMemory 200 MiB | load 24.67 27.49 23.08
+  swap -Xmx231m H2 k2d21: R A 102760436 92ae77021f616f3b 4600 | wall 4.9 s rss 691 MiB | maxMemory 232 MiB | load 24.30 27.37 23.07
+  swap -Xmx215m H2 k2d21: R A 102760436 92ae77021f616f3b 4678 | wall 4.9 s rss 694 MiB | maxMemory 216 MiB | load 23.95 27.25 23.05
+  swap -Xmx207m H2 k2d21: R A 102760436 92ae77021f616f3b 4933 | wall 5.2 s rss 690 MiB | maxMemory 208 MiB | load 24.52 27.31 23.09
+  swap -Xmx203m H2 k2d21: R A 102760436 92ae77021f616f3b 4603 | wall 4.9 s rss 690 MiB | maxMemory 208 MiB | load 24.00 27.15 23.06
+  swap -Xmx201m H2 k2d21: R A 102760436 92ae77021f616f3b 4682 | wall 5.0 s rss 689 MiB | maxMemory 208 MiB | load 24.32 27.17 23.09
+  swap -Xmx200m H2 k2d21: R E java.lang.OutOfMemoryError: Java heap space 4642 | wall 4.9 s rss 598 MiB | maxMemory 200 MiB | load 24.69 27.20 23.13
+MIN swap H2 k2d21: 201 MiB (answer 102760436 chars; 2.051 of the text as Latin-1)
+  swap -Xmx202m H2 k2d21: R A 102760436 92ae77021f616f3b 5059 | wall 5.3 s rss 690 MiB | maxMemory 208 MiB | load 24.96 27.21 23.16
+  swap -Xmx205m H2 k2d21: R A 102760436 92ae77021f616f3b 4806 | wall 5.0 s rss 689 MiB | maxMemory 208 MiB | load 24.24 27.02 23.11
+# end 2026-12-29 22:56:07
+# 2026-12-29 22:46:13 Now drawing from 'AC Power' load 13.52 14.04 15.18 tip 62f78777ac sjars 62f78777ac dylib 80d5174fabf6a64e
+  main -Xmx2048m MariaDb g2d20: R A 53477366 20c020033672053b 2798 | wall 3.0 s rss 836 MiB | maxMemory 2048 MiB | load 15.88 14.52 15.34
+  main -Xmx1028m MariaDb g2d20: R A 53477366 20c020033672053b 2816 | wall 3.0 s rss 839 MiB | maxMemory 1032 MiB | load 17.49 14.88 15.46
+  main -Xmx518m MariaDb g2d20: R A 53477366 20c020033672053b 2944 | wall 3.1 s rss 585 MiB | maxMemory 520 MiB | load 17.49 14.88 15.46
+  main -Xmx263m MariaDb g2d20: R A 53477366 20c020033672053b 2607 | wall 2.8 s rss 306 MiB | maxMemory 264 MiB | load 18.50 15.13 15.55
+  main -Xmx135m MariaDb g2d20: R A 53477366 20c020033672053b 2945 | wall 3.1 s rss 215 MiB | maxMemory 136 MiB | load 21.02 15.71 15.75
+  main -Xmx71m MariaDb g2d20: R E java.lang.OutOfMemoryError: Java heap space 3104 | wall 3.5 s rss 148 MiB | maxMemory 72 MiB | load 21.02 15.71 15.75
+  main -Xmx103m MariaDb g2d20: R E java.lang.OutOfMemoryError: Java heap space 2455 | wall 2.7 s rss 182 MiB | maxMemory 104 MiB | load 22.22 16.05 15.87
+  main -Xmx119m MariaDb g2d20: R E java.lang.OutOfMemoryError: Java heap space 2738 | wall 2.9 s rss 198 MiB | maxMemory 120 MiB | load 23.80 16.48 16.02
+  main -Xmx127m MariaDb g2d20: R A 53477366 20c020033672053b 2656 | wall 2.8 s rss 205 MiB | maxMemory 128 MiB | load 23.80 16.48 16.02
+  main -Xmx123m MariaDb g2d20: R A 53477366 20c020033672053b 2869 | wall 3.0 s rss 202 MiB | maxMemory 128 MiB | load 24.62 16.77 16.12
+  main -Xmx121m MariaDb g2d20: R A 53477366 20c020033672053b 3008 | wall 3.3 s rss 202 MiB | maxMemory 128 MiB | load 26.89 17.37 16.34
+  main -Xmx120m MariaDb g2d20: R E java.lang.OutOfMemoryError: Java heap space 2251 | wall 2.4 s rss 192 MiB | maxMemory 120 MiB | load 26.89 17.37 16.34
+MIN main MariaDb g2d20: 121 MiB (answer 53477366 chars; 2.373 of the text as Latin-1)
+  main -Xmx122m MariaDb g2d20: R A 53477366 20c020033672053b 2885 | wall 3.1 s rss 208 MiB | maxMemory 128 MiB | load 27.86 17.73 16.47
+  main -Xmx123m MariaDb g2d20: R A 53477366 20c020033672053b 3124 | wall 3.3 s rss 197 MiB | maxMemory 128 MiB | load 28.03 17.93 16.55
+  swap -Xmx2048m MariaDb g2d20: R A 53477366 20c020033672053b 962 | wall 1.2 s rss 390 MiB | maxMemory 2048 MiB | load 28.03 17.93 16.55
+  swap -Xmx1028m MariaDb g2d20: R A 53477366 20c020033672053b 1082 | wall 1.3 s rss 390 MiB | maxMemory 1032 MiB | load 28.03 17.93 16.55
+  swap -Xmx518m MariaDb g2d20: R A 53477366 20c020033672053b 1079 | wall 1.5 s rss 388 MiB | maxMemory 520 MiB | load 29.23 18.35 16.71
+  swap -Xmx263m MariaDb g2d20: R A 53477366 20c020033672053b 915 | wall 1.3 s rss 388 MiB | maxMemory 264 MiB | load 29.23 18.35 16.71
+  swap -Xmx135m MariaDb g2d20: R A 53477366 20c020033672053b 944 | wall 1.3 s rss 388 MiB | maxMemory 136 MiB | load 29.23 18.35 16.71
+  swap -Xmx71m MariaDb g2d20: R E java.lang.OutOfMemoryError: Java heap space 954 | wall 1.2 s rss 341 MiB | maxMemory 72 MiB | load 29.93 18.67 16.83
+  swap -Xmx103m MariaDb g2d20: R E java.lang.OutOfMemoryError: Java heap space 945 | wall 1.2 s rss 342 MiB | maxMemory 104 MiB | load 29.93 18.67 16.83
+  swap -Xmx119m MariaDb g2d20: R A 53477366 20c020033672053b 800 | wall 1.1 s rss 389 MiB | maxMemory 120 MiB | load 29.93 18.67 16.83
+  swap -Xmx111m MariaDb g2d20: R A 53477366 20c020033672053b 989 | wall 1.3 s rss 385 MiB | maxMemory 112 MiB | load 29.93 18.67 16.83
+  swap -Xmx107m MariaDb g2d20: R A 53477366 20c020033672053b 919 | wall 1.2 s rss 385 MiB | maxMemory 112 MiB | load 30.74 19.03 16.97
+  swap -Xmx105m MariaDb g2d20: R A 53477366 20c020033672053b 1055 | wall 1.4 s rss 385 MiB | maxMemory 112 MiB | load 30.74 19.03 16.97
+  swap -Xmx104m MariaDb g2d20: R E java.lang.OutOfMemoryError: Java heap space 906 | wall 1.3 s rss 343 MiB | maxMemory 104 MiB | load 30.74 19.03 16.97
+MIN swap MariaDb g2d20: 105 MiB (answer 53477366 chars; 2.059 of the text as Latin-1)
+  swap -Xmx106m MariaDb g2d20: R A 53477366 20c020033672053b 924 | wall 1.2 s rss 384 MiB | maxMemory 112 MiB | load 31.72 19.42 17.12
+  swap -Xmx107m MariaDb g2d20: R A 53477366 20c020033672053b 986 | wall 1.4 s rss 384 MiB | maxMemory 112 MiB | load 31.72 19.42 17.12
+  main -Xmx2048m MariaDb g2d21: R A 106954742 0df674d649d5c27b 5246 | wall 5.4 s rss 1085 MiB | maxMemory 2048 MiB | load 32.22 19.73 17.24
+  main -Xmx1028m MariaDb g2d21: R A 106954742 0df674d649d5c27b 4622 | wall 4.8 s rss 1081 MiB | maxMemory 1032 MiB | load 33.65 20.23 17.43
+  main -Xmx518m MariaDb g2d21: R A 106954742 0df674d649d5c27b 4932 | wall 5.2 s rss 599 MiB | maxMemory 520 MiB | load 33.35 20.40 17.51
+  main -Xmx263m MariaDb g2d21: R A 106954742 0df674d649d5c27b 4667 | wall 4.8 s rss 344 MiB | maxMemory 264 MiB | load 32.84 20.51 17.56
+  main -Xmx135m MariaDb g2d21: R E java.lang.OutOfMemoryError: Java heap space 5196 | wall 5.4 s rss 207 MiB | maxMemory 136 MiB | load 32.79 20.90 17.74
+  main -Xmx199m MariaDb g2d21: R E java.lang.OutOfMemoryError: Java heap space 7399 | wall 7.6 s rss 277 MiB | maxMemory 200 MiB | load 34.49 21.45 17.95
+  main -Xmx231m MariaDb g2d21: R E java.lang.OutOfMemoryError: Java heap space 5286 | wall 5.5 s rss 319 MiB | maxMemory 232 MiB | load 34.93 21.76 18.08
+  main -Xmx247m MariaDb g2d21: R E java.lang.OutOfMemoryError: Java heap space 4873 | wall 5.1 s rss 332 MiB | maxMemory 248 MiB | load 34.37 21.86 18.14
+  main -Xmx255m MariaDb g2d21: R A 106954742 0df674d649d5c27b 5033 | wall 5.2 s rss 330 MiB | maxMemory 256 MiB | load 33.62 21.91 18.18
+  main -Xmx251m MariaDb g2d21: R A 106954742 0df674d649d5c27b 5033 | wall 5.3 s rss 333 MiB | maxMemory 256 MiB | load 33.56 22.28 18.35
+  main -Xmx249m MariaDb g2d21: R A 106954742 0df674d649d5c27b 4583 | wall 4.8 s rss 332 MiB | maxMemory 256 MiB | load 33.43 22.44 18.43
+  main -Xmx248m MariaDb g2d21: R E java.lang.OutOfMemoryError: Java heap space 4617 | wall 4.8 s rss 325 MiB | maxMemory 248 MiB | load 32.84 22.50 18.47
+MIN main MariaDb g2d21: 249 MiB (answer 106954742 chars; 2.441 of the text as Latin-1)
+  main -Xmx250m MariaDb g2d21: R A 106954742 0df674d649d5c27b 4466 | wall 4.6 s rss 333 MiB | maxMemory 256 MiB | load 32.53 22.61 18.53
+  main -Xmx253m MariaDb g2d21: R A 106954742 0df674d649d5c27b 4658 | wall 4.9 s rss 336 MiB | maxMemory 256 MiB | load 31.85 22.63 18.57
+  swap -Xmx2048m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1884 | wall 2.3 s rss 710 MiB | maxMemory 2048 MiB | load 31.85 22.63 18.57
+  swap -Xmx1028m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1816 | wall 2.1 s rss 710 MiB | maxMemory 1032 MiB | load 33.38 23.10 18.76
+  swap -Xmx518m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1861 | wall 2.0 s rss 709 MiB | maxMemory 520 MiB | load 33.38 23.10 18.76
+  swap -Xmx263m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1596 | wall 1.9 s rss 709 MiB | maxMemory 264 MiB | load 33.67 23.33 18.86
+  swap -Xmx135m MariaDb g2d21: R E java.lang.OutOfMemoryError: Java heap space 1444 | wall 1.8 s rss 612 MiB | maxMemory 136 MiB | load 33.67 23.33 18.86
+  swap -Xmx199m MariaDb g2d21: R E java.lang.OutOfMemoryError: Java heap space 1467 | wall 1.7 s rss 613 MiB | maxMemory 200 MiB | load 33.67 23.33 18.86
+  swap -Xmx231m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1609 | wall 1.9 s rss 712 MiB | maxMemory 232 MiB | load 35.78 23.94 19.10
+  swap -Xmx215m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1798 | wall 2.1 s rss 708 MiB | maxMemory 216 MiB | load 35.78 23.94 19.10
+  swap -Xmx207m MariaDb g2d21: R E java.lang.OutOfMemoryError: Java heap space 1776 | wall 2.1 s rss 614 MiB | maxMemory 208 MiB | load 35.32 24.04 19.17
+  swap -Xmx211m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1604 | wall 2.0 s rss 708 MiB | maxMemory 216 MiB | load 35.32 24.04 19.17
+  swap -Xmx209m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1882 | wall 2.2 s rss 708 MiB | maxMemory 216 MiB | load 34.73 24.10 19.22
+  swap -Xmx208m MariaDb g2d21: R E java.lang.OutOfMemoryError: Java heap space 1684 | wall 1.9 s rss 615 MiB | maxMemory 208 MiB | load 34.73 24.10 19.22
+MIN swap MariaDb g2d21: 209 MiB (answer 106954742 chars; 2.049 of the text as Latin-1)
+  swap -Xmx210m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1917 | wall 2.2 s rss 709 MiB | maxMemory 216 MiB | load 35.39 24.42 19.36
+  swap -Xmx213m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1779 | wall 2.0 s rss 710 MiB | maxMemory 216 MiB | load 35.39 24.42 19.36
+  main -Xmx2048m DuckDb dc11: R A 20903297 a591b826aeaaacf6 2911 | wall 3.2 s rss 789 MiB | maxMemory 2048 MiB | load 35.60 24.64 19.47
+  main -Xmx1028m DuckDb dc11: R A 20903297 a591b826aeaaacf6 3091 | wall 3.4 s rss 788 MiB | maxMemory 1032 MiB | load 35.60 24.64 19.47
+  main -Xmx518m DuckDb dc11: R A 20903297 a591b826aeaaacf6 2779 | wall 3.0 s rss 464 MiB | maxMemory 520 MiB | load 35.31 24.77 19.54
+  main -Xmx263m DuckDb dc11: R A 20903297 a591b826aeaaacf6 2944 | wall 3.2 s rss 311 MiB | maxMemory 264 MiB | load 35.29 24.94 19.63
+  main -Xmx135m DuckDb dc11: R A 20903297 a591b826aeaaacf6 2885 | wall 3.0 s rss 210 MiB | maxMemory 136 MiB | load 35.29 24.94 19.63
+  main -Xmx71m DuckDb dc11: R A 20903297 a591b826aeaaacf6 3210 | wall 3.5 s rss 149 MiB | maxMemory 72 MiB | load 34.86 25.02 19.69
+  main -Xmx39m DuckDb dc11: R E java.lang.OutOfMemoryError: Java heap space 3609 | wall 3.8 s rss 119 MiB | maxMemory 40 MiB | load 35.35 25.28 19.81
+  main -Xmx55m DuckDb dc11: R E java.lang.OutOfMemoryError: Java heap space 3420 | wall 3.6 s rss 130 MiB | maxMemory 56 MiB | load 39.09 26.23 20.18
+  main -Xmx63m DuckDb dc11: R A 20903297 a591b826aeaaacf6 3555 | wall 4.0 s rss 143 MiB | maxMemory 64 MiB | load 39.32 26.49 20.31
+  main -Xmx59m DuckDb dc11: R A 20903297 a591b826aeaaacf6 3210 | wall 3.4 s rss 144 MiB | maxMemory 64 MiB | load 39.32 26.49 20.31
+  main -Xmx57m DuckDb dc11: R A 20903297 a591b826aeaaacf6 3925 | wall 4.2 s rss 143 MiB | maxMemory 64 MiB | load 38.42 26.51 20.35
+  main -Xmx56m DuckDb dc11: R E java.lang.OutOfMemoryError: Java heap space 3142 | wall 3.3 s rss 133 MiB | maxMemory 56 MiB | load 37.50 26.52 20.39
+MIN main DuckDb dc11: 57 MiB (answer 20903297 chars; 2.859 of the text as Latin-1)
+  main -Xmx58m DuckDb dc11: R A 20903297 a591b826aeaaacf6 3113 | wall 3.3 s rss 138 MiB | maxMemory 64 MiB | load 36.74 26.54 20.43
+  main -Xmx59m DuckDb dc11: R A 20903297 a591b826aeaaacf6 3596 | wall 3.9 s rss 145 MiB | maxMemory 64 MiB | load 36.74 26.54 20.43
+  swap -Xmx2048m DuckDb dc11: R A 20903297 a591b826aeaaacf6 420 | wall 0.7 s rss 196 MiB | maxMemory 2048 MiB | load 37.96 26.97 20.62
+  swap -Xmx1028m DuckDb dc11: R A 20903297 a591b826aeaaacf6 435 | wall 0.7 s rss 195 MiB | maxMemory 1032 MiB | load 37.96 26.97 20.62
+  swap -Xmx518m DuckDb dc11: R A 20903297 a591b826aeaaacf6 415 | wall 0.7 s rss 193 MiB | maxMemory 520 MiB | load 37.96 26.97 20.62
+  swap -Xmx263m DuckDb dc11: R A 20903297 a591b826aeaaacf6 422 | wall 0.7 s rss 193 MiB | maxMemory 264 MiB | load 37.96 26.97 20.62
+  swap -Xmx135m DuckDb dc11: R A 20903297 a591b826aeaaacf6 408 | wall 0.7 s rss 193 MiB | maxMemory 136 MiB | load 37.96 26.97 20.62
+  swap -Xmx71m DuckDb dc11: R A 20903297 a591b826aeaaacf6 476 | wall 0.8 s rss 193 MiB | maxMemory 72 MiB | load 38.20 27.20 20.74
+  swap -Xmx39m DuckDb dc11: R E java.lang.OutOfMemoryError: Java heap space 413 | wall 0.8 s rss 178 MiB | maxMemory 40 MiB | load 38.20 27.20 20.74
+  swap -Xmx55m DuckDb dc11: R A 20903297 a591b826aeaaacf6 496 | wall 0.8 s rss 194 MiB | maxMemory 56 MiB | load 38.20 27.20 20.74
+  swap -Xmx47m DuckDb dc11: R A 20903297 a591b826aeaaacf6 475 | wall 0.7 s rss 189 MiB | maxMemory 48 MiB | load 38.20 27.20 20.74
+  swap -Xmx43m DuckDb dc11: R A 20903297 a591b826aeaaacf6 428 | wall 0.7 s rss 189 MiB | maxMemory 48 MiB | load 38.20 27.20 20.74
+  swap -Xmx41m DuckDb dc11: R A 20903297 a591b826aeaaacf6 447 | wall 0.7 s rss 188 MiB | maxMemory 48 MiB | load 37.47 27.23 20.79
+  swap -Xmx40m DuckDb dc11: R E java.lang.OutOfMemoryError: Java heap space 406 | wall 0.7 s rss 177 MiB | maxMemory 40 MiB | load 37.47 27.23 20.79
+MIN swap DuckDb dc11: 41 MiB (answer 20903297 chars; 2.057 of the text as Latin-1)
+  swap -Xmx42m DuckDb dc11: R A 20903297 a591b826aeaaacf6 435 | wall 0.7 s rss 188 MiB | maxMemory 48 MiB | load 37.47 27.23 20.79
+  swap -Xmx43m DuckDb dc11: R A 20903297 a591b826aeaaacf6 427 | wall 0.8 s rss 188 MiB | maxMemory 48 MiB | load 37.47 27.23 20.79
+  main -Xmx2048m DuckDb dc12: R A 62709989 68454094c6d24885 9525 | wall 9.7 s rss 845 MiB | maxMemory 2048 MiB | load 35.52 27.15 20.83
+  main -Xmx1028m DuckDb dc12: R A 62709989 68454094c6d24885 9421 | wall 9.6 s rss 846 MiB | maxMemory 1032 MiB | load 36.75 27.69 21.10
+  main -Xmx518m DuckDb dc12: R A 62709989 68454094c6d24885 9921 | wall 10.1 s rss 544 MiB | maxMemory 520 MiB | load 37.14 28.07 21.31
+  main -Xmx263m DuckDb dc12: R A 62709989 68454094c6d24885 8788 | wall 9.0 s rss 334 MiB | maxMemory 264 MiB | load 36.15 28.16 21.42
+  main -Xmx135m DuckDb dc12: R A 62709989 68454094c6d24885 8953 | wall 9.1 s rss 207 MiB | maxMemory 136 MiB | load 35.10 28.19 21.51
+  main -Xmx71m DuckDb dc12: R E java.lang.OutOfMemoryError: Java heap space 8865 | wall 9.0 s rss 153 MiB | maxMemory 72 MiB | load 34.55 28.29 21.62
+  main -Xmx103m DuckDb dc12: R E java.lang.OutOfMemoryError: Java heap space 8460 | wall 8.7 s rss 174 MiB | maxMemory 104 MiB | load 35.37 28.68 21.84
+  main -Xmx119m DuckDb dc12: R E java.lang.OutOfMemoryError: Java heap space 9264 | wall 9.4 s rss 199 MiB | maxMemory 120 MiB | load 34.03 28.61 21.89
+  main -Xmx127m DuckDb dc12: R E java.lang.OutOfMemoryError: Java heap space 10042 | wall 10.2 s rss 211 MiB | maxMemory 128 MiB | load 34.91 28.98 22.10
+  main -Xmx131m DuckDb dc12: R A 62709989 68454094c6d24885 9078 | wall 9.3 s rss 218 MiB | maxMemory 136 MiB | load 33.54 28.89 22.15
+  main -Xmx129m DuckDb dc12: R A 62709989 68454094c6d24885 8268 | wall 8.4 s rss 216 MiB | maxMemory 136 MiB | load 33.18 28.89 22.19
+  main -Xmx128m DuckDb dc12: R E java.lang.OutOfMemoryError: Java heap space 8671 | wall 8.9 s rss 210 MiB | maxMemory 128 MiB | load 33.21 29.02 22.31
+MIN main DuckDb dc12: 129 MiB (answer 62709989 chars; 2.157 of the text as Latin-1)
+  main -Xmx130m DuckDb dc12: R A 62709989 68454094c6d24885 8191 | wall 8.3 s rss 215 MiB | maxMemory 136 MiB | load 31.88 28.88 22.34
+  main -Xmx131m DuckDb dc12: R A 62709989 68454094c6d24885 8518 | wall 8.7 s rss 209 MiB | maxMemory 136 MiB | load 30.73 28.73 22.36
+  swap -Xmx2048m DuckDb dc12: R A 62709989 68454094c6d24885 1191 | wall 1.5 s rss 415 MiB | maxMemory 2048 MiB | load 30.73 28.73 22.36
+  swap -Xmx1028m DuckDb dc12: R A 62709989 68454094c6d24885 1330 | wall 1.6 s rss 415 MiB | maxMemory 1032 MiB | load 30.73 28.73 22.36
+  swap -Xmx518m DuckDb dc12: R A 62709989 68454094c6d24885 1140 | wall 1.4 s rss 414 MiB | maxMemory 520 MiB | load 30.73 28.73 22.36
+  swap -Xmx263m DuckDb dc12: R A 62709989 68454094c6d24885 1313 | wall 1.6 s rss 413 MiB | maxMemory 264 MiB | load 31.23 28.87 22.45
+  swap -Xmx135m DuckDb dc12: R A 62709989 68454094c6d24885 1221 | wall 1.5 s rss 416 MiB | maxMemory 136 MiB | load 31.23 28.87 22.45
+  swap -Xmx71m DuckDb dc12: R E java.lang.OutOfMemoryError: Java heap space 1231 | wall 1.5 s rss 354 MiB | maxMemory 72 MiB | load 32.01 29.07 22.56
+  swap -Xmx103m DuckDb dc12: R E java.lang.OutOfMemoryError: Java heap space 1184 | wall 1.4 s rss 359 MiB | maxMemory 104 MiB | load 32.01 29.07 22.56
+  swap -Xmx119m DuckDb dc12: R E java.lang.OutOfMemoryError: Java heap space 1197 | wall 1.5 s rss 358 MiB | maxMemory 120 MiB | load 32.01 29.07 22.56
+  swap -Xmx127m DuckDb dc12: R A 62709989 68454094c6d24885 1357 | wall 1.6 s rss 410 MiB | maxMemory 128 MiB | load 31.29 28.97 22.56
+  swap -Xmx123m DuckDb dc12: R A 62709989 68454094c6d24885 1344 | wall 1.7 s rss 410 MiB | maxMemory 128 MiB | load 31.29 28.97 22.56
+  swap -Xmx121m DuckDb dc12: R A 62709989 68454094c6d24885 1377 | wall 1.7 s rss 410 MiB | maxMemory 128 MiB | load 31.29 28.97 22.56
+  swap -Xmx120m DuckDb dc12: R E java.lang.OutOfMemoryError: Java heap space 1166 | wall 1.4 s rss 358 MiB | maxMemory 120 MiB | load 30.63 28.87 22.56
+MIN swap DuckDb dc12: 121 MiB (answer 62709989 chars; 2.023 of the text as Latin-1)
+  swap -Xmx122m DuckDb dc12: R A 62709989 68454094c6d24885 1248 | wall 1.6 s rss 410 MiB | maxMemory 128 MiB | load 30.63 28.87 22.56
+  swap -Xmx123m DuckDb dc12: R A 62709989 68454094c6d24885 1163 | wall 1.5 s rss 410 MiB | maxMemory 128 MiB | load 30.63 28.87 22.56
+  main -Xmx3072m DuckDb dc13: R A 188130065 0479de4a10ec13b0 23503 | wall 23.7 s rss 1282 MiB | maxMemory 3072 MiB | load 31.14 29.09 22.82
+  main -Xmx1540m DuckDb dc13: R A 188130065 0479de4a10ec13b0 22987 | wall 23.2 s rss 1275 MiB | maxMemory 1544 MiB | load 30.18 29.02 22.98
+  main -Xmx774m DuckDb dc13: R A 188130065 0479de4a10ec13b0 22216 | wall 22.4 s rss 858 MiB | maxMemory 776 MiB | load 28.23 28.66 22.99
+  main -Xmx391m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 22126 | wall 22.3 s rss 473 MiB | maxMemory 392 MiB | load 28.13 28.57 23.12
+  main -Xmx582m DuckDb dc13: R A 188130065 0479de4a10ec13b0 20696 | wall 20.9 s rss 675 MiB | maxMemory 584 MiB | load 25.63 27.98 23.03
+  main -Xmx486m DuckDb dc13: R A 188130065 0479de4a10ec13b0 21693 | wall 21.9 s rss 568 MiB | maxMemory 488 MiB | load 25.69 27.87 23.11
+  main -Xmx438m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 21253 | wall 21.4 s rss 529 MiB | maxMemory 440 MiB | load 24.30 27.37 23.07
+  main -Xmx462m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 24589 | wall 24.8 s rss 554 MiB | maxMemory 464 MiB | load 24.69 27.20 23.13
+  main -Xmx474m DuckDb dc13: R A 188130065 0479de4a10ec13b0 21623 | wall 21.8 s rss 569 MiB | maxMemory 480 MiB | load 24.61 27.01 23.15
+  main -Xmx468m DuckDb dc13: R A 188130065 0479de4a10ec13b0 20994 | wall 21.2 s rss 555 MiB | maxMemory 472 MiB | load 23.75 26.66 23.12
+  main -Xmx465m DuckDb dc13: R A 188130065 0479de4a10ec13b0 20288 | wall 20.4 s rss 559 MiB | maxMemory 472 MiB | load 26.27 27.07 23.35
+  main -Xmx463m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 22058 | wall 22.3 s rss 549 MiB | maxMemory 464 MiB | load 25.28 26.78 23.35
+  main -Xmx464m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 21272 | wall 21.4 s rss 553 MiB | maxMemory 464 MiB | load 25.14 26.65 23.38
+MIN main DuckDb dc13: 465 MiB (answer 188130065 chars; 2.592 of the text as Latin-1)
+  main -Xmx466m DuckDb dc13: R A 188130065 0479de4a10ec13b0 21042 | wall 21.2 s rss 563 MiB | maxMemory 472 MiB | load 25.76 26.70 23.48
+  main -Xmx474m DuckDb dc13: R A 188130065 0479de4a10ec13b0 21046 | wall 21.2 s rss 566 MiB | maxMemory 480 MiB | load 25.44 26.55 23.52
+  swap -Xmx3072m DuckDb dc13: R A 188130065 0479de4a10ec13b0 3235 | wall 3.5 s rss 1153 MiB | maxMemory 3072 MiB | load 25.44 26.55 23.52
+  swap -Xmx1540m DuckDb dc13: R A 188130065 0479de4a10ec13b0 3190 | wall 3.4 s rss 1153 MiB | maxMemory 1544 MiB | load 24.76 26.39 23.48
+  swap -Xmx774m DuckDb dc13: R A 188130065 0479de4a10ec13b0 3287 | wall 3.6 s rss 1154 MiB | maxMemory 776 MiB | load 23.98 26.20 23.43
+  swap -Xmx391m DuckDb dc13: R A 188130065 0479de4a10ec13b0 3191 | wall 3.5 s rss 1159 MiB | maxMemory 392 MiB | load 23.98 26.20 23.43
+  swap -Xmx199m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 2956 | wall 3.2 s rss 979 MiB | maxMemory 200 MiB | load 24.70 26.32 23.48
+  swap -Xmx295m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 2925 | wall 3.2 s rss 981 MiB | maxMemory 296 MiB | load 24.49 26.24 23.47
+  swap -Xmx343m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 2902 | wall 3.2 s rss 983 MiB | maxMemory 344 MiB | load 24.49 26.24 23.47
+  swap -Xmx367m DuckDb dc13: R A 188130065 0479de4a10ec13b0 3179 | wall 3.4 s rss 1153 MiB | maxMemory 368 MiB | load 24.45 26.21 23.48
+  swap -Xmx355m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 2994 | wall 3.3 s rss 982 MiB | maxMemory 360 MiB | load 23.93 26.07 23.44
+  swap -Xmx361m DuckDb dc13: R A 188130065 0479de4a10ec13b0 3276 | wall 3.5 s rss 1153 MiB | maxMemory 368 MiB | load 23.93 26.07 23.44
+  swap -Xmx358m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 3131 | wall 3.4 s rss 982 MiB | maxMemory 360 MiB | load 23.22 25.89 23.39
+  swap -Xmx359m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 2830 | wall 3.1 s rss 982 MiB | maxMemory 360 MiB | load 22.80 25.75 23.36
+  swap -Xmx360m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 2804 | wall 3.0 s rss 983 MiB | maxMemory 360 MiB | load 22.80 25.75 23.36
+MIN swap DuckDb dc13: 361 MiB (answer 188130065 chars; 2.012 of the text as Latin-1)
+  swap -Xmx362m DuckDb dc13: R A 188130065 0479de4a10ec13b0 3059 | wall 3.3 s rss 1153 MiB | maxMemory 368 MiB | load 22.49 25.64 23.34
+  swap -Xmx368m DuckDb dc13: R A 188130065 0479de4a10ec13b0 3005 | wall 3.2 s rss 1153 MiB | maxMemory 368 MiB | load 21.97 25.48 23.29
+# end 2026-12-29 22:59:16
+# 2026-12-29 22:46:13 Now drawing from 'AC Power' load 13.52 14.04 15.18 tip 62f78777ac sjars 62f78777ac dylib 80d5174fabf6a64e
+  main -Xmx2048m Databricks dk9: R A 28049341 53b182e4f2009814 468 | wall 0.7 s rss 456 MiB | maxMemory 2048 MiB | load 13.52 14.04 15.18
+  main -Xmx1028m Databricks dk9: R A 28049341 53b182e4f2009814 456 | wall 0.7 s rss 438 MiB | maxMemory 1032 MiB | load 15.88 14.52 15.34
+  main -Xmx518m Databricks dk9: R A 28049341 53b182e4f2009814 544 | wall 0.7 s rss 391 MiB | maxMemory 520 MiB | load 15.88 14.52 15.34
+  main -Xmx263m Databricks dk9: R A 28049341 53b182e4f2009814 562 | wall 0.7 s rss 318 MiB | maxMemory 264 MiB | load 15.88 14.52 15.34
+  main -Xmx135m Databricks dk9: R A 28049341 53b182e4f2009814 607 | wall 0.7 s rss 254 MiB | maxMemory 136 MiB | load 15.88 14.52 15.34
+  main -Xmx71m Databricks dk9: R A 28049341 53b182e4f2009814 589 | wall 0.8 s rss 188 MiB | maxMemory 72 MiB | load 15.88 14.52 15.34
+  main -Xmx39m Databricks dk9: R E java.lang.OutOfMemoryError: Java heap space 390 | wall 0.5 s rss 120 MiB | maxMemory 40 MiB | load 17.49 14.88 15.46
+  main -Xmx55m Databricks dk9: R E java.lang.OutOfMemoryError: Java heap space 437 | wall 0.6 s rss 162 MiB | maxMemory 56 MiB | load 17.49 14.88 15.46
+  main -Xmx63m Databricks dk9: R E java.lang.OutOfMemoryError: Java heap space 536 | wall 0.7 s rss 176 MiB | maxMemory 64 MiB | load 17.49 14.88 15.46
+  main -Xmx67m Databricks dk9: R A 28049341 53b182e4f2009814 648 | wall 0.9 s rss 165 MiB | maxMemory 72 MiB | load 17.49 14.88 15.46
+  main -Xmx65m Databricks dk9: R A 28049341 53b182e4f2009814 542 | wall 0.7 s rss 154 MiB | maxMemory 72 MiB | load 17.49 14.88 15.46
+  main -Xmx64m Databricks dk9: R E java.lang.OutOfMemoryError: Java heap space 526 | wall 0.7 s rss 181 MiB | maxMemory 64 MiB | load 18.50 15.13 15.55
+MIN main Databricks dk9: 65 MiB (answer 28049341 chars; 2.430 of the text as Latin-1)
+  main -Xmx66m Databricks dk9: R A 28049341 53b182e4f2009814 539 | wall 0.7 s rss 170 MiB | maxMemory 72 MiB | load 18.50 15.13 15.55
+  main -Xmx67m Databricks dk9: R A 28049341 53b182e4f2009814 615 | wall 0.9 s rss 189 MiB | maxMemory 72 MiB | load 18.50 15.13 15.55
+  swap -Xmx2048m Databricks dk9: R A 28049341 53b182e4f2009814 446 | wall 0.7 s rss 233 MiB | maxMemory 2048 MiB | load 18.50 15.13 15.55
+  swap -Xmx1028m Databricks dk9: R A 28049341 53b182e4f2009814 559 | wall 0.9 s rss 232 MiB | maxMemory 1032 MiB | load 18.50 15.13 15.55
+  swap -Xmx518m Databricks dk9: R A 28049341 53b182e4f2009814 478 | wall 0.8 s rss 230 MiB | maxMemory 520 MiB | load 21.02 15.71 15.75
+  swap -Xmx263m Databricks dk9: R A 28049341 53b182e4f2009814 538 | wall 0.9 s rss 230 MiB | maxMemory 264 MiB | load 21.02 15.71 15.75
+  swap -Xmx135m Databricks dk9: R A 28049341 53b182e4f2009814 474 | wall 0.7 s rss 229 MiB | maxMemory 136 MiB | load 21.02 15.71 15.75
+  swap -Xmx71m Databricks dk9: R A 28049341 53b182e4f2009814 500 | wall 0.8 s rss 230 MiB | maxMemory 72 MiB | load 21.02 15.71 15.75
+  swap -Xmx39m Databricks dk9: R E java.lang.OutOfMemoryError: Java heap space 426 | wall 0.7 s rss 203 MiB | maxMemory 40 MiB | load 22.22 16.05 15.87
+  swap -Xmx55m Databricks dk9: R E java.lang.OutOfMemoryError: Java heap space 419 | wall 0.7 s rss 208 MiB | maxMemory 56 MiB | load 22.22 16.05 15.87
+  swap -Xmx63m Databricks dk9: R A 28049341 53b182e4f2009814 428 | wall 0.7 s rss 227 MiB | maxMemory 64 MiB | load 22.22 16.05 15.87
+  swap -Xmx59m Databricks dk9: R A 28049341 53b182e4f2009814 468 | wall 0.8 s rss 226 MiB | maxMemory 64 MiB | load 22.22 16.05 15.87
+  swap -Xmx57m Databricks dk9: R A 28049341 53b182e4f2009814 450 | wall 0.8 s rss 226 MiB | maxMemory 64 MiB | load 22.22 16.05 15.87
+  swap -Xmx56m Databricks dk9: R E java.lang.OutOfMemoryError: Java heap space 520 | wall 1.0 s rss 208 MiB | maxMemory 56 MiB | load 22.22 16.05 15.87
+MIN swap Databricks dk9: 57 MiB (answer 28049341 chars; 2.131 of the text as Latin-1)
+  swap -Xmx58m Databricks dk9: R A 28049341 53b182e4f2009814 546 | wall 1.0 s rss 226 MiB | maxMemory 64 MiB | load 23.80 16.48 16.02
+  swap -Xmx59m Databricks dk9: R A 28049341 53b182e4f2009814 465 | wall 0.7 s rss 226 MiB | maxMemory 64 MiB | load 23.80 16.48 16.02
+  main -Xmx2048m Databricks dk10: R A 112197565 c5d183c06f866dd4 1416 | wall 1.6 s rss 918 MiB | maxMemory 2048 MiB | load 23.80 16.48 16.02
+  main -Xmx1028m Databricks dk10: R A 112197565 c5d183c06f866dd4 1496 | wall 1.6 s rss 914 MiB | maxMemory 1032 MiB | load 24.62 16.77 16.12
+  main -Xmx518m Databricks dk10: R A 112197565 c5d183c06f866dd4 1405 | wall 1.6 s rss 603 MiB | maxMemory 520 MiB | load 24.62 16.77 16.12
+  main -Xmx263m Databricks dk10: R A 112197565 c5d183c06f866dd4 1568 | wall 1.8 s rss 357 MiB | maxMemory 264 MiB | load 24.62 16.77 16.12
+  main -Xmx135m Databricks dk10: R E java.lang.OutOfMemoryError: Java heap space 998 | wall 1.2 s rss 253 MiB | maxMemory 136 MiB | load 26.89 17.37 16.34
+  main -Xmx199m Databricks dk10: R E java.lang.OutOfMemoryError: Java heap space 953 | wall 1.1 s rss 296 MiB | maxMemory 200 MiB | load 26.89 17.37 16.34
+  main -Xmx231m Databricks dk10: R E java.lang.OutOfMemoryError: Java heap space 1227 | wall 1.4 s rss 329 MiB | maxMemory 232 MiB | load 26.89 17.37 16.34
+  main -Xmx247m Databricks dk10: R E java.lang.OutOfMemoryError: Java heap space 1247 | wall 1.4 s rss 333 MiB | maxMemory 248 MiB | load 27.86 17.73 16.47
+  main -Xmx255m Databricks dk10: R A 112197565 c5d183c06f866dd4 1565 | wall 1.8 s rss 355 MiB | maxMemory 256 MiB | load 27.86 17.73 16.47
+  main -Xmx251m Databricks dk10: R A 112197565 c5d183c06f866dd4 1731 | wall 2.1 s rss 354 MiB | maxMemory 256 MiB | load 28.03 17.93 16.55
+  main -Xmx249m Databricks dk10: R A 112197565 c5d183c06f866dd4 1469 | wall 1.6 s rss 358 MiB | maxMemory 256 MiB | load 28.03 17.93 16.55
+  main -Xmx248m Databricks dk10: R E java.lang.OutOfMemoryError: Java heap space 1207 | wall 1.4 s rss 334 MiB | maxMemory 248 MiB | load 28.03 17.93 16.55
+MIN main Databricks dk10: 249 MiB (answer 112197565 chars; 2.327 of the text as Latin-1)
+  main -Xmx250m Databricks dk10: R A 112197565 c5d183c06f866dd4 1708 | wall 1.9 s rss 339 MiB | maxMemory 256 MiB | load 29.23 18.35 16.71
+  main -Xmx253m Databricks dk10: R A 112197565 c5d183c06f866dd4 1675 | wall 2.1 s rss 375 MiB | maxMemory 256 MiB | load 29.23 18.35 16.71
+  swap -Xmx2048m Databricks dk10: R A 112197565 c5d183c06f866dd4 2258 | wall 2.6 s rss 721 MiB | maxMemory 2048 MiB | load 29.93 18.67 16.83
+  swap -Xmx1028m Databricks dk10: R A 112197565 c5d183c06f866dd4 2084 | wall 2.4 s rss 720 MiB | maxMemory 1032 MiB | load 29.93 18.67 16.83
+  swap -Xmx518m Databricks dk10: R A 112197565 c5d183c06f866dd4 2029 | wall 2.4 s rss 719 MiB | maxMemory 520 MiB | load 30.74 19.03 16.97
+  swap -Xmx263m Databricks dk10: R A 112197565 c5d183c06f866dd4 2250 | wall 2.5 s rss 720 MiB | maxMemory 264 MiB | load 30.74 19.03 16.97
+  swap -Xmx135m Databricks dk10: R E java.lang.OutOfMemoryError: Java heap space 2059 | wall 2.3 s rss 618 MiB | maxMemory 136 MiB | load 31.72 19.42 17.12
+  swap -Xmx199m Databricks dk10: R E java.lang.OutOfMemoryError: Java heap space 1891 | wall 2.2 s rss 621 MiB | maxMemory 200 MiB | load 31.72 19.42 17.12
+  swap -Xmx231m Databricks dk10: R A 112197565 c5d183c06f866dd4 2248 | wall 2.5 s rss 723 MiB | maxMemory 232 MiB | load 32.22 19.73 17.24
+  swap -Xmx215m Databricks dk10: R E java.lang.OutOfMemoryError: Java heap space 2067 | wall 2.3 s rss 619 MiB | maxMemory 216 MiB | load 33.65 20.23 17.43
+  swap -Xmx223m Databricks dk10: R A 112197565 c5d183c06f866dd4 2106 | wall 2.5 s rss 720 MiB | maxMemory 224 MiB | load 33.65 20.23 17.43
+  swap -Xmx219m Databricks dk10: R A 112197565 c5d183c06f866dd4 1956 | wall 2.3 s rss 719 MiB | maxMemory 224 MiB | load 33.35 20.40 17.51
+  swap -Xmx217m Databricks dk10: R A 112197565 c5d183c06f866dd4 2081 | wall 2.5 s rss 719 MiB | maxMemory 224 MiB | load 33.35 20.40 17.51
+  swap -Xmx216m Databricks dk10: R E java.lang.OutOfMemoryError: Java heap space 1750 | wall 2.1 s rss 620 MiB | maxMemory 216 MiB | load 32.84 20.51 17.56
+MIN swap Databricks dk10: 217 MiB (answer 112197565 chars; 2.028 of the text as Latin-1)
+  swap -Xmx218m Databricks dk10: R A 112197565 c5d183c06f866dd4 2003 | wall 2.3 s rss 719 MiB | maxMemory 224 MiB | load 32.84 20.51 17.56
+  swap -Xmx221m Databricks dk10: R A 112197565 c5d183c06f866dd4 2339 | wall 2.7 s rss 719 MiB | maxMemory 224 MiB | load 32.86 20.71 17.65
+  main -Xmx2048m SQLite dc12: R A 14038389 6c66359f10ec6f56 14851 | wall 15.0 s rss 768 MiB | maxMemory 2048 MiB | load 34.93 21.76 18.08
+  main -Xmx1028m SQLite dc12: R A 14038389 6c66359f10ec6f56 11395 | wall 11.6 s rss 755 MiB | maxMemory 1032 MiB | load 33.62 21.91 18.18
+  main -Xmx518m SQLite dc12: R A 14038389 6c66359f10ec6f56 10902 | wall 11.1 s rss 448 MiB | maxMemory 520 MiB | load 33.56 22.28 18.35
+  main -Xmx263m SQLite dc12: R A 14038389 6c66359f10ec6f56 10584 | wall 10.9 s rss 306 MiB | maxMemory 264 MiB | load 32.53 22.61 18.53
+  main -Xmx135m SQLite dc12: R A 14038389 6c66359f10ec6f56 11317 | wall 11.4 s rss 213 MiB | maxMemory 136 MiB | load 33.38 23.10 18.76
+  main -Xmx71m SQLite dc12: R A 14038389 6c66359f10ec6f56 10894 | wall 11.1 s rss 154 MiB | maxMemory 72 MiB | load 35.78 23.94 19.10
+  main -Xmx39m SQLite dc12: R A 14038389 6c66359f10ec6f56 12494 | wall 12.6 s rss 130 MiB | maxMemory 40 MiB | load 35.39 24.42 19.36
+  main -Xmx23m SQLite dc12: R E java.lang.OutOfMemoryError: Java heap space 12329 | wall 12.6 s rss 114 MiB | maxMemory 24 MiB | load 35.31 24.77 19.54
+  main -Xmx31m SQLite dc12: R E java.lang.OutOfMemoryError: Java heap space 12391 | wall 12.6 s rss 122 MiB | maxMemory 32 MiB | load 35.35 25.28 19.81
+  main -Xmx35m SQLite dc12: R A 14038389 6c66359f10ec6f56 12320 | wall 12.5 s rss 130 MiB | maxMemory 40 MiB | load 38.42 26.51 20.35
+  main -Xmx33m SQLite dc12: R A 14038389 6c66359f10ec6f56 12939 | wall 13.1 s rss 134 MiB | maxMemory 40 MiB | load 36.74 26.54 20.43
+  main -Xmx32m SQLite dc12: R E java.lang.OutOfMemoryError: Java heap space 13406 | wall 13.6 s rss 121 MiB | maxMemory 32 MiB | load 37.47 27.23 20.79
+MIN main SQLite dc12: 33 MiB (answer 14038389 chars; 2.465 of the text as Latin-1)
+  main -Xmx34m SQLite dc12: R A 14038389 6c66359f10ec6f56 12825 | wall 13.0 s rss 130 MiB | maxMemory 40 MiB | load 36.20 27.43 20.97
+  main -Xmx35m SQLite dc12: R A 14038389 6c66359f10ec6f56 12675 | wall 12.8 s rss 136 MiB | maxMemory 40 MiB | load 36.37 27.76 21.16
+  swap -Xmx2048m SQLite dc12: R A 14038389 6c66359f10ec6f56 1711 | wall 2.0 s rss 172 MiB | maxMemory 2048 MiB | load 37.14 28.07 21.31
+  swap -Xmx1028m SQLite dc12: R A 14038389 6c66359f10ec6f56 1586 | wall 1.8 s rss 172 MiB | maxMemory 1032 MiB | load 37.14 28.07 21.31
+  swap -Xmx518m SQLite dc12: R A 14038389 6c66359f10ec6f56 1702 | wall 2.0 s rss 171 MiB | maxMemory 520 MiB | load 37.21 28.23 21.41
+  swap -Xmx263m SQLite dc12: R A 14038389 6c66359f10ec6f56 1547 | wall 1.8 s rss 170 MiB | maxMemory 264 MiB | load 37.21 28.23 21.41
+  swap -Xmx135m SQLite dc12: R A 14038389 6c66359f10ec6f56 1647 | wall 1.9 s rss 171 MiB | maxMemory 136 MiB | load 37.21 28.23 21.41
+  swap -Xmx71m SQLite dc12: R A 14038389 6c66359f10ec6f56 1525 | wall 1.8 s rss 169 MiB | maxMemory 72 MiB | load 36.15 28.16 21.42
+  swap -Xmx39m SQLite dc12: R A 14038389 6c66359f10ec6f56 1796 | wall 2.1 s rss 168 MiB | maxMemory 40 MiB | load 36.15 28.16 21.42
+  swap -Xmx23m SQLite dc12: R E java.lang.OutOfMemoryError: Java heap space 1824 | wall 2.0 s rss 153 MiB | maxMemory 24 MiB | load 34.94 28.04 21.42
+  swap -Xmx31m SQLite dc12: R A 14038389 6c66359f10ec6f56 1644 | wall 1.9 s rss 162 MiB | maxMemory 32 MiB | load 34.94 28.04 21.42
+  swap -Xmx27m SQLite dc12: R A 14038389 6c66359f10ec6f56 1577 | wall 1.9 s rss 161 MiB | maxMemory 32 MiB | load 34.94 28.04 21.42
+  swap -Xmx25m SQLite dc12: R A 14038389 6c66359f10ec6f56 1671 | wall 1.9 s rss 162 MiB | maxMemory 32 MiB | load 35.10 28.19 21.51
+  swap -Xmx24m SQLite dc12: R E java.lang.OutOfMemoryError: Java heap space 1636 | wall 1.9 s rss 153 MiB | maxMemory 24 MiB | load 35.10 28.19 21.51
+MIN swap SQLite dc12: 25 MiB (answer 14038389 chars; 1.867 of the text as Latin-1)
+  swap -Xmx26m SQLite dc12: R A 14038389 6c66359f10ec6f56 1816 | wall 2.0 s rss 162 MiB | maxMemory 32 MiB | load 33.81 28.04 21.49
+  swap -Xmx27m SQLite dc12: R A 14038389 6c66359f10ec6f56 1532 | wall 1.8 s rss 161 MiB | maxMemory 32 MiB | load 33.81 28.04 21.49
+  main -Xmx2048m SQLite dc13: R A 28096581 e0d768abd6d00833 27751 | wall 27.9 s rss 809 MiB | maxMemory 2048 MiB | load 34.90 28.88 22.03
+  main -Xmx1028m SQLite dc13: R A 28096581 e0d768abd6d00833 29650 | wall 29.8 s rss 810 MiB | maxMemory 1032 MiB | load 33.21 29.02 22.31
+  main -Xmx518m SQLite dc13: R A 28096581 e0d768abd6d00833 29558 | wall 29.7 s rss 510 MiB | maxMemory 520 MiB | load 32.01 29.07 22.56
+  main -Xmx263m SQLite dc13: R A 28096581 e0d768abd6d00833 27608 | wall 27.8 s rss 328 MiB | maxMemory 264 MiB | load 29.26 28.67 22.60
+  main -Xmx135m SQLite dc13: R A 28096581 e0d768abd6d00833 28253 | wall 28.5 s rss 218 MiB | maxMemory 136 MiB | load 29.50 28.87 22.89
+  main -Xmx71m SQLite dc13: R A 28096581 e0d768abd6d00833 29114 | wall 29.3 s rss 161 MiB | maxMemory 72 MiB | load 27.17 28.44 22.94
+  main -Xmx39m SQLite dc13: R E java.lang.OutOfMemoryError: Java heap space 31817 | wall 32.0 s rss 131 MiB | maxMemory 40 MiB | load 27.20 28.35 23.10
+  main -Xmx55m SQLite dc13: R E java.lang.OutOfMemoryError: Java heap space 29328 | wall 29.5 s rss 147 MiB | maxMemory 56 MiB | load 25.69 27.87 23.11
+  main -Xmx63m SQLite dc13: R E java.lang.OutOfMemoryError: Java heap space 29363 | wall 29.6 s rss 160 MiB | maxMemory 64 MiB | load 23.95 27.25 23.05
+  main -Xmx67m SQLite dc13: R A 28096581 e0d768abd6d00833 27758 | wall 27.9 s rss 161 MiB | maxMemory 72 MiB | load 24.24 27.02 23.11
+  main -Xmx65m SQLite dc13: R A 28096581 e0d768abd6d00833 26210 | wall 26.4 s rss 160 MiB | maxMemory 72 MiB | load 24.16 26.79 23.14
+  main -Xmx64m SQLite dc13: R E java.lang.OutOfMemoryError: Java heap space 26384 | wall 26.6 s rss 160 MiB | maxMemory 64 MiB | load 26.27 27.07 23.35
+MIN main SQLite dc13: 65 MiB (answer 28096581 chars; 2.426 of the text as Latin-1)
+  main -Xmx66m SQLite dc13: R A 28096581 e0d768abd6d00833 27391 | wall 27.6 s rss 173 MiB | maxMemory 72 MiB | load 25.74 26.85 23.40
+  main -Xmx67m SQLite dc13: R A 28096581 e0d768abd6d00833 27765 | wall 28.0 s rss 165 MiB | maxMemory 72 MiB | load 25.22 26.63 23.41
+  swap -Xmx2048m SQLite dc13: R A 28096581 e0d768abd6d00833 3584 | wall 3.8 s rss 245 MiB | maxMemory 2048 MiB | load 26.00 26.77 23.48
+  swap -Xmx1028m SQLite dc13: R A 28096581 e0d768abd6d00833 3698 | wall 4.0 s rss 245 MiB | maxMemory 1032 MiB | load 25.76 26.70 23.48
+  swap -Xmx518m SQLite dc13: R A 28096581 e0d768abd6d00833 3614 | wall 3.9 s rss 243 MiB | maxMemory 520 MiB | load 25.62 26.66 23.48
+  swap -Xmx263m SQLite dc13: R A 28096581 e0d768abd6d00833 3660 | wall 3.9 s rss 242 MiB | maxMemory 264 MiB | load 25.33 26.58 23.47
+  swap -Xmx135m SQLite dc13: R A 28096581 e0d768abd6d00833 3716 | wall 4.0 s rss 242 MiB | maxMemory 136 MiB | load 25.33 26.58 23.47
+  swap -Xmx71m SQLite dc13: R A 28096581 e0d768abd6d00833 3637 | wall 3.9 s rss 243 MiB | maxMemory 72 MiB | load 25.46 26.59 23.49
+  swap -Xmx39m SQLite dc13: R E java.lang.OutOfMemoryError: Java heap space 3725 | wall 4.0 s rss 217 MiB | maxMemory 40 MiB | load 25.83 26.64 23.53
+  swap -Xmx55m SQLite dc13: R E java.lang.OutOfMemoryError: Java heap space 3604 | wall 3.9 s rss 220 MiB | maxMemory 56 MiB | load 25.44 26.55 23.52
+  swap -Xmx63m SQLite dc13: R A 28096581 e0d768abd6d00833 3609 | wall 3.9 s rss 239 MiB | maxMemory 64 MiB | load 24.76 26.39 23.48
+  swap -Xmx59m SQLite dc13: R A 28096581 e0d768abd6d00833 3645 | wall 3.9 s rss 238 MiB | maxMemory 64 MiB | load 24.76 26.39 23.48
+  swap -Xmx57m SQLite dc13: R A 28096581 e0d768abd6d00833 3719 | wall 4.0 s rss 239 MiB | maxMemory 64 MiB | load 23.98 26.20 23.43
+  swap -Xmx56m SQLite dc13: R E java.lang.OutOfMemoryError: Java heap space 3539 | wall 3.8 s rss 221 MiB | maxMemory 56 MiB | load 24.70 26.32 23.48
+MIN swap SQLite dc13: 57 MiB (answer 28096581 chars; 2.127 of the text as Latin-1)
+  swap -Xmx58m SQLite dc13: R A 28096581 e0d768abd6d00833 3655 | wall 3.9 s rss 239 MiB | maxMemory 64 MiB | load 24.49 26.24 23.47
+  swap -Xmx59m SQLite dc13: R A 28096581 e0d768abd6d00833 3532 | wall 3.8 s rss 239 MiB | maxMemory 64 MiB | load 24.45 26.21 23.48
+  main -Xmx2048m BigQuery dk13: R A 4133270 7704abebc4f1dae6 4045 | wall 4.2 s rss 558 MiB | maxMemory 2048 MiB | load 24.45 26.21 23.48
+  main -Xmx1028m BigQuery dk13: R A 4133270 7704abebc4f1dae6 4064 | wall 4.2 s rss 696 MiB | maxMemory 1032 MiB | load 23.93 26.07 23.44
+  main -Xmx518m BigQuery dk13: R A 4133270 7704abebc4f1dae6 3715 | wall 3.9 s rss 334 MiB | maxMemory 520 MiB | load 23.22 25.89 23.39
+  main -Xmx263m BigQuery dk13: R A 4133270 7704abebc4f1dae6 3477 | wall 3.6 s rss 232 MiB | maxMemory 264 MiB | load 22.80 25.75 23.36
+  main -Xmx135m BigQuery dk13: R A 4133270 7704abebc4f1dae6 3438 | wall 3.6 s rss 202 MiB | maxMemory 136 MiB | load 22.49 25.64 23.34
+  main -Xmx71m BigQuery dk13: R A 4133270 7704abebc4f1dae6 3932 | wall 4.1 s rss 152 MiB | maxMemory 72 MiB | load 22.49 25.64 23.34
+  main -Xmx39m BigQuery dk13: R A 4133270 7704abebc4f1dae6 3842 | wall 4.0 s rss 147 MiB | maxMemory 40 MiB | load 21.97 25.48 23.29
+  main -Xmx23m BigQuery dk13: R A 4133270 7704abebc4f1dae6 3391 | wall 3.5 s rss 129 MiB | maxMemory 24 MiB | load 21.33 25.29 23.24
+  main -Xmx15m BigQuery dk13: R A 4133270 7704abebc4f1dae6 3963 | wall 4.1 s rss 125 MiB | maxMemory 16 MiB | load 21.23 25.20 23.22
+  main -Xmx11m BigQuery dk13: R A 4133270 7704abebc4f1dae6 3984 | wall 4.1 s rss 126 MiB | maxMemory 16 MiB | load 21.37 25.17 23.22
+  main -Xmx9m BigQuery dk13: R A 4133270 7704abebc4f1dae6 3864 | wall 4.0 s rss 114 MiB | maxMemory 16 MiB | load 21.37 25.17 23.22
+MIN main BigQuery dk13: 9 MiB (answer 4133270 chars; 2.283 of the text as Latin-1)
+  main -Xmx10m BigQuery dk13: R A 4133270 7704abebc4f1dae6 5575 | wall 5.7 s rss 118 MiB | maxMemory 16 MiB | load 21.11 24.98 23.17
+  main -Xmx11m BigQuery dk13: R A 4133270 7704abebc4f1dae6 5206 | wall 5.4 s rss 111 MiB | maxMemory 16 MiB | load 21.66 25.03 23.20
+  swap -Xmx2048m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2949 | wall 3.2 s rss 114 MiB | maxMemory 2048 MiB | load 21.66 25.03 23.20
+  swap -Xmx1028m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2977 | wall 3.2 s rss 113 MiB | maxMemory 1032 MiB | load 21.85 25.01 23.21
+  swap -Xmx518m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2828 | wall 3.1 s rss 113 MiB | maxMemory 520 MiB | load 23.06 25.21 23.29
+  swap -Xmx263m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2745 | wall 3.0 s rss 112 MiB | maxMemory 264 MiB | load 23.06 25.21 23.29
+  swap -Xmx135m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2788 | wall 3.0 s rss 111 MiB | maxMemory 136 MiB | load 22.82 25.12 23.27
+  swap -Xmx71m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2708 | wall 2.9 s rss 111 MiB | maxMemory 72 MiB | load 22.82 25.12 23.27
+  swap -Xmx39m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2708 | wall 2.9 s rss 110 MiB | maxMemory 40 MiB | load 22.99 25.12 23.28
+  swap -Xmx23m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2769 | wall 3.0 s rss 112 MiB | maxMemory 24 MiB | load 22.67 25.02 23.25
+  swap -Xmx15m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2881 | wall 3.0 s rss 107 MiB | maxMemory 16 MiB | load 22.67 25.02 23.25
+  swap -Xmx11m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2788 | wall 3.0 s rss 106 MiB | maxMemory 16 MiB | load 22.14 24.87 23.21
+  swap -Xmx9m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2937 | wall 3.2 s rss 106 MiB | maxMemory 16 MiB | load 21.40 24.67 23.15
+MIN swap BigQuery dk13: 9 MiB (answer 4133270 chars; 2.283 of the text as Latin-1)
+  swap -Xmx10m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2708 | wall 2.9 s rss 107 MiB | maxMemory 16 MiB | load 21.40 24.67 23.15
+  swap -Xmx11m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2703 | wall 2.9 s rss 107 MiB | maxMemory 16 MiB | load 20.81 24.50 23.10
+  main -Xmx2048m BigQuery dk14: R A 8270230 75a0a3adc1448511 9247 | wall 9.4 s rss 564 MiB | maxMemory 2048 MiB | load 20.32 24.27 23.03
+  main -Xmx1028m BigQuery dk14: R A 8270230 75a0a3adc1448511 10577 | wall 10.7 s rss 769 MiB | maxMemory 1032 MiB | load 21.28 24.34 23.07
+  main -Xmx518m BigQuery dk14: R A 8270230 75a0a3adc1448511 9448 | wall 9.6 s rss 428 MiB | maxMemory 520 MiB | load 21.11 24.20 23.03
+  main -Xmx263m BigQuery dk14: R A 8270230 75a0a3adc1448511 10545 | wall 10.7 s rss 306 MiB | maxMemory 264 MiB | load 21.01 24.07 23.00
+  main -Xmx135m BigQuery dk14: R A 8270230 75a0a3adc1448511 10689 | wall 10.8 s rss 241 MiB | maxMemory 136 MiB | load 21.92 24.17 23.05
+  main -Xmx71m BigQuery dk14: R A 8270230 75a0a3adc1448511 9318 | wall 9.4 s rss 191 MiB | maxMemory 72 MiB | load 21.01 23.90 22.97
+  main -Xmx39m BigQuery dk14: R A 8270230 75a0a3adc1448511 10570 | wall 10.7 s rss 168 MiB | maxMemory 40 MiB | load 19.69 23.52 22.84
+  main -Xmx23m BigQuery dk14: R A 8270230 75a0a3adc1448511 10780 | wall 10.9 s rss 135 MiB | maxMemory 24 MiB | load 18.81 23.21 22.74
+  main -Xmx15m BigQuery dk14: R E java.lang.OutOfMemoryError: Java heap space 11028 | wall 11.1 s rss 120 MiB | maxMemory 16 MiB | load 18.85 23.07 22.70
+  main -Xmx19m BigQuery dk14: R A 8270230 75a0a3adc1448511 10756 | wall 10.9 s rss 139 MiB | maxMemory 24 MiB | load 17.99 22.67 22.56
+  main -Xmx17m BigQuery dk14: R A 8270230 75a0a3adc1448511 10731 | wall 10.8 s rss 128 MiB | maxMemory 24 MiB | load 18.11 22.54 22.51
+  main -Xmx16m BigQuery dk14: R E java.lang.OutOfMemoryError: Java heap space 10898 | wall 11.0 s rss 120 MiB | maxMemory 16 MiB | load 18.42 22.46 22.48
+MIN main BigQuery dk14: 17 MiB (answer 8270230 chars; 2.155 of the text as Latin-1)
+  main -Xmx18m BigQuery dk14: R A 8270230 75a0a3adc1448511 10864 | wall 11.0 s rss 139 MiB | maxMemory 24 MiB | load 19.10 22.46 22.48
+  main -Xmx19m BigQuery dk14: R A 8270230 75a0a3adc1448511 9422 | wall 9.5 s rss 133 MiB | maxMemory 24 MiB | load 18.63 22.25 22.41
+  swap -Xmx2048m BigQuery dk14: R A 8270230 75a0a3adc1448511 7736 | wall 7.9 s rss 158 MiB | maxMemory 2048 MiB | load 17.99 21.99 22.31
+  swap -Xmx1028m BigQuery dk14: R A 8270230 75a0a3adc1448511 7671 | wall 7.8 s rss 157 MiB | maxMemory 1032 MiB | load 19.51 22.24 22.40
+  swap -Xmx518m BigQuery dk14: R A 8270230 75a0a3adc1448511 7646 | wall 7.8 s rss 155 MiB | maxMemory 520 MiB | load 18.66 21.97 22.30
+  swap -Xmx263m BigQuery dk14: R A 8270230 75a0a3adc1448511 7775 | wall 8.0 s rss 154 MiB | maxMemory 264 MiB | load 18.29 21.83 22.25
+  swap -Xmx135m BigQuery dk14: R A 8270230 75a0a3adc1448511 7789 | wall 8.0 s rss 154 MiB | maxMemory 136 MiB | load 17.62 21.58 22.16
+  swap -Xmx71m BigQuery dk14: R A 8270230 75a0a3adc1448511 7785 | wall 8.0 s rss 154 MiB | maxMemory 72 MiB | load 17.54 21.43 22.09
+  swap -Xmx39m BigQuery dk14: R A 8270230 75a0a3adc1448511 7836 | wall 8.0 s rss 154 MiB | maxMemory 40 MiB | load 17.74 21.40 22.08
+  swap -Xmx23m BigQuery dk14: R A 8270230 75a0a3adc1448511 7729 | wall 7.9 s rss 149 MiB | maxMemory 24 MiB | load 17.61 21.26 22.02
+  swap -Xmx15m BigQuery dk14: R E java.lang.OutOfMemoryError: Java heap space 7707 | wall 7.9 s rss 143 MiB | maxMemory 16 MiB | load 17.32 21.13 21.98
+  swap -Xmx19m BigQuery dk14: R A 8270230 75a0a3adc1448511 7545 | wall 7.7 s rss 149 MiB | maxMemory 24 MiB | load 16.97 20.93 21.89
+  swap -Xmx17m BigQuery dk14: R A 8270230 75a0a3adc1448511 7496 | wall 7.6 s rss 149 MiB | maxMemory 24 MiB | load 16.35 20.67 21.79
+  swap -Xmx16m BigQuery dk14: R E java.lang.OutOfMemoryError: Java heap space 7431 | wall 7.6 s rss 142 MiB | maxMemory 16 MiB | load 16.16 20.56 21.74
+MIN swap BigQuery dk14: 17 MiB (answer 8270230 chars; 2.155 of the text as Latin-1)
+  swap -Xmx18m BigQuery dk14: R A 8270230 75a0a3adc1448511 7498 | wall 7.6 s rss 149 MiB | maxMemory 24 MiB | load 15.61 20.29 21.63
+  swap -Xmx19m BigQuery dk14: R A 8270230 75a0a3adc1448511 7744 | wall 7.9 s rss 149 MiB | maxMemory 24 MiB | load 15.48 20.19 21.59
+# end 2026-12-29 23:04:44
+# 2026-12-29 22:46:13 Now drawing from 'AC Power' load 13.52 14.04 15.18 tip 62f78777ac sjars 62f78777ac dylib 80d5174fabf6a64e
+  main -Xmx4096m H2 cte11200: R A 251440037 abcddfe1ddfd995b 1132 | wall 1.7 s rss 1009 MiB | maxMemory 4096 MiB | load 15.88 14.52 15.34
+  main -Xmx2052m H2 cte11200: R A 251440037 abcddfe1ddfd995b 909 | wall 1.6 s rss 1024 MiB | maxMemory 2056 MiB | load 15.88 14.52 15.34
+  main -Xmx1030m H2 cte11200: R A 251440037 abcddfe1ddfd995b 960 | wall 1.9 s rss 1025 MiB | maxMemory 1032 MiB | load 15.88 14.52 15.34
+  main -Xmx519m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 508 | wall 1.1 s rss 699 MiB | maxMemory 520 MiB | load 17.49 14.88 15.46
+  main -Xmx774m H2 cte11200: R A 251440037 abcddfe1ddfd995b 1026 | wall 1.6 s rss 953 MiB | maxMemory 776 MiB | load 17.49 14.88 15.46
+  main -Xmx646m H2 cte11200: R A 251440037 abcddfe1ddfd995b 1082 | wall 1.8 s rss 819 MiB | maxMemory 648 MiB | load 17.49 14.88 15.46
+  main -Xmx582m H2 cte11200: R A 251440037 abcddfe1ddfd995b 1144 | wall 1.8 s rss 788 MiB | maxMemory 584 MiB | load 18.50 15.13 15.55
+  main -Xmx550m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 618 | wall 1.3 s rss 726 MiB | maxMemory 552 MiB | load 18.50 15.13 15.55
+  main -Xmx566m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 654 | wall 1.3 s rss 746 MiB | maxMemory 568 MiB | load 18.50 15.13 15.55
+  main -Xmx574m H2 cte11200: R A 251440037 abcddfe1ddfd995b 921 | wall 1.4 s rss 764 MiB | maxMemory 576 MiB | load 21.02 15.71 15.75
+  main -Xmx570m H2 cte11200: R A 251440037 abcddfe1ddfd995b 1163 | wall 1.8 s rss 768 MiB | maxMemory 576 MiB | load 21.02 15.71 15.75
+  main -Xmx568m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 635 | wall 1.3 s rss 740 MiB | maxMemory 568 MiB | load 21.02 15.71 15.75
+  main -Xmx569m H2 cte11200: R A 251440037 abcddfe1ddfd995b 1134 | wall 1.6 s rss 768 MiB | maxMemory 576 MiB | load 22.22 16.05 15.87
+MIN main H2 cte11200: 569 MiB (answer 251440037 chars; 2.373 of the text as Latin-1)
+  main -Xmx570m H2 cte11200: R A 251440037 abcddfe1ddfd995b 1006 | wall 1.6 s rss 779 MiB | maxMemory 576 MiB | load 22.22 16.05 15.87
+  main -Xmx580m H2 cte11200: R A 251440037 abcddfe1ddfd995b 1074 | wall 1.7 s rss 787 MiB | maxMemory 584 MiB | load 23.80 16.48 16.02
+  swap -Xmx4096m H2 cte11200: R A 251440037 abcddfe1ddfd995b 2760 | wall 3.2 s rss 1699 MiB | maxMemory 4096 MiB | load 23.80 16.48 16.02
+  swap -Xmx2052m H2 cte11200: R A 251440037 abcddfe1ddfd995b 2654 | wall 3.1 s rss 1691 MiB | maxMemory 2056 MiB | load 24.62 16.77 16.12
+  swap -Xmx1030m H2 cte11200: R A 251440037 abcddfe1ddfd995b 2839 | wall 3.4 s rss 1688 MiB | maxMemory 1032 MiB | load 26.89 17.37 16.34
+  swap -Xmx519m H2 cte11200: R A 251440037 abcddfe1ddfd995b 2516 | wall 3.2 s rss 1599 MiB | maxMemory 520 MiB | load 26.89 17.37 16.34
+  swap -Xmx263m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 1505 | wall 1.9 s rss 1228 MiB | maxMemory 264 MiB | load 27.86 17.73 16.47
+  swap -Xmx391m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 2054 | wall 2.5 s rss 1453 MiB | maxMemory 392 MiB | load 27.86 17.73 16.47
+  swap -Xmx455m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 2358 | wall 2.8 s rss 1445 MiB | maxMemory 456 MiB | load 28.03 17.93 16.55
+  swap -Xmx487m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 1842 | wall 2.3 s rss 1446 MiB | maxMemory 488 MiB | load 29.23 18.35 16.71
+  swap -Xmx503m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 2048 | wall 2.5 s rss 1446 MiB | maxMemory 504 MiB | load 29.23 18.35 16.71
+  swap -Xmx511m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 2051 | wall 2.5 s rss 1442 MiB | maxMemory 512 MiB | load 29.93 18.67 16.83
+  swap -Xmx515m H2 cte11200: R A 251440037 abcddfe1ddfd995b 2803 | wall 3.3 s rss 1602 MiB | maxMemory 520 MiB | load 29.93 18.67 16.83
+  swap -Xmx513m H2 cte11200: R A 251440037 abcddfe1ddfd995b 2786 | wall 3.3 s rss 1608 MiB | maxMemory 520 MiB | load 30.74 19.03 16.97
+  swap -Xmx512m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 2156 | wall 2.6 s rss 1446 MiB | maxMemory 512 MiB | load 31.72 19.42 17.12
+MIN swap H2 cte11200: 513 MiB (answer 251440037 chars; 2.139 of the text as Latin-1)
+  swap -Xmx514m H2 cte11200: R A 251440037 abcddfe1ddfd995b 2938 | wall 3.5 s rss 1600 MiB | maxMemory 520 MiB | load 31.72 19.42 17.12
+  swap -Xmx523m H2 cte11200: R A 251440037 abcddfe1ddfd995b 2891 | wall 3.4 s rss 1599 MiB | maxMemory 528 MiB | load 32.22 19.73 17.24
+  main -Xmx4096m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 1061 | wall 2.0 s rss 949 MiB | maxMemory 4096 MiB | load 33.65 20.23 17.43
+  main -Xmx2052m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 1045 | wall 1.7 s rss 940 MiB | maxMemory 2056 MiB | load 33.65 20.23 17.43
+  main -Xmx1030m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 1006 | wall 1.6 s rss 940 MiB | maxMemory 1032 MiB | load 33.35 20.40 17.51
+  main -Xmx519m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 622 | wall 1.4 s rss 664 MiB | maxMemory 520 MiB | load 33.35 20.40 17.51
+  main -Xmx774m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 892 | wall 1.6 s rss 901 MiB | maxMemory 776 MiB | load 33.35 20.40 17.51
+  main -Xmx646m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 840 | wall 1.8 s rss 784 MiB | maxMemory 648 MiB | load 32.84 20.51 17.56
+  main -Xmx582m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 961 | wall 1.6 s rss 734 MiB | maxMemory 584 MiB | load 32.84 20.51 17.56
+  main -Xmx550m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 553 | wall 1.2 s rss 707 MiB | maxMemory 552 MiB | load 32.84 20.51 17.56
+  main -Xmx566m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 755 | wall 1.4 s rss 712 MiB | maxMemory 568 MiB | load 32.86 20.71 17.65
+  main -Xmx574m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 922 | wall 1.6 s rss 729 MiB | maxMemory 576 MiB | load 32.86 20.71 17.65
+  main -Xmx570m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 864 | wall 1.5 s rss 724 MiB | maxMemory 576 MiB | load 32.86 20.71 17.65
+  main -Xmx568m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 1470 | wall 2.1 s rss 716 MiB | maxMemory 568 MiB | load 32.79 20.90 17.74
+  main -Xmx569m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 1587 | wall 2.9 s rss 725 MiB | maxMemory 576 MiB | load 34.49 21.45 17.95
+MIN main ClickHouse cte11193: 569 MiB (answer 251171265 chars; 2.375 of the text as Latin-1)
+  main -Xmx570m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 997 | wall 1.8 s rss 730 MiB | maxMemory 576 MiB | load 34.49 21.45 17.95
+  main -Xmx580m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 1076 | wall 1.7 s rss 725 MiB | maxMemory 584 MiB | load 34.49 21.45 17.95
+  swap -Xmx4096m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 2715 | wall 3.2 s rss 1704 MiB | maxMemory 4096 MiB | load 34.93 21.76 18.08
+  swap -Xmx2052m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 2351 | wall 2.9 s rss 1683 MiB | maxMemory 2056 MiB | load 34.37 21.86 18.14
+  swap -Xmx1030m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 2636 | wall 3.1 s rss 1696 MiB | maxMemory 1032 MiB | load 34.37 21.86 18.14
+  swap -Xmx519m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 2463 | wall 3.0 s rss 1604 MiB | maxMemory 520 MiB | load 33.62 21.91 18.18
+  swap -Xmx263m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 1182 | wall 1.7 s rss 1233 MiB | maxMemory 264 MiB | load 33.17 22.01 18.23
+  swap -Xmx391m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 1897 | wall 2.4 s rss 1443 MiB | maxMemory 392 MiB | load 33.17 22.01 18.23
+  swap -Xmx455m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 1875 | wall 2.4 s rss 1450 MiB | maxMemory 456 MiB | load 33.56 22.28 18.35
+  swap -Xmx487m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 1943 | wall 2.6 s rss 1446 MiB | maxMemory 488 MiB | load 33.56 22.28 18.35
+  swap -Xmx503m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 1812 | wall 2.3 s rss 1452 MiB | maxMemory 504 MiB | load 33.43 22.44 18.43
+  swap -Xmx511m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 1738 | wall 2.2 s rss 1444 MiB | maxMemory 512 MiB | load 33.43 22.44 18.43
+  swap -Xmx515m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 2165 | wall 2.7 s rss 1599 MiB | maxMemory 520 MiB | load 32.84 22.50 18.47
+  swap -Xmx513m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 2214 | wall 2.8 s rss 1607 MiB | maxMemory 520 MiB | load 32.53 22.61 18.53
+  swap -Xmx512m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 1876 | wall 2.4 s rss 1448 MiB | maxMemory 512 MiB | load 32.53 22.61 18.53
+MIN swap ClickHouse cte11193: 513 MiB (answer 251171265 chars; 2.142 of the text as Latin-1)
+  swap -Xmx514m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 2226 | wall 2.7 s rss 1598 MiB | maxMemory 520 MiB | load 31.85 22.63 18.57
+  swap -Xmx523m ClickHouse cte11193: R A 251171265 2b5f0825598bcd1f 2216 | wall 2.8 s rss 1599 MiB | maxMemory 528 MiB | load 31.85 22.63 18.57
+  main -Xmx4096m Trino cte13696: R A 375900457 89e02a8516d13fa9 1027 | wall 1.7 s rss 1445 MiB | maxMemory 4096 MiB | load 33.38 23.10 18.76
+  main -Xmx2052m Trino cte13696: R A 375900457 89e02a8516d13fa9 1117 | wall 1.6 s rss 1445 MiB | maxMemory 2056 MiB | load 33.38 23.10 18.76
+  main -Xmx1030m Trino cte13696: R A 375900457 89e02a8516d13fa9 1134 | wall 1.7 s rss 1186 MiB | maxMemory 1032 MiB | load 33.38 23.10 18.76
+  main -Xmx519m Trino cte13696: R E java.lang.OutOfMemoryError: Java heap space 536 | wall 1.1 s rss 665 MiB | maxMemory 520 MiB | load 33.67 23.33 18.86
+  main -Xmx774m Trino cte13696: R E java.lang.OutOfMemoryError: Java heap space 437 | wall 1.0 s rss 918 MiB | maxMemory 776 MiB | load 33.67 23.33 18.86
+  main -Xmx902m Trino cte13696: R E java.lang.OutOfMemoryError: Java heap space 458 | wall 1.0 s rss 983 MiB | maxMemory 904 MiB | load 33.67 23.33 18.86
+  main -Xmx966m Trino cte13696: R E java.lang.OutOfMemoryError: Java heap space 521 | wall 1.0 s rss 1123 MiB | maxMemory 968 MiB | load 35.78 23.94 19.10
+  main -Xmx998m Trino cte13696: R A 375900457 89e02a8516d13fa9 1197 | wall 1.9 s rss 1160 MiB | maxMemory 1000 MiB | load 35.78 23.94 19.10
+  main -Xmx982m Trino cte13696: R A 375900457 89e02a8516d13fa9 1212 | wall 1.8 s rss 1136 MiB | maxMemory 984 MiB | load 35.78 23.94 19.10
+  main -Xmx974m Trino cte13696: R E java.lang.OutOfMemoryError: Java heap space 591 | wall 1.2 s rss 1128 MiB | maxMemory 976 MiB | load 35.32 24.04 19.17
+  main -Xmx978m Trino cte13696: R A 375900457 89e02a8516d13fa9 1078 | wall 1.7 s rss 1138 MiB | maxMemory 984 MiB | load 35.32 24.04 19.17
+  main -Xmx976m Trino cte13696: R E java.lang.OutOfMemoryError: Java heap space 555 | wall 1.0 s rss 1126 MiB | maxMemory 976 MiB | load 35.32 24.04 19.17
+  main -Xmx977m Trino cte13696: R A 375900457 89e02a8516d13fa9 1293 | wall 1.9 s rss 1132 MiB | maxMemory 984 MiB | load 34.73 24.10 19.22
+MIN main Trino cte13696: 977 MiB (answer 375900457 chars; 2.725 of the text as Latin-1)
+  main -Xmx978m Trino cte13696: R A 375900457 89e02a8516d13fa9 1321 | wall 2.0 s rss 1143 MiB | maxMemory 984 MiB | load 34.73 24.10 19.22
+  main -Xmx996m Trino cte13696: R A 375900457 89e02a8516d13fa9 1377 | wall 2.0 s rss 1159 MiB | maxMemory 1000 MiB | load 35.39 24.42 19.36
+  swap -Xmx4096m Trino cte13696: R A 375900457 89e02a8516d13fa9 3517 | wall 4.0 s rss 2457 MiB | maxMemory 4096 MiB | load 35.39 24.42 19.36
+  swap -Xmx2052m Trino cte13696: R A 375900457 89e02a8516d13fa9 3203 | wall 3.7 s rss 2456 MiB | maxMemory 2056 MiB | load 35.60 24.64 19.47
+  swap -Xmx1030m Trino cte13696: R A 375900457 89e02a8516d13fa9 3424 | wall 3.9 s rss 2447 MiB | maxMemory 1032 MiB | load 35.31 24.77 19.54
+  swap -Xmx519m Trino cte13696: R E java.lang.OutOfMemoryError: Java heap space 2628 | wall 3.1 s rss 2082 MiB | maxMemory 520 MiB | load 35.29 24.94 19.63
+  swap -Xmx774m Trino cte13696: R A 375900457 89e02a8516d13fa9 3312 | wall 3.9 s rss 2363 MiB | maxMemory 776 MiB | load 34.86 25.02 19.69
+  swap -Xmx646m Trino cte13696: R E java.lang.OutOfMemoryError: Java heap space 2565 | wall 3.1 s rss 2095 MiB | maxMemory 648 MiB | load 34.86 25.02 19.69
+  swap -Xmx710m Trino cte13696: R E java.lang.OutOfMemoryError: Java heap space 2902 | wall 3.5 s rss 2120 MiB | maxMemory 712 MiB | load 35.35 25.28 19.81
+  swap -Xmx742m Trino cte13696: R E java.lang.OutOfMemoryError: Java heap space 2637 | wall 3.3 s rss 2093 MiB | maxMemory 744 MiB | load 39.09 26.23 20.18
+  swap -Xmx758m Trino cte13696: R E java.lang.OutOfMemoryError: Java heap space 2826 | wall 3.3 s rss 2097 MiB | maxMemory 760 MiB | load 39.09 26.23 20.18
+  swap -Xmx766m Trino cte13696: R A 375900457 89e02a8516d13fa9 3340 | wall 3.8 s rss 2337 MiB | maxMemory 768 MiB | load 39.32 26.49 20.31
+  swap -Xmx762m Trino cte13696: R A 375900457 89e02a8516d13fa9 3763 | wall 4.2 s rss 2344 MiB | maxMemory 768 MiB | load 38.42 26.51 20.35
+  swap -Xmx760m Trino cte13696: R E java.lang.OutOfMemoryError: Java heap space 2695 | wall 3.4 s rss 2104 MiB | maxMemory 760 MiB | load 37.50 26.52 20.39
+  swap -Xmx761m Trino cte13696: R A 375900457 89e02a8516d13fa9 3403 | wall 3.9 s rss 2345 MiB | maxMemory 768 MiB | load 36.74 26.54 20.43
+MIN swap Trino cte13696: 761 MiB (answer 375900457 chars; 2.123 of the text as Latin-1)
+  swap -Xmx762m Trino cte13696: R A 375900457 89e02a8516d13fa9 3603 | wall 4.1 s rss 2336 MiB | maxMemory 768 MiB | load 37.96 26.97 20.62
+  swap -Xmx776m Trino cte13696: R A 375900457 89e02a8516d13fa9 3360 | wall 3.9 s rss 2356 MiB | maxMemory 776 MiB | load 37.96 26.97 20.62
+  main -Xmx4096m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 1200 | wall 1.8 s rss 1451 MiB | maxMemory 4096 MiB | load 38.20 27.20 20.74
+  main -Xmx2052m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 1068 | wall 1.7 s rss 1451 MiB | maxMemory 2056 MiB | load 38.20 27.20 20.74
+  main -Xmx1030m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 1266 | wall 1.9 s rss 1199 MiB | maxMemory 1032 MiB | load 37.47 27.23 20.79
+  main -Xmx519m MariaDb cte13696: R E java.lang.OutOfMemoryError: Java heap space 620 | wall 1.4 s rss 665 MiB | maxMemory 520 MiB | load 37.47 27.23 20.79
+  main -Xmx774m MariaDb cte13696: R E java.lang.OutOfMemoryError: Java heap space 636 | wall 1.3 s rss 922 MiB | maxMemory 776 MiB | load 37.47 27.23 20.79
+  main -Xmx902m MariaDb cte13696: R E java.lang.OutOfMemoryError: Java heap space 532 | wall 1.2 s rss 991 MiB | maxMemory 904 MiB | load 36.79 27.26 20.83
+  main -Xmx966m MariaDb cte13696: R E java.lang.OutOfMemoryError: Java heap space 602 | wall 1.2 s rss 1133 MiB | maxMemory 968 MiB | load 36.79 27.26 20.83
+  main -Xmx998m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 1308 | wall 2.0 s rss 1156 MiB | maxMemory 1000 MiB | load 36.79 27.26 20.83
+  main -Xmx982m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 1319 | wall 2.0 s rss 1152 MiB | maxMemory 984 MiB | load 35.52 27.15 20.83
+  main -Xmx974m MariaDb cte13696: R E java.lang.OutOfMemoryError: Java heap space 650 | wall 1.4 s rss 1123 MiB | maxMemory 976 MiB | load 35.52 27.15 20.83
+  main -Xmx978m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 1310 | wall 2.0 s rss 1150 MiB | maxMemory 984 MiB | load 35.52 27.15 20.83
+  main -Xmx976m MariaDb cte13696: R E java.lang.OutOfMemoryError: Java heap space 621 | wall 1.3 s rss 1138 MiB | maxMemory 976 MiB | load 36.20 27.43 20.97
+  main -Xmx977m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 1295 | wall 2.0 s rss 1140 MiB | maxMemory 984 MiB | load 36.20 27.43 20.97
+MIN main MariaDb cte13696: 977 MiB (answer 375900457 chars; 2.725 of the text as Latin-1)
+  main -Xmx978m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 1249 | wall 1.9 s rss 1137 MiB | maxMemory 984 MiB | load 36.75 27.69 21.10
+  main -Xmx996m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 1284 | wall 1.9 s rss 1155 MiB | maxMemory 1000 MiB | load 36.75 27.69 21.10
+  swap -Xmx4096m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 3114 | wall 3.7 s rss 2455 MiB | maxMemory 4096 MiB | load 36.37 27.76 21.16
+  swap -Xmx2052m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 3470 | wall 4.0 s rss 2445 MiB | maxMemory 2056 MiB | load 37.14 28.07 21.31
+  swap -Xmx1030m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 3269 | wall 3.8 s rss 2447 MiB | maxMemory 1032 MiB | load 37.14 28.07 21.31
+  swap -Xmx519m MariaDb cte13696: R E java.lang.OutOfMemoryError: Java heap space 2525 | wall 3.0 s rss 2091 MiB | maxMemory 520 MiB | load 37.21 28.23 21.41
+  swap -Xmx774m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 2893 | wall 3.5 s rss 2360 MiB | maxMemory 776 MiB | load 36.15 28.16 21.42
+  swap -Xmx646m MariaDb cte13696: R E java.lang.OutOfMemoryError: Java heap space 2448 | wall 3.0 s rss 2093 MiB | maxMemory 648 MiB | load 36.15 28.16 21.42
+  swap -Xmx710m MariaDb cte13696: R E java.lang.OutOfMemoryError: Java heap space 2631 | wall 3.2 s rss 2098 MiB | maxMemory 712 MiB | load 34.94 28.04 21.42
+  swap -Xmx742m MariaDb cte13696: R E java.lang.OutOfMemoryError: Java heap space 2496 | wall 3.0 s rss 2097 MiB | maxMemory 744 MiB | load 35.10 28.19 21.51
+  swap -Xmx758m MariaDb cte13696: R E java.lang.OutOfMemoryError: Java heap space 2426 | wall 2.9 s rss 2106 MiB | maxMemory 760 MiB | load 35.10 28.19 21.51
+  swap -Xmx766m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 3151 | wall 3.7 s rss 2361 MiB | maxMemory 768 MiB | load 33.81 28.04 21.49
+  swap -Xmx762m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 2745 | wall 3.2 s rss 2357 MiB | maxMemory 768 MiB | load 34.55 28.29 21.62
+  swap -Xmx760m MariaDb cte13696: R E java.lang.OutOfMemoryError: Java heap space 2203 | wall 2.7 s rss 2124 MiB | maxMemory 760 MiB | load 34.55 28.29 21.62
+  swap -Xmx761m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 3143 | wall 3.6 s rss 2340 MiB | maxMemory 768 MiB | load 36.10 28.71 21.81
+MIN swap MariaDb cte13696: 761 MiB (answer 375900457 chars; 2.123 of the text as Latin-1)
+  swap -Xmx762m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 3205 | wall 3.9 s rss 2334 MiB | maxMemory 768 MiB | load 35.37 28.68 21.84
+  swap -Xmx776m MariaDb cte13696: R A 375900457 89e02a8516d13fa9 3073 | wall 3.6 s rss 2341 MiB | maxMemory 776 MiB | load 34.46 28.60 21.85
+  main -Xmx4096m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 1015 | wall 1.5 s rss 1403 MiB | maxMemory 4096 MiB | load 34.46 28.60 21.85
+  main -Xmx2052m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 1063 | wall 1.6 s rss 1400 MiB | maxMemory 2056 MiB | load 34.46 28.60 21.85
+  main -Xmx1030m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 1196 | wall 1.8 s rss 1180 MiB | maxMemory 1032 MiB | load 34.03 28.61 21.89
+  main -Xmx519m SQLite cte12320: R E java.lang.OutOfMemoryError: Java heap space 735 | wall 1.2 s rss 657 MiB | maxMemory 520 MiB | load 34.03 28.61 21.89
+  main -Xmx774m SQLite cte12320: R E java.lang.OutOfMemoryError: Java heap space 657 | wall 1.1 s rss 923 MiB | maxMemory 776 MiB | load 34.03 28.61 21.89
+  main -Xmx902m SQLite cte12320: R E java.lang.OutOfMemoryError: Java heap space 560 | wall 1.2 s rss 990 MiB | maxMemory 904 MiB | load 34.90 28.88 22.03
+  main -Xmx966m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 1202 | wall 1.7 s rss 1113 MiB | maxMemory 968 MiB | load 34.90 28.88 22.03
+  main -Xmx934m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 1247 | wall 1.8 s rss 1082 MiB | maxMemory 936 MiB | load 34.90 28.88 22.03
+  main -Xmx918m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 1187 | wall 1.8 s rss 1065 MiB | maxMemory 920 MiB | load 34.91 28.98 22.10
+  main -Xmx910m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 1236 | wall 1.9 s rss 1059 MiB | maxMemory 912 MiB | load 34.91 28.98 22.10
+  main -Xmx906m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 1132 | wall 1.7 s rss 1067 MiB | maxMemory 912 MiB | load 34.20 28.93 22.13
+  main -Xmx904m SQLite cte12320: R E java.lang.OutOfMemoryError: Java heap space 555 | wall 1.1 s rss 985 MiB | maxMemory 904 MiB | load 34.20 28.93 22.13
+  main -Xmx905m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 1116 | wall 1.7 s rss 1060 MiB | maxMemory 912 MiB | load 34.20 28.93 22.13
+MIN main SQLite cte12320: 905 MiB (answer 304106911 chars; 3.120 of the text as Latin-1)
+  main -Xmx906m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 1230 | wall 1.8 s rss 1061 MiB | maxMemory 912 MiB | load 33.54 28.89 22.15
+  main -Xmx923m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 1113 | wall 1.7 s rss 1077 MiB | maxMemory 928 MiB | load 33.54 28.89 22.15
+  swap -Xmx4096m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 2341 | wall 2.8 s rss 2165 MiB | maxMemory 4096 MiB | load 33.54 28.89 22.15
+  swap -Xmx2052m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 2403 | wall 2.9 s rss 2164 MiB | maxMemory 2056 MiB | load 33.18 28.89 22.19
+  swap -Xmx1030m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 2382 | wall 2.9 s rss 2159 MiB | maxMemory 1032 MiB | load 32.44 28.81 22.20
+  swap -Xmx519m SQLite cte12320: R E java.lang.OutOfMemoryError: Java heap space 2033 | wall 2.5 s rss 1872 MiB | maxMemory 520 MiB | load 32.44 28.81 22.20
+  swap -Xmx774m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 2562 | wall 3.0 s rss 2142 MiB | maxMemory 776 MiB | load 33.21 29.02 22.31
+  swap -Xmx646m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 2653 | wall 3.1 s rss 2078 MiB | maxMemory 648 MiB | load 33.21 29.02 22.31
+  swap -Xmx582m SQLite cte12320: R E java.lang.OutOfMemoryError: Java heap space 1854 | wall 2.4 s rss 1867 MiB | maxMemory 584 MiB | load 32.39 28.92 22.32
+  swap -Xmx614m SQLite cte12320: R E java.lang.OutOfMemoryError: Java heap space 1923 | wall 2.4 s rss 1874 MiB | maxMemory 616 MiB | load 31.88 28.88 22.34
+  swap -Xmx630m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 2438 | wall 2.9 s rss 2078 MiB | maxMemory 632 MiB | load 31.88 28.88 22.34
+  swap -Xmx622m SQLite cte12320: R E java.lang.OutOfMemoryError: Java heap space 2055 | wall 2.5 s rss 1868 MiB | maxMemory 624 MiB | load 31.49 28.84 22.37
+  swap -Xmx626m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 2790 | wall 3.2 s rss 2067 MiB | maxMemory 632 MiB | load 31.49 28.84 22.37
+  swap -Xmx624m SQLite cte12320: R E java.lang.OutOfMemoryError: Java heap space 2026 | wall 2.5 s rss 1874 MiB | maxMemory 624 MiB | load 30.73 28.73 22.36
+  swap -Xmx625m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 2565 | wall 3.2 s rss 2063 MiB | maxMemory 632 MiB | load 31.23 28.87 22.45
+MIN swap SQLite cte12320: 625 MiB (answer 304106911 chars; 2.155 of the text as Latin-1)
+  swap -Xmx626m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 2517 | wall 3.0 s rss 2068 MiB | maxMemory 632 MiB | load 31.23 28.87 22.45
+  swap -Xmx637m SQLite cte12320: R A 304106911 4d7c41f1285a1cb1 2624 | wall 3.1 s rss 2071 MiB | maxMemory 640 MiB | load 32.01 29.07 22.56
+  main -Xmx4096m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 823 | wall 1.4 s rss 1375 MiB | maxMemory 4096 MiB | load 32.01 29.07 22.56
+  main -Xmx2052m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 867 | wall 1.4 s rss 1375 MiB | maxMemory 2056 MiB | load 32.01 29.07 22.56
+  main -Xmx1030m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 910 | wall 1.5 s rss 1179 MiB | maxMemory 1032 MiB | load 31.29 28.97 22.56
+  main -Xmx519m Databricks cte12320: R E java.lang.OutOfMemoryError: Java heap space 452 | wall 1.0 s rss 656 MiB | maxMemory 520 MiB | load 31.29 28.97 22.56
+  main -Xmx774m Databricks cte12320: R E java.lang.OutOfMemoryError: Java heap space 374 | wall 1.0 s rss 918 MiB | maxMemory 776 MiB | load 31.29 28.97 22.56
+  main -Xmx902m Databricks cte12320: R E java.lang.OutOfMemoryError: Java heap space 407 | wall 0.9 s rss 967 MiB | maxMemory 904 MiB | load 30.63 28.87 22.56
+  main -Xmx966m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 949 | wall 1.4 s rss 1121 MiB | maxMemory 968 MiB | load 30.63 28.87 22.56
+  main -Xmx934m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 879 | wall 1.5 s rss 1089 MiB | maxMemory 936 MiB | load 30.63 28.87 22.56
+  main -Xmx918m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 930 | wall 1.5 s rss 1071 MiB | maxMemory 920 MiB | load 30.63 28.87 22.56
+  main -Xmx910m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 941 | wall 1.5 s rss 1056 MiB | maxMemory 912 MiB | load 31.14 29.00 22.65
+  main -Xmx906m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 931 | wall 1.4 s rss 1062 MiB | maxMemory 912 MiB | load 31.14 29.00 22.65
+  main -Xmx904m Databricks cte12320: R E java.lang.OutOfMemoryError: Java heap space 382 | wall 0.9 s rss 966 MiB | maxMemory 904 MiB | load 31.14 29.00 22.65
+  main -Xmx905m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 969 | wall 1.5 s rss 1062 MiB | maxMemory 912 MiB | load 30.32 28.87 22.64
+MIN main Databricks cte12320: 905 MiB (answer 304230121 chars; 3.119 of the text as Latin-1)
+  main -Xmx906m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 953 | wall 1.5 s rss 1061 MiB | maxMemory 912 MiB | load 30.32 28.87 22.64
+  main -Xmx923m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 974 | wall 1.5 s rss 1074 MiB | maxMemory 928 MiB | load 30.32 28.87 22.64
+  swap -Xmx4096m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 2436 | wall 2.9 s rss 2158 MiB | maxMemory 4096 MiB | load 29.26 28.67 22.60
+  swap -Xmx2052m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 2240 | wall 2.8 s rss 2155 MiB | maxMemory 2056 MiB | load 29.26 28.67 22.60
+  swap -Xmx1030m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 2253 | wall 2.7 s rss 2156 MiB | maxMemory 1032 MiB | load 30.28 28.89 22.72
+  swap -Xmx519m Databricks cte12320: R E java.lang.OutOfMemoryError: Java heap space 1981 | wall 2.4 s rss 1873 MiB | maxMemory 520 MiB | load 31.14 29.09 22.82
+  swap -Xmx774m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 2185 | wall 2.7 s rss 2142 MiB | maxMemory 776 MiB | load 31.14 29.09 22.82
+  swap -Xmx646m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 2293 | wall 2.8 s rss 2080 MiB | maxMemory 648 MiB | load 30.88 29.08 22.85
+  swap -Xmx582m Databricks cte12320: R E java.lang.OutOfMemoryError: Java heap space 1799 | wall 2.2 s rss 1869 MiB | maxMemory 584 MiB | load 30.88 29.08 22.85
+  swap -Xmx614m Databricks cte12320: R E java.lang.OutOfMemoryError: Java heap space 1753 | wall 2.1 s rss 1864 MiB | maxMemory 616 MiB | load 31.21 29.17 22.93
+  swap -Xmx630m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 2172 | wall 2.7 s rss 2071 MiB | maxMemory 632 MiB | load 31.21 29.17 22.93
+  swap -Xmx622m Databricks cte12320: R E java.lang.OutOfMemoryError: Java heap space 1887 | wall 2.4 s rss 1875 MiB | maxMemory 624 MiB | load 30.16 28.99 22.90
+  swap -Xmx626m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 2222 | wall 2.6 s rss 2072 MiB | maxMemory 632 MiB | load 30.16 28.99 22.90
+  swap -Xmx624m Databricks cte12320: R E java.lang.OutOfMemoryError: Java heap space 1903 | wall 2.5 s rss 1863 MiB | maxMemory 624 MiB | load 29.50 28.87 22.89
+  swap -Xmx625m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 2337 | wall 2.8 s rss 2066 MiB | maxMemory 632 MiB | load 29.50 28.87 22.89
+MIN swap Databricks cte12320: 625 MiB (answer 304230121 chars; 2.154 of the text as Latin-1)
+  swap -Xmx626m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 2280 | wall 2.7 s rss 2066 MiB | maxMemory 632 MiB | load 30.18 29.02 22.98
+  swap -Xmx637m Databricks cte12320: R A 304230121 9757ec4f12abfa9d 2200 | wall 2.7 s rss 2076 MiB | maxMemory 640 MiB | load 30.18 29.02 22.98
+  main -Xmx4096m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 76896 | wall 77.4 s rss 3744 MiB | maxMemory 4096 MiB | load 26.44 28.06 23.15
+  main -Xmx2052m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 82052 | wall 82.4 s rss 2203 MiB | maxMemory 2056 MiB | load 24.33 26.91 23.14
+  main -Xmx1030m MongoDb joinsleft8800: R E java.lang.OutOfMemoryError: Java heap space 118050 | wall 118.4 s rss 1194 MiB | maxMemory 1032 MiB | load 25.83 26.64 23.53
+  main -Xmx1541m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 87176 | wall 87.5 s rss 1707 MiB | maxMemory 1544 MiB | load 21.85 25.01 23.21
+  main -Xmx1285m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 88485 | wall 88.8 s rss 1461 MiB | maxMemory 1288 MiB | load 21.92 24.17 23.05
+  main -Xmx1157m MongoDb joinsleft8800: R E java.lang.OutOfMemoryError: Java heap space 84683 | wall 84.9 s rss 1330 MiB | maxMemory 1160 MiB | load 19.10 22.46 22.48
+  main -Xmx1221m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 83121 | wall 83.3 s rss 1388 MiB | maxMemory 1224 MiB | load 17.05 21.02 21.93
+  main -Xmx1189m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 78831 | wall 79.0 s rss 1357 MiB | maxMemory 1192 MiB | load 14.78 19.38 21.22
+  main -Xmx1173m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 75255 | wall 75.4 s rss 1352 MiB | maxMemory 1176 MiB | load 13.64 18.04 20.55
+  main -Xmx1165m MongoDb joinsleft8800: R E java.lang.OutOfMemoryError: Java heap space 75184 | wall 75.4 s rss 1329 MiB | maxMemory 1168 MiB | load 14.20 17.13 19.99
+  main -Xmx1169m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 76900 | wall 77.1 s rss 1341 MiB | maxMemory 1176 MiB | load 14.98 16.49 19.49
+  main -Xmx1167m MongoDb joinsleft8800: R E java.lang.OutOfMemoryError: Java heap space 72510 | wall 72.7 s rss 1334 MiB | maxMemory 1168 MiB | load 11.56 15.04 18.68
+  main -Xmx1168m MongoDb joinsleft8800: R E java.lang.OutOfMemoryError: Java heap space 69628 | wall 69.8 s rss 1333 MiB | maxMemory 1168 MiB | load 10.36 13.91 17.96
+MIN main MongoDb joinsleft8800: 1169 MiB (answer 583726116 chars; 2.100 of the text as Latin-1)
+  main -Xmx1170m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 70733 | wall 70.9 s rss 1339 MiB | maxMemory 1176 MiB | load 9.91 13.05 17.32
+  main -Xmx1192m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 69905 | wall 70.1 s rss 1356 MiB | maxMemory 1192 MiB | load 10.12 12.45 16.75
+  swap -Xmx4096m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 5698 | wall 5.9 s rss 3866 MiB | maxMemory 4096 MiB | load 9.95 12.37 16.70
+  swap -Xmx2052m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 5787 | wall 6.0 s rss 3862 MiB | maxMemory 2056 MiB | load 9.79 12.30 16.65
+  swap -Xmx1030m MongoDb joinsleft8800: R E java.lang.OutOfMemoryError: Java heap space 5130 | wall 5.3 s rss 3298 MiB | maxMemory 1032 MiB | load 10.05 12.31 16.62
+  swap -Xmx1541m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 5883 | wall 6.1 s rss 3785 MiB | maxMemory 1544 MiB | load 10.36 12.30 16.57
+  swap -Xmx1285m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 5938 | wall 6.2 s rss 3774 MiB | maxMemory 1288 MiB | load 10.41 12.28 16.54
+  swap -Xmx1157m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 5740 | wall 5.9 s rss 3780 MiB | maxMemory 1160 MiB | load 10.13 12.19 16.48
+  swap -Xmx1093m MongoDb joinsleft8800: R E java.lang.OutOfMemoryError: Java heap space 5150 | wall 5.3 s rss 3295 MiB | maxMemory 1096 MiB | load 11.48 12.44 16.54
+  swap -Xmx1125m MongoDb joinsleft8800: R E java.lang.OutOfMemoryError: Java heap space 5145 | wall 5.3 s rss 3303 MiB | maxMemory 1128 MiB | load 11.37 12.39 16.50
+  swap -Xmx1141m MongoDb joinsleft8800: R E java.lang.OutOfMemoryError: Java heap space 5150 | wall 5.3 s rss 3295 MiB | maxMemory 1144 MiB | load 11.18 12.34 16.46
+  swap -Xmx1149m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 5864 | wall 6.1 s rss 3779 MiB | maxMemory 1152 MiB | load 10.60 12.18 16.35
+  swap -Xmx1145m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 5760 | wall 6.0 s rss 3777 MiB | maxMemory 1152 MiB | load 10.47 12.12 16.31
+  swap -Xmx1143m MongoDb joinsleft8800: R E java.lang.OutOfMemoryError: Java heap space 5140 | wall 5.3 s rss 3296 MiB | maxMemory 1144 MiB | load 10.35 12.07 16.27
+  swap -Xmx1144m MongoDb joinsleft8800: R E java.lang.OutOfMemoryError: Java heap space 5171 | wall 5.4 s rss 3297 MiB | maxMemory 1144 MiB | load 10.09 11.99 16.21
+MIN swap MongoDb joinsleft8800: 1145 MiB (answer 583726116 chars; 2.057 of the text as Latin-1)
+  swap -Xmx1146m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 5806 | wall 6.0 s rss 3776 MiB | maxMemory 1152 MiB | load 10.08 11.95 16.18
+  swap -Xmx1167m MongoDb joinsleft8800: R A 583726116 a9730f3e7e79fbc1 5821 | wall 6.0 s rss 3775 MiB | maxMemory 1168 MiB | load 10.23 11.96 16.15
+# end 2026-12-29 23:15:25
+# 2026-12-29 22:46:13 Now drawing from 'AC Power' load 13.52 14.04 15.18 tip 62f78777ac sjars 62f78777ac dylib 80d5174fabf6a64e
+  main -Xmx4096m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 13411 | wall 13.6 s rss 1125 MiB | maxMemory 4096 MiB | load 18.50 15.13 15.55
+  main -Xmx2052m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 13577 | wall 13.7 s rss 1125 MiB | maxMemory 2056 MiB | load 23.80 16.48 16.02
+  main -Xmx1030m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 12494 | wall 12.7 s rss 1126 MiB | maxMemory 1032 MiB | load 26.89 17.37 16.34
+  main -Xmx519m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 12757 | wall 12.9 s rss 550 MiB | maxMemory 520 MiB | load 29.23 18.35 16.71
+  main -Xmx263m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 13439 | wall 13.6 s rss 351 MiB | maxMemory 264 MiB | load 31.72 19.42 17.12
+  main -Xmx135m H2 wendk2d20: R E java.lang.OutOfMemoryError: Java heap space 14465 | wall 14.6 s rss 259 MiB | maxMemory 136 MiB | load 33.35 20.40 17.51
+  main -Xmx199m H2 wendk2d20: R E java.lang.OutOfMemoryError: Java heap space 13284 | wall 13.5 s rss 323 MiB | maxMemory 200 MiB | load 32.86 20.71 17.65
+  main -Xmx231m H2 wendk2d20: R E java.lang.OutOfMemoryError: Java heap space 15873 | wall 16.2 s rss 355 MiB | maxMemory 232 MiB | load 34.37 21.86 18.14
+  main -Xmx247m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 12778 | wall 13.1 s rss 373 MiB | maxMemory 248 MiB | load 33.17 22.01 18.23
+  main -Xmx239m H2 wendk2d20: R E java.lang.OutOfMemoryError: Java heap space 11849 | wall 12.1 s rss 328 MiB | maxMemory 240 MiB | load 32.84 22.50 18.47
+  main -Xmx243m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 11481 | wall 11.8 s rss 336 MiB | maxMemory 248 MiB | load 31.85 22.63 18.57
+  main -Xmx241m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 11104 | wall 11.2 s rss 337 MiB | maxMemory 248 MiB | load 35.78 23.94 19.10
+  main -Xmx240m H2 wendk2d20: R E java.lang.OutOfMemoryError: Java heap space 11300 | wall 11.5 s rss 364 MiB | maxMemory 240 MiB | load 34.73 24.10 19.22
+MIN main H2 wendk2d20: 241 MiB (answer 51380214 chars; 4.918 of the text as Latin-1)
+  main -Xmx242m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 11187 | wall 11.3 s rss 375 MiB | maxMemory 248 MiB | load 35.60 24.64 19.47
+  main -Xmx245m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 10925 | wall 11.1 s rss 373 MiB | maxMemory 248 MiB | load 34.86 25.02 19.69
+  swap -Xmx4096m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 3207 | wall 3.5 s rss 528 MiB | maxMemory 4096 MiB | load 34.86 25.02 19.69
+  swap -Xmx2052m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 3192 | wall 3.5 s rss 527 MiB | maxMemory 2056 MiB | load 35.35 25.28 19.81
+  swap -Xmx1030m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 3099 | wall 3.4 s rss 529 MiB | maxMemory 1032 MiB | load 39.09 26.23 20.18
+  swap -Xmx519m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 3474 | wall 3.9 s rss 528 MiB | maxMemory 520 MiB | load 39.32 26.49 20.31
+  swap -Xmx263m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 3172 | wall 3.4 s rss 528 MiB | maxMemory 264 MiB | load 39.32 26.49 20.31
+  swap -Xmx135m H2 wendk2d20: R E java.lang.OutOfMemoryError: Java heap space 3241 | wall 3.5 s rss 336 MiB | maxMemory 136 MiB | load 38.42 26.51 20.35
+  swap -Xmx199m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 3238 | wall 3.5 s rss 471 MiB | maxMemory 200 MiB | load 37.50 26.52 20.39
+  swap -Xmx167m H2 wendk2d20: R E java.lang.OutOfMemoryError: Java heap space 2996 | wall 3.2 s rss 433 MiB | maxMemory 168 MiB | load 36.74 26.54 20.43
+  swap -Xmx183m H2 wendk2d20: R E java.lang.OutOfMemoryError: Java heap space 3325 | wall 3.6 s rss 433 MiB | maxMemory 184 MiB | load 36.74 26.54 20.43
+  swap -Xmx191m H2 wendk2d20: R E java.lang.OutOfMemoryError: Java heap space 2887 | wall 3.1 s rss 434 MiB | maxMemory 192 MiB | load 37.96 26.97 20.62
+  swap -Xmx195m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 3261 | wall 3.6 s rss 471 MiB | maxMemory 200 MiB | load 38.20 27.20 20.74
+  swap -Xmx193m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 3043 | wall 3.3 s rss 471 MiB | maxMemory 200 MiB | load 37.47 27.23 20.79
+  swap -Xmx192m H2 wendk2d20: R E java.lang.OutOfMemoryError: Java heap space 3352 | wall 3.6 s rss 434 MiB | maxMemory 192 MiB | load 37.47 27.23 20.79
+MIN swap H2 wendk2d20: 193 MiB (answer 51380214 chars; 3.939 of the text as Latin-1)
+  swap -Xmx194m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 3411 | wall 3.8 s rss 471 MiB | maxMemory 200 MiB | load 36.79 27.26 20.83
+  swap -Xmx196m H2 wendk2d20: R A 51380214 71ce0543f53ba7d9 3343 | wall 3.6 s rss 471 MiB | maxMemory 200 MiB | load 35.52 27.15 20.83
+  main -Xmx4096m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 11232 | wall 11.4 s rss 1026 MiB | maxMemory 4096 MiB | load 36.75 27.69 21.10
+  main -Xmx2052m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 10563 | wall 10.8 s rss 1033 MiB | maxMemory 2056 MiB | load 37.21 28.23 21.41
+  main -Xmx1030m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 9814 | wall 10.0 s rss 1031 MiB | maxMemory 1032 MiB | load 34.94 28.04 21.42
+  main -Xmx519m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 10053 | wall 10.2 s rss 631 MiB | maxMemory 520 MiB | load 33.81 28.04 21.49
+  main -Xmx263m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 9584 | wall 9.7 s rss 353 MiB | maxMemory 264 MiB | load 36.10 28.71 21.81
+  main -Xmx135m H2 wallk2d20: R E java.lang.OutOfMemoryError: Java heap space 9919 | wall 10.1 s rss 256 MiB | maxMemory 136 MiB | load 34.46 28.60 21.85
+  main -Xmx199m H2 wallk2d20: R E java.lang.OutOfMemoryError: Java heap space 10226 | wall 10.4 s rss 320 MiB | maxMemory 200 MiB | load 34.90 28.88 22.03
+  main -Xmx231m H2 wallk2d20: R E java.lang.OutOfMemoryError: Java heap space 10205 | wall 10.4 s rss 358 MiB | maxMemory 232 MiB | load 34.20 28.93 22.13
+  main -Xmx247m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 9805 | wall 9.9 s rss 367 MiB | maxMemory 248 MiB | load 33.18 28.89 22.19
+  main -Xmx239m H2 wallk2d20: R E java.lang.OutOfMemoryError: Java heap space 9498 | wall 9.7 s rss 360 MiB | maxMemory 240 MiB | load 33.21 29.02 22.31
+  main -Xmx243m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 9376 | wall 9.5 s rss 337 MiB | maxMemory 248 MiB | load 31.88 28.88 22.34
+  main -Xmx241m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 9436 | wall 9.7 s rss 374 MiB | maxMemory 248 MiB | load 30.73 28.73 22.36
+  main -Xmx240m H2 wallk2d20: R E java.lang.OutOfMemoryError: Java heap space 9798 | wall 10.0 s rss 360 MiB | maxMemory 240 MiB | load 32.01 29.07 22.56
+MIN main H2 wallk2d20: 241 MiB (answer 52428789 chars; 4.820 of the text as Latin-1)
+  main -Xmx242m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 10452 | wall 10.6 s rss 335 MiB | maxMemory 248 MiB | load 30.63 28.87 22.56
+  main -Xmx245m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 9640 | wall 9.8 s rss 361 MiB | maxMemory 248 MiB | load 30.32 28.87 22.64
+  swap -Xmx4096m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 2559 | wall 2.8 s rss 524 MiB | maxMemory 4096 MiB | load 29.26 28.67 22.60
+  swap -Xmx2052m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 2689 | wall 2.9 s rss 525 MiB | maxMemory 2056 MiB | load 29.26 28.67 22.60
+  swap -Xmx1030m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 2606 | wall 2.9 s rss 526 MiB | maxMemory 1032 MiB | load 30.28 28.89 22.72
+  swap -Xmx519m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 2577 | wall 2.9 s rss 525 MiB | maxMemory 520 MiB | load 30.28 28.89 22.72
+  swap -Xmx263m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 2673 | wall 3.0 s rss 525 MiB | maxMemory 264 MiB | load 31.14 29.09 22.82
+  swap -Xmx135m H2 wallk2d20: R E java.lang.OutOfMemoryError: Java heap space 2280 | wall 2.6 s rss 335 MiB | maxMemory 136 MiB | load 31.14 29.09 22.82
+  swap -Xmx199m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 2570 | wall 2.8 s rss 474 MiB | maxMemory 200 MiB | load 30.88 29.08 22.85
+  swap -Xmx167m H2 wallk2d20: R E java.lang.OutOfMemoryError: Java heap space 2359 | wall 2.6 s rss 431 MiB | maxMemory 168 MiB | load 31.21 29.17 22.93
+  swap -Xmx183m H2 wallk2d20: R E java.lang.OutOfMemoryError: Java heap space 2209 | wall 2.5 s rss 432 MiB | maxMemory 184 MiB | load 31.21 29.17 22.93
+  swap -Xmx191m H2 wallk2d20: R E java.lang.OutOfMemoryError: Java heap space 2356 | wall 2.6 s rss 432 MiB | maxMemory 192 MiB | load 30.16 28.99 22.90
+  swap -Xmx195m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 2411 | wall 2.7 s rss 473 MiB | maxMemory 200 MiB | load 30.16 28.99 22.90
+  swap -Xmx193m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 2506 | wall 2.7 s rss 473 MiB | maxMemory 200 MiB | load 29.50 28.87 22.89
+  swap -Xmx192m H2 wallk2d20: R E java.lang.OutOfMemoryError: Java heap space 2437 | wall 2.7 s rss 432 MiB | maxMemory 192 MiB | load 29.50 28.87 22.89
+MIN swap H2 wallk2d20: 193 MiB (answer 52428789 chars; 3.860 of the text as Latin-1)
+  swap -Xmx194m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 2405 | wall 2.7 s rss 473 MiB | maxMemory 200 MiB | load 30.18 29.02 22.98
+  swap -Xmx196m H2 wallk2d20: R A 52428789 dd3d89655a8e7648 2563 | wall 2.8 s rss 473 MiB | maxMemory 200 MiB | load 29.45 28.89 22.97
+  main -Xmx4096m H2 wendk2d21: R A 102760438 cd838368354e6cd9 16153 | wall 16.4 s rss 1325 MiB | maxMemory 4096 MiB | load 28.23 28.66 22.99
+  main -Xmx2052m H2 wendk2d21: R A 102760438 cd838368354e6cd9 16163 | wall 16.3 s rss 1002 MiB | maxMemory 2056 MiB | load 27.59 28.49 23.03
+  main -Xmx1030m H2 wendk2d21: R A 102760438 cd838368354e6cd9 16150 | wall 16.3 s rss 1146 MiB | maxMemory 1032 MiB | load 27.56 28.44 23.11
+  main -Xmx519m H2 wendk2d21: R A 102760438 cd838368354e6cd9 16334 | wall 16.5 s rss 653 MiB | maxMemory 520 MiB | load 26.70 28.16 23.13
+  main -Xmx263m H2 wendk2d21: R E java.lang.OutOfMemoryError: Java heap space 16897 | wall 17.1 s rss 381 MiB | maxMemory 264 MiB | load 25.69 27.87 23.11
+  main -Xmx391m H2 wendk2d21: R E java.lang.OutOfMemoryError: Java heap space 16124 | wall 16.3 s rss 484 MiB | maxMemory 392 MiB | load 24.82 27.57 23.09
+  main -Xmx455m H2 wendk2d21: R E java.lang.OutOfMemoryError: Java heap space 15968 | wall 16.2 s rss 586 MiB | maxMemory 456 MiB | load 24.52 27.31 23.09
+  main -Xmx487m H2 wendk2d21: R A 102760438 cd838368354e6cd9 16484 | wall 16.7 s rss 616 MiB | maxMemory 488 MiB | load 24.69 27.20 23.13
+  main -Xmx471m H2 wendk2d21: R E java.lang.OutOfMemoryError: Java heap space 16203 | wall 16.4 s rss 564 MiB | maxMemory 472 MiB | load 24.06 26.94 23.11
+  main -Xmx479m H2 wendk2d21: R E java.lang.OutOfMemoryError: Java heap space 15365 | wall 15.5 s rss 571 MiB | maxMemory 480 MiB | load 24.70 26.94 23.17
+  main -Xmx483m H2 wendk2d21: R A 102760438 cd838368354e6cd9 15865 | wall 16.1 s rss 619 MiB | maxMemory 488 MiB | load 25.74 26.99 23.27
+  main -Xmx481m H2 wendk2d21: R A 102760438 cd838368354e6cd9 15532 | wall 15.7 s rss 620 MiB | maxMemory 488 MiB | load 26.49 27.10 23.38
+  main -Xmx480m H2 wendk2d21: R E java.lang.OutOfMemoryError: Java heap space 15854 | wall 16.0 s rss 608 MiB | maxMemory 480 MiB | load 25.65 26.88 23.37
+MIN main H2 wendk2d21: 481 MiB (answer 102760438 chars; 4.908 of the text as Latin-1)
+  main -Xmx482m H2 wendk2d21: R A 102760438 cd838368354e6cd9 16520 | wall 16.7 s rss 617 MiB | maxMemory 488 MiB | load 24.80 26.64 23.34
+  main -Xmx490m H2 wendk2d21: R A 102760438 cd838368354e6cd9 15982 | wall 16.2 s rss 590 MiB | maxMemory 496 MiB | load 25.22 26.63 23.41
+  swap -Xmx4096m H2 wendk2d21: R A 102760438 cd838368354e6cd9 4771 | wall 5.1 s rss 986 MiB | maxMemory 4096 MiB | load 26.00 26.77 23.48
+  swap -Xmx2052m H2 wendk2d21: R A 102760438 cd838368354e6cd9 4651 | wall 4.9 s rss 986 MiB | maxMemory 2056 MiB | load 25.76 26.70 23.48
+  swap -Xmx1030m H2 wendk2d21: R A 102760438 cd838368354e6cd9 4497 | wall 4.8 s rss 987 MiB | maxMemory 1032 MiB | load 25.62 26.66 23.48
+  swap -Xmx519m H2 wendk2d21: R A 102760438 cd838368354e6cd9 4570 | wall 4.9 s rss 986 MiB | maxMemory 520 MiB | load 25.33 26.58 23.47
+  swap -Xmx263m H2 wendk2d21: R E java.lang.OutOfMemoryError: Java heap space 4499 | wall 4.8 s rss 599 MiB | maxMemory 264 MiB | load 25.46 26.59 23.49
+  swap -Xmx391m H2 wendk2d21: R E java.lang.OutOfMemoryError: Java heap space 4554 | wall 4.8 s rss 797 MiB | maxMemory 392 MiB | load 25.83 26.64 23.53
+  swap -Xmx455m H2 wendk2d21: R A 102760438 cd838368354e6cd9 4662 | wall 4.9 s rss 899 MiB | maxMemory 456 MiB | load 25.44 26.55 23.52
+  swap -Xmx423m H2 wendk2d21: R A 102760438 cd838368354e6cd9 4729 | wall 5.0 s rss 901 MiB | maxMemory 424 MiB | load 24.76 26.39 23.48
+  swap -Xmx407m H2 wendk2d21: R A 102760438 cd838368354e6cd9 4588 | wall 4.9 s rss 895 MiB | maxMemory 408 MiB | load 23.98 26.20 23.43
+  swap -Xmx399m H2 wendk2d21: R A 102760438 cd838368354e6cd9 4612 | wall 4.9 s rss 887 MiB | maxMemory 400 MiB | load 24.70 26.32 23.48
+  swap -Xmx395m H2 wendk2d21: R A 102760438 cd838368354e6cd9 4680 | wall 4.9 s rss 888 MiB | maxMemory 400 MiB | load 24.49 26.24 23.47
+  swap -Xmx393m H2 wendk2d21: R A 102760438 cd838368354e6cd9 4565 | wall 4.8 s rss 887 MiB | maxMemory 400 MiB | load 24.45 26.21 23.48
+  swap -Xmx392m H2 wendk2d21: R E java.lang.OutOfMemoryError: Java heap space 4434 | wall 4.7 s rss 797 MiB | maxMemory 392 MiB | load 23.93 26.07 23.44
+MIN swap H2 wendk2d21: 393 MiB (answer 102760438 chars; 4.010 of the text as Latin-1)
+  swap -Xmx394m H2 wendk2d21: R A 102760438 cd838368354e6cd9 4766 | wall 5.1 s rss 888 MiB | maxMemory 400 MiB | load 23.22 25.89 23.39
+  swap -Xmx400m H2 wendk2d21: R A 102760438 cd838368354e6cd9 4562 | wall 4.8 s rss 889 MiB | maxMemory 400 MiB | load 22.80 25.75 23.36
+# end 2026-12-29 22:59:06
+# ---- BEFORE 62f78777ac, at ac563197e1 (the answer read in place, the request still live while it is read): the one cell where the swapped side needed MORE than main
+MIN main MongoDb joinsleft8800: 1169 MiB (answer 583726116 chars; 2.100 of the text as Latin-1)
+MIN swap MongoDb joinsleft8800: 1185 MiB (answer 583726116 chars; 2.129 of the text as Latin-1)

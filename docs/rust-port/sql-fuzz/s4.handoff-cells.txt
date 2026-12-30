@@ -1,0 +1,705 @@
+# S4 helper handoff, 2026-12-29/30, AC, tip 62f78777ac: THE FROZEN DEPTH ANSWERS THROUGH THE HAND-OFF at -Xmx512m and -Xmx256m (types2's HandOffCells.java: lines 5 to 166 of rust/oracles/mir/depth-answers.tsv.zst, every shape at main's deepest answer, a fresh JVM a line; main's side is the FROZEN answer, taken at -Xmx12g). SAME = the swapped product's answer is the frozen one.
+# SUMMARY -Xmx512m:   18 BOTH-REFU    7 DIFFERENT  323 SAME 
+# SUMMARY -Xmx256m:   18 BOTH-REFU   13 DIFFERENT    1 NOT-LOADE  305 SAME 
+# The DIFFERENT cells are the swapped side's `Java heap space` on answers of 304 to 584 million chars at 512m and 141 to 584 million at 256m: twice the text is past the heap, main's least too. NOT-LOADED at 256m is the DRIVER's own reading of line 142's input (main's Json.parse and SeamMirJson.readType out of heap; it loads at -Xmx320m), not a cell.
+# ---- -Xmx512m
+# 2026-12-29 22:46:14 power Now drawing from 'AC Power'
+CELL	AND chain in a filter	4928	SQLite	SAME	187 ms
+CELL	AND chain in a filter	5872	ClickHouse	SAME	175 ms
+CELL	AND chain in a filter	6160	H2	SAME	197 ms
+CELL	AND chain in a filter	6160	MySql	SAME	100 ms
+CELL	AND chain in a filter	6480	Postgres	SAME	168 ms
+CELL	AND chain in a filter	6848	Snowflake	SAME	193 ms
+CELL	AND chain in a filter	7248	DuckDb	SAME	197 ms
+CELL	AND chain in a filter	7248	BigQuery	SAME	120 ms
+CELL	AND chain in a filter	7696	MariaDb	SAME	171 ms
+CELL	AND chain in a filter	7710	MongoDb	SAME	231 ms
+CELL	AND chain in a filter	8224	Trino	SAME	204 ms
+CELL	AND chain in a filter	8224	Databricks	SAME	155 ms
+CELL	CONCAT chain	13696	SQLite	SAME	257 ms
+CELL	CONCAT chain	13696	BigQuery	SAME	216 ms
+CELL	CONCAT chain	18944	DuckDb	SAME	322 ms
+CELL	CONCAT chain	18944	H2	SAME	215 ms
+CELL	CONCAT chain	18944	Postgres	SAME	233 ms
+CELL	CONCAT chain	18944	Trino	SAME	190 ms
+CELL	CONCAT chain	18944	Databricks	SAME	177 ms
+CELL	CONCAT chain	18944	ClickHouse	SAME	168 ms
+CELL	CONCAT chain	18944	Snowflake	SAME	158 ms
+CELL	CONCAT chain	18944	MariaDb	SAME	169 ms
+CELL	CONCAT chain	18944	MySql	SAME	178 ms
+CELL	CONCAT chain	18944	MongoDb	SAME	173 ms
+CELL	CTEs in a definition	8800	BigQuery	SAME	1753 ms
+CELL	CTEs in a definition	9472	DuckDb	SAME	1923 ms
+CELL	CTEs in a definition	11193	ClickHouse	SAME	2605 ms
+CELL	CTEs in a definition	11200	H2	SAME	2507 ms
+CELL	CTEs in a definition	11200	Postgres	SAME	2372 ms
+CELL	CTEs in a definition	12320	SQLite	DIFFERENT(main: A 304106911 4d7c41f1285a1cb1 | swapped: E java.lang.OutOfMemoryError: Java heap space)	2800 ms
+CELL	CTEs in a definition	12320	Databricks	DIFFERENT(main: A 304230121 9757ec4f12abfa9d | swapped: E java.lang.OutOfMemoryError: Java heap space)	2486 ms
+CELL	CTEs in a definition	12320	Snowflake	DIFFERENT(main: A 304254761 927e522f8f54b269 | swapped: E java.lang.OutOfMemoryError: Java heap space)	8625 ms
+CELL	CTEs in a definition	12320	MySql	DIFFERENT(main: A 304230121 b5e8e45e5e105429 | swapped: E java.lang.OutOfMemoryError: Java heap space)	2382 ms
+CELL	CTEs in a definition	13696	Trino	DIFFERENT(main: A 375900457 89e02a8516d13fa9 | swapped: E java.lang.OutOfMemoryError: Java heap space)	2988 ms
+CELL	CTEs in a definition	13696	MariaDb	DIFFERENT(main: A 375900457 89e02a8516d13fa9 | swapped: E java.lang.OutOfMemoryError: Java heap space)	2811 ms
+CELL	CTEs in a definition	15424	MongoDb	SAME	250 ms
+CELL	CTEs in the body	11200	H2	SAME	308 ms
+CELL	CTEs in the body	13696	SQLite	SAME	315 ms
+CELL	CTEs in the body	15424	DuckDb	SAME	613 ms
+CELL	CTEs in the body	15424	Postgres	SAME	505 ms
+CELL	CTEs in the body	15424	Databricks	SAME	371 ms
+CELL	CTEs in the body	15424	ClickHouse	SAME	582 ms
+CELL	CTEs in the body	15424	MariaDb	SAME	142 ms
+CELL	CTEs in the body	15424	MySql	SAME	140 ms
+CELL	CTEs in the body	15424	MongoDb	SAME	163 ms
+CELL	CTEs in the body	17600	BigQuery	SAME	369 ms
+CELL	CTEs in the body	20544	Trino	SAME	893 ms
+CELL	CTEs in the body	20544	Snowflake	SAME	41136 ms
+CELL	EXISTS in a filter	4096	SQLite	SAME	1345 ms
+CELL	EXISTS in a filter	4928	MariaDb	SAME	199 ms
+CELL	EXISTS in a filter	4928	MySql	SAME	81 ms
+CELL	EXISTS in a filter	5131	ClickHouse	SAME	14729 ms
+CELL	EXISTS in a filter	5132	BigQuery	SAME	1920 ms
+CELL	EXISTS in a filter	5358	Snowflake	SAME	186 ms
+CELL	EXISTS in a filter	5600	MongoDb	SAME	216 ms
+CELL	EXISTS in a filter	9472	DuckDb	SAME	213 ms
+CELL	EXISTS in a filter	9472	H2	SAME	119 ms
+CELL	EXISTS in a filter	9472	Postgres	SAME	84 ms
+CELL	EXISTS in a filter	9472	Trino	SAME	75 ms
+CELL	EXISTS in a filter	9472	Databricks	SAME	69 ms
+CELL	IN subqueries	3419	ClickHouse	SAME	6389 ms
+CELL	IN subqueries	4096	SQLite	SAME	2389 ms
+CELL	IN subqueries	4246	MySql	SAME	204 ms
+CELL	IN subqueries	4251	BigQuery	SAME	2860 ms
+CELL	IN subqueries	4339	MariaDb	SAME	205 ms
+CELL	IN subqueries	5358	Snowflake	SAME	230 ms
+CELL	IN subqueries	5594	MongoDb	SAME	283 ms
+CELL	IN subqueries	7247	Trino	SAME	303 ms
+CELL	IN subqueries	7695	H2	SAME	282 ms
+CELL	IN subqueries	7695	Databricks	SAME	147 ms
+CELL	IN subqueries	8812	DuckDb	SAME	262 ms
+CELL	IN subqueries	8812	Postgres	SAME	168 ms
+CELL	NOT calls in a filter	7696	SQLite	SAME	134 ms
+CELL	NOT calls in a filter	7696	ClickHouse	SAME	54 ms
+CELL	NOT calls in a filter	7696	Snowflake	SAME	43 ms
+CELL	NOT calls in a filter	8192	MySql	SAME	129 ms
+CELL	NOT calls in a filter	8800	MongoDb	SAME	175 ms
+CELL	NOT calls in a filter	10240	Databricks	SAME	147 ms
+CELL	NOT calls in a filter	11200	DuckDb	SAME	159 ms
+CELL	NOT calls in a filter	11200	H2	SAME	107 ms
+CELL	NOT calls in a filter	11200	Postgres	SAME	47 ms
+CELL	NOT calls in a filter	11200	Trino	SAME	50 ms
+CELL	NOT calls in a filter	11200	BigQuery	SAME	50 ms
+CELL	NOT calls in a filter	11200	MariaDb	SAME	36 ms
+CELL	PLUS chain to the left	6480	SQLite	SAME	165 ms
+CELL	PLUS chain to the left	6832	ClickHouse	SAME	154 ms
+CELL	PLUS chain to the left	6832	Snowflake	SAME	83 ms
+CELL	PLUS chain to the left	6832	MySql	SAME	34 ms
+CELL	PLUS chain to the left	8800	MariaDb	SAME	158 ms
+CELL	PLUS chain to the left	9472	DuckDb	SAME	160 ms
+CELL	PLUS chain to the left	9472	H2	SAME	133 ms
+CELL	PLUS chain to the left	9472	Postgres	SAME	57 ms
+CELL	PLUS chain to the left	9472	Trino	SAME	71 ms
+CELL	PLUS chain to the left	9472	Databricks	SAME	56 ms
+CELL	PLUS chain to the left	9472	BigQuery	SAME	67 ms
+CELL	PLUS chain to the left	12320	MongoDb	SAME	229 ms
+CELL	PLUS chain to the right	6480	SQLite	SAME	153 ms
+CELL	PLUS chain to the right	6832	ClickHouse	SAME	164 ms
+CELL	PLUS chain to the right	6832	Snowflake	SAME	105 ms
+CELL	PLUS chain to the right	6832	MySql	SAME	37 ms
+CELL	PLUS chain to the right	8800	Trino	SAME	178 ms
+CELL	PLUS chain to the right	8800	MariaDb	SAME	120 ms
+CELL	PLUS chain to the right	9472	DuckDb	SAME	164 ms
+CELL	PLUS chain to the right	9472	H2	SAME	135 ms
+CELL	PLUS chain to the right	9472	Postgres	SAME	64 ms
+CELL	PLUS chain to the right	9472	Databricks	SAME	62 ms
+CELL	PLUS chain to the right	9472	BigQuery	SAME	87 ms
+CELL	PLUS chain to the right	12320	MongoDb	SAME	233 ms
+CELL	a delete's filter	24640	Postgres	SAME	161 ms
+CELL	a delete's filter	24640	DuckDb	SAME	80 ms
+CELL	a delete's filter	24640	H2	SAME	50 ms
+CELL	a delete's filter	131072	ClickHouse	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on ClickHouse: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests mo
+CELL	a delete's filter	131072	Trino	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on Trino: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more than 65
+CELL	a delete's filter	131072	Databricks	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on Databricks: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests mo
+CELL	a delete's filter	131072	SQLite	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on SQLite: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more than 
+CELL	a delete's filter	131072	BigQuery	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on BigQuery: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more t
+CELL	a delete's filter	131072	MariaDb	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on MariaDb: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more tha
+CELL	a delete's filter	131072	Snowflake	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on Snowflake: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more
+CELL	a delete's filter	131072	MongoDb	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on MongoDb: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more tha
+CELL	a delete's filter	131072	MySql	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on MySql: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more than 65
+CELL	an insert's query	8800	DuckDb	SAME	172 ms
+CELL	an insert's query	8800	H2	SAME	63 ms
+CELL	an insert's query	9472	Postgres	SAME	129 ms
+CELL	an insert's query	131072	SQLite	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on SQLite: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests m
+CELL	an insert's query	131072	Trino	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on Trino: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests mor
+CELL	an insert's query	131072	Databricks	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on Databricks: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR
+CELL	an insert's query	131072	ClickHouse	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on ClickHouse: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR
+CELL	an insert's query	131072	Snowflake	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on Snowflake: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR n
+CELL	an insert's query	131072	BigQuery	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on BigQuery: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nes
+CELL	an insert's query	131072	MongoDb	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on MongoDb: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests
+CELL	an insert's query	131072	MariaDb	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on MariaDb: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests
+CELL	an insert's query	131072	MySql	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on MySql: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests mor
+CELL	array literals	1000 capped	DuckDb	SAME	109 ms
+CELL	array literals	1000 capped	H2	SAME	11 ms
+CELL	array literals	1000 capped	Postgres	SAME	12 ms
+CELL	array literals	1000 capped	Trino	SAME	6 ms
+CELL	array literals	1000 capped	Databricks	SAME	7 ms
+CELL	array literals	1000 capped	ClickHouse	SAME	6 ms
+CELL	array literals	1000 capped	Snowflake	SAME	8 ms
+CELL	array literals	1000 capped	MariaDb	SAME	8 ms
+CELL	array literals	1000 capped	MySql	SAME	6 ms
+CELL	array literals	1000 capped	SQLite	SAME	9 ms
+CELL	array literals	1000 capped	MongoDb	SAME	6 ms
+CELL	array literals	1000 capped	BigQuery	SAME	7 ms
+CELL	array types	61568	SQLite	SAME	205 ms
+CELL	array types	61568	BigQuery	SAME	100 ms
+CELL	array types	131072	DuckDb	SAME	288 ms
+CELL	array types	131072	Postgres	SAME	231 ms
+CELL	array types	131072	H2	SAME	139 ms
+CELL	array types	131072	Trino	SAME	184 ms
+CELL	array types	131072	Databricks	SAME	179 ms
+CELL	array types	131072	ClickHouse	SAME	158 ms
+CELL	array types	131072	Snowflake	SAME	154 ms
+CELL	array types	131072	MariaDb	SAME	160 ms
+CELL	array types	131072	MySql	SAME	138 ms
+CELL	array types	131072	MongoDb	SAME	162 ms
+CELL	calls of one argument	7696	SQLite	SAME	153 ms
+CELL	calls of one argument	7696	Snowflake	SAME	62 ms
+CELL	calls of one argument	7696	MySql	SAME	33 ms
+CELL	calls of one argument	8192	ClickHouse	SAME	157 ms
+CELL	calls of one argument	10240	BigQuery	SAME	130 ms
+CELL	calls of one argument	10240	MariaDb	SAME	87 ms
+CELL	calls of one argument	11200	DuckDb	SAME	168 ms
+CELL	calls of one argument	11200	Postgres	SAME	96 ms
+CELL	calls of one argument	11200	Trino	SAME	61 ms
+CELL	calls of one argument	11200	Databricks	SAME	43 ms
+CELL	calls of one argument	12320	H2	SAME	162 ms
+CELL	calls of one argument	12320	MongoDb	SAME	83 ms
+CELL	case chain in condition	5360	SQLite	SAME	183 ms
+CELL	case chain in condition	5600	ClickHouse	SAME	2093 ms
+CELL	case chain in condition	6160	MariaDb	SAME	192 ms
+CELL	case chain in condition	6160	MySql	SAME	136 ms
+CELL	case chain in condition	7248	DuckDb	SAME	230 ms
+CELL	case chain in condition	7696	BigQuery	SAME	204 ms
+CELL	case chain in condition	8224	Postgres	SAME	235 ms
+CELL	case chain in condition	8224	Databricks	SAME	221 ms
+CELL	case chain in condition	8800	Snowflake	SAME	273 ms
+CELL	case chain in condition	9472	Trino	SAME	244 ms
+CELL	case chain in condition	9472	MongoDb	SAME	214 ms
+CELL	case chain in condition	12320	H2	SAME	307 ms
+CELL	case chain in otherwise	5602	ClickHouse	SAME	261 ms
+CELL	case chain in otherwise	5856	SQLite	SAME	225 ms
+CELL	case chain in otherwise	6848	Snowflake	SAME	226 ms
+CELL	case chain in otherwise	7696	DuckDb	SAME	271 ms
+CELL	case chain in otherwise	7696	MariaDb	SAME	128 ms
+CELL	case chain in otherwise	7696	MySql	SAME	104 ms
+CELL	case chain in otherwise	8192	Postgres	SAME	265 ms
+CELL	case chain in otherwise	8192	BigQuery	SAME	158 ms
+CELL	case chain in otherwise	10272	H2	SAME	271 ms
+CELL	case chain in otherwise	10272	MongoDb	SAME	187 ms
+CELL	case chain in otherwise	13696	Trino	SAME	341 ms
+CELL	case chain in otherwise	13696	Databricks	SAME	219 ms
+CELL	case chain in then	5360	SQLite	SAME	196 ms
+CELL	case chain in then	5602	ClickHouse	SAME	217 ms
+CELL	case chain in then	6480	Snowflake	SAME	226 ms
+CELL	case chain in then	7248	DuckDb	SAME	214 ms
+CELL	case chain in then	7696	MariaDb	SAME	233 ms
+CELL	case chain in then	7696	MySql	SAME	212 ms
+CELL	case chain in then	8192	Postgres	SAME	230 ms
+CELL	case chain in then	8192	BigQuery	SAME	208 ms
+CELL	case chain in then	8800	Trino	SAME	270 ms
+CELL	case chain in then	8800	Databricks	SAME	206 ms
+CELL	case chain in then	8800	MongoDb	SAME	128 ms
+CELL	case chain in then	8812	H2	SAME	258 ms
+CELL	casts	7696	SQLite	SAME	122 ms
+CELL	casts	8192	ClickHouse	SAME	202 ms
+CELL	casts	8192	Snowflake	SAME	45 ms
+CELL	casts	11200	BigQuery	SAME	147 ms
+CELL	casts	11200	MongoDb	SAME	91 ms
+CELL	casts	12320	DuckDb	SAME	159 ms
+CELL	casts	12320	H2	SAME	90 ms
+CELL	casts	12320	Postgres	SAME	67 ms
+CELL	casts	12320	Trino	SAME	54 ms
+CELL	casts	12320	Databricks	SAME	35 ms
+CELL	casts	12320	MariaDb	SAME	38 ms
+CELL	casts	12320	MySql	SAME	47 ms
+CELL	groups	12320	Snowflake	SAME	131 ms
+CELL	groups	12320	ClickHouse	SAME	40 ms
+CELL	groups	12320	SQLite	SAME	39 ms
+CELL	groups	22400	BigQuery	SAME	171 ms
+CELL	groups	22400	MongoDb	SAME	59 ms
+CELL	groups	24640	Databricks	SAME	156 ms
+CELL	groups	24640	MariaDb	SAME	74 ms
+CELL	groups	24640	Trino	SAME	65 ms
+CELL	groups	24640	DuckDb	SAME	68 ms
+CELL	groups	24640	H2	SAME	58 ms
+CELL	groups	24640	Postgres	SAME	54 ms
+CELL	groups	24640	MySql	SAME	68 ms
+CELL	joins to the left	8800	MongoDb	DIFFERENT(main: A 583726116 a9730f3e7e79fbc1 | swapped: E java.lang.OutOfMemoryError: Java heap space)	7044 ms
+CELL	joins to the left	9472	ClickHouse	SAME	249 ms
+CELL	joins to the left	10272	H2	SAME	239 ms
+CELL	joins to the left	10272	MariaDb	SAME	121 ms
+CELL	joins to the left	10272	MySql	SAME	121 ms
+CELL	joins to the left	11200	Postgres	SAME	271 ms
+CELL	joins to the left	11200	Trino	SAME	161 ms
+CELL	joins to the left	11200	SQLite	SAME	104 ms
+CELL	joins to the left	12320	DuckDb	SAME	307 ms
+CELL	joins to the left	12320	Snowflake	SAME	133 ms
+CELL	joins to the left	15392	BigQuery	SAME	284 ms
+CELL	joins to the left	17600	Databricks	SAME	357 ms
+CELL	joins to the right	10272	MariaDb	SAME	243 ms
+CELL	joins to the right	10272	MySql	SAME	112 ms
+CELL	joins to the right	11200	Postgres	SAME	268 ms
+CELL	joins to the right	11200	SQLite	SAME	124 ms
+CELL	joins to the right	11200	Trino	SAME	123 ms
+CELL	joins to the right	12320	DuckDb	SAME	303 ms
+CELL	joins to the right	12320	Snowflake	SAME	161 ms
+CELL	joins to the right	15392	BigQuery	SAME	383 ms
+CELL	joins to the right	17600	Databricks	SAME	343 ms
+CELL	joins to the right	17618	H2	SAME	384 ms
+CELL	joins to the right	24640	ClickHouse	SAME	378 ms
+CELL	joins to the right	24640	MongoDb	SAME	241 ms
+CELL	lambdas	2864	MySql	SAME	434 ms
+CELL	lambdas	3160	SQLite	SAME	5146 ms
+CELL	lambdas	3160	MariaDb	SAME	385 ms
+CELL	lambdas	3419	Snowflake	SAME	11732 ms
+CELL	lambdas	3515	ClickHouse	SAME	184 ms
+CELL	lambdas	4112	DuckDb	SAME	396 ms
+CELL	lambdas	4240	Trino	SAME	168 ms
+CELL	lambdas	4240	Databricks	SAME	85 ms
+CELL	lambdas	5136	BigQuery	SAME	11774 ms
+CELL	lambdas	10272	H2	SAME	163 ms
+CELL	lambdas	10272	Postgres	SAME	68 ms
+CELL	lambdas	10272	MongoDb	SAME	163 ms
+CELL	scalar subqueries	4096	SQLite	SAME	1170 ms
+CELL	scalar subqueries	4096	Snowflake	SAME	96 ms
+CELL	scalar subqueries	4096	MariaDb	SAME	43 ms
+CELL	scalar subqueries	4096	MySql	SAME	41 ms
+CELL	scalar subqueries	4240	BigQuery	SAME	1181 ms
+CELL	scalar subqueries	4556	ClickHouse	SAME	148 ms
+CELL	scalar subqueries	5865	Databricks	SAME	183 ms
+CELL	scalar subqueries	6490	MongoDb	SAME	246 ms
+CELL	scalar subqueries	6493	Postgres	SAME	218 ms
+CELL	scalar subqueries	7246	Trino	SAME	200 ms
+CELL	scalar subqueries	8224	H2	SAME	215 ms
+CELL	scalar subqueries	8810	DuckDb	SAME	206 ms
+CELL	selects in FROM	4096	MariaDb	SAME	483 ms
+CELL	selects in FROM	4096	MySql	SAME	338 ms
+CELL	selects in FROM	4736	BigQuery	SAME	1126 ms
+CELL	selects in FROM	6160	Databricks	SAME	892 ms
+CELL	selects in FROM	6848	Trino	SAME	1032 ms
+CELL	selects in FROM	8800	DuckDb	SAME	148 ms
+CELL	selects in FROM	8800	H2	SAME	58 ms
+CELL	selects in FROM	8800	ClickHouse	SAME	37 ms
+CELL	selects in FROM	9472	Postgres	SAME	128 ms
+CELL	selects in FROM	9472	SQLite	SAME	71 ms
+CELL	selects in FROM	9472	Snowflake	SAME	47 ms
+CELL	selects in FROM	9485	MongoDb	SAME	200 ms
+CELL	struct literals	1000 capped	DuckDb	SAME	102 ms
+CELL	struct literals	1000 capped	H2	SAME	14 ms
+CELL	struct literals	1000 capped	Postgres	SAME	9 ms
+CELL	struct literals	1000 capped	Trino	SAME	319 ms
+CELL	struct literals	1000 capped	Databricks	SAME	7 ms
+CELL	struct literals	1000 capped	SQLite	SAME	12 ms
+CELL	struct literals	1000 capped	ClickHouse	SAME	647 ms
+CELL	struct literals	1000 capped	Snowflake	SAME	10 ms
+CELL	struct literals	1000 capped	BigQuery	SAME	181 ms
+CELL	struct literals	1000 capped	MariaDb	SAME	7 ms
+CELL	struct literals	1000 capped	MySql	SAME	11 ms
+CELL	struct literals	1000 capped	MongoDb	SAME	13 ms
+CELL	struct reads	8192	MySql	SAME	188 ms
+CELL	struct reads	8800	MariaDb	SAME	149 ms
+CELL	struct reads	9471	ClickHouse	SAME	151 ms
+CELL	struct reads	11200	Postgres	SAME	190 ms
+CELL	struct reads	11200	SQLite	SAME	57 ms
+CELL	struct reads	11200	Snowflake	SAME	42 ms
+CELL	struct reads	15379	Trino	SAME	167 ms
+CELL	struct reads	20544	BigQuery	SAME	181 ms
+CELL	struct reads	20544	MongoDb	SAME	127 ms
+CELL	struct reads	24640	DuckDb	SAME	228 ms
+CELL	struct reads	24640	H2	SAME	97 ms
+CELL	struct reads	24640	Databricks	SAME	65 ms
+CELL	struct types	131072	DuckDb	SAME	85 ms
+CELL	struct types	131072	H2	SAME	3 ms
+CELL	struct types	131072	Postgres	SAME	2 ms
+CELL	struct types	131072	SQLite	SAME	1 ms
+CELL	struct types	131072	Trino	SAME	1 ms
+CELL	struct types	131072	Databricks	SAME	1 ms
+CELL	struct types	131072	BigQuery	SAME	1 ms
+CELL	struct types	131072	ClickHouse	SAME	1 ms
+CELL	struct types	131072	Snowflake	SAME	1 ms
+CELL	struct types	131072	MariaDb	SAME	1 ms
+CELL	struct types	131072	MongoDb	SAME	1 ms
+CELL	struct types	131072	MySql	SAME	1 ms
+CELL	unions to the left	10272	Postgres	SAME	261 ms
+CELL	unions to the left	10272	SQLite	SAME	128 ms
+CELL	unions to the left	10283	Databricks	SAME	277 ms
+CELL	unions to the left	11200	DuckDb	SAME	266 ms
+CELL	unions to the left	11200	H2	SAME	185 ms
+CELL	unions to the left	12320	Trino	SAME	280 ms
+CELL	unions to the left	12320	BigQuery	SAME	142 ms
+CELL	unions to the left	13696	Snowflake	SAME	309 ms
+CELL	unions to the left	14080	ClickHouse	SAME	308 ms
+CELL	unions to the left	14496	MariaDb	SAME	335 ms
+CELL	unions to the left	15424	MySql	SAME	350 ms
+CELL	unions to the left	15424	MongoDb	SAME	185 ms
+CELL	unions to the right	9472	Databricks	SAME	245 ms
+CELL	unions to the right	10272	Postgres	SAME	288 ms
+CELL	unions to the right	10272	SQLite	SAME	187 ms
+CELL	unions to the right	11200	DuckDb	SAME	304 ms
+CELL	unions to the right	12320	H2	SAME	304 ms
+CELL	unions to the right	12320	Trino	SAME	213 ms
+CELL	unions to the right	12320	BigQuery	SAME	179 ms
+CELL	unions to the right	12992	ClickHouse	SAME	306 ms
+CELL	unions to the right	14496	MariaDb	SAME	366 ms
+CELL	unions to the right	14496	MySql	SAME	289 ms
+CELL	unions to the right	14944	Snowflake	SAME	302 ms
+CELL	unions to the right	15424	MongoDb	SAME	328 ms
+# (lines 168-184 of depth-answers.tsv are the typed-literal `tabled` cells, which this driver does not load: they are asked by tools/tl.sh, runs/typed.fix2.*.txt)
+# ---- -Xmx256m
+# 2026-12-29 22:54:01 power Now drawing from 'AC Power'
+CELL	AND chain in a filter	4928	SQLite	SAME	162 ms
+CELL	AND chain in a filter	5872	ClickHouse	SAME	180 ms
+CELL	AND chain in a filter	6160	H2	SAME	189 ms
+CELL	AND chain in a filter	6160	MySql	SAME	122 ms
+CELL	AND chain in a filter	6480	Postgres	SAME	161 ms
+CELL	AND chain in a filter	6848	Snowflake	SAME	211 ms
+CELL	AND chain in a filter	7248	DuckDb	SAME	231 ms
+CELL	AND chain in a filter	7248	BigQuery	SAME	168 ms
+CELL	AND chain in a filter	7696	MariaDb	SAME	213 ms
+CELL	AND chain in a filter	7710	MongoDb	SAME	234 ms
+CELL	AND chain in a filter	8224	Trino	SAME	204 ms
+CELL	AND chain in a filter	8224	Databricks	SAME	117 ms
+CELL	CONCAT chain	13696	SQLite	SAME	287 ms
+CELL	CONCAT chain	13696	BigQuery	SAME	241 ms
+CELL	CONCAT chain	18944	DuckDb	SAME	346 ms
+CELL	CONCAT chain	18944	H2	SAME	243 ms
+CELL	CONCAT chain	18944	Postgres	SAME	264 ms
+CELL	CONCAT chain	18944	Trino	SAME	169 ms
+CELL	CONCAT chain	18944	Databricks	SAME	219 ms
+CELL	CONCAT chain	18944	ClickHouse	SAME	220 ms
+CELL	CONCAT chain	18944	Snowflake	SAME	186 ms
+CELL	CONCAT chain	18944	MariaDb	SAME	203 ms
+CELL	CONCAT chain	18944	MySql	SAME	200 ms
+CELL	CONCAT chain	18944	MongoDb	SAME	242 ms
+CELL	CTEs in a definition	8800	BigQuery	DIFFERENT(main: A 155355241 d0a3ea02f29e539d | swapped: E java.lang.OutOfMemoryError: Java heap space)	1184 ms
+CELL	CTEs in a definition	9472	DuckDb	DIFFERENT(main: A 179854367 b878c8d7c2006d31 | swapped: E java.lang.OutOfMemoryError: Java heap space)	1319 ms
+CELL	CTEs in a definition	11193	ClickHouse	DIFFERENT(main: A 251171265 2b5f0825598bcd1f | swapped: E java.lang.OutOfMemoryError: Java heap space)	1118 ms
+CELL	CTEs in a definition	11200	H2	DIFFERENT(main: A 251440037 abcddfe1ddfd995b | swapped: E java.lang.OutOfMemoryError: Java heap space)	1086 ms
+CELL	CTEs in a definition	11200	Postgres	DIFFERENT(main: A 251440037 6b5c7121ccd6f67b | swapped: E java.lang.OutOfMemoryError: Java heap space)	859 ms
+CELL	CTEs in a definition	12320	SQLite	DIFFERENT(main: A 304106911 4d7c41f1285a1cb1 | swapped: E java.lang.OutOfMemoryError: Java heap space)	1312 ms
+CELL	CTEs in a definition	12320	Databricks	DIFFERENT(main: A 304230121 9757ec4f12abfa9d | swapped: E java.lang.OutOfMemoryError: Java heap space)	1181 ms
+CELL	CTEs in a definition	12320	Snowflake	DIFFERENT(main: A 304254761 927e522f8f54b269 | swapped: E java.lang.OutOfMemoryError: Java heap space)	5224 ms
+CELL	CTEs in a definition	12320	MySql	DIFFERENT(main: A 304230121 b5e8e45e5e105429 | swapped: E java.lang.OutOfMemoryError: Java heap space)	1018 ms
+CELL	CTEs in a definition	13696	Trino	DIFFERENT(main: A 375900457 89e02a8516d13fa9 | swapped: E java.lang.OutOfMemoryError: Java heap space)	1545 ms
+CELL	CTEs in a definition	13696	MariaDb	DIFFERENT(main: A 375900457 89e02a8516d13fa9 | swapped: E java.lang.OutOfMemoryError: Java heap space)	1380 ms
+CELL	CTEs in a definition	15424	MongoDb	SAME	315 ms
+CELL	CTEs in the body	11200	H2	SAME	290 ms
+CELL	CTEs in the body	13696	SQLite	SAME	354 ms
+CELL	CTEs in the body	15424	DuckDb	SAME	607 ms
+CELL	CTEs in the body	15424	Postgres	SAME	480 ms
+CELL	CTEs in the body	15424	Databricks	SAME	444 ms
+CELL	CTEs in the body	15424	ClickHouse	SAME	449 ms
+CELL	CTEs in the body	15424	MariaDb	SAME	204 ms
+CELL	CTEs in the body	15424	MySql	SAME	190 ms
+CELL	CTEs in the body	15424	MongoDb	SAME	160 ms
+CELL	CTEs in the body	17600	BigQuery	SAME	377 ms
+CELL	CTEs in the body	20544	Trino	SAME	846 ms
+CELL	CTEs in the body	20544	Snowflake	SAME	19010 ms
+CELL	EXISTS in a filter	4096	SQLite	SAME	959 ms
+CELL	EXISTS in a filter	4928	MariaDb	SAME	174 ms
+CELL	EXISTS in a filter	4928	MySql	SAME	68 ms
+CELL	EXISTS in a filter	5131	ClickHouse	SAME	9696 ms
+CELL	EXISTS in a filter	5132	BigQuery	SAME	1462 ms
+CELL	EXISTS in a filter	5358	Snowflake	SAME	165 ms
+CELL	EXISTS in a filter	5600	MongoDb	SAME	203 ms
+CELL	EXISTS in a filter	9472	DuckDb	SAME	216 ms
+CELL	EXISTS in a filter	9472	H2	SAME	123 ms
+CELL	EXISTS in a filter	9472	Postgres	SAME	128 ms
+CELL	EXISTS in a filter	9472	Trino	SAME	76 ms
+CELL	EXISTS in a filter	9472	Databricks	SAME	70 ms
+CELL	IN subqueries	3419	ClickHouse	SAME	4627 ms
+CELL	IN subqueries	4096	SQLite	SAME	1961 ms
+CELL	IN subqueries	4246	MySql	SAME	211 ms
+CELL	IN subqueries	4251	BigQuery	SAME	2154 ms
+CELL	IN subqueries	4339	MariaDb	SAME	206 ms
+CELL	IN subqueries	5358	Snowflake	SAME	259 ms
+CELL	IN subqueries	5594	MongoDb	SAME	251 ms
+CELL	IN subqueries	7247	Trino	SAME	258 ms
+CELL	IN subqueries	7695	H2	SAME	262 ms
+CELL	IN subqueries	7695	Databricks	SAME	167 ms
+CELL	IN subqueries	8812	DuckDb	SAME	276 ms
+CELL	IN subqueries	8812	Postgres	SAME	277 ms
+CELL	NOT calls in a filter	7696	SQLite	SAME	126 ms
+CELL	NOT calls in a filter	7696	ClickHouse	SAME	63 ms
+CELL	NOT calls in a filter	7696	Snowflake	SAME	39 ms
+CELL	NOT calls in a filter	8192	MySql	SAME	138 ms
+CELL	NOT calls in a filter	8800	MongoDb	SAME	206 ms
+CELL	NOT calls in a filter	10240	Databricks	SAME	164 ms
+CELL	NOT calls in a filter	11200	DuckDb	SAME	175 ms
+CELL	NOT calls in a filter	11200	H2	SAME	142 ms
+CELL	NOT calls in a filter	11200	Postgres	SAME	37 ms
+CELL	NOT calls in a filter	11200	Trino	SAME	37 ms
+CELL	NOT calls in a filter	11200	BigQuery	SAME	45 ms
+CELL	NOT calls in a filter	11200	MariaDb	SAME	42 ms
+CELL	PLUS chain to the left	6480	SQLite	SAME	152 ms
+CELL	PLUS chain to the left	6832	ClickHouse	SAME	164 ms
+CELL	PLUS chain to the left	6832	Snowflake	SAME	76 ms
+CELL	PLUS chain to the left	6832	MySql	SAME	37 ms
+CELL	PLUS chain to the left	8800	MariaDb	SAME	140 ms
+CELL	PLUS chain to the left	9472	DuckDb	SAME	170 ms
+CELL	PLUS chain to the left	9472	H2	SAME	98 ms
+CELL	PLUS chain to the left	9472	Postgres	SAME	65 ms
+CELL	PLUS chain to the left	9472	Trino	SAME	65 ms
+CELL	PLUS chain to the left	9472	Databricks	SAME	47 ms
+CELL	PLUS chain to the left	9472	BigQuery	SAME	49 ms
+CELL	PLUS chain to the left	12320	MongoDb	SAME	212 ms
+CELL	PLUS chain to the right	6480	SQLite	SAME	167 ms
+CELL	PLUS chain to the right	6832	ClickHouse	SAME	138 ms
+CELL	PLUS chain to the right	6832	Snowflake	SAME	74 ms
+CELL	PLUS chain to the right	6832	MySql	SAME	36 ms
+CELL	PLUS chain to the right	8800	Trino	SAME	162 ms
+CELL	PLUS chain to the right	8800	MariaDb	SAME	107 ms
+CELL	PLUS chain to the right	9472	DuckDb	SAME	177 ms
+CELL	PLUS chain to the right	9472	H2	SAME	144 ms
+CELL	PLUS chain to the right	9472	Postgres	SAME	68 ms
+CELL	PLUS chain to the right	9472	Databricks	SAME	56 ms
+CELL	PLUS chain to the right	9472	BigQuery	SAME	62 ms
+CELL	PLUS chain to the right	12320	MongoDb	SAME	224 ms
+CELL	a delete's filter	24640	Postgres	SAME	165 ms
+CELL	a delete's filter	24640	DuckDb	SAME	94 ms
+CELL	a delete's filter	24640	H2	SAME	59 ms
+CELL	a delete's filter	131072	ClickHouse	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on ClickHouse: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests mo
+CELL	a delete's filter	131072	Trino	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on Trino: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more than 65
+CELL	a delete's filter	131072	Databricks	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on Databricks: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests mo
+CELL	a delete's filter	131072	SQLite	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on SQLite: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more than 
+CELL	a delete's filter	131072	BigQuery	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on BigQuery: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more t
+CELL	a delete's filter	131072	MariaDb	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on MariaDb: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more tha
+CELL	a delete's filter	131072	Snowflake	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on Snowflake: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more
+CELL	a delete's filter	131072	MongoDb	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on MongoDb: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more tha
+CELL	a delete's filter	131072	MySql	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on MySql: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests more than 65
+CELL	an insert's query	8800	DuckDb	SAME	158 ms
+CELL	an insert's query	8800	H2	SAME	57 ms
+CELL	an insert's query	9472	Postgres	SAME	162 ms
+CELL	an insert's query	131072	SQLite	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on SQLite: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests m
+CELL	an insert's query	131072	Trino	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on Trino: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests mor
+CELL	an insert's query	131072	Databricks	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on Databricks: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR
+CELL	an insert's query	131072	ClickHouse	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on ClickHouse: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR
+CELL	an insert's query	131072	Snowflake	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on Snowflake: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR n
+CELL	an insert's query	131072	BigQuery	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on BigQuery: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nes
+CELL	an insert's query	131072	MongoDb	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on MongoDb: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests
+CELL	an insert's query	131072	MariaDb	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on MariaDb: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests
+CELL	an insert's query	131072	MySql	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on MySql: no spelling measured on its database (the store writes run on DuckDB, H2 and Postgres, the writes design's leg 2) | swapped: E java.lang.StackOverflowError: a MIR nests mor
+CELL	array literals	1000 capped	DuckDb	SAME	86 ms
+CELL	array literals	1000 capped	H2	SAME	12 ms
+CELL	array literals	1000 capped	Postgres	SAME	14 ms
+CELL	array literals	1000 capped	Trino	SAME	13 ms
+CELL	array literals	1000 capped	Databricks	SAME	7 ms
+CELL	array literals	1000 capped	ClickHouse	SAME	6 ms
+CELL	array literals	1000 capped	Snowflake	SAME	10 ms
+CELL	array literals	1000 capped	MariaDb	SAME	8 ms
+CELL	array literals	1000 capped	MySql	SAME	8 ms
+CELL	array literals	1000 capped	SQLite	SAME	7 ms
+CELL	array literals	1000 capped	MongoDb	SAME	5 ms
+CELL	array literals	1000 capped	BigQuery	SAME	10 ms
+CELL	array types	61568	SQLite	SAME	189 ms
+CELL	array types	61568	BigQuery	SAME	111 ms
+CELL	array types	131072	DuckDb	SAME	323 ms
+CELL	array types	131072	Postgres	SAME	164 ms
+CELL	array types	131072	H2	SAME	282 ms
+CELL	array types	131072	Trino	SAME	175 ms
+CELL	array types	131072	Databricks	SAME	251 ms
+CELL	array types	131072	ClickHouse	SAME	164 ms
+CELL	array types	131072	Snowflake	SAME	207 ms
+CELL	array types	131072	MariaDb	SAME	189 ms
+CELL	array types	131072	MySql	SAME	177 ms
+CELL	array types	131072	MongoDb	SAME	188 ms
+CELL	calls of one argument	7696	SQLite	SAME	136 ms
+CELL	calls of one argument	7696	Snowflake	SAME	46 ms
+CELL	calls of one argument	7696	MySql	SAME	36 ms
+CELL	calls of one argument	8192	ClickHouse	SAME	163 ms
+CELL	calls of one argument	10240	BigQuery	SAME	135 ms
+CELL	calls of one argument	10240	MariaDb	SAME	69 ms
+CELL	calls of one argument	11200	DuckDb	SAME	172 ms
+CELL	calls of one argument	11200	Postgres	SAME	71 ms
+CELL	calls of one argument	11200	Trino	SAME	40 ms
+CELL	calls of one argument	11200	Databricks	SAME	33 ms
+CELL	calls of one argument	12320	H2	SAME	185 ms
+CELL	calls of one argument	12320	MongoDb	SAME	77 ms
+CELL	case chain in condition	5360	SQLite	SAME	211 ms
+CELL	case chain in condition	5600	ClickHouse	SAME	1611 ms
+CELL	case chain in condition	6160	MariaDb	SAME	201 ms
+CELL	case chain in condition	6160	MySql	SAME	158 ms
+CELL	case chain in condition	7248	DuckDb	SAME	227 ms
+CELL	case chain in condition	7696	BigQuery	SAME	265 ms
+CELL	case chain in condition	8224	Postgres	SAME	268 ms
+CELL	case chain in condition	8224	Databricks	SAME	219 ms
+CELL	case chain in condition	8800	Snowflake	SAME	281 ms
+CELL	case chain in condition	9472	Trino	SAME	287 ms
+CELL	case chain in condition	9472	MongoDb	SAME	191 ms
+CELL	case chain in condition	12320	H2	SAME	356 ms
+CELL	case chain in otherwise	5602	ClickHouse	SAME	226 ms
+CELL	case chain in otherwise	5856	SQLite	SAME	222 ms
+CELL	case chain in otherwise	6848	Snowflake	SAME	251 ms
+CELL	case chain in otherwise	7696	DuckDb	SAME	260 ms
+CELL	case chain in otherwise	7696	MariaDb	SAME	168 ms
+CELL	case chain in otherwise	7696	MySql	SAME	100 ms
+CELL	case chain in otherwise	8192	Postgres	SAME	249 ms
+CELL	case chain in otherwise	8192	BigQuery	SAME	160 ms
+CELL	case chain in otherwise	10272	H2	SAME	330 ms
+CELL	case chain in otherwise	10272	MongoDb	SAME	162 ms
+CELL	case chain in otherwise	13696	Trino	SAME	342 ms
+CELL	case chain in otherwise	13696	Databricks	SAME	256 ms
+CELL	case chain in then	5360	SQLite	SAME	209 ms
+CELL	case chain in then	5602	ClickHouse	SAME	227 ms
+CELL	case chain in then	6480	Snowflake	SAME	240 ms
+CELL	case chain in then	7248	DuckDb	SAME	239 ms
+CELL	case chain in then	7696	MariaDb	SAME	270 ms
+CELL	case chain in then	7696	MySql	SAME	181 ms
+CELL	case chain in then	8192	Postgres	SAME	259 ms
+CELL	case chain in then	8192	BigQuery	SAME	171 ms
+CELL	case chain in then	8800	Trino	SAME	261 ms
+CELL	case chain in then	8800	Databricks	SAME	186 ms
+CELL	case chain in then	8800	MongoDb	SAME	120 ms
+CELL	case chain in then	8812	H2	SAME	339 ms
+CELL	casts	7696	SQLite	SAME	165 ms
+CELL	casts	8192	ClickHouse	SAME	159 ms
+CELL	casts	8192	Snowflake	SAME	55 ms
+CELL	casts	11200	BigQuery	SAME	162 ms
+CELL	casts	11200	MongoDb	SAME	115 ms
+CELL	casts	12320	DuckDb	SAME	194 ms
+CELL	casts	12320	H2	SAME	74 ms
+CELL	casts	12320	Postgres	SAME	47 ms
+CELL	casts	12320	Trino	SAME	35 ms
+CELL	casts	12320	Databricks	SAME	36 ms
+CELL	casts	12320	MariaDb	SAME	38 ms
+CELL	casts	12320	MySql	SAME	30 ms
+CELL	groups	12320	Snowflake	SAME	141 ms
+CELL	groups	12320	ClickHouse	SAME	47 ms
+CELL	groups	12320	SQLite	SAME	41 ms
+CELL	groups	22400	BigQuery	SAME	166 ms
+CELL	groups	22400	MongoDb	SAME	62 ms
+CELL	groups	24640	Databricks	SAME	169 ms
+CELL	groups	24640	MariaDb	SAME	73 ms
+CELL	groups	24640	Trino	SAME	49 ms
+CELL	groups	24640	DuckDb	SAME	62 ms
+CELL	groups	24640	H2	SAME	52 ms
+CELL	groups	24640	Postgres	SAME	50 ms
+CELL	groups	24640	MySql	SAME	57 ms
+CELL	joins to the left	8800	MongoDb	DIFFERENT(main: A 583726116 a9730f3e7e79fbc1 | swapped: E java.lang.OutOfMemoryError: Java heap space)	5733 ms
+CELL	joins to the left	9472	ClickHouse	SAME	287 ms
+CELL	joins to the left	10272	H2	SAME	239 ms
+CELL	joins to the left	10272	MariaDb	SAME	170 ms
+CELL	joins to the left	10272	MySql	SAME	79 ms
+CELL	joins to the left	11200	Postgres	SAME	277 ms
+CELL	joins to the left	11200	Trino	SAME	135 ms
+CELL	joins to the left	11200	SQLite	SAME	81 ms
+CELL	joins to the left	12320	DuckDb	SAME	240 ms
+CELL	joins to the left	12320	Snowflake	SAME	137 ms
+CELL	joins to the left	15392	BigQuery	SAME	397 ms
+CELL	joins to the left	17600	Databricks	SAME	445 ms
+CELL	joins to the right	10272	MariaDb	SAME	260 ms
+CELL	joins to the right	10272	MySql	SAME	137 ms
+CELL	joins to the right	11200	Postgres	SAME	332 ms
+CELL	joins to the right	11200	SQLite	SAME	188 ms
+CELL	joins to the right	11200	Trino	SAME	150 ms
+CELL	joins to the right	12320	DuckDb	SAME	340 ms
+CELL	joins to the right	12320	Snowflake	SAME	226 ms
+CELL	joins to the right	15392	BigQuery	SAME	401 ms
+CELL	joins to the right	17600	Databricks	SAME	446 ms
+CELL	joins to the right	17618	H2	SAME	403 ms
+CELL	joins to the right	24640	ClickHouse	SAME	482 ms
+CELL	joins to the right	24640	MongoDb	SAME	320 ms
+CELL	lambdas	2864	MySql	SAME	423 ms
+CELL	lambdas	3160	SQLite	SAME	4003 ms
+CELL	lambdas	3160	MariaDb	SAME	418 ms
+CELL	lambdas	3419	Snowflake	SAME	9272 ms
+CELL	lambdas	3515	ClickHouse	SAME	154 ms
+CELL	lambdas	4112	DuckDb	SAME	375 ms
+CELL	lambdas	4240	Trino	SAME	158 ms
+CELL	lambdas	4240	Databricks	SAME	83 ms
+CELL	lambdas	5136	BigQuery	SAME	9336 ms
+CELL	lambdas	10272	H2	SAME	178 ms
+CELL	lambdas	10272	Postgres	SAME	91 ms
+CELL	lambdas	10272	MongoDb	SAME	162 ms
+CELL	scalar subqueries	4096	SQLite	SAME	965 ms
+CELL	scalar subqueries	4096	Snowflake	SAME	93 ms
+CELL	scalar subqueries	4096	MariaDb	SAME	37 ms
+CELL	scalar subqueries	4096	MySql	SAME	33 ms
+CELL	scalar subqueries	4240	BigQuery	SAME	1005 ms
+CELL	scalar subqueries	4556	ClickHouse	SAME	128 ms
+CELL	scalar subqueries	5865	Databricks	SAME	158 ms
+CELL	scalar subqueries	6490	MongoDb	SAME	223 ms
+CELL	scalar subqueries	6493	Postgres	SAME	158 ms
+CELL	scalar subqueries	7246	Trino	SAME	183 ms
+CELL	scalar subqueries	8224	H2	SAME	195 ms
+CELL	scalar subqueries	8810	DuckDb	SAME	228 ms
+CELL	selects in FROM	4096	MariaDb	SAME	448 ms
+CELL	selects in FROM	4096	MySql	SAME	352 ms
+CELL	selects in FROM	4736	BigQuery	SAME	1031 ms
+CELL	selects in FROM	6160	Databricks	SAME	872 ms
+CELL	selects in FROM	6848	Trino	DIFFERENT(main: A 140863401 7011442dd27354a9 | swapped: E java.lang.OutOfMemoryError: Java heap space)	1623 ms
+CELL	selects in FROM	8800	DuckDb	SAME	132 ms
+CELL	selects in FROM	8800	H2	SAME	61 ms
+CELL	selects in FROM	8800	ClickHouse	SAME	48 ms
+CELL	selects in FROM	9472	Postgres	SAME	136 ms
+CELL	selects in FROM	9472	SQLite	SAME	63 ms
+CELL	selects in FROM	9472	Snowflake	SAME	43 ms
+CELL	selects in FROM	9485	MongoDb	SAME	188 ms
+CELL	struct literals	1000 capped	*	NOT-LOADED
+CELL	struct reads	8192	MySql	SAME	174 ms
+CELL	struct reads	8800	MariaDb	SAME	142 ms
+CELL	struct reads	9471	ClickHouse	SAME	132 ms
+CELL	struct reads	11200	Postgres	SAME	180 ms
+CELL	struct reads	11200	SQLite	SAME	53 ms
+CELL	struct reads	11200	Snowflake	SAME	47 ms
+CELL	struct reads	15379	Trino	SAME	155 ms
+CELL	struct reads	20544	BigQuery	SAME	181 ms
+CELL	struct reads	20544	MongoDb	SAME	100 ms
+CELL	struct reads	24640	DuckDb	SAME	204 ms
+CELL	struct reads	24640	H2	SAME	107 ms
+CELL	struct reads	24640	Databricks	SAME	70 ms
+CELL	struct types	131072	DuckDb	SAME	74 ms
+CELL	struct types	131072	H2	SAME	3 ms
+CELL	struct types	131072	Postgres	SAME	4 ms
+CELL	struct types	131072	SQLite	SAME	1 ms
+CELL	struct types	131072	Trino	SAME	1 ms
+CELL	struct types	131072	Databricks	SAME	0 ms
+CELL	struct types	131072	BigQuery	SAME	1 ms
+CELL	struct types	131072	ClickHouse	SAME	1 ms
+CELL	struct types	131072	Snowflake	SAME	1 ms
+CELL	struct types	131072	MariaDb	SAME	1 ms
+CELL	struct types	131072	MongoDb	SAME	1 ms
+CELL	struct types	131072	MySql	SAME	2 ms
+CELL	unions to the left	10272	Postgres	SAME	252 ms
+CELL	unions to the left	10272	SQLite	SAME	119 ms
+CELL	unions to the left	10283	Databricks	SAME	215 ms
+CELL	unions to the left	11200	DuckDb	SAME	252 ms
+CELL	unions to the left	11200	H2	SAME	148 ms
+CELL	unions to the left	12320	Trino	SAME	282 ms
+CELL	unions to the left	12320	BigQuery	SAME	190 ms
+CELL	unions to the left	13696	Snowflake	SAME	270 ms
+CELL	unions to the left	14080	ClickHouse	SAME	333 ms
+CELL	unions to the left	14496	MariaDb	SAME	336 ms
+CELL	unions to the left	15424	MySql	SAME	340 ms
+CELL	unions to the left	15424	MongoDb	SAME	246 ms
+CELL	unions to the right	9472	Databricks	SAME	245 ms
+CELL	unions to the right	10272	Postgres	SAME	295 ms
+CELL	unions to the right	10272	SQLite	SAME	260 ms
+CELL	unions to the right	11200	DuckDb	SAME	250 ms
+CELL	unions to the right	12320	H2	SAME	251 ms
+CELL	unions to the right	12320	Trino	SAME	178 ms
+CELL	unions to the right	12320	BigQuery	SAME	215 ms
+CELL	unions to the right	12992	ClickHouse	SAME	274 ms
+CELL	unions to the right	14496	MariaDb	SAME	316 ms
+CELL	unions to the right	14496	MySql	SAME	284 ms
+CELL	unions to the right	14944	Snowflake	SAME	320 ms
+CELL	unions to the right	15424	MongoDb	SAME	338 ms
+# (lines 168-184 of depth-answers.tsv are the typed-literal `tabled` cells, which this driver does not load: they are asked by tools/tl.sh, runs/typed.fix2.*.txt)
+# ---- MAIN ITSELF on the smallest of them (DepthMain `hash`, a 1 GiB thread, both sides)
+# 2026-12-29 23:46:54 Now drawing from 'AC Power' load 6.99 7.02 8.34 tip 62f78777ac: the smallest answers the swapped side ends at -Xmx256m in runs/cells.fix2.256m.txt, asked of MAIN at -Xmx256m (and the H2 CTE cell both sides at 512m); CELL_THREAD=1048576; light beside my heavy run
+main -Xmx256m Trino selfrom6848: R E java.lang.OutOfMemoryError: Java heap space 138 | wall 0.3 s rss 365 MiB | maxMemory 256 MiB | load 6.99 7.02 8.34
+swap -Xmx256m Trino selfrom6848: R E java.lang.OutOfMemoryError: Java heap space 626 | wall 0.8 s rss 909 MiB | maxMemory 256 MiB | load 6.99 7.02 8.34
+main -Xmx256m BigQuery cte8800: R E java.lang.OutOfMemoryError: Java heap space 258 | wall 0.5 s rss 380 MiB | maxMemory 256 MiB | load 6.99 7.02 8.34
+swap -Xmx256m BigQuery cte8800: R E java.lang.OutOfMemoryError: Java heap space 757 | wall 0.9 s rss 1066 MiB | maxMemory 256 MiB | load 6.99 7.02 8.34
+main -Xmx512m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 238 | wall 0.5 s rss 654 MiB | maxMemory 512 MiB | load 6.99 7.02 8.33
+swap -Xmx512m H2 cte11200: R E java.lang.OutOfMemoryError: Java heap space 1167 | wall 1.4 s rss 1448 MiB | maxMemory 512 MiB | load 6.99 7.02 8.33
+main -Xmx512m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 231 | wall 0.5 s rss 646 MiB | maxMemory 512 MiB | load 6.99 7.02 8.33
+swap -Xmx512m ClickHouse cte11193: R E java.lang.OutOfMemoryError: Java heap space 1123 | wall 1.3 s rss 1446 MiB | maxMemory 512 MiB | load 6.99 7.02 8.33

@@ -1,0 +1,27 @@
+# S4 helper handoff, 2026-12-30, AC through heavy.sh, tip 62f78777ac: RUST NATIVELY (the release probe, alone in its process; no JVM, so no heap), level by level to the first non-answer.
+# 2026-12-30 00:49:37 Now drawing from 'AC Power' load 3.70 4.02 4.57 tip 62f78777ac probe a1961b0f7dce4539
+rust native H2 k2d22: PROBE A sql 205520884 utf8-bytes fnv1a64 a5046c8406190cfb (answer 213909542 bytes) 8458.7 ms | wall 9.4 s rss 610 MiB | load 3.74 4.02 4.56
+rust native H2 k2d23: PROBE A sql 411041780 utf8-bytes fnv1a64 74b03eac4ee7cd7b (answer 427819046 bytes) 16741.8 ms | wall 17.2 s rss 1206 MiB | load 3.66 3.99 4.54
+rust native H2 k2d24: PROBE A sql 822083572 utf8-bytes fnv1a64 19c540668f04ba7b (answer 855638054 bytes) 33046.0 ms | wall 33.9 s rss 2398 MiB | load 3.73 3.97 4.51
+rust native H2 k2d25: PROBE A sql 1644167156 utf8-bytes fnv1a64 2d3ee0e46857fffb (answer 1711276070 bytes) 67150.5 ms | wall 69.0 s rss 4782 MiB | load 4.91 4.17 4.53
+rust native H2 k2d26: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 123829.1 ms | wall 124.3 s rss 2061 MiB | load 3.83 4.02 4.42
+rust native MariaDb g2d22: PROBE A sql 213909494 utf8-bytes fnv1a64 48e88ffbcfc653bb (answer 230686762 bytes) 1718.4 ms | wall 2.1 s rss 769 MiB | load 3.83 4.02 4.42
+rust native MariaDb g2d23: PROBE A sql 427818998 utf8-bytes fnv1a64 90ecf25116efdc7b (answer 461373482 bytes) 3439.3 ms | wall 4.2 s rss 1269 MiB | load 3.92 4.03 4.43
+rust native MariaDb g2d24: PROBE A sql 855638006 utf8-bytes fnv1a64 aeb2791cab1d2ebb (answer 922746922 bytes) 6878.9 ms | wall 7.9 s rss 2525 MiB | load 3.94 4.03 4.42
+rust native MariaDb g2d25: PROBE A sql 1711276022 utf8-bytes fnv1a64 c4833d13604fd57b (answer 1845493802 bytes) 15005.1 ms | wall 16.8 s rss 5037 MiB | load 4.12 4.06 4.42
+rust native MariaDb g2d26: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 15428.4 ms | wall 15.7 s rss 2061 MiB | load 4.11 4.06 4.42
+rust native DuckDb dc13: PROBE A sql 188130065 utf8-bytes fnv1a64 0479de4a10ec13b0 (answer 188130111 bytes) 2710.8 ms | wall 3.2 s rss 545 MiB | load 4.02 4.04 4.41
+rust native DuckDb dc14: PROBE A sql 564390293 utf8-bytes fnv1a64 e72458dd886a42e3 (answer 564390339 bytes) 8394.8 ms | wall 9.4 s rss 1621 MiB | load 3.94 4.02 4.40
+rust native DuckDb dc15: PROBE A sql 1693170977 utf8-bytes fnv1a64 cf4a99c7d4b5d706 (answer 1693171023 bytes) 25823.3 ms | wall 27.7 s rss 4851 MiB | load 5.13 4.29 4.48
+rust native DuckDb dc16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.2 ms | wall 0.5 s rss 3 MiB | load 5.13 4.29 4.48
+rust native Databricks dk10: PROBE A sql 112197565 utf8-bytes fnv1a64 c5d183c06f866dd4 (answer 117090961 bytes) 1044.3 ms | wall 1.6 s rss 332 MiB | load 5.12 4.31 4.49
+rust native Databricks dk11: PROBE A sql 448790461 utf8-bytes fnv1a64 05b1eac18ea1de54 (answer 468363921 bytes) 4092.8 ms | wall 4.7 s rss 1311 MiB | load 5.03 4.30 4.48
+rust native Databricks dk12: PROBE A sql 1795162045 utf8-bytes fnv1a64 5e198d34e5d37754 (answer 1873455761 bytes) 17343.2 ms | wall 19.3 s rss 5217 MiB | load 4.60 4.25 4.46
+rust native Databricks dk13: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 17705.2 ms | wall 17.8 s rss 2054 MiB | load 4.89 4.33 4.49
+rust native SQLite dc15: PROBE A sql 112446949 utf8-bytes fnv1a64 82060926e81d169b (answer 112446995 bytes) 32611.4 ms | wall 33.0 s rss 384 MiB | load 4.28 4.23 4.44
+rust native SQLite dc16: PROBE A sql 224959294 utf8-bytes fnv1a64 d423cfd942cd51bd (answer 224959340 bytes) 97887.0 ms | wall 98.4 s rss 755 MiB | load 3.96 4.19 4.40
+rust native SQLite dc17: PROBE A sql 450009614 utf8-bytes fnv1a64 b019f888e43ba8e5 (answer 450009660 bytes) 289869.9 ms | wall 290.9 s rss 1504 MiB | load 3.55 3.67 4.09
+rust native BigQuery dk16: PROBE A sql 33111139 utf8-bytes fnv1a64 8ae795c5acb20568 (answer 33111185 bytes) 82276.2 ms | wall 82.7 s rss 206 MiB | load 3.44 3.62 4.03
+rust native BigQuery dk17: PROBE A sql 66255971 utf8-bytes fnv1a64 b8b4dd4c8f2fdd96 (answer 66256017 bytes) 244847.0 ms | wall 245.4 s rss 404 MiB | load 3.68 3.54 3.87
+rust native BigQuery dk18: PROBE A sql 132545635 utf8-bytes fnv1a64 e6d450734361ddef (answer 132545681 bytes) 739951.8 ms | wall 740.6 s rss 800 MiB | load 3.43 3.59 3.71
+# end 2026-12-30 01:20:54

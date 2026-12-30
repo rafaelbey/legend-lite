@@ -2030,6 +2030,147 @@ position its end is an answer, given that time.
 5. SQLite 18 and BigQuery 19 were not asked on any side (main's walk: about 1.5 h and 0.7 h a cell, inferred from
    the growth); main's end there is its time, not its heap, up to the levels asked.
 
+## Round 13 (2026-12-29/30; stage S step S4, helper `handoff`, branch `stageS-handoff`): the hand-off's answer is read in the library's memory -- the swapped product answers every level main answers at each of the suite's ten heaps
+
+Round 12 measured the swapped product one nesting level short of main's Java at `-Xmx512m` and `-Xmx4096m`, and its
+cause: the shim made the answer a `String` and `Json.parse` un-escaped its `sql` into a doubling `StringBuilder`
+beside it. This round removes that cause in the port's own Java (`core_rust`), measures main against the swapped
+product at every heap the suite's JVMs run with, retires the listed row, and files what is left under one class.
+Everything here is **measured** unless marked *inferred*. Power: AC throughout (`pmset` at the head of every evidence
+file). Load: the level tables, the bisects and the typed ladder ran beside each other through `heavy.sh` and, until
+about 23:30, beside the lead's full-size fuzz (load 8 to 25, later 3.5 to 8): **seconds are a direction only**;
+levels, bytes and heaps do not depend on the load.
+
+### What changed (two commits, `core_rust/src/main/java/com/legend/ffi` only)
+
+| commit | measured cause removed | mechanism |
+|---|---|---|
+| `ac563197e1` | at dccbc23624 the swapped JVM at `-Xmx512m` ends H2's pick of 22 levels (205,520,884 chars) in `Java heap space`; main answers it (`s4.handoff-checks.txt`) | the answer is not made a `String`. `Lite` finds the answer's NUL itself (a word-aligned scan; the C answer carries no length and no new downcall is made) and `RustDialectAnswer` reads the bytes in the library's memory: pass 1 walks the SQL text's JSON string strictly (escapes, UTF-8 of every width) and counts its chars; the bytes around it go through `Json.parse` with the text emptied; pass 2 decodes into `new StringBuilder(chars)` and its `toString()`. Peak: the text twice (one byte a char while Latin-1), main's own least |
+| `62f78777ac` | at ac563197e1 MongoDb's joins to the left 8,800 deep (583,726,116 chars) needs `-Xmx1185m` swapped against main's 1,169 (`s4.handoff-minheap.txt`, its last lines): the request's maps and JSON text were still reachable from the frames of `RustDialect.call`/`asked` and `Lite.dialect` while the answer was decoded | the six ops that answer SQL text hand `RustDialect.asked` a supplier of their args; the maps are made, written and dropped in one frame, the request's text is `Lite.dialectAnswer`'s frame's alone, the call's arena (the request's native copy) is closed before the read. `Lite.dialectAnswer` returns the answer still the library's (`Lite.Answer`, `close` = `lite_free`, once). After it: 1,145 against 1,169 |
+
+Not changed: any Rust source, the C answer's form, the lane digests (seam `5c8b5632c302e3d8`, C boundary
+`966d1354b8f650dd`), any line of main's Java or build files. An answer under 65,536 bytes
+(`RustDialectAnswer.IN_PLACE_FROM`), an answer of another form, and a text that is not strictly a JSON string of
+well-formed UTF-8 are read as before (bytes, `String`, `Json.parse`). Build lines: 3 in `core_rust/BUILD.bazel`
+(`RustDialectAnswerTest` added to `seam_tests`' list, with its comment); `RustDialectAnswer.java` is matched by the
+existing `ffi/RustDialect*.java` glob.
+
+### A. Levels answered at the suite's heaps, main / swapped (`sql-fuzz/s4.handoff-levels.txt`, `s4.handoff-native.txt`)
+
+A fresh JVM a cell, `DepthMain hash`, `query.renderStatement`, the default 2 MB thread, main's jars against the
+swapped classpath (both by cquery) at 62f78777ac. Every level both sides answer is the same text (chars and FNV-1a
+64). The level after the last ends the side in `Java heap space`, except at 4,096 MB, where the next text is past a
+`StringBuilder` on every side (main's JDK error; Rust's writer's cap).
+
+| `-Xmx` | pick H2 | pick MariaDb | canon DuckDb | canon Databricks | canon SQLite | canon BigQuery |
+|---|---|---|---|---|---|---|
+| 256m | 21 / 21 | 21 / 21 | 12 / 12 | 10 / 10 | 14 / **15** | 17 / 17 |
+| 512m | 22 / 22 | 22 / 22 | 13 / 13 | 10 / 10 | 15 / **16** | 18 / 18 |
+| 768m | 22 / 22 | 22 / 22 | 13 / 13 | 10 / 10 | not asked | not asked |
+| 1024m | 23 / 23 | 23 / 23 | 13 / 13 | 11 / 11 | 16 / **17** | not asked |
+| 1280m | 23 / 23 | 23 / 23 | 14 / 14 | 11 / 11 | not asked | not asked |
+| 1536m | 23 / 23 | 23 / 23 | 14 / 14 | 11 / 11 | not asked | not asked |
+| 2048m | 24 / 24 | 24 / 24 | 14 / 14 | 11 / 11 | 17 / 17 | not asked |
+| 2816m | 24 / 24 | 24 / 24 | 14 / 14 | 11 / 11 | not asked | not asked |
+| 3072m | 24 / 24 | 24 / 24 | 14 / 14 | 11 / 11 | not asked | not asked |
+| 4096m | 25 / 25 | 25 / 25 | 15 / 15 | 12 / 12 | 17 (round 12) / 17 | 18 (round 12) / 18 |
+| 8192m, no `-Xmx` (above the suite) | 25 (round 12) / 25 | 25 (round 12) / 25 | 15 (round 12) / 15 | 12 (round 12) / 12 | | |
+| **Rust natively** (no JVM) | 25 | 25 | 15 | 12 | 17 (18 not asked) | 18 (19 not asked) |
+
+Round 12's table had 22 / 21 and 25 / 24 (pick), 13 / 12 and 15 / 14 (DuckDb), 12 / 11 (Databricks) at 512 MB and
+4,096 MB. **No cell has the swapped product under main; at SQLite's 256 MB, 512 MB and 1,024 MB it answers one level
+more.** SQLite and BigQuery were asked at fewer heaps because main's walk there is its time (main 1,677 s at
+SQLite 17, 708 s at BigQuery 18; the swapped product 205 s and 540 s): at the heaps not asked the result is
+*inferred* from the smallest heaps below, not measured.
+
+### B. The smallest `-Xmx` that answers, main / swapped (`sql-fuzz/s4.handoff-minheap.txt`)
+
+Bisected to 8 MiB (the JVM rounds its heap in such steps here), a fresh JVM a try.
+
+| cell | text, chars | main, MiB (times the text) | swapped, MiB (times the text) |
+|---|---|---|---|
+| pick H2 20 / 21 levels | 51,380,212 / 102,760,436 | 121 (2.47) / 241 (2.46) | 97 (1.98) / 201 (2.05) |
+| pick MariaDb 20 / 21 | 53,477,366 / 106,954,742 | 121 (2.37) / 249 (2.44) | 105 (2.06) / 209 (2.05) |
+| canon DuckDb 11 / 12 / 13 | 20,903,297 / 62,709,989 / 188,130,065 | 57 (2.86) / 129 (2.16) / 465 (2.59) | 41 (2.06) / 121 (2.02) / 361 (2.01) |
+| canon Databricks 9 / 10 | 28,049,341 / 112,197,565 | 65 (2.43) / 249 (2.33) | 57 (2.13) / 217 (2.03) |
+| canon SQLite 12 / 13 | 14,038,389 / 28,096,581 | 33 (2.47) / 65 (2.43) | 25 (1.87) / 57 (2.13) |
+| canon BigQuery 13 / 14 | 4,133,270 / 8,270,230 | 9 (2.28) / 17 (2.16) | 9 (2.28) / 17 (2.16) |
+| CTEs in a definition, H2 11,200 deep | 251,440,037 | 569 (2.37) | 513 (2.14) |
+| the same, ClickHouse 11,193 | 251,171,265 | 569 (2.38) | 513 (2.14) |
+| the same, Trino and MariaDb 13,696 | 375,900,457 | 977 (2.73) | 761 (2.12) |
+| the same, SQLite and Databricks 12,320 | 304,106,911 / 304,230,121 | 905 (3.12) | 625 (2.15) |
+| joins to the left, MongoDb 8,800 | 583,726,116 | 1,169 (2.10) | 1,145 (2.06) |
+| pick H2 20 with one char above U+00FF at the text's end / from its start | 51,380,214 / 52,428,789 | 241 (4.92 / 4.82) | 193 (3.94 / 3.86) |
+| the same, 21 levels, at the end | 102,760,438 | 481 (4.91) | 393 (4.01) |
+
+The swapped product's smallest heap is at or under main's in all 23 cells. Main's 2.1 to 3.1 is its builder: it
+doubles as it grows, so the last growth (old and new array) or `toString` (builder and copy) is the peak, and how
+full the builder ends decides which (*inferred* from `AbstractStringBuilder`'s growth; the factors are measured).
+The margin is thinnest where main's builder ends nearly full: MongoDb's joins (24 MiB of 1,169) -- the cell that
+showed the request still live at ac563197e1.
+
+### C. The typed-literal ladders and the deepest other shapes (`s4.handoff-typed.txt`, `s4.handoff-cells.txt`)
+
+* Struct literals at MongoDb to 17,600 deep, array literals at Trino to 20,544, and every dialect at main's deepest
+  answer of the two shapes: 34 cells at each of `-Xmx256m`, `512m`, `4096m`, main's dialect and the shadow each in a
+  JVM of its own. The same outcome on both sides in every cell: the same answer in 31 at 256 MB and 512 MB and in 33
+  at 4,096 MB; `Java heap space` on both sides at struct Trino 8,576 and struct ClickHouse 6,163 (256 MB, 512 MB);
+  BigQuery's array of arrays the same `DialectCapability` refusal at every heap. **The request direction is not
+  short** on these ladders (the one cell where it was, a text of 584 million chars, is the second commit's).
+* Where the answer's size ends main (struct literals; step 32), the deepest answered, main / swapped: Trino
+  7,072 / 7,584 at 512 MB and 4,896 / 5,312 at 256 MB; ClickHouse 3,360 / 3,616 and 2,304 / 2,528; BigQuery 2,552 /
+  2,552 at both (the ladder's top).
+* The frozen depth answers (every shape at main's deepest answer; 348 cells of lines 5 to 166) through the hand-off:
+  at `-Xmx512m` 323 the frozen answer, 18 refused on both sides, 7 `Java heap space` on answers of 304 to 584 million
+  chars; at `-Xmx256m` 305, 18, and 13 on answers of 141 to 584 million chars (one line's input is not loadable by
+  the driver itself at 256 MB). Twice such a text is past the heap, so main cannot hold it either (*inferred* from
+  the text's size for all; **measured** for main at 256 MB on the two smallest -- Trino's selects in FROM 6,848 deep,
+  BigQuery's CTEs 8,800 deep -- and by section B's bisects for seven of the 256 MB cells).
+
+### The reader reads what `Json.parse` reads (measured)
+
+* `RustDialectAnswerTest` (6 tests, in `//core_rust:seam_tests`): each of the four forms with every escape and UTF-8
+  width read in place equals `Json.parse`; non-strict JSON, other forms and malformed UTF-8 are left to `Json.parse`
+  with its own outcome; a 200,000-char text, Latin-1 and wide; the library's own answers of 6 dialects by 9 literals
+  by 4 ops with the threshold at 0 and at `Long.MAX_VALUE`; an answer is the library's until closed, closed twice is
+  freed once, a refusal is freed and thrown as before (`lite_unfreed` 0); the strlen at every alignment.
+* Every answer of the four render oracles (`mir-dump`, `h2-dump`, `dialects-dump`, `dialect-arms`), plain and in a
+  hand-off's tabled form: 48,463 answers twice, all read in place, all equal to `Json.parse` of the same bytes,
+  0 different, 0 unfreed (scratch driver; `s4.handoff-checks.txt`).
+
+### Checks at 62f78777ac (`s4.handoff-checks.txt`)
+
+`//rust/lite-dialect:all`, `//rust/lite-ffi:all`, `//rust/lite-sql:all`, `//core_rust:seam_tests`,
+`//core_rust:generators_test`, `//rust/lite-guards:all`: 12 of 12 pass (the Rust targets' results are those of
+ac563197e1: no input of theirs changed); the differential 699,035 identical and 6 listed, 0 unlisted; the crash test
+0 panics; the lane digests unchanged. `//core_rust:all` under `--//core_rust:swap=//core_rust:sql`: 16 of 16.
+`//core:sql_parity_test` and `//core:lean_sql_baseline_test` under the swap: pass. No full suite, no full-size fuzz
+and no benchmark was run here (the lead's).
+
+### The list (`rust/oracles/mir/listed-differences.tsv`)
+
+* `behaviour-through-the-hand-off  heap` is **gone** (a comment with the table stands in its place).
+* What is left -- main ends in `Java heap space` at the heap it runs with and Rust answers, natively at any heap and
+  under the swap where the text fits the heap twice -- is one row of the new class
+  **`resource-limit, heap-dependent`**, with the table main / swapped / native. It replaces `behaviour-not-ruled
+  heap`. The class's condition (the swapped product equals main at the suite's settings) is measured met; whether
+  the class stands is the owner's ruling.
+
+### Not done / open
+
+1. The owner's ruling on the class `resource-limit, heap-dependent` (the row says NOT RULED).
+2. `IN_PLACE_FROM` (65,536 bytes): below it the old path runs, so two paths exist. Both read every oracle answer
+   alike; one path (threshold 0) is a one-line change, not made because the small answers' cost was not measured.
+3. The margin over main is thin where main's builder ends nearly full (24 MiB of 1,169 at MongoDb's joins). What is
+   still live beside the text on the swapped side is the caller's own query tree and the parsed remainder of the
+   answer; a later change that keeps more of the request reachable during the read would show first in that cell
+   (`s4.handoff-minheap.txt`).
+4. The swapped process's resident memory is the heap and the library's answer beside it: 7.6 to 8.0 GiB resident at
+   the pick of 25 levels against main's 4.3 (`-Xmx4096m`). A host limit, not a heap one; not listed.
+5. SQLite at 768, 1,280, 1,536, 2,816 and 3,072 MB and BigQuery at 768 MB to 3,072 MB were not asked (main's time);
+   SQLite 18 and BigQuery 19 on no side.
+6. Ruling 66's answer-size row (the C boundary's 2^31-9 bytes) is untouched.
+
 ## Open
 
 1. **No bound on the text (the owner's decision).** The oracle line
