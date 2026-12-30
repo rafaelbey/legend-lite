@@ -1,7 +1,9 @@
 S4 helper canon23, PART A (2026-12-30, AC power, through heavy.sh, one JVM at a time): MAIN'S JAVA MEASURED where Rust's 23-level DATETIME_CANON_TEXT rule refuses.
 main = main's jars (port-scratch/stageS/s3/depth/jars, JDK 25.0.4, a fresh JVM a cell, -Xmx as named, default 2 MB stack), query.renderStatement (DepthMain hash).
-rust native = the release probe built at 62f78777ac (rust/lite-dialect/src, lite-sql/src, lite-ffi/src are identical at the lead tip cf5e465a72: git diff empty).
-swap = THE SWAPPED CLASSPATH OF 62f78777ac (core_rust's CatalogModel, RustDialects, RustDialectProvider changed after it: not rebuilt in this call).
+rust native = handoff's release probe, BUILT AT dccbc23624 (2026-12-29 21:40; the raw files' header lines say 62f78777ac: wrong, corrected here); `git diff --name-only
+  dccbc23624 cf5e465a72` holds no file under rust/lite-dialect/src, rust/lite-sql/src, rust/lite-ffi/src: the code is the lead tip's (cf5e465a72).
+swap = THE SWAPPED CLASSPATH OF 62f78777ac with handoff's liblite_ffi.dylib (built at dccbc23624, same src as the tip); core_rust's CatalogModel, RustDialects,
+  RustDialectProvider changed after 62f78777ac: NOT rebuilt in this call, so the swap column is not the tip's Java.
 Inputs: port-scratch/stageS/s4/canon23/tools/gen.py -- a nest of DATETIME_CANON_TEXT N deep over the column t0.ts:
   unreadN  SELECT s.a FROM (SELECT t0.n AS a, <nest> AS b FROM t AS t0) AS s     readN   SELECT s.b FROM (same) AS s
   upperN   SELECT UPPER(<nest>) AS v FROM t AS t0                                  whereN  ... WHERE <nest> IS NULL
@@ -11,15 +13,18 @@ A line `R A chars fnv ms` is an answer; `R E` an error; `NO ANSWER in 300 s` is 
 == VERDICT OF PART A (each line MEASURED or INFERRED) ==
 Rust (natively, and the swapped JVM where run) refuses EVERY cell at 23, 24, 26, 30 levels with the 23-level rule's words in under a millisecond: 288/288 natively
 (six positions x 12 dialects x four levels; MEASURED); the swapped JVM (classpath of 62f78777ac) the same words at the cells run (MEASURED).
-1. NO CELL WAS FOUND WHERE MAIN ANSWERS IN THE TIME GIVEN (300 s) AND RUST REFUSES (MEASURED: every level-23 cell of main's run was cut off at 300 s, working).
+1. MEASURED: AT 23 LEVELS MAIN NEITHER ANSWERED NOR FAILED IN THE TIME GIVEN, in any of the 8 cells run (7 at 300 s, 1 at 120 s): each was cut off working. So no
+   cell is MEASURED where main answers and Rust refuses -- and none is measured where main fails. "Main would not answer" stays an inference at every cell.
    MAIN'S LEVEL-23 CELLS RUN, each cut off WORKING (300 s unless said): unread23 at -Xmx512m SQLite, BigQuery, H2, DuckDb; unread23 at -Xmx4096m DuckDb; where23 and
    order23 at -Xmx512m DuckDb; SQLite on23 at -Xmx512m (120 s). The swapped JVM beside each: the 23-level refusal in 5 to 9 ms.
 2. THE SIX DROPPED CELLS ARE NOT "BOTH FAIL": a never-read subselect column at DuckDb, SQLite, H2, Postgres, ClickHouse, Snowflake (the dialects whose SelectMerge
    leaves the column out). MEASURED: main's statement there is 29 to 343 chars at every level run (9 to 16), the same chars and fnv as Rust's; its JVM stays at
-   371-399 MiB resident at -Xmx512m (no heap growth with the level); its time is 2.9 to 3.5 times a level at 512m and 4096m alike (AnsiSqlRenderer.passed ->
-   SqlRewriter.rewriteRoot -> rewriteExpr: the passes after DateTimeCanonText.Expansion walk the shared composition as a tree, 3 children a level; jstack at 240 s).
-   INFERRED: main has NO failure point there -- at 23 levels it would answer the same short statement after about 3.4 days at H2 (99.5 s at 16 levels, x3.13 a level) and 20 to 96 days at the other
-   five (the last measured time x the measured ratio; levels 18 to 22 do not fit a 300 s cell and were not timed). Rust refuses these in 0.2 ms.
+   371-399 MiB resident at -Xmx512m (no heap growth with the level); its time is 2.9 to 3.5 times a level at 512m and 4096m alike (MEASURED by jstack at 240 s, six cells:
+   the thread is in AnsiSqlRenderer.passed -> SqlRewriter.rewriteRoot -> rewriteExpr, 113-116 rewriteExpr frames deep; WHICH pass is not identified, the frames are the
+   base class's. INFERRED from main's source: every pass after DateTimeCanonText.Expansion walks the shared composition as a tree, 3 children a level, no memo).
+   INFERRED: main has NO failure point there -- at 23 levels it would answer the same short statement after about 3.4 days at H2 (99.5 s at 16 levels, x3.13 a level) and weeks to months at the other
+   five (x3.0 to x3.5 a level from 27-29 s at 13). NOT CONVERTED TO A MEASUREMENT in this call: levels 17 to 22 do not fit a 300 s cell. Only H2 is feasible: 17 about
+   5 minutes, 18 about 16 minutes, 23 about 3.4 days. Rust refuses these in 0.2 ms.
    Whether "an answer after days" is an answer is the owner's ruling; by "only both-fail cells may stay listed" these six cells cannot stay listed as both-fail.
    WHAT A FIX NEEDS (not done in this call): rust/lite-dialect/src/texts.rs CanonNest::expr (the 23 rule, read of the whole tree before the walk) must not fire for
    a nest held only by a subselect column that the dialect's SelectMerge (select_levels.rs) drops; un-refused, Rust walks 3x a level as main does (MEASURED natively:
@@ -33,6 +38,10 @@ Rust (natively, and the swapped JVM where run) refuses EVERY cell at 23, 24, 26,
    ON / ORDER BY at 9 levels (heap space after 1 s at 512m; StringBuilder `Required array length 2147483639 + 32 is too large` after 6.8 s at 4096m; Rust the cap's
    refusal after 13 s); DuckDb 16 at the root (489 s, sql-fuzz/s4.heap-*).
    BigQuery does NOT drop the never-read column (no SelectMerge in its passes): a bind cell, its text written.
+SCOPE OF THE SCREEN: six positions, a COLUMN leaf, the nest DIRECT (each call the first argument of the one above). Not screened, where a quick answer of main's could
+still hide: a nest THROUGH other expressions (an early pass may fold or drop what stands between), a LITERAL leaf, the (d) positions below. The root column natively at
+23 (runs/rustroot23.txt): SQLite and BigQuery the 23 rule's words, DuckDb the count's (the cap's words); main there not run (read/upper stand in: text written).
+//rust/lite-guards:all was NOT run on these docs commits (owed; no source, no tsv touched).
 NOT REACHED in this call: main at 24, 26, 30 (Rust natively: measured); main's level-23 cells at 256m/1024m/2048m; where/on/order/upper 23 at dialects other than
 DuckDb; read23; positions (d): GROUP BY, window and reducer arguments, CTE and set-operation arms, the nest through other expressions; the swapped classpath at the tip.
 
@@ -220,6 +229,11 @@ swap -Xmx512m DuckDb unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TE
   48 unread: E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are 
   48 upper: E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are 
   48 where: E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are 
+
+== RAW: Rust natively, the ROOT column at 23 (runs/rustroot23.txt; input s4/heap/in/dk23.json) ==
+rust native SQLite dk23: PROBE E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars a Java StringBuilder holds 0.1 ms | wa
+rust native BigQuery dk23: PROBE E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars a Java StringBuilder holds 0.2 ms | 
+rust native DuckDb dk23: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.2 ms | wall 0.5 s rss 3 MiB | load 2.17 3.68 3.99
 
 == RAW: screen ==
 main -Xmx512m DuckDb unread9: R A 29 c24921b86356f004 297 | wall 0.4 s rss 349 MiB | maxMemory 512 MiB | load 3.99 4.05 3.81
