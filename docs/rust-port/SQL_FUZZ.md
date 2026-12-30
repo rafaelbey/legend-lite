@@ -1732,9 +1732,11 @@ otherwise, 0 different. The 36 alone, natively: 94 s, 3.8 GB peak resident.
 4. `sql_type_text`'s cut is ended by the seam; a caller of a dialect that does not go through `seam::answered`
    (unit tests) gets the cut text.
 5. **What "every walk" rests on**: the measured cells (nine holders of the doubled type, 12 dialects,
-   `query.renderStatement`, and `passed`) and a read of the functions over `&SqlType` (none other recurses). Not
-   measured: two EQUAL types that are different objects all the way down (`==` then walks both, as Java's
-   `equals` does), a `{:?}` of a type outside `TypeMemo::keyed`, the other ops.
+   `query.renderStatement`, and `passed`) and a READ, by signature, of lite-dialect's functions over `&SqlType`
+   (`null_as`, `wide`, `held_as_itself`, `branch_promote` looked at: none recurses). Not read through: Postgres's
+   `decode` and `held`, which build a piece a level of the type. Not measured: two EQUAL types that are different
+   objects all the way down (`==` then walks both, as Java's `equals` does), a `{:?}` of a type outside
+   `TypeMemo::keyed`, the other ops.
 
 ## Open
 
