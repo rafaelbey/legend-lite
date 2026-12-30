@@ -131,7 +131,8 @@ ended so.
 bazel test //rust/lite-dialect:dialect_fuzz_test //rust/lite-ffi:ffi_dialect_fuzz_test
 bazel test //rust/lite-dialect:dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full --test_timeout=43200
 # under cargo: LITE_ORACLES = the decompressed oracles of rust/oracles/mir and rust/oracles/crashes, in sorted order
-cd rust && LITE_ORACLES="..." cargo test --release -p lite-dialect --test dialect_fuzz -- --ignored --nocapture
+# and LITE_OPS_ORACLES = the decompressed rust/oracles/mir/ops-*.jsonl (round 10: the later ops' inputs)
+cd rust && LITE_ORACLES="..." LITE_OPS_ORACLES="..." cargo test --release -p lite-dialect --test dialect_fuzz -- --include-ignored --nocapture
 ```
 
 Knobs, none of which changes what a case asks: `LITE_FUZZ_SIZE` (`lane`, `full`); `LITE_FUZZ_JOBS` (default: the
@@ -1586,6 +1587,153 @@ machine, its time in the test's own building of its text: sampled), `mir_round_t
 commits; the failing depth at the base (struct literals 7,000, 8,000, 9,000 at MongoDb; array literals 8,000, 12,000,
 16,000 at Trino, the base's class path and library); the ladder with its six cells; the 348 cells again. Commands:
 `port-scratch/stageS/s4/types/RESUME.md`.
+
+## Round 10 (2026-12-29; stage S step S4, helper `ops`, branch `stageS-ops`): the 13 ops the test did not ask, and the tests Bazel did not run
+
+Every number here is MEASURED on AC under `heavy.sh` through Bazel unless it says cargo, read or inferred; the machine was
+shared with two other helpers' heavy runs (load 7 to 24), so the times are loaded times. Evidence:
+`sql-fuzz/s4.ops-lane.txt`, `sql-fuzz/s4.ops-cases.txt`.
+
+### The hole
+
+`tests/dialect_fuzz.rs`'s `the_engine_names_the_seams_dialects_and_ops` asserts `fuzz::OPS == seam::OPS`. It is not
+ignored; both fuzz targets passed `--ignored`, so no Bazel lane ran it, and under cargo it was red: the engine named
+31 ops, the seam exports 44. The 13 were asked by no case of their own (a bent call's "another op" drew from the
+31), so item 4 of the bar did not cover them.
+
+| op | what it takes (`args`) | missing since |
+|---|---|---|
+| `inlineRows` | `{"payload": <a deliver payload>}` | `7dc5e1c4fa` (2026-12-23) |
+| `quotedIdentifier` | `{"name", "quote"}` | the same |
+| `operandsInAQuery` | `{}` | the same |
+| `ddlSpelling.engineText` | `{"type": <a column type: plain, sized or scaled>}` | the same |
+| `ddlSpelling.unspelled` | `{"kind"}` | the same |
+| `h2.settings` | `{"settings": [[name, value], ...]}` | the same |
+| `h2.freedByTheEngine` | `{}` | the same |
+| `duckdb.joinCondition` | `{"kind", "on": <a MIR expression>}` | the same |
+| `catalogModel.database` | `{"path", "schema", "table", "columns"}` | `79ce25ee49` (2026-12-29) |
+| `catalogModel.several` | `{"path", "tables"}` | the same |
+| `catalogModel.copyConversions` | `{"columns"}` | the same |
+| `catalogModel.ident` | `{"name"}` | the same |
+| `catalogModel.sqlIdent` | `{"name"}` | the same |
+
+The first eight entered `seam.rs` in `aa62863371` and the test was born in `c13260fd35`, both on 2026-12-23 on
+parallel branches: the lists differ from the merge that first held both, `7dc5e1c4fa`. The five `catalogModel` ops
+are round S4's (`79ce25ee49`, helper `catalog`, which found the red test).
+
+### The later ops' cases
+
+`fuzz::OPS` is the seam's 44; `OPS_UNTIL_S4` = 31. Every case of before is made from the first 31 alone and keeps its
+number; the later ops' cases are numbered AFTER them (`Plan::before`), read files of their own (`LITE_OPS_ORACLES`:
+`ops-arms`, `ops-suite-side`, `ops-suite-hostops`, `ops-derived`, `ops-catalog`, main's own answers with the args
+main was asked) and teach the pool nothing. A case's share of the digest is a function of its number and its
+answers, and the digest is the sum of the shares, so no earlier case can move.
+
+- **fixed**: 13 ops x 12 dialects x 6 variants (40 at the full size). Variant 0, at a dialect main answered the op
+  at: main's own lines there (the first 4 of each of the oracles' names for the op), configuration and args as main
+  was asked, **each of which must be answered** (a `SEED` failure otherwise); elsewhere a seed as the oracle holds
+  it. Variant 1: `{}`. The others: a seed mutated at the tree or at the text, as a template's is.
+- **the ops oracles' lines** (18,849 of the later ops in the five files; the lane takes every 48th and the first
+  of each dialect, op and kind: 460): mutated once, asked at its dialect and at another, the unmutated ones at a
+  third; one in eight bent into a call the shim does not make, the other op drawn from all 44.
+- per later op the run prints its calls, its answers and how many were main's own lines, and a run of the size
+  fails where an op answered none of them (the op's body not entered).
+
+`LITE_FUZZ_FROM=later` asks the later cases alone (a look; 3 to 5 s under cargo).
+
+### Measured (the lane size, both targets, at `960adb491b` and again at `285c8e7f37`)
+
+| | the seam | the C boundary |
+|---|---|---|
+| base `5759cc9842`: inputs, digest | 18,856, `130d11290dccf83b` | 18,856, `96c566906da48780` |
+| tip: inputs | 18,856 + 1,396 = 20,252 | the same |
+| tip: digest, **seven runs equal at `960adb491b`, six (the seam) and seven (the C boundary) at `285c8e7f37`** | `5c8b5632c302e3d8` | `966d1354b8f650dd` |
+| panics, aborts, hangs, past the memory bound, other failures, INTERNAL | 0, 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0, 0 |
+| the 18,856 earlier cases' per-case lines (`LITE_FUZZ_CASES`), base against tip | **0 moved** (byte-identical) | **0 moved** (byte-identical) |
+| tests of the file run by the target | 5 (3 before) | 4 (3 before) |
+| the engine's time on 8 jobs: base (one run) / tip (seven runs), loaded | 139 s / 134 to 152 s | 135 s / 126 to 145 s |
+
+The later ops, the seam (the C boundary's answers are within 2 of these; its calls are more by its boundary asks):
+
+| op | calls | answers | of them main's own lines |
+|---|---|---|---|
+| `inlineRows` | 159 | 88 | 48 |
+| `quotedIdentifier` | 93 | 36 | 4 |
+| `operandsInAQuery` | 77 | 6 | 3 |
+| `ddlSpelling.engineText` | 96 | 29 | 13 |
+| `ddlSpelling.unspelled` | 79 | 16 | 4 |
+| `h2.settings` | 78 | 9 | 4 |
+| `h2.freedByTheEngine` | 74 | 3 | 1 |
+| `duckdb.joinCondition` | 158 | 28 | 7 |
+| `catalogModel.database` | 517 | 20 | 8 |
+| `catalogModel.several` | 170 | 13 | 9 |
+| `catalogModel.copyConversions` | 243 | 63 | 21 |
+| `catalogModel.ident` | 218 | 100 | 49 |
+| `catalogModel.sqlIdent` | 81 | 29 | 4 |
+
+**The later ops showed nothing AT THE LANE SIZE** (460 of their 18,849 lines, 6 of the 40 fixed variants): no
+panic, abort, hang or INTERNAL, and no refusal class SEAM.md does not name (`NOT A NAMED REFUSAL`: 0 lines, base
+and tip). Against the base's the tip's classes gain three, each of one call: `DialectCapability[NUL-in-message]`
+at BigQuery, H2 and Postgres -- a refusal whose message carries a NUL of the input, the class SEAM.md section 5
+escapes at the C boundary, until now seen with `IllegalArgumentException` alone. The
+ops that take no args or a small closed object (`operandsInAQuery`, `h2.freedByTheEngine`, `h2.settings`) answer
+few of their mutated calls: most mutations of `{}` are refused at the reader, before the op (read from the classes,
+`IllegalArgumentException`); their bodies are entered by main's own lines and by the mutations that keep the shape.
+
+An intermediate pair, `876ee8514cdda1d1` / `8a1ec2bff638ff60` (six runs equal at `0db98716ea`), is of the commit
+before the variant-0 hold: there the "as main was asked" hold met 9 asks and none of 7 ops (cargo). It is not a pin.
+
+No file under `src/` changed. At `960adb491b`: `//rust/lite-dialect:all //rust/lite-ffi:all //rust/lite-guards:all`
+8 of 8 pass (`dialect_differential_test`: the ops table TOTAL 215,858 lines, 215,839 seam identical, 0 unlisted;
+`dialect_crash_test`).
+
+**NOT measured: the full size.** Inferred from the plan: 13 x 12 x 40 = 6,240 fixed cases + 18,849 lines = 25,089
+later cases after the earlier ones; the full digests move and are the lead's to take.
+
+### Bazel runs the tests that are not ignored
+
+`--ignored` became `--include-ignored` in the two fuzz targets and in the ten other `rust_test` targets under
+`rust/` that passed `--ignored`: `ffi_fuzz_test`, `element_differential_test`, `front_lexer_differential_test`,
+`front_parser_differential_test`, `front_engine_differential_test`, `front_fuzz_test`,
+`normalizer_differential_test`, `mir_round_trip_test`, `model_differential_test`, `names_differential_test`. Three
+of those files held tests no Bazel target ran from that file: `element_differential.rs` 6 (the boot layer's two
+milestones, the slice's cases, three of the report's own), `normalizer_differential.rs` 3, `ffi_fuzz.rs` 20 (the
+crate's unit tests, which `lite_ffi_test` also runs). All were green under cargo and are green in Bazel (10 of 10
+targets pass at `960adb491b`; element 7 tests, normalizer 4). The other seven files hold none today. Left as it
+was: `dialect_text_cap_test` (manual, exclusive; its file's 4 tests are all ignored: `--list`). Main's build files
+gained no line (`gates/` and the shard maps untouched: the targets are the same targets).
+
+**The two lite-ffi fuzz targets skip the crate's unit tests** (`--skip lite_ffi::tests::`, `285c8e7f37`). READ, not seen
+fail: `src/lib.rs` is a module of each of those tests, and some of its unit tests lower the process's answer limits
+(`ANSWER_LIMIT`, `WIDE_ANSWER_LIMIT`: process-wide atomics; `Limits::lowered(1000, 500)`) under a lock of their own,
+which the file's tests that ask through the exports in the same process do not take (main's deepest answers, the
+pick's nests): with `--include-ignored` alone both ran in one process, and an answer of more than 1,000 bytes
+written in that window would have been refused. Seven runs at `960adb491b` did not meet it. The mutation test's
+cases were never exposed (a child runs `--ignored --exact`, one test). The element and normalizer files' tests share
+a panic hook installed once and a thread-local flag, and boot state behind `OnceLock` (read): nothing one test
+writes that another reads.
+
+### Re-run
+
+```
+bazel test //rust/lite-dialect:dialect_fuzz_test //rust/lite-ffi:ffi_dialect_fuzz_test --cache_test_results=no
+# NOT RUN by this round. First the later ops' cases alone at the full size (25,089 cases, inferred; minutes): a look
+# that finds what the 13 ops show before the whole run does
+bazel test //rust/lite-dialect:dialect_fuzz_test //rust/lite-ffi:ffi_dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full --test_env=LITE_FUZZ_FROM=later --cache_test_results=no
+bazel test //rust/lite-dialect:dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full --test_timeout=10800 --cache_test_results=no
+bazel test //rust/lite-ffi:ffi_dialect_fuzz_test --test_env=LITE_FUZZ_SIZE=full --test_timeout=10800 --cache_test_results=no
+# the earlier cases alone, per case (compare with a base's): --test_env=LITE_FUZZ_CASES=<dir> --sandbox_writable_path=<dir>
+# under cargo, the later cases alone: LITE_ORACLES as above, LITE_OPS_ORACLES = the decompressed rust/oracles/mir/ops-*.jsonl
+cd rust && LITE_FUZZ_FROM=later cargo test --release -p lite-dialect --test dialect_fuzz -- --ignored --exact the_seam_answers_or_refuses_every_mutated_input --nocapture
+```
+
+### Not closed / not done
+
+1. The full size at the later cases (above): not run by this round.
+2. Nothing holds a future `rust_test` to `--include-ignored`: a new target that passes `--ignored` over a file with
+   tests that are not ignored reopens the hole. A guard in `//rust/lite-guards` reading the `rust/` BUILD files
+   would close it (not written: a decision).
+3. The lane's later lines are a stride of the ops oracles (460 of 18,849); the full size asks each.
 
 ## Open
 

@@ -220,8 +220,10 @@ rust_test(
         "tests/dialect_fuzz.rs",
         "tests/support/fuzz.rs",
     ],
+    # --include-ignored (stage S step S4): the file's tests that read no oracle are not ignored -- the lists of
+    # dialects and ops held to the seam's among them -- and run here too (with --ignored alone no lane ran them)
     args = [
-        "--ignored",
+        "--include-ignored",
         "--nocapture",
     ],
     crate_root = "tests/dialect_fuzz.rs",
@@ -231,6 +233,11 @@ rust_test(
         "//rust/oracles:dialects_dump",
         "//rust/oracles:h2_dump",
         "//rust/oracles:mir_dump",
+        "//rust/oracles:ops_arms",
+        "//rust/oracles:ops_catalog",
+        "//rust/oracles:ops_derived",
+        "//rust/oracles:ops_suite_hostops",
+        "//rust/oracles:ops_suite_side",
         "//rust/oracles:sqlite_arms",
         "//rust/oracles:stage_arms",
         "//rust/oracles:suite_dump",
@@ -256,6 +263,14 @@ rust_test(
     env = {
         "LITE_DEPTH_ANSWERS": "$(rootpath //rust/oracles:depth_answers)",
         "LITE_PICK_ANSWERS": "$(rootpath //rust/oracles:mir/pick-answers.tsv)",
+        # the later ops' inputs (the ops named since stage S step S4): main's own answers' args
+        "LITE_OPS_ORACLES": " ".join([
+            "$(rootpath //rust/oracles:ops_arms)",
+            "$(rootpath //rust/oracles:ops_suite_side)",
+            "$(rootpath //rust/oracles:ops_suite_hostops)",
+            "$(rootpath //rust/oracles:ops_derived)",
+            "$(rootpath //rust/oracles:ops_catalog)",
+        ]),
         "LITE_ORACLES": " ".join([
             "$(rootpath //rust/oracles:mir_dump)",
             "$(rootpath //rust/oracles:h2_dump)",

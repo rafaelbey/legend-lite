@@ -56,7 +56,7 @@ rust_test(
     name = "element_differential_test",
     size = "large",
     srcs = glob(["tests/**/*.rs"]),
-    args = ["--ignored"],
+    args = ["--include-ignored"],
     crate_root = "tests/element_differential.rs",
     data = [
         "//rust/oracles:element/listed-differences.tsv",

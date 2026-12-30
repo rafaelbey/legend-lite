@@ -1,0 +1,578 @@
+# THE LANE SIZE, both fuzz targets in one bazel call, --cache_test_results=no, under heavy.sh on AC (none void), 2026-12-29; other helpers' heavy runs beside each
+# base 5759cc9842 16:53 (lane-base); 960adb491b 17:22 to 17:49 (t2-*); 285c8e7f37 18:00 to 18:16 (t3-*: the lite-ffi targets skip the crate's unit tests)
+# run, load at start, then each target's lines
+== lane-base: at 5759cc9842 16:53:02 load { 3.99 7.77 7.67 } Now drawing from 'AC Power'
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21798250168 bytes of args)
+[dialect-fuzz] 274048 calls: 236771 answers, 37277 refusals (370 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 130d11290dccf83b; 18856 inputs answered whole; 139.4 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2425 MiB (at case 2374, call Databricks query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 141.64s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21798250168 bytes of args)
+[ffi-dialect-fuzz] 282365 calls: 236874 answers, 39105 refusals (370 of them of an input nested past MirJson's limit), 6386 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 96c566906da48780; 18856 inputs answered whole; 134.5 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 154.27s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 142.0s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 154.6s
+== t2-all: at 960adb491b 17:28:35 load { 11.71 20.30 21.45 } Now drawing from 'AC Power'
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 155.32s
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.55s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 138.5 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 146.34s
+test result: ok. 468 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 43.84s
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 117.62s
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 149.0 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2432 MiB (at case 2374, call Trino sharedRelationsInPlace); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 153.44s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 153.9s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 146.9s
+== t2-lane-cases: at 960adb491b 17:33:44 load { 17.63 23.04 22.82 } Now drawing from 'AC Power'
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 148.3 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2415 MiB (at case 2374, call Databricks query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 151.14s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 142.6 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 157.83s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 151.2s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 157.9s
+== t2-lane-1: at 960adb491b 17:36:23 load { 19.23 23.53 23.18 } Now drawing from 'AC Power'
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 151.5 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2415 MiB (at case 2374, call Databricks query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 154.31s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 144.5 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 161.48s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 154.4s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 161.5s
+== t2-lane-2: at 960adb491b 17:39:04 load { 19.44 23.65 23.40 } Now drawing from 'AC Power'
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 142.6 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2380 MiB (at case 2374, call Databricks query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 145.47s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 133.9 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 150.06s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 145.5s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 150.1s
+== t2-lane-3: at 960adb491b 17:41:35 load { 17.88 23.61 23.57 } Now drawing from 'AC Power'
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 142.9 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2389 MiB (at case 2374, call Databricks query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 145.66s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 134.5 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 153.97s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 145.7s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 154.0s
+== t2-lane-4: at 960adb491b 17:44:09 load { 17.80 22.94 23.41 } Now drawing from 'AC Power'
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 146.6 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2403 MiB (at case 2470, call SQLite query.renderInline); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 149.37s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 141.3 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 156.84s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 149.4s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 156.9s
+== t2-lane-5: at 960adb491b 17:46:46 load { 19.13 23.69 23.78 } Now drawing from 'AC Power'
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 133.7 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2370 MiB (at case 2374, call SQLite passed); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 136.44s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 125.5 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 141.09s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 136.5s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 141.2s
+== t3-all: at 285c8e7f37 18:00:55 load { 3.24 4.75 11.95 } Now drawing from 'AC Power'
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 98.7 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 102.14s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 105.69s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 102.2s
+== t3-lane-cases: at 285c8e7f37 18:02:41 load { 12.74 8.41 12.59 } Now drawing from 'AC Power'
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 129.0 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2403 MiB (at case 2407, call MongoDb query.renderStatement); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 131.79s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 119.1 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 136.36s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 131.8s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 136.4s
+== t3-lane-1: at 285c8e7f37 18:04:58 load { 13.83 12.07 13.54 } Now drawing from 'AC Power'
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 131.6 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2399 MiB (at case 2374, call Databricks query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 134.33s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 123.1 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 140.24s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 134.4s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 140.3s
+== t3-lane-2: at 285c8e7f37 18:07:18 load { 15.74 15.71 14.93 } Now drawing from 'AC Power'
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 126.4 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2292 MiB (at case 2374, call ClickHouse query.renderInline); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 129.09s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 118.7 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 134.83s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 129.1s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 134.9s
+== t3-lane-3: at 285c8e7f37 18:09:33 load { 14.40 16.93 15.65 } Now drawing from 'AC Power'
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 125.9 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2339 MiB (at case 2374, call ClickHouse query.renderInline); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 128.57s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 116.8 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 133.06s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 128.6s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 133.1s
+== t3-lane-4: at 285c8e7f37 18:11:47 load { 15.21 17.81 16.27 } Now drawing from 'AC Power'
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 119.1 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2109 MiB (at case 2374, call (before its first call)); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 132.62s
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 130.9 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2137 MiB (at case 2374, call Databricks query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 133.61s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 133.7s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 132.7s
+== t3-lane-5: at 285c8e7f37 18:14:01 load { 17.84 19.02 17.06 } Now drawing from 'AC Power'
+[dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] 276102 calls: 237212 answers, 38890 refusals (371 of them of an input nested past MirJson's limit), 0 refusals at the boundary; 246140 calls with an input MirJson's reader read (the renderer entered): 236402 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 142.8 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2227 MiB (at case 2374, call Databricks query.render); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[dialect-fuzz]   later op inlineRows: 159 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op quotedIdentifier: 93 calls, 36 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op operandsInAQuery: 77 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.engineText: 96 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op ddlSpelling.unspelled: 79 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.settings: 78 calls, 9 answers (4 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op h2.freedByTheEngine: 74 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op duckdb.joinCondition: 158 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.database: 517 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.several: 170 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.copyConversions: 243 calls, 63 answers (21 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.ident: 218 calls, 100 answers (49 of them an oracle line main answered, asked as main was asked it)
+[dialect-fuzz]   later op catalogModel.sqlIdent: 81 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 145.48s
+[ffi-dialect-fuzz] 23 calls left out: their pilots' answers (2, 3, 4 and 5 copies) grow to more than 67108864 bytes; by what multiplied, the 24 most met of 8:
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] 284797 calls: 237321 answers, 40790 refusals (371 of them of an input nested past MirJson's limit), 6686 refusals at the boundary; 246148 calls with an input MirJson's reader read (the renderer entered): 236410 answers, 9738 refusals; 53751 ladder calls left out past a 1048576-byte answer
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 127.9 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 1924 MiB (at case 2302, call Postgres sharedRelationsInPlace); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+[ffi-dialect-fuzz]   later op inlineRows: 192 calls, 88 answers (48 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op quotedIdentifier: 116 calls, 37 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op operandsInAQuery: 91 calls, 6 answers (3 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.engineText: 118 calls, 29 answers (13 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op ddlSpelling.unspelled: 87 calls, 16 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.settings: 92 calls, 10 answers (4 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op h2.freedByTheEngine: 86 calls, 3 answers (1 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op duckdb.joinCondition: 189 calls, 28 answers (7 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.database: 608 calls, 20 answers (8 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.several: 196 calls, 13 answers (9 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.copyConversions: 285 calls, 64 answers (21 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.ident: 259 calls, 102 answers (49 of them an oracle line main answered, asked as main was asked it)
+[ffi-dialect-fuzz]   later op catalogModel.sqlIdent: 99 calls, 29 answers (4 of them an oracle line main answered, asked as main was asked it)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 150.88s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 145.5s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 150.9s

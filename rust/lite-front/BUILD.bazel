@@ -42,7 +42,7 @@ rust_test(
         "tests/front_lexer_differential.rs",
         "tests/support/deliberate.rs",
     ],
-    args = ["--ignored"],
+    args = ["--include-ignored"],
     crate_root = "tests/front_lexer_differential.rs",
     data = [
         "//rust/oracles:front/deliberate-differences.tsv",
@@ -80,7 +80,7 @@ rust_test(
         "tests/front_parser_differential.rs",
         "tests/support/deliberate.rs",
     ],
-    args = ["--ignored"],
+    args = ["--include-ignored"],
     crate_root = "tests/front_parser_differential.rs",
     data = [
         "//rust/oracles:front/deliberate-differences.tsv",
@@ -146,7 +146,7 @@ rust_test(
         "tests/front_engine_differential.rs",
         "tests/support/deliberate.rs",
     ],
-    args = ["--ignored"],
+    args = ["--include-ignored"],
     crate_root = "tests/front_engine_differential.rs",
     data = [
         "//rust/oracles:front/deliberate-differences.tsv",
@@ -195,7 +195,7 @@ rust_test(
         "tests/support/fuzz.rs",
     ],
     args = [
-        "--ignored",
+        "--include-ignored",
         "--nocapture",
     ],
     crate_root = "tests/front_fuzz.rs",
