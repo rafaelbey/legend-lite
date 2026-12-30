@@ -171,5 +171,6 @@ error-only	null-argument	every dialect	CatalogModel.database (both forms), copyC
 # of main's CatalogModel.java it mirrors are named there), asking the object it is given, its arguments as they came (so a null is
 # main's too on that path); the layer's own twelve, and the library's dialect, still go to Rust. MEASURED: main's class itself, from
 # main's jar's bytes, run beside the shadow in //core_rust:seam_tests (SqlShadowMembersTest.
-# catalogModelAnswersADialectThatIsNotTheLayersOwn_asMainsClassDoes): 1,857 calls over three such dialects, 0 different in answer,
-# refusal class or message.)
+# catalogModelAnswersADialectThatIsNotTheLayersOwn_asMainsClassDoes): 1,884 calls over three such dialects, 0 different in answer,
+# refusal class or message (a NullPointerException by its class: 27 of the calls hold a null); and each of the twelve shadows, a
+# subclass answering neither method and the library's dialect object are held to the library's way by the same test.)
