@@ -1,0 +1,517 @@
+# stage S step S4, helper types2: THE 348 FROZEN CELLS THROUGH THE JVM'S HAND-OFF at c60323dd81 (stageS-types2). AC power, through heavy.sh, 2026-12-29 20:55:54 to 20:59:49.
+# Each text of rust/oracles/mir/depth-answers.tsv.zst's first 162 (main's deepest answer of a shape; the 17 `tabled` texts are the ladder's, s4.types2-ladder.txt) read into main's tree
+# and asked of the swapped dialect on a platform thread, one fresh JVM a text at the suite's settings (no -Xmx, no -Xss), against main's frozen answer. A watchdog of 900 s and 14,000 MiB a text: never fired.
+# RESULT: 348 cells: 330 SAME (the frozen bytes), 18 BOTH-REFUSE (a DML statement past the limit at a dialect that spells none: listed), 0 stopped, 0 failed.
+# The same run at 375e0ad297 (20:07:08 to 20:11:03): the same 330 / 18 / 0 / 0.
+# 2026-12-29 20:55:54 power Now drawing from 'AC Power'
+CELL	AND chain in a filter	4928	SQLite	SAME	82 ms
+# line 5 AND chain in a filter x4928 wall 0.5 s peak rss 6 MiB
+CELL	AND chain in a filter	5872	ClickHouse	SAME	87 ms
+# line 6 AND chain in a filter x5872 wall 0.5 s peak rss 6 MiB
+CELL	AND chain in a filter	6160	H2	SAME	88 ms
+CELL	AND chain in a filter	6160	MySql	SAME	61 ms
+# line 7 AND chain in a filter x6160 wall 0.5 s peak rss 6 MiB
+CELL	AND chain in a filter	6480	Postgres	SAME	90 ms
+# line 8 AND chain in a filter x6480 wall 0.5 s peak rss 6 MiB
+CELL	AND chain in a filter	6848	Snowflake	SAME	91 ms
+# line 9 AND chain in a filter x6848 wall 0.5 s peak rss 6 MiB
+CELL	AND chain in a filter	7248	DuckDb	SAME	93 ms
+CELL	AND chain in a filter	7248	BigQuery	SAME	69 ms
+# line 10 AND chain in a filter x7248 wall 1.0 s peak rss 515 MiB
+CELL	AND chain in a filter	7696	MariaDb	SAME	104 ms
+# line 11 AND chain in a filter x7696 wall 0.5 s peak rss 6 MiB
+CELL	AND chain in a filter	7710	MongoDb	SAME	109 ms
+# line 12 AND chain in a filter x7710 wall 0.5 s peak rss 6 MiB
+CELL	AND chain in a filter	8224	Trino	SAME	105 ms
+CELL	AND chain in a filter	8224	Databricks	SAME	80 ms
+# line 13 AND chain in a filter x8224 wall 1.0 s peak rss 487 MiB
+CELL	CONCAT chain	13696	SQLite	SAME	147 ms
+CELL	CONCAT chain	13696	BigQuery	SAME	141 ms
+# line 14 CONCAT chain x13696 wall 1.0 s peak rss 477 MiB
+CELL	CONCAT chain	18944	DuckDb	SAME	179 ms
+CELL	CONCAT chain	18944	H2	SAME	185 ms
+CELL	CONCAT chain	18944	Postgres	SAME	119 ms
+CELL	CONCAT chain	18944	Trino	SAME	117 ms
+CELL	CONCAT chain	18944	Databricks	SAME	117 ms
+CELL	CONCAT chain	18944	ClickHouse	SAME	124 ms
+CELL	CONCAT chain	18944	Snowflake	SAME	110 ms
+CELL	CONCAT chain	18944	MariaDb	SAME	107 ms
+CELL	CONCAT chain	18944	MySql	SAME	109 ms
+CELL	CONCAT chain	18944	MongoDb	SAME	119 ms
+# line 15 CONCAT chain x18944 wall 2.1 s peak rss 966 MiB
+CELL	CTEs in a definition	8800	BigQuery	SAME	1073 ms
+# line 16 CTEs in a definition x8800 wall 1.5 s peak rss 1485 MiB
+CELL	CTEs in a definition	9472	DuckDb	SAME	1153 ms
+# line 17 CTEs in a definition x9472 wall 2.0 s peak rss 1999 MiB
+CELL	CTEs in a definition	11193	ClickHouse	SAME	1410 ms
+# line 18 CTEs in a definition x11193 wall 2.0 s peak rss 2083 MiB
+CELL	CTEs in a definition	11200	H2	SAME	1428 ms
+CELL	CTEs in a definition	11200	Postgres	SAME	1332 ms
+# line 19 CTEs in a definition x11200 wall 3.6 s peak rss 4268 MiB
+CELL	CTEs in a definition	12320	SQLite	SAME	1754 ms
+CELL	CTEs in a definition	12320	Databricks	SAME	1588 ms
+CELL	CTEs in a definition	12320	Snowflake	SAME	4264 ms
+CELL	CTEs in a definition	12320	MySql	SAME	1563 ms
+# line 20 CTEs in a definition x12320 wall 10.2 s peak rss 7327 MiB
+CELL	CTEs in a definition	13696	Trino	SAME	2025 ms
+CELL	CTEs in a definition	13696	MariaDb	SAME	1990 ms
+# line 21 CTEs in a definition x13696 wall 4.6 s peak rss 4196 MiB
+CELL	CTEs in a definition	15424	MongoDb	SAME	144 ms
+# line 22 CTEs in a definition x15424 wall 1.0 s peak rss 525 MiB
+CELL	CTEs in the body	11200	H2	SAME	143 ms
+# line 23 CTEs in the body x11200 wall 1.0 s peak rss 705 MiB
+CELL	CTEs in the body	13696	SQLite	SAME	156 ms
+# line 24 CTEs in the body x13696 wall 1.0 s peak rss 727 MiB
+CELL	CTEs in the body	15424	DuckDb	SAME	329 ms
+CELL	CTEs in the body	15424	Postgres	SAME	303 ms
+CELL	CTEs in the body	15424	Databricks	SAME	254 ms
+CELL	CTEs in the body	15424	ClickHouse	SAME	257 ms
+CELL	CTEs in the body	15424	MariaDb	SAME	89 ms
+CELL	CTEs in the body	15424	MySql	SAME	89 ms
+CELL	CTEs in the body	15424	MongoDb	SAME	103 ms
+# line 25 CTEs in the body x15424 wall 2.1 s peak rss 1199 MiB
+CELL	CTEs in the body	17600	BigQuery	SAME	181 ms
+# line 26 CTEs in the body x17600 wall 1.0 s peak rss 775 MiB
+CELL	CTEs in the body	20544	Trino	SAME	503 ms
+CELL	CTEs in the body	20544	Snowflake	SAME	10071 ms
+# line 27 CTEs in the body x20544 wall 11.2 s peak rss 1234 MiB
+CELL	EXISTS in a filter	4096	SQLite	SAME	632 ms
+# line 28 EXISTS in a filter x4096 wall 1.5 s peak rss 700 MiB
+CELL	EXISTS in a filter	4928	MariaDb	SAME	73 ms
+CELL	EXISTS in a filter	4928	MySql	SAME	40 ms
+# line 29 EXISTS in a filter x4928 wall 1.0 s peak rss 789 MiB
+CELL	EXISTS in a filter	5131	ClickHouse	SAME	6061 ms
+# line 30 EXISTS in a filter x5131 wall 6.7 s peak rss 740 MiB
+CELL	EXISTS in a filter	5132	BigQuery	SAME	955 ms
+# line 31 EXISTS in a filter x5132 wall 1.5 s peak rss 738 MiB
+CELL	EXISTS in a filter	5358	Snowflake	SAME	76 ms
+# line 32 EXISTS in a filter x5358 wall 0.5 s peak rss 6 MiB
+CELL	EXISTS in a filter	5600	MongoDb	SAME	88 ms
+# line 33 EXISTS in a filter x5600 wall 0.5 s peak rss 6 MiB
+CELL	EXISTS in a filter	9472	DuckDb	SAME	97 ms
+CELL	EXISTS in a filter	9472	H2	SAME	53 ms
+CELL	EXISTS in a filter	9472	Postgres	SAME	41 ms
+CELL	EXISTS in a filter	9472	Trino	SAME	57 ms
+CELL	EXISTS in a filter	9472	Databricks	SAME	34 ms
+# line 34 EXISTS in a filter x9472 wall 1.0 s peak rss 811 MiB
+CELL	IN subqueries	3419	ClickHouse	SAME	3007 ms
+# line 35 IN subqueries x3419 wall 3.6 s peak rss 825 MiB
+CELL	IN subqueries	4096	SQLite	SAME	1383 ms
+# line 36 IN subqueries x4096 wall 2.0 s peak rss 852 MiB
+CELL	IN subqueries	4246	MySql	SAME	100 ms
+# line 37 IN subqueries x4246 wall 1.0 s peak rss 879 MiB
+CELL	IN subqueries	4251	BigQuery	SAME	1482 ms
+# line 38 IN subqueries x4251 wall 2.1 s peak rss 875 MiB
+CELL	IN subqueries	4339	MariaDb	SAME	102 ms
+# line 39 IN subqueries x4339 wall 1.0 s peak rss 887 MiB
+CELL	IN subqueries	5358	Snowflake	SAME	111 ms
+# line 40 IN subqueries x5358 wall 1.0 s peak rss 893 MiB
+CELL	IN subqueries	5594	MongoDb	SAME	121 ms
+# line 41 IN subqueries x5594 wall 1.0 s peak rss 866 MiB
+CELL	IN subqueries	7247	Trino	SAME	117 ms
+# line 42 IN subqueries x7247 wall 1.0 s peak rss 792 MiB
+CELL	IN subqueries	7695	H2	SAME	122 ms
+CELL	IN subqueries	7695	Databricks	SAME	73 ms
+# line 43 IN subqueries x7695 wall 1.0 s peak rss 790 MiB
+CELL	IN subqueries	8812	DuckDb	SAME	130 ms
+CELL	IN subqueries	8812	Postgres	SAME	82 ms
+# line 44 IN subqueries x8812 wall 1.0 s peak rss 802 MiB
+CELL	NOT calls in a filter	7696	SQLite	SAME	59 ms
+CELL	NOT calls in a filter	7696	ClickHouse	SAME	36 ms
+CELL	NOT calls in a filter	7696	Snowflake	SAME	12 ms
+# line 45 NOT calls in a filter x7696 wall 1.0 s peak rss 851 MiB
+CELL	NOT calls in a filter	8192	MySql	SAME	57 ms
+# line 46 NOT calls in a filter x8192 wall 0.5 s peak rss 6 MiB
+CELL	NOT calls in a filter	8800	MongoDb	SAME	71 ms
+# line 47 NOT calls in a filter x8800 wall 0.5 s peak rss 6 MiB
+CELL	NOT calls in a filter	10240	Databricks	SAME	63 ms
+# line 48 NOT calls in a filter x10240 wall 0.5 s peak rss 6 MiB
+CELL	NOT calls in a filter	11200	DuckDb	SAME	65 ms
+CELL	NOT calls in a filter	11200	H2	SAME	59 ms
+CELL	NOT calls in a filter	11200	Postgres	SAME	20 ms
+CELL	NOT calls in a filter	11200	Trino	SAME	21 ms
+CELL	NOT calls in a filter	11200	BigQuery	SAME	25 ms
+CELL	NOT calls in a filter	11200	MariaDb	SAME	21 ms
+# line 49 NOT calls in a filter x11200 wall 1.0 s peak rss 817 MiB
+CELL	PLUS chain to the left	6480	SQLite	SAME	65 ms
+# line 50 PLUS chain to the left x6480 wall 1.0 s peak rss 829 MiB
+CELL	PLUS chain to the left	6832	ClickHouse	SAME	66 ms
+CELL	PLUS chain to the left	6832	Snowflake	SAME	44 ms
+CELL	PLUS chain to the left	6832	MySql	SAME	18 ms
+# line 51 PLUS chain to the left x6832 wall 1.0 s peak rss 811 MiB
+CELL	PLUS chain to the left	8800	MariaDb	SAME	71 ms
+# line 52 PLUS chain to the left x8800 wall 1.0 s peak rss 844 MiB
+CELL	PLUS chain to the left	9472	DuckDb	SAME	76 ms
+CELL	PLUS chain to the left	9472	H2	SAME	79 ms
+CELL	PLUS chain to the left	9472	Postgres	SAME	28 ms
+CELL	PLUS chain to the left	9472	Trino	SAME	26 ms
+CELL	PLUS chain to the left	9472	Databricks	SAME	25 ms
+CELL	PLUS chain to the left	9472	BigQuery	SAME	31 ms
+# line 53 PLUS chain to the left x9472 wall 1.0 s peak rss 808 MiB
+CELL	PLUS chain to the left	12320	MongoDb	SAME	96 ms
+# line 54 PLUS chain to the left x12320 wall 1.0 s peak rss 788 MiB
+CELL	PLUS chain to the right	6480	SQLite	SAME	66 ms
+# line 55 PLUS chain to the right x6480 wall 1.0 s peak rss 816 MiB
+CELL	PLUS chain to the right	6832	ClickHouse	SAME	66 ms
+CELL	PLUS chain to the right	6832	Snowflake	SAME	64 ms
+CELL	PLUS chain to the right	6832	MySql	SAME	19 ms
+# line 56 PLUS chain to the right x6832 wall 1.0 s peak rss 837 MiB
+CELL	PLUS chain to the right	8800	Trino	SAME	73 ms
+CELL	PLUS chain to the right	8800	MariaDb	SAME	74 ms
+# line 57 PLUS chain to the right x8800 wall 1.0 s peak rss 815 MiB
+CELL	PLUS chain to the right	9472	DuckDb	SAME	75 ms
+CELL	PLUS chain to the right	9472	H2	SAME	80 ms
+CELL	PLUS chain to the right	9472	Postgres	SAME	33 ms
+CELL	PLUS chain to the right	9472	Databricks	SAME	32 ms
+CELL	PLUS chain to the right	9472	BigQuery	SAME	37 ms
+# line 58 PLUS chain to the right x9472 wall 1.0 s peak rss 791 MiB
+CELL	PLUS chain to the right	12320	MongoDb	SAME	95 ms
+# line 59 PLUS chain to the right x12320 wall 1.0 s peak rss 789 MiB
+CELL	a delete's filter	24640	Postgres	SAME	76 ms
+CELL	a delete's filter	24640	DuckDb	SAME	37 ms
+CELL	a delete's filter	24640	H2	SAME	30 ms
+# line 60 a delete's filter x24640 wall 1.0 s peak rss 807 MiB
+CELL	a delete's filter	131072	ClickHouse	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on ClickHouse: no spelling measured on its database (the store writes run on 	159 ms
+CELL	a delete's filter	131072	Trino	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on Trino: no spelling measured on its database (the store writes run on DuckD	117 ms
+CELL	a delete's filter	131072	Databricks	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on Databricks: no spelling measured on its database (the store writes run on 	132 ms
+CELL	a delete's filter	131072	SQLite	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on SQLite: no spelling measured on its database (the store writes run on Duck	93 ms
+CELL	a delete's filter	131072	BigQuery	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on BigQuery: no spelling measured on its database (the store writes run on Du	92 ms
+CELL	a delete's filter	131072	MariaDb	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on MariaDb: no spelling measured on its database (the store writes run on Duc	91 ms
+CELL	a delete's filter	131072	Snowflake	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on Snowflake: no spelling measured on its database (the store writes run on D	150 ms
+CELL	a delete's filter	131072	MongoDb	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on MongoDb: no spelling measured on its database (the store writes run on Duc	90 ms
+CELL	a delete's filter	131072	MySql	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: a DELETE ... WHERE on MySql: no spelling measured on its database (the store writes run on DuckD	91 ms
+# line 61 a delete's filter x131072 wall 2.0 s peak rss 1461 MiB
+CELL	an insert's query	8800	DuckDb	SAME	64 ms
+CELL	an insert's query	8800	H2	SAME	32 ms
+# line 62 an insert's query x8800 wall 1.0 s peak rss 855 MiB
+CELL	an insert's query	9472	Postgres	SAME	67 ms
+# line 63 an insert's query x9472 wall 1.0 s peak rss 816 MiB
+CELL	an insert's query	131072	SQLite	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on SQLite: no spelling measured on its database (the store writes ru	551 ms
+CELL	an insert's query	131072	Trino	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on Trino: no spelling measured on its database (the store writes run	371 ms
+CELL	an insert's query	131072	Databricks	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on Databricks: no spelling measured on its database (the store write	149 ms
+CELL	an insert's query	131072	ClickHouse	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on ClickHouse: no spelling measured on its database (the store write	152 ms
+CELL	an insert's query	131072	Snowflake	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on Snowflake: no spelling measured on its database (the store writes	453 ms
+CELL	an insert's query	131072	BigQuery	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on BigQuery: no spelling measured on its database (the store writes 	147 ms
+CELL	an insert's query	131072	MongoDb	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on MongoDb: no spelling measured on its database (the store writes r	150 ms
+CELL	an insert's query	131072	MariaDb	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on MariaDb: no spelling measured on its database (the store writes r	272 ms
+CELL	an insert's query	131072	MySql	BOTH-REFUSE(main: E com.legend.sql.DialectCapability: an INSERT of a query's rows on MySql: no spelling measured on its database (the store writes run	147 ms
+# line 64 an insert's query x131072 wall 3.1 s peak rss 1937 MiB
+CELL	array literals	1000 capped	DuckDb	SAME	36 ms
+CELL	array literals	1000 capped	H2	SAME	4 ms
+CELL	array literals	1000 capped	Postgres	SAME	4 ms
+CELL	array literals	1000 capped	Trino	SAME	2 ms
+CELL	array literals	1000 capped	Databricks	SAME	2 ms
+CELL	array literals	1000 capped	ClickHouse	SAME	3 ms
+CELL	array literals	1000 capped	Snowflake	SAME	3 ms
+CELL	array literals	1000 capped	MariaDb	SAME	3 ms
+CELL	array literals	1000 capped	MySql	SAME	2 ms
+CELL	array literals	1000 capped	SQLite	SAME	3 ms
+CELL	array literals	1000 capped	MongoDb	SAME	2 ms
+CELL	array literals	1000 capped	BigQuery	SAME	3 ms
+# line 65 array literals x1000 capped wall 1.0 s peak rss 796 MiB
+CELL	array types	61568	SQLite	SAME	99 ms
+CELL	array types	61568	BigQuery	SAME	63 ms
+# line 66 array types x61568 wall 1.0 s peak rss 813 MiB
+CELL	array types	131072	DuckDb	SAME	159 ms
+CELL	array types	131072	Postgres	SAME	114 ms
+CELL	array types	131072	H2	SAME	101 ms
+CELL	array types	131072	Trino	SAME	110 ms
+CELL	array types	131072	Databricks	SAME	110 ms
+CELL	array types	131072	ClickHouse	SAME	91 ms
+CELL	array types	131072	Snowflake	SAME	90 ms
+CELL	array types	131072	MariaDb	SAME	90 ms
+CELL	array types	131072	MySql	SAME	89 ms
+CELL	array types	131072	MongoDb	SAME	101 ms
+# line 67 array types x131072 wall 2.0 s peak rss 1418 MiB
+CELL	calls of one argument	7696	SQLite	SAME	58 ms
+CELL	calls of one argument	7696	Snowflake	SAME	24 ms
+CELL	calls of one argument	7696	MySql	SAME	16 ms
+# line 68 calls of one argument x7696 wall 1.0 s peak rss 818 MiB
+CELL	calls of one argument	8192	ClickHouse	SAME	63 ms
+# line 69 calls of one argument x8192 wall 1.0 s peak rss 862 MiB
+CELL	calls of one argument	10240	BigQuery	SAME	66 ms
+CELL	calls of one argument	10240	MariaDb	SAME	31 ms
+# line 70 calls of one argument x10240 wall 1.0 s peak rss 833 MiB
+CELL	calls of one argument	11200	DuckDb	SAME	68 ms
+CELL	calls of one argument	11200	Postgres	SAME	58 ms
+CELL	calls of one argument	11200	Trino	SAME	19 ms
+CELL	calls of one argument	11200	Databricks	SAME	23 ms
+# line 71 calls of one argument x11200 wall 1.0 s peak rss 816 MiB
+CELL	calls of one argument	12320	H2	SAME	74 ms
+CELL	calls of one argument	12320	MongoDb	SAME	68 ms
+# line 72 calls of one argument x12320 wall 1.0 s peak rss 815 MiB
+CELL	case chain in condition	5360	SQLite	SAME	84 ms
+# line 73 case chain in condition x5360 wall 1.0 s peak rss 820 MiB
+CELL	case chain in condition	5600	ClickHouse	SAME	1106 ms
+# line 74 case chain in condition x5600 wall 2.0 s peak rss 902 MiB
+CELL	case chain in condition	6160	MariaDb	SAME	89 ms
+CELL	case chain in condition	6160	MySql	SAME	86 ms
+# line 75 case chain in condition x6160 wall 1.0 s peak rss 825 MiB
+CELL	case chain in condition	7248	DuckDb	SAME	96 ms
+# line 76 case chain in condition x7248 wall 1.0 s peak rss 818 MiB
+CELL	case chain in condition	7696	BigQuery	SAME	105 ms
+# line 77 case chain in condition x7696 wall 1.0 s peak rss 824 MiB
+CELL	case chain in condition	8224	Postgres	SAME	106 ms
+CELL	case chain in condition	8224	Databricks	SAME	95 ms
+# line 78 case chain in condition x8224 wall 1.0 s peak rss 825 MiB
+CELL	case chain in condition	8800	Snowflake	SAME	115 ms
+# line 79 case chain in condition x8800 wall 1.0 s peak rss 828 MiB
+CELL	case chain in condition	9472	Trino	SAME	117 ms
+CELL	case chain in condition	9472	MongoDb	SAME	135 ms
+# line 80 case chain in condition x9472 wall 1.0 s peak rss 834 MiB
+CELL	case chain in condition	12320	H2	SAME	147 ms
+# line 81 case chain in condition x12320 wall 1.0 s peak rss 838 MiB
+CELL	case chain in otherwise	5602	ClickHouse	SAME	110 ms
+# line 82 case chain in otherwise x5602 wall 1.0 s peak rss 865 MiB
+CELL	case chain in otherwise	5856	SQLite	SAME	109 ms
+# line 83 case chain in otherwise x5856 wall 1.0 s peak rss 858 MiB
+CELL	case chain in otherwise	6848	Snowflake	SAME	117 ms
+# line 84 case chain in otherwise x6848 wall 1.0 s peak rss 883 MiB
+CELL	case chain in otherwise	7696	DuckDb	SAME	129 ms
+CELL	case chain in otherwise	7696	MariaDb	SAME	74 ms
+CELL	case chain in otherwise	7696	MySql	SAME	55 ms
+# line 85 case chain in otherwise x7696 wall 1.0 s peak rss 849 MiB
+CELL	case chain in otherwise	8192	Postgres	SAME	122 ms
+CELL	case chain in otherwise	8192	BigQuery	SAME	101 ms
+# line 86 case chain in otherwise x8192 wall 1.0 s peak rss 840 MiB
+CELL	case chain in otherwise	10272	H2	SAME	141 ms
+CELL	case chain in otherwise	10272	MongoDb	SAME	103 ms
+# line 87 case chain in otherwise x10272 wall 1.0 s peak rss 835 MiB
+CELL	case chain in otherwise	13696	Trino	SAME	162 ms
+CELL	case chain in otherwise	13696	Databricks	SAME	115 ms
+# line 88 case chain in otherwise x13696 wall 1.0 s peak rss 853 MiB
+CELL	case chain in then	5360	SQLite	SAME	94 ms
+# line 89 case chain in then x5360 wall 1.0 s peak rss 857 MiB
+CELL	case chain in then	5602	ClickHouse	SAME	97 ms
+# line 90 case chain in then x5602 wall 1.0 s peak rss 842 MiB
+CELL	case chain in then	6480	Snowflake	SAME	103 ms
+# line 91 case chain in then x6480 wall 1.0 s peak rss 859 MiB
+CELL	case chain in then	7248	DuckDb	SAME	105 ms
+# line 92 case chain in then x7248 wall 1.0 s peak rss 857 MiB
+CELL	case chain in then	7696	MariaDb	SAME	111 ms
+CELL	case chain in then	7696	MySql	SAME	92 ms
+# line 93 case chain in then x7696 wall 1.0 s peak rss 841 MiB
+CELL	case chain in then	8192	Postgres	SAME	116 ms
+CELL	case chain in then	8192	BigQuery	SAME	107 ms
+# line 94 case chain in then x8192 wall 1.0 s peak rss 836 MiB
+CELL	case chain in then	8800	Trino	SAME	123 ms
+CELL	case chain in then	8800	Databricks	SAME	87 ms
+CELL	case chain in then	8800	MongoDb	SAME	82 ms
+# line 95 case chain in then x8800 wall 1.0 s peak rss 850 MiB
+CELL	case chain in then	8812	H2	SAME	124 ms
+# line 96 case chain in then x8812 wall 1.0 s peak rss 852 MiB
+CELL	casts	7696	SQLite	SAME	61 ms
+# line 97 casts x7696 wall 1.0 s peak rss 841 MiB
+CELL	casts	8192	ClickHouse	SAME	63 ms
+CELL	casts	8192	Snowflake	SAME	25 ms
+# line 98 casts x8192 wall 1.0 s peak rss 845 MiB
+CELL	casts	11200	BigQuery	SAME	68 ms
+CELL	casts	11200	MongoDb	SAME	41 ms
+# line 99 casts x11200 wall 1.0 s peak rss 833 MiB
+CELL	casts	12320	DuckDb	SAME	68 ms
+CELL	casts	12320	H2	SAME	39 ms
+CELL	casts	12320	Postgres	SAME	26 ms
+CELL	casts	12320	Trino	SAME	20 ms
+CELL	casts	12320	Databricks	SAME	19 ms
+CELL	casts	12320	MariaDb	SAME	20 ms
+CELL	casts	12320	MySql	SAME	20 ms
+# line 100 casts x12320 wall 1.0 s peak rss 842 MiB
+CELL	groups	12320	Snowflake	SAME	58 ms
+CELL	groups	12320	ClickHouse	SAME	24 ms
+CELL	groups	12320	SQLite	SAME	19 ms
+# line 101 groups x12320 wall 1.0 s peak rss 842 MiB
+CELL	groups	22400	BigQuery	SAME	76 ms
+CELL	groups	22400	MongoDb	SAME	33 ms
+# line 102 groups x22400 wall 1.0 s peak rss 834 MiB
+CELL	groups	24640	Databricks	SAME	73 ms
+CELL	groups	24640	MariaDb	SAME	36 ms
+CELL	groups	24640	Trino	SAME	29 ms
+CELL	groups	24640	DuckDb	SAME	30 ms
+CELL	groups	24640	H2	SAME	32 ms
+CELL	groups	24640	Postgres	SAME	31 ms
+CELL	groups	24640	MySql	SAME	31 ms
+# line 103 groups x24640 wall 1.0 s peak rss 836 MiB
+CELL	joins to the left	8800	MongoDb	SAME	5832 ms
+# line 104 joins to the left x8800 wall 6.7 s peak rss 6315 MiB
+CELL	joins to the left	9472	ClickHouse	SAME	137 ms
+# line 105 joins to the left x9472 wall 1.0 s peak rss 838 MiB
+CELL	joins to the left	10272	H2	SAME	125 ms
+CELL	joins to the left	10272	MariaDb	SAME	75 ms
+CELL	joins to the left	10272	MySql	SAME	53 ms
+# line 106 joins to the left x10272 wall 1.0 s peak rss 848 MiB
+CELL	joins to the left	11200	Postgres	SAME	130 ms
+CELL	joins to the left	11200	Trino	SAME	79 ms
+CELL	joins to the left	11200	SQLite	SAME	63 ms
+# line 107 joins to the left x11200 wall 1.0 s peak rss 831 MiB
+CELL	joins to the left	12320	DuckDb	SAME	141 ms
+CELL	joins to the left	12320	Snowflake	SAME	82 ms
+# line 108 joins to the left x12320 wall 1.0 s peak rss 847 MiB
+CELL	joins to the left	15392	BigQuery	SAME	213 ms
+# line 109 joins to the left x15392 wall 1.0 s peak rss 852 MiB
+CELL	joins to the left	17600	Databricks	SAME	179 ms
+# line 110 joins to the left x17600 wall 1.0 s peak rss 843 MiB
+CELL	joins to the right	10272	MariaDb	SAME	124 ms
+CELL	joins to the right	10272	MySql	SAME	66 ms
+# line 111 joins to the right x10272 wall 1.0 s peak rss 842 MiB
+CELL	joins to the right	11200	Postgres	SAME	130 ms
+CELL	joins to the right	11200	SQLite	SAME	79 ms
+CELL	joins to the right	11200	Trino	SAME	65 ms
+# line 112 joins to the right x11200 wall 1.0 s peak rss 842 MiB
+CELL	joins to the right	12320	DuckDb	SAME	146 ms
+CELL	joins to the right	12320	Snowflake	SAME	93 ms
+# line 113 joins to the right x12320 wall 1.0 s peak rss 855 MiB
+CELL	joins to the right	15392	BigQuery	SAME	164 ms
+# line 114 joins to the right x15392 wall 1.0 s peak rss 842 MiB
+CELL	joins to the right	17600	Databricks	SAME	177 ms
+# line 115 joins to the right x17600 wall 1.0 s peak rss 827 MiB
+CELL	joins to the right	17618	H2	SAME	181 ms
+# line 116 joins to the right x17618 wall 1.0 s peak rss 839 MiB
+CELL	joins to the right	24640	ClickHouse	SAME	199 ms
+CELL	joins to the right	24640	MongoDb	SAME	148 ms
+# line 117 joins to the right x24640 wall 1.5 s peak rss 1277 MiB
+CELL	lambdas	2864	MySql	SAME	248 ms
+# line 118 lambdas x2864 wall 1.0 s peak rss 838 MiB
+CELL	lambdas	3160	SQLite	SAME	2890 ms
+CELL	lambdas	3160	MariaDb	SAME	245 ms
+# line 119 lambdas x3160 wall 4.1 s peak rss 960 MiB
+CELL	lambdas	3419	Snowflake	SAME	6560 ms
+# line 120 lambdas x3419 wall 7.2 s peak rss 942 MiB
+CELL	lambdas	3515	ClickHouse	SAME	61 ms
+# line 121 lambdas x3515 wall 1.0 s peak rss 851 MiB
+CELL	lambdas	4112	DuckDb	SAME	231 ms
+# line 122 lambdas x4112 wall 1.0 s peak rss 855 MiB
+CELL	lambdas	4240	Trino	SAME	65 ms
+CELL	lambdas	4240	Databricks	SAME	36 ms
+# line 123 lambdas x4240 wall 1.0 s peak rss 839 MiB
+CELL	lambdas	5136	BigQuery	SAME	7051 ms
+# line 124 lambdas x5136 wall 7.7 s peak rss 991 MiB
+CELL	lambdas	10272	H2	SAME	82 ms
+CELL	lambdas	10272	Postgres	SAME	52 ms
+CELL	lambdas	10272	MongoDb	SAME	70 ms
+# line 125 lambdas x10272 wall 1.0 s peak rss 849 MiB
+CELL	scalar subqueries	4096	SQLite	SAME	707 ms
+CELL	scalar subqueries	4096	Snowflake	SAME	44 ms
+CELL	scalar subqueries	4096	MariaDb	SAME	23 ms
+CELL	scalar subqueries	4096	MySql	SAME	21 ms
+# line 126 scalar subqueries x4096 wall 1.5 s peak rss 949 MiB
+CELL	scalar subqueries	4240	BigQuery	SAME	758 ms
+# line 127 scalar subqueries x4240 wall 1.5 s peak rss 951 MiB
+CELL	scalar subqueries	4556	ClickHouse	SAME	71 ms
+# line 128 scalar subqueries x4556 wall 1.0 s peak rss 820 MiB
+CELL	scalar subqueries	5865	Databricks	SAME	73 ms
+# line 129 scalar subqueries x5865 wall 1.0 s peak rss 831 MiB
+CELL	scalar subqueries	6490	MongoDb	SAME	95 ms
+# line 130 scalar subqueries x6490 wall 1.0 s peak rss 825 MiB
+CELL	scalar subqueries	6493	Postgres	SAME	82 ms
+# line 131 scalar subqueries x6493 wall 1.0 s peak rss 828 MiB
+CELL	scalar subqueries	7246	Trino	SAME	88 ms
+# line 132 scalar subqueries x7246 wall 1.0 s peak rss 840 MiB
+CELL	scalar subqueries	8224	H2	SAME	94 ms
+# line 133 scalar subqueries x8224 wall 1.0 s peak rss 828 MiB
+CELL	scalar subqueries	8810	DuckDb	SAME	93 ms
+# line 134 scalar subqueries x8810 wall 1.0 s peak rss 840 MiB
+CELL	selects in FROM	4096	MariaDb	SAME	308 ms
+CELL	selects in FROM	4096	MySql	SAME	266 ms
+# line 135 selects in FROM x4096 wall 1.5 s peak rss 1169 MiB
+CELL	selects in FROM	4736	BigQuery	SAME	801 ms
+# line 136 selects in FROM x4736 wall 1.5 s peak rss 911 MiB
+CELL	selects in FROM	6160	Databricks	SAME	637 ms
+# line 137 selects in FROM x6160 wall 1.5 s peak rss 1351 MiB
+CELL	selects in FROM	6848	Trino	SAME	794 ms
+# line 138 selects in FROM x6848 wall 1.5 s peak rss 1594 MiB
+CELL	selects in FROM	8800	DuckDb	SAME	63 ms
+CELL	selects in FROM	8800	H2	SAME	32 ms
+CELL	selects in FROM	8800	ClickHouse	SAME	24 ms
+# line 139 selects in FROM x8800 wall 1.0 s peak rss 840 MiB
+CELL	selects in FROM	9472	Postgres	SAME	64 ms
+CELL	selects in FROM	9472	SQLite	SAME	31 ms
+CELL	selects in FROM	9472	Snowflake	SAME	24 ms
+# line 140 selects in FROM x9472 wall 1.0 s peak rss 830 MiB
+CELL	selects in FROM	9485	MongoDb	SAME	73 ms
+# line 141 selects in FROM x9485 wall 1.0 s peak rss 829 MiB
+CELL	struct literals	1000 capped	DuckDb	SAME	39 ms
+CELL	struct literals	1000 capped	H2	SAME	5 ms
+CELL	struct literals	1000 capped	Postgres	SAME	5 ms
+CELL	struct literals	1000 capped	Trino	SAME	183 ms
+CELL	struct literals	1000 capped	Databricks	SAME	3 ms
+CELL	struct literals	1000 capped	SQLite	SAME	4 ms
+CELL	struct literals	1000 capped	ClickHouse	SAME	456 ms
+CELL	struct literals	1000 capped	Snowflake	SAME	3 ms
+CELL	struct literals	1000 capped	BigQuery	SAME	116 ms
+CELL	struct literals	1000 capped	MariaDb	SAME	2 ms
+CELL	struct literals	1000 capped	MySql	SAME	2 ms
+CELL	struct literals	1000 capped	MongoDb	SAME	2 ms
+# line 142 struct literals x1000 capped wall 2.0 s peak rss 1294 MiB
+CELL	struct reads	8192	MySql	SAME	66 ms
+# line 143 struct reads x8192 wall 1.0 s peak rss 839 MiB
+CELL	struct reads	8800	MariaDb	SAME	65 ms
+# line 144 struct reads x8800 wall 1.0 s peak rss 841 MiB
+CELL	struct reads	9471	ClickHouse	SAME	60 ms
+# line 145 struct reads x9471 wall 1.0 s peak rss 839 MiB
+CELL	struct reads	11200	Postgres	SAME	69 ms
+CELL	struct reads	11200	SQLite	SAME	28 ms
+CELL	struct reads	11200	Snowflake	SAME	21 ms
+# line 146 struct reads x11200 wall 1.0 s peak rss 854 MiB
+CELL	struct reads	15379	Trino	SAME	66 ms
+# line 147 struct reads x15379 wall 1.0 s peak rss 837 MiB
+CELL	struct reads	20544	BigQuery	SAME	78 ms
+CELL	struct reads	20544	MongoDb	SAME	50 ms
+# line 148 struct reads x20544 wall 1.0 s peak rss 830 MiB
+CELL	struct reads	24640	DuckDb	SAME	88 ms
+CELL	struct reads	24640	H2	SAME	50 ms
+CELL	struct reads	24640	Databricks	SAME	35 ms
+# line 149 struct reads x24640 wall 1.0 s peak rss 854 MiB
+CELL	struct types	131072	DuckDb	SAME	28 ms
+CELL	struct types	131072	H2	SAME	0 ms
+CELL	struct types	131072	Postgres	SAME	1 ms
+CELL	struct types	131072	SQLite	SAME	0 ms
+CELL	struct types	131072	Trino	SAME	0 ms
+CELL	struct types	131072	Databricks	SAME	0 ms
+CELL	struct types	131072	BigQuery	SAME	0 ms
+CELL	struct types	131072	ClickHouse	SAME	0 ms
+CELL	struct types	131072	Snowflake	SAME	0 ms
+CELL	struct types	131072	MariaDb	SAME	0 ms
+CELL	struct types	131072	MongoDb	SAME	0 ms
+CELL	struct types	131072	MySql	SAME	0 ms
+# line 150 struct types x131072 wall 1.0 s peak rss 829 MiB
+CELL	unions to the left	10272	Postgres	SAME	124 ms
+CELL	unions to the left	10272	SQLite	SAME	95 ms
+# line 151 unions to the left x10272 wall 1.0 s peak rss 842 MiB
+CELL	unions to the left	10283	Databricks	SAME	123 ms
+# line 152 unions to the left x10283 wall 1.0 s peak rss 852 MiB
+CELL	unions to the left	11200	DuckDb	SAME	162 ms
+CELL	unions to the left	11200	H2	SAME	71 ms
+# line 153 unions to the left x11200 wall 1.0 s peak rss 842 MiB
+CELL	unions to the left	12320	Trino	SAME	164 ms
+CELL	unions to the left	12320	BigQuery	SAME	75 ms
+# line 154 unions to the left x12320 wall 1.0 s peak rss 857 MiB
+CELL	unions to the left	13696	Snowflake	SAME	149 ms
+# line 155 unions to the left x13696 wall 1.0 s peak rss 839 MiB
+CELL	unions to the left	14080	ClickHouse	SAME	155 ms
+# line 156 unions to the left x14080 wall 1.0 s peak rss 829 MiB
+CELL	unions to the left	14496	MariaDb	SAME	186 ms
+# line 157 unions to the left x14496 wall 1.0 s peak rss 849 MiB
+CELL	unions to the left	15424	MySql	SAME	198 ms
+CELL	unions to the left	15424	MongoDb	SAME	91 ms
+# line 158 unions to the left x15424 wall 1.5 s peak rss 1014 MiB
+CELL	unions to the right	9472	Databricks	SAME	116 ms
+# line 159 unions to the right x9472 wall 1.0 s peak rss 851 MiB
+CELL	unions to the right	10272	Postgres	SAME	124 ms
+CELL	unions to the right	10272	SQLite	SAME	108 ms
+# line 160 unions to the right x10272 wall 1.0 s peak rss 836 MiB
+CELL	unions to the right	11200	DuckDb	SAME	131 ms
+# line 161 unions to the right x11200 wall 1.0 s peak rss 841 MiB
+CELL	unions to the right	12320	H2	SAME	140 ms
+CELL	unions to the right	12320	Trino	SAME	119 ms
+CELL	unions to the right	12320	BigQuery	SAME	87 ms
+# line 162 unions to the right x12320 wall 1.5 s peak rss 1190 MiB
+CELL	unions to the right	12992	ClickHouse	SAME	144 ms
+# line 163 unions to the right x12992 wall 1.0 s peak rss 825 MiB
+CELL	unions to the right	14496	MariaDb	SAME	184 ms
+CELL	unions to the right	14496	MySql	SAME	158 ms
+# line 164 unions to the right x14496 wall 1.5 s peak rss 1112 MiB
+CELL	unions to the right	14944	Snowflake	SAME	154 ms
+# line 165 unions to the right x14944 wall 1.0 s peak rss 828 MiB
+CELL	unions to the right	15424	MongoDb	SAME	164 ms
+# line 166 unions to the right x15424 wall 1.0 s peak rss 840 MiB
+# done 2026-12-29 20:59:49

@@ -265,7 +265,9 @@ zstd_decompress(
 # to end properly on (docs/rust-port/sql-fuzz/depth-main.tsv), with main's answer's bytes and hash or its refusal
 # (mir/depth_answers.py over mir/DepthMain.java, main's jars by cquery, the flag //core_rust:swap unset). Read by
 # //rust/lite-dialect:dialect_fuzz_test and //rust/lite-ffi:ffi_dialect_fuzz_test by its own name
-# (LITE_DEPTH_ANSWERS): a text nests tens of thousands of levels, so it is in no list another test reads.
+# (LITE_DEPTH_ANSWERS): a text nests tens of thousands of levels, so it is in no list another test reads. Since stage S
+# step S4 the rows whose levels say `tabled` (mir/DepthLiterals.java) hold the two literal shapes at main's own depth
+# and a type held twice a level, their args under the seam's type table.
 zstd_decompress(
     name = "depth_answers",
     testonly = True,

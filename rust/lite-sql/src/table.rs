@@ -33,12 +33,6 @@ pub const TYPE_REF_TAG: &str = "ref";
 /// The args' member that holds the table.
 pub const TYPES_KEY: &str = "types";
 
-/// THE MOST TYPE OBJECTS ONE ENTRY STANDS FOR, its references followed: 2^26. A table can name a type whose
-/// expansion doubles with each entry (two fields referring to one entry), which no walk of the type would end on;
-/// MirJson's own text could not hold a type of more objects than this in one Java `String` (2^31 chars, 32 a type
-/// object at least), so no hand-off that crossed before is refused by it.
-pub const TYPE_OBJECTS_MAX: u64 = 1 << 26;
-
 /// What tells one shared type from another while the table holds it: its kind and the identity of what it shares
 /// (`lite_base::identity`: the table holds each type it has an identity of, so no other can have it).
 type Key = (u8, Addr, Option<Addr>);
@@ -65,18 +59,14 @@ pub struct TypeTable {
 }
 
 impl TypeTable {
-    /// The table of `entries`, each read with the entries before it: an entry that is no type, a reference to an
-    /// entry not yet read, or an entry standing for more than [`TYPE_OBJECTS_MAX`] type objects is refused.
+    /// The table of `entries`, each read with the entries before it: an entry that is no type, or a reference to an
+    /// entry not yet read, is refused. The table is sized by its ENTRIES and by nothing else: an entry is read once
+    /// and a reference to it is a count, however many type objects the entry would be written in place (a type held
+    /// twice a level is two to the levels of them, and main's records hold it in as many objects as levels).
     pub fn open(entries: &[Node]) -> Result<TypeTable, Error> {
-        let (_, objects) = measure(entries);
         let outer = TABLE.with(|t| t.borrow_mut().replace(Table::default()));
         let table = TypeTable { outer };
-        for (i, entry) in entries.iter().enumerate() {
-            if objects[i] > TYPE_OBJECTS_MAX {
-                return Err(Error(format!(
-                    "entry {i} of the type table stands for more than {TYPE_OBJECTS_MAX} type objects"
-                )));
-            }
+        for entry in entries {
             let t = crate::read::read_type(entry.as_obj()?)?;
             TABLE.with(|t0| {
                 if let Some(open) = t0.borrow_mut().as_mut() {
@@ -171,28 +161,21 @@ pub(crate) fn written(t: &SqlType, in_place: impl FnOnce() -> Node) -> Option<No
     Some(Node::Obj(o))
 }
 
-/// Each entry's levels of JSON and its type objects, as if its references were written in place (a reference to an
-/// entry not before it counts as one object of one level: the reader refuses it). No recursion: an entry written
-/// with nested types in place is walked with a list.
-fn measure(entries: &[Node]) -> (Vec<usize>, Vec<u64>) {
+/// Each entry's levels of JSON, as if its references were written in place (a reference to an entry not before it
+/// counts as one level: the reader refuses it). No recursion, and each entry walked once (a reference is the depth
+/// already measured of the entry it names): an entry written with nested types in place is walked with a list.
+fn measure(entries: &[Node]) -> Vec<usize> {
     let mut depths: Vec<usize> = Vec::with_capacity(entries.len());
-    let mut objects: Vec<u64> = Vec::with_capacity(entries.len());
     for entry in entries {
-        let (mut depth, mut count) = (0usize, 0u64);
+        let mut depth = 0usize;
         let mut left: Vec<(&Node, usize)> = vec![(entry, 1)];
         while let Some((at, level)) = left.pop() {
             match at {
                 Node::Obj(o) => {
                     match reference(o, depths.len()) {
-                        Some(n) => {
-                            depth = depth.max((level - 1).saturating_add(depths[n]));
-                            count = count.saturating_add(objects[n]);
-                        }
+                        Some(n) => depth = depth.max((level - 1).saturating_add(depths[n])),
                         None => {
                             depth = depth.max(level);
-                            if o.get("_type").is_some() {
-                                count = count.saturating_add(1);
-                            }
                             left.extend(o.iter().map(|(_, v)| (v, level + 1)));
                         }
                     }
@@ -205,9 +188,8 @@ fn measure(entries: &[Node]) -> (Vec<usize>, Vec<u64>) {
             }
         }
         depths.push(depth);
-        objects.push(count);
     }
-    (depths, objects)
+    depths
 }
 
 /// The entry `o` refers to, where it is a reference to one of the first `read` entries.
@@ -230,7 +212,7 @@ fn table_of(args: &Node) -> Option<&[Node]> {
 /// The most levels of JSON an entry of the args' type table would nest written in place; 0 where the args hold no
 /// table.
 pub fn table_depth(args: &Node) -> usize {
-    table_of(args).map_or(0, |entries| measure(entries).0.into_iter().max().unwrap_or(0))
+    table_of(args).map_or(0, |entries| measure(entries).into_iter().max().unwrap_or(0))
 }
 
 /// Whether the args would nest more than `most` levels of JSON with every reference written in place: what
@@ -239,7 +221,7 @@ pub fn nests_in_all_past(args: &Node, most: usize) -> bool {
     let Some(entries) = table_of(args) else {
         return false;
     };
-    let (depths, _) = measure(entries);
+    let depths = measure(entries);
     if depths.iter().all(|d| *d <= 1) {
         return false;
     }

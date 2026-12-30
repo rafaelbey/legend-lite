@@ -2495,6 +2495,12 @@ pub const OVER_MEMORY_AT_MAINS_DEPTH: &[(&str, &str)] = &[];
 /// main's own dialect gave there: its SQL's bytes and their hash, or its refusal's class and message
 /// (`rust/oracles/mir/depth_answers.py`, `DepthMain.java`). Each is asked of `call` (the seam, or the C boundary)
 /// on a thread of an ordinary stack and must be main's, byte for byte.
+///
+/// THE TWO LITERAL SHAPES AT MAIN'S OWN DEPTH (stage S step S4): the rows whose levels say `tabled`
+/// (`rust/oracles/mir/DepthLiterals.java`) carry the seam's type table, so their text is as long as the nest: struct
+/// literals to 17,600 nested (MongoDb), array literals to 20,544 (Trino and four more), each dialect at main's own
+/// deepest answer, and a type held twice a level (40 levels at the seven dialects whose Java reads no type through;
+/// 17,600 at MongoDb). The rows frozen at 1,000 nested (`capped`, each type in place) stay.
 pub fn depth_answers(name: &str, call: &(dyn Fn(&str, &str, &str) -> Called + Sync)) {
     let Ok(path) = std::env::var("LITE_DEPTH_ANSWERS") else {
         println!("[{name}] LITE_DEPTH_ANSWERS is not set: main's deepest answers are not asked");
@@ -2542,6 +2548,20 @@ pub fn depth_answers(name: &str, call: &(dyn Fn(&str, &str, &str) -> Called + Sy
                                 Ok(json) => {
                                     let node = parse_with_depth(&json, MAX_JSON_DEPTH + 64)
                                         .unwrap_or_else(|e| panic!("{shape} x{levels} {dialect}: the answer: {e}"));
+                                    // args that carry the seam's type table (a row whose levels say `tabled`:
+                                    // DepthLiterals.java) are answered with one, the answer inside it
+                                    let node = match node {
+                                        Node::Obj(o) if levels.ends_with(" tabled") => {
+                                            assert!(
+                                                o.get("types").is_some(),
+                                                "{shape} x{levels} {dialect}: asked with a table, answered with none"
+                                            );
+                                            o.get("answer")
+                                                .unwrap_or_else(|| panic!("{shape} x{levels} {dialect}: no answer"))
+                                                .clone()
+                                        }
+                                        other => other,
+                                    };
                                     let sql = match &node {
                                         Node::Str(sql) => sql.clone(),
                                         other => other

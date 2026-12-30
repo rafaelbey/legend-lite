@@ -370,17 +370,37 @@ class SeamDepthTest {
     }
 
     @Test
-    void aTypeThatHoldsOneTypeTwiceALevelCrossesToTheTablesBound() throws Exception {
-        // 12 levels: 8,191 type objects written in place, 12 entries in the table; the answer is main's
-        assertAnsweredAsMain("MongoDb", new MongoDb(), over(doubled(12), TABLE), "12 levels of a type held twice");
-        assertAnsweredAsMain("DuckDb", new DuckDb(), over(doubled(12), TABLE), "12 levels of a type held twice");
-        // 40 levels: main answers (its records share the type and nothing walks it); the library holds a type to
-        // 2^26 type objects (lite_sql::TYPE_OBJECTS_MAX) and refuses the table's entry that stands for more --
-        // THE LISTED BOUND (rust/oracles/mir/listed-differences.tsv), which no text of main's MirJson reaches
-        SqlQuery q = over(doubled(40), TABLE);
-        assertEquals(40 + 1, mainsText("MongoDb", q).split("\\{\"f\": ", -1).length - 1);
-        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-                () -> onAThreadOf(0, () -> new MongoDb().render(q)));
-        assertEquals("entry 24 of the type table stands for more than 67108864 type objects", refused.getMessage());
+    void aTypeThatHoldsOneTypeTwiceALevelIsAnsweredAsMainAnswersItAtEveryLevel() throws Exception {
+        // n levels: n records in main's heap, 2^n type objects written in place. Main answers wherever nothing of
+        // its Java reads the type through (MEASURED: 40 levels at these dialects in milliseconds); the hand-off's
+        // table is as large as its ENTRIES, and nothing in the library reads a type once a holder (lite_sql's
+        // SqlType: equal by identity first, hashed and keyed once a shared part)
+        for (int n : new int[] {12, 16, 24, 32, 40}) {
+            SqlQuery q = over(doubled(n), TABLE);
+            assertAnsweredAsMain("MongoDb", new MongoDb(), q, n + " levels of a type held twice, MongoDb");
+            assertAnsweredAsMain("Postgres", new Postgres(), q, n + " levels of a type held twice, Postgres");
+            assertAnsweredAsMain("MariaDb", new MariaDb(), q, n + " levels of a type held twice, MariaDb");
+            assertAnsweredAsMain("Databricks", new Databricks(), q, n + " levels of a type held twice, Databricks");
+        }
+        SqlQuery at40 = over(doubled(40), TABLE);
+        assertEquals(40 + 1, mainsText("MongoDb", at40).split("\\{\"f\": ", -1).length - 1);
+        long[] handed = handOff(at40, true);
+        assertEquals(40, handed[1]);
+        assertTrue(handed[0] < 40 * 600, handed[0] + " chars at 40 levels");
+        // ... to main's deepest answer of a nest of struct literals (17,600 at MongoDb): 2^17600 type objects in
+        // place, 17,600 entries
+        SqlQuery deepest = over(doubled(17_600), TABLE);
+        assertAnsweredAsMain("MongoDb", new MongoDb(), deepest, "17,600 levels of a type held twice");
+        assertEquals(17_600, handOff(deepest, true)[1]);
+        // the tree after the passes comes back through the answer's table, and main's renderer writes of it what
+        // it writes of main's own
+        Object dialect = mainsOnce("MongoDb");
+        java.lang.reflect.Method render = dialect.getClass().getMethod("render", SqlQuery.class);
+        MongoDb shadow = new MongoDb();
+        SqlQuery back = onAThreadOf(0, () -> shadow.passed(at40));
+        assertEquals(mainsText("MongoDb", at40), onAThreadOf(2L << 30, () -> (String) render.invoke(dialect, back)));
+        // where main's Java WRITES the type in full (Trino), main's text is the two to the levels and the swapped
+        // product's is main's: 16 levels, 5,898,420 chars (MEASURED; main ends past 24 levels in its String)
+        assertAnsweredAsMain("Trino", new Trino(), over(doubled(16), TABLE), "16 levels at Trino, the type written");
     }
 }

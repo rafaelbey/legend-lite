@@ -2141,34 +2141,140 @@ fn a_bad_type_table_is_refused() {
         "a type reference to entry 1 of a type table of 1 entries read"
     );
     drop(open);
-    // a table whose types double with each entry (two fields of one entry) stands for more type objects than any
-    // text in place could hold: refused by the count, read by no walk
-    let mut doubling = vec![r#"{"_type":"scalar","name":"DATE"}"#.to_owned()];
-    for n in 0..40 {
-        doubling.push(format!(
+    // a failed table is closed: no table is open after it
+    assert!(TypeTable::open(&entries(r#"[{"_type":"array","element":{"_type":"ref","n":0}}]"#)).is_err());
+    assert_eq!(type_of(r#"{"_type":"ref","n":0}"#).unwrap_err().0, "unknown SQL type tag 'ref'");
+}
+
+/// `levels` entries of a table, each a struct that holds the entry before it TWICE (and the first a struct of one
+/// DATE): `levels` type objects that are two to the `levels` written in place.
+fn doubling(levels: usize) -> String {
+    let mut table = vec![r#"{"_type":"struct","fields":[{"name":"f","type":{"_type":"scalar","name":"DATE"}}]}"#.to_owned()];
+    for n in 0..levels {
+        table.push(format!(
             r#"{{"_type":"struct","fields":[{{"name":"a","type":{{"_type":"ref","n":{n}}}}},{{"name":"b","type":{{"_type":"ref","n":{n}}}}}]}}"#
         ));
     }
-    let said = refused(&format!("[{}]", doubling.join(",")));
-    assert_eq!(said, format!("entry 26 of the type table stands for more than {TYPE_OBJECTS_MAX} type objects"));
-    // the count does not wrap: 100 doublings, and 8 entries each holding the one before 1,000 times (more than a
-    // u64 of type objects in place), are refused at the first entry past the bound
-    for n in 40..100 {
-        doubling.push(format!(
-            r#"{{"_type":"struct","fields":[{{"name":"a","type":{{"_type":"ref","n":{n}}}}},{{"name":"b","type":{{"_type":"ref","n":{n}}}}}]}}"#
-        ));
+    format!("[{}]", table.join(","))
+}
+
+#[test]
+fn a_table_is_as_large_as_its_entries_whatever_they_stand_for() {
+    // main holds a type held twice a level in as many objects as levels and answers (MEASURED: 40 levels at seven
+    // dialects): the table is read, compared, hashed, keyed, written and dropped in its ENTRIES. 200 levels are
+    // 2^200 type objects in place: any read through each holder would not end
+    let levels = 200;
+    let table = entries(&doubling(levels));
+    let last = format!(r#"{{"_type":"ref","n":{levels}}}"#);
+    let (first, again, written) = {
+        let _open = TypeTable::open(&table).unwrap();
+        let first = type_of(&last).unwrap();
+        let again = type_of(&last).unwrap();
+        // written back: one entry a level, each a reference to the one before
+        let written = {
+            let out = TypeTable::open(&[]).unwrap();
+            let at = to_compact(&write_type(&first));
+            (at, out.written())
+        };
+        (first, again, written)
+    };
+    // (the innermost struct holds a DATE alone: in place, in the entry that holds it)
+    assert_eq!(written.0, format!(r#"{{"_type":"ref","n":{}}}"#, levels - 1));
+    assert_eq!(written.1.as_arr().unwrap().len(), levels);
+    // ... and the table written is read and written again as itself
+    let rewritten = {
+        let _open = TypeTable::open(written.1.as_arr().unwrap()).unwrap();
+        let t = type_of(&written.0).unwrap();
+        let out = TypeTable::open(&[]).unwrap();
+        let at = to_compact(&write_type(&t));
+        (at, out.written())
+    };
+    assert_eq!(rewritten.0, written.0);
+    assert_eq!(to_compact(&rewritten.1), to_compact(&written.1));
+    // equal by identity first, at each level (Java's `Objects.equals`; `Arc`'s own `Eq` shortcut)
+    assert!(first == again);
+    // a second reading of the same table shares nothing with the first: the two are equal types of 2^200 objects
+    // each, and comparing THEM reads each through (as Java's `equals` of two such records would) -- not asked here;
+    // but a type built over the first's own parts is compared in its entries
+    let SqlType::Struct { fields } = &first else { panic!() };
+    let rebuilt = SqlType::Struct {
+        fields: fields.iter().cloned().collect::<Vec<StructField>>().into(),
+    };
+    assert!(rebuilt == first);
+    // hashed: the same words with a memo open and with none (a function of the content), each part read once
+    // under the memo; with none a small one is read through
+    use std::hash::{Hash, Hasher};
+    let hash = |t: &SqlType| {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        t.hash(&mut h);
+        h.finish()
+    };
+    let (large, large_again, rebuilt_hash) = {
+        let _memo = TypeMemo::open();
+        (hash(&first), hash(&again), hash(&rebuilt))
+    };
+    assert_eq!(large, large_again);
+    assert_eq!(large, rebuilt_hash);
+    let small_table = entries(&doubling(10));
+    let (small, small_other) = {
+        let _open = TypeTable::open(&small_table).unwrap();
+        let small = type_of(r#"{"_type":"ref","n":10}"#).unwrap();
+        drop(_open);
+        // the same content read apart: no part shared with `small`
+        let _open = TypeTable::open(&small_table).unwrap();
+        (small, type_of(r#"{"_type":"ref","n":10}"#).unwrap())
+    };
+    assert!(small == small_other);
+    let unmemoed = hash(&small);
+    let memoed = {
+        let _memo = TypeMemo::open();
+        (hash(&small), hash(&small_other))
+    };
+    assert_eq!((unmemoed, unmemoed), memoed);
+    assert_eq!(hash(&small_other), unmemoed);
+    let SqlType::Struct { fields } = &small else { panic!() };
+    assert_ne!(hash(&fields[0].r#type), unmemoed);
+    // keyed: a type's text in a key is its number -- one for equal types, two for unequal ones; outside a key, and
+    // with no memo open, the text is the derived one
+    let derived = format!("{small:?}");
+    assert!(derived.starts_with("Struct { fields: [StructField { name: \"a\", type: Struct { fields: ["));
+    assert_eq!(TypeMemo::keyed(|| format!("{small:?}")), derived);
+    {
+        let _memo = TypeMemo::open();
+        assert_eq!(format!("{small:?}"), derived);
+        let key = TypeMemo::keyed(|| format!("{first:?}"));
+        assert!(key.starts_with("Type#"), "{key}");
+        assert_eq!(TypeMemo::keyed(|| format!("{again:?}")), key);
+        assert_eq!(TypeMemo::keyed(|| format!("{rebuilt:?}")), key);
+        let small_key = TypeMemo::keyed(|| format!("{small:?}"));
+        assert_ne!(small_key, key);
+        assert_eq!(TypeMemo::keyed(|| format!("{small_other:?}")), small_key);
+        let SqlType::Struct { fields } = &first else { panic!() };
+        assert_ne!(TypeMemo::keyed(|| format!("{:?}", fields[0].r#type)), key);
+        // a type that holds no type, or types that hold none, is its own text in a key too
+        assert_eq!(TypeMemo::keyed(|| format!("{:?}", SqlType::Scalar(Scalar::Date))), "Scalar(Date)");
+        let list = SqlType::Array { element: std::sync::Arc::new(SqlType::Scalar(Scalar::Date)) };
+        assert_eq!(TypeMemo::keyed(|| format!("{list:?}")), "Array { element: Scalar(Date) }");
+        assert_eq!(format!("{small:?}"), derived);
     }
-    let said = refused(&format!("[{}]", doubling.join(",")));
-    assert_eq!(said, format!("entry 26 of the type table stands for more than {TYPE_OBJECTS_MAX} type objects"));
+    // the door's counts: as deep as the text in place, counted in the entries
+    let args = parse_with_depth(&format!(r#"{{"types":{}}}"#, doubling(levels)), 64).unwrap();
+    assert_eq!(table_depth(&args), 3 * (levels + 1) + 1);
+    // (the last entry is two levels inside the args)
+    assert!(nests_in_all_past(&args, 3 * (levels + 1) + 2));
+    assert!(!nests_in_all_past(&args, 3 * (levels + 1) + 3));
+    // 8 entries each holding the one before 1,000 times: 10^24 objects in place
     let mut thousandfold = vec![r#"{"_type":"scalar","name":"DATE"}"#.to_owned()];
     for n in 0..8 {
         let field = format!(r#"{{"name":"a","type":{{"_type":"ref","n":{n}}}}}"#);
         thousandfold.push(format!(r#"{{"_type":"struct","fields":[{}]}}"#, vec![field; 1000].join(",")));
     }
-    let said = refused(&format!("[{}]", thousandfold.join(",")));
-    assert_eq!(said, format!("entry 3 of the type table stands for more than {TYPE_OBJECTS_MAX} type objects"));
-    // the failed table is closed: no table is open after it
-    assert_eq!(type_of(r#"{"_type":"ref","n":0}"#).unwrap_err().0, "unknown SQL type tag 'ref'");
+    let table = entries(&format!("[{}]", thousandfold.join(",")));
+    let _open = TypeTable::open(&table).unwrap();
+    let t = type_of(r#"{"_type":"ref","n":8}"#).unwrap();
+    assert!(t == t.clone());
+    let _memo = TypeMemo::open();
+    assert_eq!(hash(&t), hash(&t.clone()));
 }
 
 #[test]

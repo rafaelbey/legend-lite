@@ -19,7 +19,9 @@ One line a text: shape, levels (the shape's), levels of JSON of the args, op, th
 A NEST OF TYPED STRUCT OR ARRAY LITERALS IS TAKEN AT --literals LEVELS (default 1,000), not at main's deepest answer:
 each literal carries its own type, so the hand-off's text is as long as the SQUARE of the nesting (measured: struct
 literals 25.2 MB at 1,000 nested, 100.4 MB at 2,000; 7.8 GB at main's deepest answer, 17,600 at MongoDb, where no
-Java String holds it). Their rows say so (`capped` in the levels column's note).
+Java String holds it). Their rows say so (`capped` in the levels column's note). AT MAIN'S OWN DEPTH they are frozen
+by DepthLiterals.java beside this file (stage S step S4): its rows are appended to this script's output, their args
+written under the seam's type table (`N tabled` in the levels column), whose text is as long as the nest.
 
   depth_answers.py --java JAVA --cp MAIN_CP:SEAM:DEPTHMAIN_CLASSES --fuzz FUZZ_TEST_BINARY --cells depth-main.tsv
                    --out depth-answers.tsv [--tmp DIR] [--cap SECONDS] [--literals N]     (then: zstd -19 --long=27)

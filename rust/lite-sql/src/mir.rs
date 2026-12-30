@@ -1089,8 +1089,13 @@ pub struct Reducer {
 /// literal's type is its fields' own types, an array literal's its elements' (`SqlTyping.structLitType`,
 /// `arrayLitType`) -- so main's heap holds a nest of n typed literals in n type objects. Held by value here, the
 /// same nest was n(n+1)/2 of them (MEASURED, the swapped product on 6,000 nested struct literals: 32,924 MiB). A
-/// clone is a count; equal types that share are equal by their address first (`Eq`: `Arc`'s own shortcut).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// clone is a count; equal types that share are equal by their address first (`Eq`: `Arc`'s own shortcut, which
+/// reaches an `Arc<[T]>` too -- MEASURED: a type held twice a level, 28 levels, equals itself in 74 microseconds).
+///
+/// NOTHING READS A TYPE THROUGH EACH HOLDER: a type held twice a level is two to the levels of type objects written
+/// in place, and main's records hold it in as many objects as levels. `Hash` and (for a key, [`crate::TypeMemo`])
+/// `Debug` are written out below for that; the derived ones read such a type two to the levels times.
+#[derive(Clone, PartialEq, Eq)]
 pub enum SqlType {
     Scalar(Scalar),
     Decimal { precision: i32, scale: i32 },
@@ -1098,6 +1103,81 @@ pub enum SqlType {
     Map { key: Arc<SqlType>, value: Arc<SqlType> },
     Struct { fields: Arc<[StructField]> },
     Tagged { slots: Arc<[TaggedSlot]> },
+}
+
+/// A type's hash, a function of its content: a small type's ([`crate::memo::small`]) is made as the derived one is,
+/// through each holder; a type that is not small writes two words made of its parts' ([`crate::memo`]), each shared
+/// part read once while a `TypeMemo` is open.
+impl std::hash::Hash for SqlType {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        /// (`t` is small, so what it holds is)
+        fn through<H: std::hash::Hasher>(t: &SqlType, state: &mut H) {
+            match t {
+                SqlType::Scalar(s) => {
+                    state.write_u8(0);
+                    s.hash(state);
+                }
+                SqlType::Decimal { precision, scale } => {
+                    state.write_u8(1);
+                    precision.hash(state);
+                    scale.hash(state);
+                }
+                SqlType::Array { element } => {
+                    state.write_u8(2);
+                    through(element, state);
+                }
+                SqlType::Map { key, value } => {
+                    state.write_u8(3);
+                    through(key, state);
+                    through(value, state);
+                }
+                SqlType::Struct { fields } => {
+                    state.write_u8(4);
+                    state.write_usize(fields.len());
+                    for f in fields.iter() {
+                        f.name.hash(state);
+                        through(&f.r#type, state);
+                    }
+                }
+                SqlType::Tagged { slots } => {
+                    state.write_u8(5);
+                    state.write_usize(slots.len());
+                    for s in slots.iter() {
+                        s.kind.hash(state);
+                        through(&s.r#type, state);
+                    }
+                }
+            }
+        }
+        if crate::memo::small(self) {
+            through(self, state);
+        } else {
+            let (a, b) = crate::memo::hash_words(self);
+            state.write_u8(6);
+            state.write_u64(a);
+            state.write_u64(b);
+        }
+    }
+}
+
+/// The derived text, exactly; but for a type that is not small while a key is written ([`crate::TypeMemo::keyed`]):
+/// its number.
+impl std::fmt::Debug for SqlType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Some(n) = crate::memo::keyed_number(self) {
+            return write!(f, "Type#{n}");
+        }
+        match self {
+            SqlType::Scalar(s) => f.debug_tuple("Scalar").field(s).finish(),
+            SqlType::Decimal { precision, scale } => {
+                f.debug_struct("Decimal").field("precision", precision).field("scale", scale).finish()
+            }
+            SqlType::Array { element } => f.debug_struct("Array").field("element", element).finish(),
+            SqlType::Map { key, value } => f.debug_struct("Map").field("key", key).field("value", value).finish(),
+            SqlType::Struct { fields } => f.debug_struct("Struct").field("fields", fields).finish(),
+            SqlType::Tagged { slots } => f.debug_struct("Tagged").field("slots", slots).finish(),
+        }
+    }
 }
 
 /// Java's `SqlType.Struct.Field`.
