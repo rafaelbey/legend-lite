@@ -7,9 +7,10 @@
 #   BENCH_ALLOWANCE=<a file holding the four screen rows below> bench.py sql spread OUT.tsv <the record's raw.tsv>
 #       fresh=<take>/raw.tsv x7          (OUT.allowance.tsv = the rows below; OUT.pass.tsv = the pass rows' spread)
 # over SEVEN regress takes, each taken ALONE: on AC, lid open, both heavy slots free of everything else, no Bazel
-# command running (idle Bazel servers at 0.0% cpu), nobody using the machine, started once the 1-minute load had
-# fallen (below). The measured code is the same in all (git diff 60c93d08e1 cf5e465a72 touches no rust source and
-# nothing under core/; the three worktrees' bench binaries are byte-identical in their machine code):
+# command running (idle Bazel servers at 0.0% cpu), nobody using the machine (for M2: INFERRED from its samples,
+# below), started once the 1-minute load had fallen (below). The measured code is the same in all (git diff 60c93d08e1
+# cf5e465a72 touches no rust source and nothing under core/; the three worktrees' bench binaries are byte-identical in
+# their machine code):
 #   the lead's four at 60c93d08e1    regress-20261230-053706 (05:37 to 06:08), -061819 (06:18 to 06:49), -065925
 #                                    (06:59 to 07:30), -074033 (07:40 to 08:11)        [the first file was these four]
 #   G1, G2 at bd0514a1bb             10:06 to 10:37, 10:47 to 11:18 (port-scratch/stageS/s4/allow/runs/): they were
@@ -54,17 +55,19 @@
 # 20% to 35% of a core throughout (the lock screen: steady, the machine's own); at single samples runningboardd 8%,
 # airportd 8%, WiFiAgent 6%, cloudd 12%, searchpartyuseragent 9%, findmybeaconingd 8%, launchd 15%. G1, G2: the same
 # two throughout; in G1 at single samples cloudd 31%, dasd 11%, searchpartyd 8%, accountsd 7%. M2: WindowServer 4% to
-# 11%, loginwindow absent, no browser; at single samples airportd 22% with WiFiAgent 15%, mdworker_shared 14%; in its
-# second minute the measuring helper read M1's files (python and grep, about a second each). The 1-minute load read
-# 3.0 to 3.9 at the start of the morning's six (they waited ten minutes for 2.5 and did not get it) and 2.3 at M2's (a
-# 90-second wait), and 5.0 to 8.7 at each end (the take's own 12-thread steps).
+# 11%, loginwindow absent, no browser (nobody at the machine: INFERRED from that); at single samples airportd 22% with
+# WiFiAgent 15%, mdworker_shared 14%; in its second minute the measuring helper read M1's files (python and grep,
+# about a second each). The 1-minute load read 3.0 to 3.9 at the start of the morning's six (they waited ten minutes
+# for 2.5 and did not get it) and 2.3 at M2's (a 90-second wait), and 5.0 to 8.7 at each end (the take's own 12-thread
+# steps).
 #
 # THE SCREEN (a take any line calls disturbed gives NO VERDICT, exit 2). Its lines are this layer's own, set between
 # the widest figure of the undisturbed runs (the record and the first four takes when the lines were set; the seven
 # takes' figures are beside each) and the narrowest of a deliberately disturbed take (D1, 09:16 to 09:53: twelve
 # threads of CPU load beside the whole take; D2, 11:34 to 12:11, the same; port-scratch/stageS/s4/allow/runs/D*). NO
-# LINE WAS MOVED, and the `rust calls_per_s_Nt` line is NOT CONFIRMED by the afternoon: two of its eight takes tripped
-# it (M1, M5 above), M1 with nothing in its samples. What a gate does with that is open:
+# LINE WAS MOVED, and the `rust calls_per_s_Nt` line is NOT CONFIRMED by the afternoon: of its four takes taken alone
+# (M1, M2, F1, F2) one tripped it (M1, with nothing in its samples); M5 tripped it with the owner at the machine and
+# is no evidence either way. What a gate does with that is open:
 #   rust calls_per_s_Nt 1.35   a door's rounds apart (worst round / least): at most 1.114 in the morning's six, 1.147
 #                              in M2, 1.112 and 1.091 in F1 and F2; 1.50 and 1.52 in M5 and M1; a round of D1 against
 #                              the same door's round of an undisturbed take: 1.62 to 1.86.
@@ -98,7 +101,7 @@
 #     10500 ns), JAVA'S moves. The record's Java rounds are 9750 / 6708 / 7625 ns (p50), its median 14% over its
 #     least: a first-op round (above) in the record itself. A take whose other rounds are Java-slow is read from
 #     Java's fastest round alone.
-#   large MySql/query.render p99_ns 0.1087 (G2; 0.0564 in the first file): JAVA'S p99, 15333 to 20416 ns between
+#   large MySql/query.render p99_ns 0.1087 (G2; 0.0564 in the first file): JAVA'S p99, 15334 to 20416 ns between
 #     rounds, the record's median 18709 its high end. Cause: not found.
 #   large ClickHouse/query.render p99_ns 0.1070 (M2; 0.0000): RUST'S number: 6958 to 7167 ns in all 21 rounds of the
 #     record and the morning's six, 7709 to 7792 in M2's three; Java's best round unmoved. Rust's p99 of the large
@@ -107,7 +110,7 @@
 #     levels. Cause: not found.
 #   small Snowflake/query.render p95_ns 0.0999 (G2; 0.0182): JAVA'S number (0.909x of the record's in the round
 #     read; Rust's unmoved). Cause: not found.
-#   small MySql/query.renderStatement p99_ns 0.0941 (G2; 0.0869): JAVA'S tail, 4625 to 11167 ns between rounds against
+#   small MySql/query.renderStatement p99_ns 0.0941 (G2; 0.0869): JAVA'S tail, 4667 to 11167 ns between rounds against
 #     Rust's 2625 to 2708. Cause: not found.
 # LEAVE ONE OUT (each of the seven held to 10% plus the other six's allowances): six are green; M2, the one afternoon
 # take, is red on one row (large ClickHouse/query.render p99_ns 1.107x against 1.100x). Every take has 8 to 42 rows
