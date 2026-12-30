@@ -1,0 +1,183 @@
+# S4 helper handoff, 2026-12-29/30, AC: the checks at 62f78777ac (branch stageS-handoff)
+# ---- the baseline reproduced at dccbc23624, and the same cells at ac563197e1 (light)
+swap -Xmx512m H2 k2d22: R E java.lang.OutOfMemoryError: Java heap space 6643 | wall 7.1 s rss 1315 MiB | maxMemory 512 MiB | load 8.07 8.81 6.10
+swap -Xmx512m H2 k2d21: R A 102760436 92ae77021f616f3b 3487 | wall 3.6 s rss 818 MiB | maxMemory 512 MiB | load 8.31 8.84 6.13
+main -Xmx512m H2 k2d22: R A 205520884 a5046c8406190cfb 23482 | wall 23.6 s rss 606 MiB | maxMemory 512 MiB | load 8.03 8.73 6.17
+swap -Xmx512m H2 k2d22: R A 205520884 a5046c8406190cfb 6893 | wall 7.0 s rss 1247 MiB | maxMemory 512 MiB | load 7.45 7.85 6.41
+swap -Xmx512m H2 k2d23: R E java.lang.OutOfMemoryError: Java heap space 13276 | wall 13.4 s rss 1940 MiB | maxMemory 512 MiB | load 7.72 7.89 6.45
+main -Xmx512m H2 k2d23: R E java.lang.OutOfMemoryError: Java heap space 47385 | wall 47.5 s rss 639 MiB | maxMemory 512 MiB | load 8.33 8.02 6.57
+swap -Xmx512m H2 k2d21: R A 102760436 92ae77021f616f3b 3537 | wall 3.6 s rss 689 MiB | maxMemory 512 MiB | load 8.38 8.03 6.58
+# ---- tools/chk.sh at 62f78777ac (bzone): Bazel targets, the differential's counts, the crash test, the lane digests
+head 62f78777ac8bb517e0c14fbb2bf4d356282735db status-lines 0 rc 0 Now drawing from 'AC Power'
+//core_rust:generators_test                                     (cached) PASSED in 1.4s
+//core_rust:seam_tests                                          (cached) PASSED in 3.8s
+//rust/lite-dialect:dialect_crash_test                          (cached) PASSED in 40.7s
+//rust/lite-dialect:dialect_differential_test                   (cached) PASSED in 198.8s
+//rust/lite-dialect:dialect_fuzz_test                           (cached) PASSED in 313.8s
+//rust/lite-dialect:lite_dialect_test                           (cached) PASSED in 22.4s
+//rust/lite-ffi:ffi_dialect_fuzz_test                           (cached) PASSED in 327.6s
+//rust/lite-ffi:ffi_fuzz_test                                   (cached) PASSED in 247.0s
+//rust/lite-ffi:lite_ffi_test                                   (cached) PASSED in 1.9s
+//rust/lite-guards:guards_test                                  (cached) PASSED in 1.9s
+//rust/lite-sql:lite_sql_test                                   (cached) PASSED in 1.0s
+//rust/lite-sql:mir_round_trip_test                             (cached) PASSED in 171.8s
+Executed 0 out of 12 tests: 12 tests pass.
+== dialect_fuzz_test
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 5c8b5632c302e3d8; 20252 inputs answered whole; 204.9 s on 8 jobs; the time bound 120 s a call; the children's most residen
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 312.98s
+== ffi_dialect_fuzz_test
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21807882021 bytes of args)
+[ffi-dialect-fuzz] and the later ops' cases (the 13 ops named since stage S step S4), numbered from 18856: 460 ops oracle lines x 1 mutation + 936 fixed cases = 1396 inputs; 20252 inputs in all
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 966d1354b8f650dd; 20252 inputs answered whole; 137.3 s on 8 jobs; the time bound 120 s a call; the children's most res
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 326.93s
+== dialect_differential_test
+test an_identical_statement_is_green_and_a_moved_answer_is_red ... ok
+[ops-differential] op	lines	direct identical	seam identical	no Rust twin	no seam op	Java's refusals
+[dialect-differential] MongoDb: total 27032 = identical 27032 + listed 0; unlisted 0; Java's refusals 4806
+[inline-differential] op	dialect	inputs	identical	Java's JDK crash, the class's refusal	tagged form, no Java answer
+[dialect-differential] MariaDb: total 29480 = identical 29480 + listed 0; unlisted 0; Java's refusals 4635
+[dialect-differential] MySql: total 29473 = identical 29473 + listed 0; unlisted 0; Java's refusals 4451
+[dialect-differential] Databricks: total 29538 = identical 29538 + listed 0; unlisted 0; Java's refusals 3473
+[dialect-differential] BigQuery: total 29554 = identical 29554 + listed 0; unlisted 0; Java's refusals 4647
+[dialect-differential] ClickHouse: total 46802 = identical 46802 + listed 0; unlisted 0; Java's refusals 4408
+[dialect-differential] Snowflake: total 46857 = identical 46857 + listed 0; unlisted 0; Java's refusals 4946
+[dialect-differential] SQLite: total 49146 = identical 49140 + listed 6; unlisted 0; Java's refusals 7683
+[dialect-differential] Trino: total 29465 = identical 29465 + listed 0; unlisted 0; Java's refusals 3339
+[dialect-differential] Postgres: total 64506 = identical 64506 + listed 0; unlisted 0; Java's refusals 6422
+[dialect-differential] H2: total 150287 = identical 150287 + listed 0; unlisted 0; Java's refusals 45008
+[dialect-differential] DuckDb: total 166901 = identical 166901 + listed 0; unlisted 0; Java's refusals 2565
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 196.35s
+== dialect_crash_test
+test an_identical_statement_is_green_and_a_moved_answer_is_red ... ok
+[dialect-differential] Databricks: 282 of Java's JDK crashes answered, 0 panics
+[dialect-differential] MongoDb: 243 of Java's JDK crashes answered, 0 panics
+[dialect-differential] BigQuery: 281 of Java's JDK crashes answered, 0 panics
+[dialect-differential] H2: 393 of Java's JDK crashes answered, 0 panics
+[dialect-differential] MariaDb: 325 of Java's JDK crashes answered, 0 panics
+[dialect-differential] DuckDb: 594 of Java's JDK crashes answered, 0 panics
+[dialect-differential] Postgres: 860 of Java's JDK crashes answered, 0 panics
+[dialect-differential] MySql: 325 of Java's JDK crashes answered, 0 panics
+[dialect-differential] SQLite: 1043 of Java's JDK crashes answered, 0 panics
+[dialect-differential] Trino: 361 of Java's JDK crashes answered, 0 panics
+[dialect-differential] Snowflake: 1165 of Java's JDK crashes answered, 0 panics
+[dialect-differential] ClickHouse: 1225 of Java's JDK crashes answered, 0 panics
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 39.73s
+# ---- //core_rust:all under --//core_rust:swap=//core_rust:sql
+62f78777ac core_rust: nothing of the request is in the heap while an answer's text is read
+//core_rust:seam_tests                                          (cached) PASSED in 3.8s
+//core_rust:update_front_records_test                           (cached) PASSED in 0.1s
+//core_rust:ffi_missing_test                                             PASSED in 1.8s
+//core_rust:ffi_record_test                                              PASSED in 2.1s
+//core_rust:ffi_test                                                     PASSED in 2.3s
+//core_rust:front_reader_test                                            PASSED in 672.8s
+//core_rust:generators_test                                              PASSED in 2.1s
+//core_rust:overlay_wins_test                                            PASSED in 1.8s
+//core_rust:parser_entry_points_test                                     PASSED in 2.6s
+//core_rust:parser_error_tests                                           PASSED in 10.0s
+//core_rust:parser_reach_guard_test                                      PASSED in 29.1s
+//core_rust:shadow_wins_test                                             PASSED in 1.8s
+//core_rust:sql_entry_points_test                                        PASSED in 3.2s
+//core_rust:sql_reach_guard_test                                         PASSED in 51.2s
+//core_rust:typed_editions_line_test                                     PASSED in 3.6s
+//core_rust:typed_editions_line_test_as_legend_engine                    PASSED in 3.9s
+Executed 14 out of 16 tests: 16 tests pass.
+# ---- //core:sql_parity_test //core:lean_sql_baseline_test under the swap (//core:mongodb_plan_test is incompatible with this host: not run)
+Target //core:mongodb_plan_test is incompatible and cannot be built, but was explicitly requested.
+    //core:mongodb_plan_test (37d23f)   <-- target platform (@@platforms//host:host) didn't satisfy constraint @@platforms//:incompatible
+//core:lean_sql_baseline_test                                            PASSED in 44.5s
+//core:sql_parity_test                                                   PASSED in 21.6s
+Executed 2 out of 2 tests: 2 tests pass.
+# ---- every answer of the four render oracles read both ways (scratch BothWays.java: Lite.dialectAnswer, then RustDialectAnswer.read against Json.parse of the same bytes)
+# 2026-12-29 22:46:32 Now drawing from 'AC Power' tip 62f78777ac sjars 62f78777ac dylib 80d5174fabf6a64e: tools/BothWays.java (scratch), every line of the four render oracles, plain and TABLED (args with "types":[]: the hand-off's answer form); light, beside my own heavy run
+## mir-dump.jsonl plain
+lines asked 18116 (skipped: not a render op or a NUL 0): answers the same both ways 17980 (read in place 17980, left to Json.parse 0), refusals 136, DIFFERENT 0; answer bytes 18554660, longest 177416; unfreed 0
+  ddl.render: same 2393 placed 2393 parsed 0 different 0
+  dml.render: same 1167 placed 1167 parsed 0 different 0
+  dml.renderStatement: same 1185 placed 1185 parsed 0 different 0
+  query.render: same 976 placed 976 parsed 0 different 0
+  query.renderStatement: same 12259 placed 12259 parsed 0 different 0
+## mir-dump.jsonl tabled
+lines asked 18116 (skipped: not a render op or a NUL 0): answers the same both ways 17980 (read in place 17980, left to Json.parse 0), refusals 136, DIFFERENT 0; answer bytes 18950263, longest 177438; unfreed 0
+  ddl.render: same 2393 placed 2393 parsed 0 different 0
+  dml.render: same 1167 placed 1167 parsed 0 different 0
+  dml.renderStatement: same 1185 placed 1185 parsed 0 different 0
+  query.render: same 976 placed 976 parsed 0 different 0
+  query.renderStatement: same 12259 placed 12259 parsed 0 different 0
+## h2-dump.jsonl plain
+lines asked 11168 (skipped: not a render op or a NUL 0): answers the same both ways 11061 (read in place 11061, left to Json.parse 0), refusals 107, DIFFERENT 0; answer bytes 18031267, longest 4401667; unfreed 0
+  ddl.render: same 1295 placed 1295 parsed 0 different 0
+  dml.render: same 704 placed 704 parsed 0 different 0
+  dml.renderStatement: same 74 placed 74 parsed 0 different 0
+  query.render: same 1257 placed 1257 parsed 0 different 0
+  query.renderStatement: same 7731 placed 7731 parsed 0 different 0
+## h2-dump.jsonl tabled
+lines asked 11168 (skipped: not a render op or a NUL 0): answers the same both ways 11061 (read in place 11061, left to Json.parse 0), refusals 107, DIFFERENT 0; answer bytes 18274609, longest 4401689; unfreed 0
+  ddl.render: same 1295 placed 1295 parsed 0 different 0
+  dml.render: same 704 placed 704 parsed 0 different 0
+  dml.renderStatement: same 74 placed 74 parsed 0 different 0
+  query.render: same 1257 placed 1257 parsed 0 different 0
+  query.renderStatement: same 7731 placed 7731 parsed 0 different 0
+## dialects-dump.jsonl plain
+lines asked 6063 (skipped: not a render op or a NUL 0): answers the same both ways 5944 (read in place 5944, left to Json.parse 0), refusals 119, DIFFERENT 0; answer bytes 4242431, longest 177373; unfreed 0
+  ddl.render: same 170 placed 170 parsed 0 different 0
+  dml.render: same 101 placed 101 parsed 0 different 0
+  dml.renderStatement: same 299 placed 299 parsed 0 different 0
+  query.render: same 106 placed 106 parsed 0 different 0
+  query.renderStatement: same 5268 placed 5268 parsed 0 different 0
+## dialects-dump.jsonl tabled
+lines asked 6063 (skipped: not a render op or a NUL 0): answers the same both ways 5944 (read in place 5944, left to Json.parse 0), refusals 119, DIFFERENT 0; answer bytes 4373199, longest 177395; unfreed 0
+  ddl.render: same 170 placed 170 parsed 0 different 0
+  dml.render: same 101 placed 101 parsed 0 different 0
+  dml.renderStatement: same 299 placed 299 parsed 0 different 0
+  query.render: same 106 placed 106 parsed 0 different 0
+  query.renderStatement: same 5268 placed 5268 parsed 0 different 0
+## dialect-arms.jsonl plain
+lines asked 16222 (skipped: not a render op or a NUL 0): answers the same both ways 13478 (read in place 13478, left to Json.parse 0), refusals 2744, DIFFERENT 0; answer bytes 5797270, longest 12535; unfreed 0
+  ddl.render: same 305 placed 305 parsed 0 different 0
+  dml.render: same 53 placed 53 parsed 0 different 0
+  dml.renderStatement: same 53 placed 53 parsed 0 different 0
+  query.render: same 501 placed 501 parsed 0 different 0
+  query.renderStatement: same 12566 placed 12566 parsed 0 different 0
+## dialect-arms.jsonl tabled
+lines asked 16222 (skipped: not a render op or a NUL 0): answers the same both ways 13478 (read in place 13478, left to Json.parse 0), refusals 2744, DIFFERENT 0; answer bytes 6093786, longest 12557; unfreed 0
+  ddl.render: same 305 placed 305 parsed 0 different 0
+  dml.render: same 53 placed 53 parsed 0 different 0
+  dml.renderStatement: same 53 placed 53 parsed 0 different 0
+  query.render: same 501 placed 501 parsed 0 different 0
+  query.renderStatement: same 12566 placed 12566 parsed 0 different 0
+# ---- THE OP query.render (the answer a bare JSON string) at heap edges, main / swapped
+# 2026-12-30 01:30:31 Now drawing from 'AC Power' load 4.11 4.70 4.33 tip 62f78777ac sjars 62f78777ac: THE OP query.render (CELL_OP; the answer is a bare JSON string, the reader's other form) instead of query.renderStatement, main / sw
+main -Xmx512m H2 k2d22: R A 205520884 a5046c8406190cfb 23133 | wall 23.2 s rss 608 MiB | maxMemory 512 MiB | load 3.97 4.61 4.30
+swap -Xmx512m H2 k2d22: R A 205520884 a5046c8406190cfb 6688 | wall 6.8 s rss 1214 MiB | maxMemory 512 MiB | load 4.05 4.62 4.31
+main -Xmx512m H2 k2d23: R E java.lang.OutOfMemoryError: Java heap space 46776 | wall 46.9 s rss 607 MiB | maxMemory 512 MiB | load 3.61 4.42 4.25
+swap -Xmx512m H2 k2d23: R E java.lang.OutOfMemoryError: Java heap space 12883 | wall 13.0 s rss 1917 MiB | maxMemory 512 MiB | load 3.48 4.35 4.23
+main -Xmx256m MariaDb g2d21: R A 106954742 0df674d649d5c27b 2436 | wall 2.5 s rss 336 MiB | maxMemory 256 MiB | load 3.48 4.35 4.23
+swap -Xmx256m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1040 | wall 1.1 s rss 676 MiB | maxMemory 256 MiB | load 3.52 4.35 4.23
+main -Xmx256m MariaDb g2d22: R E java.lang.OutOfMemoryError: Java heap space 4177 | wall 4.2 s rss 337 MiB | maxMemory 256 MiB | load 3.96 4.42 4.25
+swap -Xmx256m MariaDb g2d22: R E java.lang.OutOfMemoryError: Java heap space 1843 | wall 1.9 s rss 1056 MiB | maxMemory 256 MiB | load 3.96 4.42 4.25
+main -Xmx512m DuckDb dc13: R A 188130065 0479de4a10ec13b0 14710 | wall 14.8 s rss 603 MiB | maxMemory 512 MiB | load 3.74 4.35 4.23
+swap -Xmx512m DuckDb dc13: R A 188130065 0479de4a10ec13b0 2491 | wall 2.6 s rss 1121 MiB | maxMemory 512 MiB | load 3.74 4.35 4.23
+main -Xmx512m DuckDb dc14: R E java.lang.OutOfMemoryError: Java heap space 48027 | wall 48.1 s rss 601 MiB | maxMemory 512 MiB | load 3.44 4.17 4.17
+swap -Xmx512m DuckDb dc14: R E java.lang.OutOfMemoryError: Java heap space 5977 | wall 6.1 s rss 2176 MiB | maxMemory 512 MiB | load 3.40 4.15 4.16
+main -Xmx1024m SQLite dc16: R A 224959294 d423cfd942cd51bd 509028 | wall 509.1 s rss 1124 MiB | maxMemory 1024 MiB | load 2.10 2.66 3.36
+swap -Xmx1024m SQLite dc16: R A 224959294 d423cfd942cd51bd 64431 | wall 64.5 s rss 1377 MiB | maxMemory 1024 MiB | load 2.22 2.58 3.28
+# ---- //core_rust:all with the flag unset, at 62f78777ac + the docs
+//core_rust:ffi_test                                            (cached) PASSED in 0.9s
+//core_rust:generators_test                                     (cached) PASSED in 1.4s
+//core_rust:seam_tests                                          (cached) PASSED in 3.8s
+//core_rust:shadow_wins_test                                    (cached) PASSED in 10.8s
+//core_rust:sql_reach_guard_test                                (cached) PASSED in 287.5s
+//core_rust:update_front_records_test                           (cached) PASSED in 0.1s
+//core_rust:ffi_missing_test                                             PASSED in 0.8s
+//core_rust:ffi_record_test                                              PASSED in 1.2s
+//core_rust:front_reader_test                                            PASSED in 259.6s
+//core_rust:overlay_wins_test                                            PASSED in 1.9s
+//core_rust:parser_entry_points_test                                     PASSED in 0.7s
+//core_rust:parser_error_tests                                           PASSED in 4.5s
+//core_rust:parser_reach_guard_test                                      PASSED in 13.2s
+//core_rust:sql_entry_points_test                                        PASSED in 0.9s
+//core_rust:typed_editions_line_test                                     PASSED in 1.8s
+//core_rust:typed_editions_line_test_as_legend_engine                    PASSED in 2.3s
+Executed 10 out of 16 tests: 16 tests pass.

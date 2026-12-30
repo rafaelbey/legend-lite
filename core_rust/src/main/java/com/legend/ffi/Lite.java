@@ -12,6 +12,7 @@ import java.lang.invoke.MethodHandle;
 import java.nio.file.Path;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
@@ -225,6 +226,131 @@ public final class Lite {
             }
             throw refusal;
         }
+    }
+
+    /**
+     * An answer the library still holds ({@link #dialectAnswer}): its UTF-8 text is the bytes {@link #from} to
+     * {@link #to} of {@link #bytes} (after its {@code OK\n}, before its NUL), the library's own allocation until
+     * {@link #close}, which frees it -- once, on the thread that asked.
+     */
+    public final class Answer implements AutoCloseable {
+        private final MemorySegment answer;
+        private final long length;
+        private boolean freed;
+
+        private Answer(MemorySegment answer, long length) {
+            this.answer = answer;
+            this.length = length;
+        }
+
+        /** The answer's bytes, {@code OK\n} first, without its NUL. */
+        public MemorySegment bytes() {
+            return answer.reinterpret(length);
+        }
+
+        /** Where the answer's text starts in {@link #bytes}. */
+        public long from() {
+            return 3;
+        }
+
+        /** Where the answer's text ends in {@link #bytes}. */
+        public long to() {
+            return length;
+        }
+
+        @Override
+        public void close() {
+            if (!freed) {
+                freed = true;
+                guarded(() -> {
+                    free.invokeExact(answer);
+                    return answer;
+                });
+            }
+        }
+    }
+
+    /**
+     * {@link #dialect(String, String, String)}, the answer LEFT IN THE LIBRARY'S OWN MEMORY for its caller to read
+     * and never made a {@code String} whole (stage S, step S4): the caller reads {@link Answer#bytes} and closes the
+     * answer, which frees it. An answer made a {@code String} first is held by the JVM once more than what is read
+     * from it -- MEASURED (docs/rust-port/SQL_FUZZ.md round 12): the swapped product ended in {@code Java heap space}
+     * one nesting level before main's Java at -Xmx512m and -Xmx4096m. When this returns, nothing of the request is
+     * held either: {@code args} is this frame's alone, and its native copy is freed with the call's arena. A refusal
+     * is thrown as that method throws it, its answer freed. No downcall of its own: {@code lite_dialect} and
+     * {@code lite_free} as before.
+     */
+    public Answer dialectAnswer(String spec, String op, String args) {
+        try {
+            MemorySegment answer;
+            try (Arena arena = Arena.ofConfined()) {
+                MemorySegment s = utf8(arena, spec);
+                MemorySegment o = utf8(arena, op);
+                MemorySegment a = utf8(arena, args);
+                answer = guarded(() -> (MemorySegment) dialect.invokeExact(s, o, a));
+            }
+            return held(answer);
+        } catch (LiteRefusal refusal) {
+            if (NUL_ESCAPED.equals(refusal.phase())) {
+                throw new LiteRefusal(refusal.kind(), null, 0, 0, nulUnescaped(String.valueOf(refusal.getMessage())));
+            }
+            throw refusal;
+        }
+    }
+
+    /** An {@code OK\n...} answer, held; one that is not is taken as text ({@link #answer}: its refusal thrown) and
+     *  freed. */
+    private Answer held(MemorySegment answer) {
+        if (answer.equals(MemorySegment.NULL)) {
+            throw new IllegalStateException("the Rust library answered null");
+        }
+        boolean held = false;
+        try {
+            MemorySegment unbounded = answer.reinterpret(Long.MAX_VALUE);
+            long length = length(unbounded);
+            if (length >= 3 && unbounded.get(JAVA_BYTE, 0) == 'O' && unbounded.get(JAVA_BYTE, 1) == 'K'
+                    && unbounded.get(JAVA_BYTE, 2) == '\n') {
+                Answer ok = new Answer(answer, length);
+                held = true;
+                return ok;
+            }
+            // a refusal (ERR\n...), short: as text, thrown
+            throw new IllegalStateException("not an answer of the Rust library: " + answer(unbounded.getString(0)));
+        } finally {
+            if (!held) {
+                guarded(() -> {
+                    free.invokeExact(answer);
+                    return answer;
+                });
+            }
+        }
+    }
+
+    /** The bytes of the NUL-terminated text at {@code text} before its NUL (C's {@code strlen}; the library hands no
+     *  length, and a downcall of libc's would be one more descriptor for an image to declare): byte by byte to an
+     *  address that is a multiple of eight, then eight at a time -- an aligned word never crosses a page, so nothing
+     *  past the NUL's own word is touched. */
+    static long length(MemorySegment text) {
+        long address = text.address();
+        long i = 0;
+        while (((address + i) & 7) != 0) {
+            if (text.get(JAVA_BYTE, i) == 0) {
+                return i;
+            }
+            i++;
+        }
+        while (true) {
+            long word = text.get(JAVA_LONG, i);
+            // some byte of the word is zero (the classic test: a byte's high bit set by the borrow, not by itself)
+            if (((word - 0x0101010101010101L) & ~word & 0x8080808080808080L) != 0) {
+                break;
+            }
+            i += 8;
+        }
+        while (text.get(JAVA_BYTE, i) != 0) {
+            i++;
+        }
+        return i;
     }
 
     /** The phase of a dialect's refusal whose message held a NUL: its text is escaped (lite-ffi's

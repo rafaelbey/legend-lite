@@ -1,0 +1,329 @@
+# S4 helper handoff, 2026-12-29/30, AC through heavy.sh, tip 62f78777ac: THE TYPED-LITERAL LADDERS at -Xmx512m, 256m, 4096m, main's dialect and the shadow each in a JVM of its own (types2's TypesProbe.java through tools/tl.sh; struct/a
+# SUMMARY (tools/tysum.py: cells whose outcome is not the same answer on both sides):
+# typed.fix2.512m.txt: cells 34, same outcome both sides 32 (answers 31)
+#    ('struct', 'Trino', 8576) MAIN E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.bas | SWAP E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(
+#    ('struct', 'ClickHouse', 6163) MAIN E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.bas | SWAP E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Abstract
+#    ('array', 'BigQuery', 4088) MAIN E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "n | SWAP E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arr
+# typed.fix2.256m.txt: cells 34, same outcome both sides 32 (answers 31)
+#    ('struct', 'Trino', 8576) MAIN E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.bas | SWAP E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.AbstractStrin
+#    ('struct', 'ClickHouse', 6163) MAIN E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | jav | SWAP E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Abstract
+#    ('array', 'BigQuery', 4088) MAIN E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "n | SWAP E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arr
+# typed.fix2.4096m.txt: cells 34, same outcome both sides 34 (answers 33)
+#    ('array', 'BigQuery', 4088) MAIN E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "n | SWAP E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arr
+# DEEPEST main -Xmx512m struct Trino: 7072 (first non-answer tried: 7104) 225303383 chars fnv d3306202cb38065c utf8 225303383
+# DEEPEST swap -Xmx512m struct Trino: 7584 (first non-answer tried: 7616) 259088471 chars fnv 41f99df2281f5d5c utf8 259088471
+# DEEPEST main -Xmx512m struct ClickHouse: 3360 (first non-answer tried: 3392) 225953600 chars fnv 3f49ba2c7959a66a utf8 225953600
+# DEEPEST swap -Xmx512m struct ClickHouse: 3616 (first non-answer tried: 3648) 261683008 chars fnv cd29c75aae29916a utf8 261683008
+# DEEPEST main -Xmx512m struct BigQuery: 2552 (the ladder's top: main's deepest answer with no -Xmx) 39109432 chars fnv d0cf673213109f22 utf8 39109432
+# DEEPEST swap -Xmx512m struct BigQuery: 2552 (the ladder's top: main's deepest answer with no -Xmx) 39109432 chars fnv d0cf673213109f22 utf8 39109432
+# DEEPEST main -Xmx256m struct Trino: 4896 (first non-answer tried: 4928) 108037655 chars fnv cda2aeb281ade31c utf8 108037655
+# DEEPEST swap -Xmx256m struct Trino: 5312 (first non-answer tried: 5344) 127161383 chars fnv cc09d858b94bfeec utf8 127161383
+# DEEPEST main -Xmx256m struct ClickHouse: 2304 (first non-answer tried: 2336) 106279232 chars fnv 39e2ea7ae125c70a utf8 106279232
+# DEEPEST swap -Xmx256m struct ClickHouse: 2528 (first non-answer tried: 2560) 127937344 chars fnv 2e5502b44d1172aa utf8 127937344
+# DEEPEST main -Xmx256m struct BigQuery: 2552 (the ladder's top: main's deepest answer with no -Xmx) 39109432 chars fnv d0cf673213109f22 utf8 39109432
+# DEEPEST swap -Xmx256m struct BigQuery: 2552 (the ladder's top: main's deepest answer with no -Xmx) 39109432 chars fnv d0cf673213109f22 utf8 39109432
+# 2026-12-29 23:00:32 Now drawing from 'AC Power' load 20.35 24.34 23.05 tip 62f78777ac sjars 62f78777ac dylib 80d5174fabf6a64e ladder at -Xmx512m
+main -Xmx512m sjars struct 1100 MongoDb: main(2GiB-thread) A 7827 chars fnv 0af659d3151f28e1 utf8 7827 ms 42 | wall 1 s rss 175 MiB | load 20.35 24.34 23.05
+swap -Xmx512m sjars struct 1100 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 7827 chars fnv 0af659d3151f28e1 utf8 7827 ms 85 | wall 1 s rss 192 MiB | load 20.35 24.34 23.05
+main -Xmx512m sjars struct 2200 MongoDb: main(2GiB-thread) A 15527 chars fnv 4f7cd890b3ecb035 utf8 15527 ms 55 | wall 1 s rss 162 MiB | load 20.35 24.34 23.05
+swap -Xmx512m sjars struct 2200 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 15527 chars fnv 4f7cd890b3ecb035 utf8 15527 ms 90 | wall 1 s rss 201 MiB | load 20.32 24.27 23.03
+main -Xmx512m sjars struct 4400 MongoDb: main(2GiB-thread) A 30927 chars fnv a1fa5c7d3e95120d utf8 30927 ms 47 | wall 1 s rss 177 MiB | load 20.32 24.27 23.03
+swap -Xmx512m sjars struct 4400 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 30927 chars fnv a1fa5c7d3e95120d utf8 30927 ms 123 | wall 1 s rss 213 MiB | load 20.32 24.27 23.03
+main -Xmx512m sjars struct 8800 MongoDb: main(2GiB-thread) A 61727 chars fnv 9e7f9bc960bc5dbd utf8 61727 ms 72 | wall 1 s rss 184 MiB | load 20.32 24.27 23.03
+swap -Xmx512m sjars struct 8800 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 61727 chars fnv 9e7f9bc960bc5dbd utf8 61727 ms 149 | wall 2 s rss 266 MiB | load 20.69 24.28 23.04
+main -Xmx512m sjars struct 13200 MongoDb: main(2GiB-thread) A 92527 chars fnv a259fe89963e06ed utf8 92527 ms 77 | wall 1 s rss 190 MiB | load 20.69 24.28 23.04
+swap -Xmx512m sjars struct 13200 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 92527 chars fnv a259fe89963e06ed utf8 92527 ms 172 | wall 1 s rss 313 MiB | load 20.69 24.28 23.04
+main -Xmx512m sjars struct 17600 MongoDb: main(2GiB-thread) A 123327 chars fnv db5c2f4dcb68f19d utf8 123327 ms 158 | wall 1 s rss 193 MiB | load 20.69 24.28 23.04
+swap -Xmx512m sjars struct 17600 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 123327 chars fnv db5c2f4dcb68f19d utf8 123327 ms 199 | wall 1 s rss 365 MiB | load 20.69 24.28 23.04
+main -Xmx512m sjars array 1284 Trino: main(2GiB-thread) A 9029 chars fnv a8a62541cbab8c71 utf8 9029 ms 40 | wall 1 s rss 175 MiB | load 21.28 24.34 23.07
+swap -Xmx512m sjars array 1284 Trino: swap(platform,core_rust_libsql_doors.jar) A 9029 chars fnv a8a62541cbab8c71 utf8 9029 ms 85 | wall 1 s rss 187 MiB | load 21.28 24.34 23.07
+main -Xmx512m sjars array 2568 Trino: main(2GiB-thread) A 18017 chars fnv 8a7a0d6b4cbd03fd utf8 18017 ms 39 | wall 1 s rss 182 MiB | load 21.28 24.34 23.07
+swap -Xmx512m sjars array 2568 Trino: swap(platform,core_rust_libsql_doors.jar) A 18017 chars fnv 8a7a0d6b4cbd03fd utf8 18017 ms 92 | wall 1 s rss 195 MiB | load 21.28 24.34 23.07
+main -Xmx512m sjars array 5136 Trino: main(2GiB-thread) A 35993 chars fnv d575ffe980e29225 utf8 35993 ms 58 | wall 1 s rss 167 MiB | load 21.28 24.34 23.07
+swap -Xmx512m sjars array 5136 Trino: swap(platform,core_rust_libsql_doors.jar) A 35993 chars fnv d575ffe980e29225 utf8 35993 ms 107 | wall 1 s rss 218 MiB | load 20.85 24.20 23.03
+main -Xmx512m sjars array 10272 Trino: main(2GiB-thread) A 71945 chars fnv a94f352055d2cb75 utf8 71945 ms 68 | wall 1 s rss 173 MiB | load 20.85 24.20 23.03
+swap -Xmx512m sjars array 10272 Trino: swap(platform,core_rust_libsql_doors.jar) A 71945 chars fnv a94f352055d2cb75 utf8 71945 ms 147 | wall 1 s rss 239 MiB | load 20.85 24.20 23.03
+main -Xmx512m sjars array 15408 Trino: main(2GiB-thread) A 107897 chars fnv 5948b52b1a85e945 utf8 107897 ms 95 | wall 1 s rss 179 MiB | load 20.85 24.20 23.03
+swap -Xmx512m sjars array 15408 Trino: swap(platform,core_rust_libsql_doors.jar) A 107897 chars fnv 5948b52b1a85e945 utf8 107897 ms 149 | wall 1 s rss 294 MiB | load 21.11 24.20 23.03
+main -Xmx512m sjars array 20544 Trino: main(2GiB-thread) A 143849 chars fnv c16ae7cf7ea12515 utf8 143849 ms 119 | wall 1 s rss 195 MiB | load 21.11 24.20 23.03
+swap -Xmx512m sjars array 20544 Trino: swap(platform,core_rust_libsql_doors.jar) A 143849 chars fnv c16ae7cf7ea12515 utf8 143849 ms 173 | wall 1 s rss 335 MiB | load 21.11 24.20 23.03
+main -Xmx512m sjars struct 13696 DuckDb: main(2GiB-thread) A 95898 chars fnv b314548c5d7fcf26 utf8 95898 ms 4119 | wall 5 s rss 472 MiB | load 21.10 24.14 23.02
+swap -Xmx512m sjars struct 13696 DuckDb: swap(platform,core_rust_libsql_doors.jar) A 95898 chars fnv b314548c5d7fcf26 utf8 95898 ms 131 | wall 1 s rss 333 MiB | load 21.10 24.14 23.02
+main -Xmx512m sjars struct 13696 H2: main(2GiB-thread) A 246558 chars fnv 5f3015ee3d4d16a6 utf8 246558 ms 4022 | wall 5 s rss 470 MiB | load 21.01 24.07 23.00
+swap -Xmx512m sjars struct 13696 H2: swap(platform,core_rust_libsql_doors.jar) A 246558 chars fnv 5f3015ee3d4d16a6 utf8 246558 ms 141 | wall 1 s rss 346 MiB | load 21.01 24.07 23.00
+main -Xmx512m sjars struct 12320 Postgres: main(2GiB-thread) A 308030 chars fnv 893d954bd8138c26 utf8 308030 ms 3249 | wall 4 s rss 463 MiB | load 21.65 24.16 23.04
+swap -Xmx512m sjars struct 12320 Postgres: swap(platform,core_rust_libsql_doors.jar) A 308030 chars fnv 893d954bd8138c26 utf8 308030 ms 127 | wall 1 s rss 313 MiB | load 21.65 24.16 23.04
+main -Xmx512m sjars struct 8576 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacityNewCoder(AbstractStr
+swap -Xmx512m sjars struct 8576 Trino: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.java:3843)
+main -Xmx512m sjars struct 8192 Databricks: main(2GiB-thread) A 155681 chars fnv d9c58a2f76f0fbb2 utf8 155681 ms 70 | wall 1 s rss 191 MiB | load 15.06 19.72 21.38
+swap -Xmx512m sjars struct 8192 Databricks: swap(platform,core_rust_libsql_doors.jar) A 155681 chars fnv d9c58a2f76f0fbb2 utf8 155681 ms 128 | wall 1 s rss 257 MiB | load 15.62 19.76 21.38
+main -Xmx512m sjars struct 2997 SQLite: main(2GiB-thread) A 71948 chars fnv 212e41d9af212649 utf8 71948 ms 112681 | wall 114 s rss 443 MiB | load 13.39 17.71 20.38
+swap -Xmx512m sjars struct 2997 SQLite: swap(platform,core_rust_libsql_doors.jar) A 71948 chars fnv 212e41d9af212649 utf8 71948 ms 48 | wall 1 s rss 215 MiB | load 13.28 17.61 20.33
+main -Xmx512m sjars struct 6163 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacityNewCoder(Abstra
+swap -Xmx512m sjars struct 6163 ClickHouse: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.AbstractStringBuilder.<init>(AbstractStringBuilder.java:101) | java.base/java.lan
+main -Xmx512m sjars struct 8192 Snowflake: main(2GiB-thread) A 270368 chars fnv c96d9e5ae4cc60de utf8 270368 ms 1209 | wall 2 s rss 460 MiB | load 10.64 14.41 18.30
+swap -Xmx512m sjars struct 8192 Snowflake: swap(platform,core_rust_libsql_doors.jar) A 270368 chars fnv c96d9e5ae4cc60de utf8 270368 ms 106 | wall 1 s rss 258 MiB | load 10.64 14.41 18.30
+main -Xmx512m sjars struct 2552 BigQuery: main(2GiB-thread) A 39109432 chars fnv d0cf673213109f22 utf8 39109432 ms 77476 | wall 78 s rss 603 MiB | load 10.36 13.45 17.60
+swap -Xmx512m sjars struct 2552 BigQuery: swap(platform,core_rust_libsql_doors.jar) A 39109432 chars fnv d0cf673213109f22 utf8 39109432 ms 1658 | wall 3 s rss 570 MiB | load 10.01 13.33 17.54
+main -Xmx512m sjars struct 13696 MariaDb: main(2GiB-thread) A 438290 chars fnv cf2e31853908879d utf8 438290 ms 69 | wall 1 s rss 194 MiB | load 10.01 13.33 17.54
+swap -Xmx512m sjars struct 13696 MariaDb: swap(platform,core_rust_libsql_doors.jar) A 438290 chars fnv cf2e31853908879d utf8 438290 ms 137 | wall 1 s rss 323 MiB | load 10.01 13.33 17.54
+main -Xmx512m sjars struct 13696 MySql: main(2GiB-thread) A 438290 chars fnv ae81ff843b8ccee4 utf8 438290 ms 84 | wall 1 s rss 195 MiB | load 10.01 13.27 17.49
+swap -Xmx512m sjars struct 13696 MySql: swap(platform,core_rust_libsql_doors.jar) A 438290 chars fnv ae81ff843b8ccee4 utf8 438290 ms 136 | wall 1 s rss 323 MiB | load 10.01 13.27 17.49
+main -Xmx512m sjars array 20544 DuckDb: main(2GiB-thread) A 41114 chars fnv f58854c44152f1a6 utf8 41114 ms 2193 | wall 3 s rss 467 MiB | load 10.01 13.27 17.49
+swap -Xmx512m sjars array 20544 DuckDb: swap(platform,core_rust_libsql_doors.jar) A 41114 chars fnv f58854c44152f1a6 utf8 41114 ms 107 | wall 2 s rss 338 MiB | load 10.65 13.35 17.50
+main -Xmx512m sjars array 20544 H2: main(2GiB-thread) A 513630 chars fnv 2f0f3855432d5326 utf8 513630 ms 2078 | wall 3 s rss 467 MiB | load 10.65 13.35 17.50
+swap -Xmx512m sjars array 20544 H2: swap(platform,core_rust_libsql_doors.jar) A 513630 chars fnv 2f0f3855432d5326 utf8 513630 ms 128 | wall 1 s rss 340 MiB | load 10.65 13.35 17.50
+main -Xmx512m sjars array 13696 Postgres: main(2GiB-thread) A 465685 chars fnv 237050c9d1710360 utf8 465685 ms 1001 | wall 2 s rss 459 MiB | load 10.44 13.26 17.44
+swap -Xmx512m sjars array 13696 Postgres: swap(platform,core_rust_libsql_doors.jar) A 465685 chars fnv 237050c9d1710360 utf8 465685 ms 85 | wall 1 s rss 283 MiB | load 10.44 13.26 17.44
+main -Xmx512m sjars array 20544 Databricks: main(2GiB-thread) A 143841 chars fnv 7443027b560cae72 utf8 143841 ms 76 | wall 1 s rss 198 MiB | load 10.44 13.26 17.44
+swap -Xmx512m sjars array 20544 Databricks: swap(platform,core_rust_libsql_doors.jar) A 143841 chars fnv 7443027b560cae72 utf8 143841 ms 140 | wall 1 s rss 341 MiB | load 10.16 13.15 17.38
+main -Xmx512m sjars array 12320 ClickHouse: main(2GiB-thread) A 24985 chars fnv 017a0b9d2a2eadb3 utf8 24985 ms 827 | wall 2 s rss 455 MiB | load 10.16 13.15 17.38
+swap -Xmx512m sjars array 12320 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 24985 chars fnv 017a0b9d2a2eadb3 utf8 24985 ms 94 | wall 1 s rss 264 MiB | load 10.16 13.15 17.38
+main -Xmx512m sjars array 11200 Snowflake: main(2GiB-thread) A 190432 chars fnv f56012db99f0631e utf8 190432 ms 682 | wall 2 s rss 448 MiB | load 9.91 13.05 17.32
+swap -Xmx512m sjars array 11200 Snowflake: swap(platform,core_rust_libsql_doors.jar) A 190432 chars fnv f56012db99f0631e utf8 190432 ms 102 | wall 1 s rss 262 MiB | load 9.91 13.05 17.32
+main -Xmx512m sjars array 13184 MariaDb: main(2GiB-thread) A 342802 chars fnv 9939ab29bb7c2e9d utf8 342802 ms 44 | wall 1 s rss 191 MiB | load 9.91 13.05 17.32
+swap -Xmx512m sjars array 13184 MariaDb: swap(platform,core_rust_libsql_doors.jar) A 342802 chars fnv 9939ab29bb7c2e9d utf8 342802 ms 119 | wall 1 s rss 285 MiB | load 9.91 13.05 17.32
+main -Xmx512m sjars array 13696 MySql: main(2GiB-thread) A 356114 chars fnv ee4ba7039265cae4 utf8 356114 ms 72 | wall 1 s rss 185 MiB | load 9.91 13.05 17.32
+swap -Xmx512m sjars array 13696 MySql: swap(platform,core_rust_libsql_doors.jar) A 356114 chars fnv ee4ba7039265cae4 utf8 356114 ms 119 | wall 1 s rss 283 MiB | load 9.84 12.98 17.27
+main -Xmx512m sjars array 4088 SQLite: main(2GiB-thread) A 73604 chars fnv 23f1d8d20a6e09c7 utf8 73604 ms 86781 | wall 88 s rss 356 MiB | load 10.13 12.29 16.59
+swap -Xmx512m sjars array 4088 SQLite: swap(platform,core_rust_libsql_doors.jar) A 73604 chars fnv 23f1d8d20a6e09c7 utf8 73604 ms 39 | wall 1 s rss 212 MiB | load 10.13 12.29 16.59
+main -Xmx512m sjars array 20544 MongoDb: main(2GiB-thread) A 41215 chars fnv ed98e73d8fc3e9dd utf8 41215 ms 86 | wall 1 s rss 198 MiB | load 10.36 12.30 16.57
+swap -Xmx512m sjars array 20544 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 41215 chars fnv ed98e73d8fc3e9dd utf8 41215 ms 120 | wall 1 s rss 335 MiB | load 10.36 12.30 16.57
+main -Xmx512m sjars array 4088 BigQuery: main(2GiB-thread) E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "nested arrays are not supported") | com.legend.sql.dialect.BigQuery
+swap -Xmx512m sjars array 4088 BigQuery: swap(platform,core_rust_libsql_doors.jar) E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "nested arrays are not supported") | com.leg
+# end 2026-12-29 23:16:35
+# 2026-12-29 23:16:35 Now drawing from 'AC Power' load 8.99 11.19 15.53 tip 62f78777ac sjars 62f78777ac dylib 80d5174fabf6a64e ladder at -Xmx256m
+main -Xmx256m sjars struct 1100 MongoDb: main(2GiB-thread) A 7827 chars fnv 0af659d3151f28e1 utf8 7827 ms 21 | wall 1 s rss 171 MiB | load 8.91 11.14 15.48
+swap -Xmx256m sjars struct 1100 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 7827 chars fnv 0af659d3151f28e1 utf8 7827 ms 48 | wall 1 s rss 184 MiB | load 8.91 11.14 15.48
+main -Xmx256m sjars struct 2200 MongoDb: main(2GiB-thread) A 15527 chars fnv 4f7cd890b3ecb035 utf8 15527 ms 24 | wall 1 s rss 172 MiB | load 8.91 11.14 15.48
+swap -Xmx256m sjars struct 2200 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 15527 chars fnv 4f7cd890b3ecb035 utf8 15527 ms 55 | wall 1 s rss 197 MiB | load 8.91 11.14 15.48
+main -Xmx256m sjars struct 4400 MongoDb: main(2GiB-thread) A 30927 chars fnv a1fa5c7d3e95120d utf8 30927 ms 38 | wall 1 s rss 175 MiB | load 8.91 11.14 15.48
+swap -Xmx256m sjars struct 4400 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 30927 chars fnv a1fa5c7d3e95120d utf8 30927 ms 70 | wall 1 s rss 218 MiB | load 9.00 11.12 15.45
+main -Xmx256m sjars struct 8800 MongoDb: main(2GiB-thread) A 61727 chars fnv 9e7f9bc960bc5dbd utf8 61727 ms 47 | wall 1 s rss 181 MiB | load 9.00 11.12 15.45
+swap -Xmx256m sjars struct 8800 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 61727 chars fnv 9e7f9bc960bc5dbd utf8 61727 ms 88 | wall 1 s rss 259 MiB | load 9.00 11.12 15.45
+main -Xmx256m sjars struct 13200 MongoDb: main(2GiB-thread) A 92527 chars fnv a259fe89963e06ed utf8 92527 ms 69 | wall 1 s rss 187 MiB | load 9.00 11.12 15.45
+swap -Xmx256m sjars struct 13200 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 92527 chars fnv a259fe89963e06ed utf8 92527 ms 112 | wall 1 s rss 315 MiB | load 9.00 11.08 15.41
+main -Xmx256m sjars struct 17600 MongoDb: main(2GiB-thread) A 123327 chars fnv db5c2f4dcb68f19d utf8 123327 ms 118 | wall 1 s rss 189 MiB | load 9.00 11.08 15.41
+swap -Xmx256m sjars struct 17600 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 123327 chars fnv db5c2f4dcb68f19d utf8 123327 ms 132 | wall 1 s rss 362 MiB | load 9.00 11.08 15.41
+main -Xmx256m sjars array 1284 Trino: main(2GiB-thread) A 9029 chars fnv a8a62541cbab8c71 utf8 9029 ms 21 | wall 1 s rss 180 MiB | load 9.00 11.08 15.41
+swap -Xmx256m sjars array 1284 Trino: swap(platform,core_rust_libsql_doors.jar) A 9029 chars fnv a8a62541cbab8c71 utf8 9029 ms 47 | wall 1 s rss 184 MiB | load 9.00 11.08 15.41
+main -Xmx256m sjars array 2568 Trino: main(2GiB-thread) A 18017 chars fnv 8a7a0d6b4cbd03fd utf8 18017 ms 23 | wall 1 s rss 175 MiB | load 8.92 11.03 15.37
+swap -Xmx256m sjars array 2568 Trino: swap(platform,core_rust_libsql_doors.jar) A 18017 chars fnv 8a7a0d6b4cbd03fd utf8 18017 ms 52 | wall 1 s rss 195 MiB | load 8.92 11.03 15.37
+main -Xmx256m sjars array 5136 Trino: main(2GiB-thread) A 35993 chars fnv d575ffe980e29225 utf8 35993 ms 37 | wall 1 s rss 186 MiB | load 8.92 11.03 15.37
+swap -Xmx256m sjars array 5136 Trino: swap(platform,core_rust_libsql_doors.jar) A 35993 chars fnv d575ffe980e29225 utf8 35993 ms 63 | wall 1 s rss 213 MiB | load 8.92 11.03 15.37
+main -Xmx256m sjars array 10272 Trino: main(2GiB-thread) A 71945 chars fnv a94f352055d2cb75 utf8 71945 ms 49 | wall 1 s rss 183 MiB | load 8.92 11.03 15.37
+swap -Xmx256m sjars array 10272 Trino: swap(platform,core_rust_libsql_doors.jar) A 71945 chars fnv a94f352055d2cb75 utf8 71945 ms 84 | wall 1 s rss 248 MiB | load 8.76 10.96 15.32
+main -Xmx256m sjars array 15408 Trino: main(2GiB-thread) A 107897 chars fnv 5948b52b1a85e945 utf8 107897 ms 63 | wall 1 s rss 189 MiB | load 8.76 10.96 15.32
+swap -Xmx256m sjars array 15408 Trino: swap(platform,core_rust_libsql_doors.jar) A 107897 chars fnv 5948b52b1a85e945 utf8 107897 ms 104 | wall 1 s rss 295 MiB | load 8.76 10.96 15.32
+main -Xmx256m sjars array 20544 Trino: main(2GiB-thread) A 143849 chars fnv c16ae7cf7ea12515 utf8 143849 ms 63 | wall 1 s rss 193 MiB | load 8.76 10.96 15.32
+swap -Xmx256m sjars array 20544 Trino: swap(platform,core_rust_libsql_doors.jar) A 143849 chars fnv c16ae7cf7ea12515 utf8 143849 ms 133 | wall 1 s rss 335 MiB | load 8.76 10.96 15.32
+main -Xmx256m sjars struct 13696 DuckDb: main(2GiB-thread) A 95898 chars fnv b314548c5d7fcf26 utf8 95898 ms 3215 | wall 4 s rss 322 MiB | load 9.10 11.00 15.31
+swap -Xmx256m sjars struct 13696 DuckDb: swap(platform,core_rust_libsql_doors.jar) A 95898 chars fnv b314548c5d7fcf26 utf8 95898 ms 89 | wall 1 s rss 334 MiB | load 9.10 11.00 15.31
+main -Xmx256m sjars struct 13696 H2: main(2GiB-thread) A 246558 chars fnv 5f3015ee3d4d16a6 utf8 246558 ms 3267 | wall 4 s rss 317 MiB | load 9.09 10.96 15.27
+swap -Xmx256m sjars struct 13696 H2: swap(platform,core_rust_libsql_doors.jar) A 246558 chars fnv 5f3015ee3d4d16a6 utf8 246558 ms 95 | wall 1 s rss 336 MiB | load 9.09 10.96 15.27
+main -Xmx256m sjars struct 12320 Postgres: main(2GiB-thread) A 308030 chars fnv 893d954bd8138c26 utf8 308030 ms 2937 | wall 4 s rss 315 MiB | load 9.00 10.92 15.23
+swap -Xmx256m sjars struct 12320 Postgres: swap(platform,core_rust_libsql_doors.jar) A 308030 chars fnv 893d954bd8138c26 utf8 308030 ms 91 | wall 1 s rss 306 MiB | load 9.00 10.92 15.23
+main -Xmx256m sjars struct 8576 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacityNewCoder(AbstractStr
+swap -Xmx256m sjars struct 8576 Trino: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.AbstractStringBuilder.<init>(AbstractStringBuilder.java:101) | java.base/java.lang.Str
+main -Xmx256m sjars struct 8192 Databricks: main(2GiB-thread) A 155681 chars fnv d9c58a2f76f0fbb2 utf8 155681 ms 38 | wall 1 s rss 182 MiB | load 7.92 9.94 14.25
+swap -Xmx256m sjars struct 8192 Databricks: swap(platform,core_rust_libsql_doors.jar) A 155681 chars fnv d9c58a2f76f0fbb2 utf8 155681 ms 92 | wall 1 s rss 254 MiB | load 7.92 9.94 14.25
+main -Xmx256m sjars struct 2997 SQLite: main(2GiB-thread) A 71948 chars fnv 212e41d9af212649 utf8 71948 ms 108811 | wall 109 s rss 286 MiB | load 8.40 9.47 13.54
+swap -Xmx256m sjars struct 2997 SQLite: swap(platform,core_rust_libsql_doors.jar) A 71948 chars fnv 212e41d9af212649 utf8 71948 ms 40 | wall 1 s rss 210 MiB | load 8.40 9.47 13.54
+main -Xmx256m sjars struct 6163 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/ja
+swap -Xmx256m sjars struct 6163 ClickHouse: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.AbstractStringBuilder.<init>(AbstractStringBuilder.java:101) | java.base/java.lan
+main -Xmx256m sjars struct 8192 Snowflake: main(2GiB-thread) A 270368 chars fnv c96d9e5ae4cc60de utf8 270368 ms 1165 | wall 2 s rss 309 MiB | load 7.69 8.81 11.57
+swap -Xmx256m sjars struct 8192 Snowflake: swap(platform,core_rust_libsql_doors.jar) A 270368 chars fnv c96d9e5ae4cc60de utf8 270368 ms 105 | wall 1 s rss 255 MiB | load 7.69 8.81 11.57
+main -Xmx256m sjars struct 2552 BigQuery: main(2GiB-thread) A 39109432 chars fnv d0cf673213109f22 utf8 39109432 ms 78371 | wall 79 s rss 376 MiB | load 8.18 8.65 11.25
+swap -Xmx256m sjars struct 2552 BigQuery: swap(platform,core_rust_libsql_doors.jar) A 39109432 chars fnv d0cf673213109f22 utf8 39109432 ms 1625 | wall 2 s rss 493 MiB | load 8.18 8.65 11.25
+main -Xmx256m sjars struct 13696 MariaDb: main(2GiB-thread) A 438290 chars fnv cf2e31853908879d utf8 438290 ms 60 | wall 1 s rss 193 MiB | load 8.18 8.65 11.25
+swap -Xmx256m sjars struct 13696 MariaDb: swap(platform,core_rust_libsql_doors.jar) A 438290 chars fnv cf2e31853908879d utf8 438290 ms 130 | wall 1 s rss 321 MiB | load 7.92 8.59 11.21
+main -Xmx256m sjars struct 13696 MySql: main(2GiB-thread) A 438290 chars fnv ae81ff843b8ccee4 utf8 438290 ms 52 | wall 1 s rss 197 MiB | load 7.92 8.59 11.21
+swap -Xmx256m sjars struct 13696 MySql: swap(platform,core_rust_libsql_doors.jar) A 438290 chars fnv ae81ff843b8ccee4 utf8 438290 ms 136 | wall 1 s rss 326 MiB | load 7.92 8.59 11.21
+main -Xmx256m sjars array 20544 DuckDb: main(2GiB-thread) A 41114 chars fnv f58854c44152f1a6 utf8 41114 ms 2049 | wall 3 s rss 312 MiB | load 8.17 8.63 11.21
+swap -Xmx256m sjars array 20544 DuckDb: swap(platform,core_rust_libsql_doors.jar) A 41114 chars fnv f58854c44152f1a6 utf8 41114 ms 96 | wall 1 s rss 341 MiB | load 8.17 8.63 11.21
+main -Xmx256m sjars array 20544 H2: main(2GiB-thread) A 513630 chars fnv 2f0f3855432d5326 utf8 513630 ms 2048 | wall 3 s rss 314 MiB | load 8.17 8.63 11.21
+swap -Xmx256m sjars array 20544 H2: swap(platform,core_rust_libsql_doors.jar) A 513630 chars fnv 2f0f3855432d5326 utf8 513630 ms 114 | wall 1 s rss 341 MiB | load 8.00 8.58 11.18
+main -Xmx256m sjars array 13696 Postgres: main(2GiB-thread) A 465685 chars fnv 237050c9d1710360 utf8 465685 ms 1000 | wall 2 s rss 309 MiB | load 8.00 8.58 11.18
+swap -Xmx256m sjars array 13696 Postgres: swap(platform,core_rust_libsql_doors.jar) A 465685 chars fnv 237050c9d1710360 utf8 465685 ms 81 | wall 1 s rss 283 MiB | load 8.00 8.58 11.18
+main -Xmx256m sjars array 20544 Databricks: main(2GiB-thread) A 143841 chars fnv 7443027b560cae72 utf8 143841 ms 58 | wall 1 s rss 189 MiB | load 8.00 8.58 11.18
+swap -Xmx256m sjars array 20544 Databricks: swap(platform,core_rust_libsql_doors.jar) A 143841 chars fnv 7443027b560cae72 utf8 143841 ms 129 | wall 1 s rss 335 MiB | load 8.48 8.67 11.20
+main -Xmx256m sjars array 12320 ClickHouse: main(2GiB-thread) A 24985 chars fnv 017a0b9d2a2eadb3 utf8 24985 ms 843 | wall 2 s rss 314 MiB | load 8.48 8.67 11.20
+swap -Xmx256m sjars array 12320 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 24985 chars fnv 017a0b9d2a2eadb3 utf8 24985 ms 85 | wall 1 s rss 263 MiB | load 8.48 8.67 11.20
+main -Xmx256m sjars array 11200 Snowflake: main(2GiB-thread) A 190432 chars fnv f56012db99f0631e utf8 190432 ms 709 | wall 2 s rss 296 MiB | load 8.20 8.61 11.16
+swap -Xmx256m sjars array 11200 Snowflake: swap(platform,core_rust_libsql_doors.jar) A 190432 chars fnv f56012db99f0631e utf8 190432 ms 95 | wall 1 s rss 259 MiB | load 8.20 8.61 11.16
+main -Xmx256m sjars array 13184 MariaDb: main(2GiB-thread) A 342802 chars fnv 9939ab29bb7c2e9d utf8 342802 ms 46 | wall 1 s rss 188 MiB | load 8.20 8.61 11.16
+swap -Xmx256m sjars array 13184 MariaDb: swap(platform,core_rust_libsql_doors.jar) A 342802 chars fnv 9939ab29bb7c2e9d utf8 342802 ms 112 | wall 1 s rss 285 MiB | load 8.20 8.61 11.16
+main -Xmx256m sjars array 13696 MySql: main(2GiB-thread) A 356114 chars fnv ee4ba7039265cae4 utf8 356114 ms 66 | wall 1 s rss 187 MiB | load 8.20 8.61 11.16
+swap -Xmx256m sjars array 13696 MySql: swap(platform,core_rust_libsql_doors.jar) A 356114 chars fnv ee4ba7039265cae4 utf8 356114 ms 112 | wall 1 s rss 282 MiB | load 8.02 8.57 11.13
+main -Xmx256m sjars array 4088 SQLite: main(2GiB-thread) A 73604 chars fnv 23f1d8d20a6e09c7 utf8 73604 ms 88616 | wall 90 s rss 285 MiB | load 8.69 8.68 10.92
+swap -Xmx256m sjars array 4088 SQLite: swap(platform,core_rust_libsql_doors.jar) A 73604 chars fnv 23f1d8d20a6e09c7 utf8 73604 ms 38 | wall 1 s rss 211 MiB | load 8.69 8.68 10.92
+main -Xmx256m sjars array 20544 MongoDb: main(2GiB-thread) A 41215 chars fnv ed98e73d8fc3e9dd utf8 41215 ms 58 | wall 1 s rss 192 MiB | load 8.69 8.68 10.92
+swap -Xmx256m sjars array 20544 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 41215 chars fnv ed98e73d8fc3e9dd utf8 41215 ms 129 | wall 1 s rss 346 MiB | load 8.69 8.68 10.92
+main -Xmx256m sjars array 4088 BigQuery: main(2GiB-thread) E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "nested arrays are not supported") | com.legend.sql.dialect.BigQuery
+swap -Xmx256m sjars array 4088 BigQuery: swap(platform,core_rust_libsql_doors.jar) E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "nested arrays are not supported") | com.leg
+# end 2026-12-29 23:34:22
+# 2026-12-29 23:34:22 Now drawing from 'AC Power' load 7.00 8.08 10.35 tip 62f78777ac sjars 62f78777ac dylib 80d5174fabf6a64e ladder at -Xmx4096m
+main -Xmx4096m sjars struct 1100 MongoDb: main(2GiB-thread) A 7827 chars fnv 0af659d3151f28e1 utf8 7827 ms 21 | wall 1 s rss 175 MiB | load 7.00 8.08 10.35
+swap -Xmx4096m sjars struct 1100 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 7827 chars fnv 0af659d3151f28e1 utf8 7827 ms 47 | wall 1 s rss 188 MiB | load 7.00 8.08 10.35
+main -Xmx4096m sjars struct 2200 MongoDb: main(2GiB-thread) A 15527 chars fnv 4f7cd890b3ecb035 utf8 15527 ms 24 | wall 1 s rss 184 MiB | load 7.00 8.08 10.35
+swap -Xmx4096m sjars struct 2200 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 15527 chars fnv 4f7cd890b3ecb035 utf8 15527 ms 54 | wall 1 s rss 198 MiB | load 7.00 8.08 10.35
+main -Xmx4096m sjars struct 4400 MongoDb: main(2GiB-thread) A 30927 chars fnv a1fa5c7d3e95120d utf8 30927 ms 35 | wall 1 s rss 183 MiB | load 7.00 8.06 10.33
+swap -Xmx4096m sjars struct 4400 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 30927 chars fnv a1fa5c7d3e95120d utf8 30927 ms 69 | wall 1 s rss 226 MiB | load 7.00 8.06 10.33
+main -Xmx4096m sjars struct 8800 MongoDb: main(2GiB-thread) A 61727 chars fnv 9e7f9bc960bc5dbd utf8 61727 ms 64 | wall 1 s rss 191 MiB | load 7.00 8.06 10.33
+swap -Xmx4096m sjars struct 8800 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 61727 chars fnv 9e7f9bc960bc5dbd utf8 61727 ms 89 | wall 1 s rss 269 MiB | load 7.00 8.06 10.33
+main -Xmx4096m sjars struct 13200 MongoDb: main(2GiB-thread) A 92527 chars fnv a259fe89963e06ed utf8 92527 ms 70 | wall 1 s rss 191 MiB | load 7.00 8.06 10.33
+swap -Xmx4096m sjars struct 13200 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 92527 chars fnv a259fe89963e06ed utf8 92527 ms 113 | wall 1 s rss 318 MiB | load 6.84 8.01 10.30
+main -Xmx4096m sjars struct 17600 MongoDb: main(2GiB-thread) A 123327 chars fnv db5c2f4dcb68f19d utf8 123327 ms 121 | wall 1 s rss 192 MiB | load 6.84 8.01 10.30
+swap -Xmx4096m sjars struct 17600 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 123327 chars fnv db5c2f4dcb68f19d utf8 123327 ms 132 | wall 1 s rss 362 MiB | load 6.84 8.01 10.30
+main -Xmx4096m sjars array 1284 Trino: main(2GiB-thread) A 9029 chars fnv a8a62541cbab8c71 utf8 9029 ms 21 | wall 1 s rss 175 MiB | load 6.84 8.01 10.30
+swap -Xmx4096m sjars array 1284 Trino: swap(platform,core_rust_libsql_doors.jar) A 9029 chars fnv a8a62541cbab8c71 utf8 9029 ms 46 | wall 1 s rss 187 MiB | load 6.84 8.01 10.30
+main -Xmx4096m sjars array 2568 Trino: main(2GiB-thread) A 18017 chars fnv 8a7a0d6b4cbd03fd utf8 18017 ms 23 | wall 1 s rss 186 MiB | load 7.01 8.03 10.29
+swap -Xmx4096m sjars array 2568 Trino: swap(platform,core_rust_libsql_doors.jar) A 18017 chars fnv 8a7a0d6b4cbd03fd utf8 18017 ms 51 | wall 1 s rss 197 MiB | load 7.01 8.03 10.29
+main -Xmx4096m sjars array 5136 Trino: main(2GiB-thread) A 35993 chars fnv d575ffe980e29225 utf8 35993 ms 38 | wall 1 s rss 188 MiB | load 7.01 8.03 10.29
+swap -Xmx4096m sjars array 5136 Trino: swap(platform,core_rust_libsql_doors.jar) A 35993 chars fnv d575ffe980e29225 utf8 35993 ms 63 | wall 1 s rss 215 MiB | load 7.01 8.03 10.29
+main -Xmx4096m sjars array 10272 Trino: main(2GiB-thread) A 71945 chars fnv a94f352055d2cb75 utf8 71945 ms 53 | wall 1 s rss 187 MiB | load 7.01 8.03 10.29
+swap -Xmx4096m sjars array 10272 Trino: swap(platform,core_rust_libsql_doors.jar) A 71945 chars fnv a94f352055d2cb75 utf8 71945 ms 83 | wall 1 s rss 252 MiB | load 7.49 8.11 10.31
+main -Xmx4096m sjars array 15408 Trino: main(2GiB-thread) A 107897 chars fnv 5948b52b1a85e945 utf8 107897 ms 64 | wall 1 s rss 192 MiB | load 7.49 8.11 10.31
+swap -Xmx4096m sjars array 15408 Trino: swap(platform,core_rust_libsql_doors.jar) A 107897 chars fnv 5948b52b1a85e945 utf8 107897 ms 104 | wall 1 s rss 296 MiB | load 7.49 8.11 10.31
+main -Xmx4096m sjars array 20544 Trino: main(2GiB-thread) A 143849 chars fnv c16ae7cf7ea12515 utf8 143849 ms 149 | wall 2 s rss 200 MiB | load 7.49 8.11 10.31
+swap -Xmx4096m sjars array 20544 Trino: swap(platform,core_rust_libsql_doors.jar) A 143849 chars fnv c16ae7cf7ea12515 utf8 143849 ms 130 | wall 1 s rss 337 MiB | load 7.53 8.11 10.29
+main -Xmx4096m sjars struct 13696 DuckDb: main(2GiB-thread) A 95898 chars fnv b314548c5d7fcf26 utf8 95898 ms 3204 | wall 4 s rss 778 MiB | load 7.53 8.11 10.29
+swap -Xmx4096m sjars struct 13696 DuckDb: swap(platform,core_rust_libsql_doors.jar) A 95898 chars fnv b314548c5d7fcf26 utf8 95898 ms 88 | wall 1 s rss 336 MiB | load 7.33 8.06 10.26
+main -Xmx4096m sjars struct 13696 H2: main(2GiB-thread) A 246558 chars fnv 5f3015ee3d4d16a6 utf8 246558 ms 3110 | wall 4 s rss 782 MiB | load 7.33 8.06 10.26
+swap -Xmx4096m sjars struct 13696 H2: swap(platform,core_rust_libsql_doors.jar) A 246558 chars fnv 5f3015ee3d4d16a6 utf8 246558 ms 92 | wall 1 s rss 335 MiB | load 7.54 8.09 10.26
+main -Xmx4096m sjars struct 12320 Postgres: main(2GiB-thread) A 308030 chars fnv 893d954bd8138c26 utf8 308030 ms 2867 | wall 4 s rss 775 MiB | load 7.54 8.09 10.26
+swap -Xmx4096m sjars struct 12320 Postgres: swap(platform,core_rust_libsql_doors.jar) A 308030 chars fnv 893d954bd8138c26 utf8 308030 ms 88 | wall 1 s rss 310 MiB | load 7.50 8.07 10.24
+main -Xmx4096m sjars struct 8576 Trino: main(2GiB-thread) A 331260935 chars fnv 1c1f7b2a22257f0c utf8 331260935 ms 98575 | wall 99 s rss 2874 MiB | load 6.84 7.64 9.84
+swap -Xmx4096m sjars struct 8576 Trino: swap(platform,core_rust_libsql_doors.jar) A 331260935 chars fnv 1c1f7b2a22257f0c utf8 331260935 ms 64599 | wall 66 s rss 2367 MiB | load 6.93 7.54 9.63
+main -Xmx4096m sjars struct 8192 Databricks: main(2GiB-thread) A 155681 chars fnv d9c58a2f76f0fbb2 utf8 155681 ms 42 | wall 1 s rss 187 MiB | load 6.93 7.54 9.63
+swap -Xmx4096m sjars struct 8192 Databricks: swap(platform,core_rust_libsql_doors.jar) A 155681 chars fnv d9c58a2f76f0fbb2 utf8 155681 ms 92 | wall 1 s rss 255 MiB | load 6.93 7.54 9.63
+main -Xmx4096m sjars struct 2997 SQLite: main(2GiB-thread) A 71948 chars fnv 212e41d9af212649 utf8 71948 ms 105723 | wall 107 s rss 706 MiB | load 7.00 7.37 9.31
+swap -Xmx4096m sjars struct 2997 SQLite: swap(platform,core_rust_libsql_doors.jar) A 71948 chars fnv 212e41d9af212649 utf8 71948 ms 39 | wall 1 s rss 218 MiB | load 7.00 7.37 9.31
+main -Xmx4096m sjars struct 6163 ClickHouse: main(2GiB-thread) A 759947524 chars fnv a88d34ad5ebd2b6a utf8 759947524 ms 100566 | wall 101 s rss 3969 MiB | load 6.60 7.19 9.02
+swap -Xmx4096m sjars struct 6163 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 759947524 chars fnv a88d34ad5ebd2b6a utf8 759947524 ms 91077 | wall 92 s rss 5360 MiB | load 6.67 7.10 8.80
+main -Xmx4096m sjars struct 8192 Snowflake: main(2GiB-thread) A 270368 chars fnv c96d9e5ae4cc60de utf8 270368 ms 1172 | wall 2 s rss 757 MiB | load 6.62 7.08 8.78
+swap -Xmx4096m sjars struct 8192 Snowflake: swap(platform,core_rust_libsql_doors.jar) A 270368 chars fnv c96d9e5ae4cc60de utf8 270368 ms 98 | wall 1 s rss 259 MiB | load 6.62 7.08 8.78
+main -Xmx4096m sjars struct 2552 BigQuery: main(2GiB-thread) A 39109432 chars fnv d0cf673213109f22 utf8 39109432 ms 75893 | wall 77 s rss 1774 MiB | load 7.30 7.18 8.68
+swap -Xmx4096m sjars struct 2552 BigQuery: swap(platform,core_rust_libsql_doors.jar) A 39109432 chars fnv d0cf673213109f22 utf8 39109432 ms 1616 | wall 2 s rss 574 MiB | load 7.20 7.16 8.66
+main -Xmx4096m sjars struct 13696 MariaDb: main(2GiB-thread) A 438290 chars fnv cf2e31853908879d utf8 438290 ms 58 | wall 1 s rss 198 MiB | load 7.20 7.16 8.66
+swap -Xmx4096m sjars struct 13696 MariaDb: swap(platform,core_rust_libsql_doors.jar) A 438290 chars fnv cf2e31853908879d utf8 438290 ms 128 | wall 1 s rss 325 MiB | load 7.20 7.16 8.66
+main -Xmx4096m sjars struct 13696 MySql: main(2GiB-thread) A 438290 chars fnv ae81ff843b8ccee4 utf8 438290 ms 77 | wall 1 s rss 210 MiB | load 7.20 7.16 8.66
+swap -Xmx4096m sjars struct 13696 MySql: swap(platform,core_rust_libsql_doors.jar) A 438290 chars fnv ae81ff843b8ccee4 utf8 438290 ms 127 | wall 1 s rss 323 MiB | load 7.20 7.16 8.66
+main -Xmx4096m sjars array 20544 DuckDb: main(2GiB-thread) A 41114 chars fnv f58854c44152f1a6 utf8 41114 ms 2026 | wall 3 s rss 764 MiB | load 7.10 7.14 8.64
+swap -Xmx4096m sjars array 20544 DuckDb: swap(platform,core_rust_libsql_doors.jar) A 41114 chars fnv f58854c44152f1a6 utf8 41114 ms 96 | wall 1 s rss 342 MiB | load 7.10 7.14 8.64
+main -Xmx4096m sjars array 20544 H2: main(2GiB-thread) A 513630 chars fnv 2f0f3855432d5326 utf8 513630 ms 2040 | wall 3 s rss 765 MiB | load 7.25 7.17 8.65
+swap -Xmx4096m sjars array 20544 H2: swap(platform,core_rust_libsql_doors.jar) A 513630 chars fnv 2f0f3855432d5326 utf8 513630 ms 115 | wall 1 s rss 342 MiB | load 7.25 7.17 8.65
+main -Xmx4096m sjars array 13696 Postgres: main(2GiB-thread) A 465685 chars fnv 237050c9d1710360 utf8 465685 ms 993 | wall 2 s rss 766 MiB | load 7.25 7.17 8.65
+swap -Xmx4096m sjars array 13696 Postgres: swap(platform,core_rust_libsql_doors.jar) A 465685 chars fnv 237050c9d1710360 utf8 465685 ms 81 | wall 1 s rss 285 MiB | load 7.47 7.22 8.65
+main -Xmx4096m sjars array 20544 Databricks: main(2GiB-thread) A 143841 chars fnv 7443027b560cae72 utf8 143841 ms 58 | wall 1 s rss 195 MiB | load 7.47 7.22 8.65
+swap -Xmx4096m sjars array 20544 Databricks: swap(platform,core_rust_libsql_doors.jar) A 143841 chars fnv 7443027b560cae72 utf8 143841 ms 129 | wall 1 s rss 337 MiB | load 7.47 7.22 8.65
+main -Xmx4096m sjars array 12320 ClickHouse: main(2GiB-thread) A 24985 chars fnv 017a0b9d2a2eadb3 utf8 24985 ms 790 | wall 2 s rss 764 MiB | load 7.47 7.22 8.65
+swap -Xmx4096m sjars array 12320 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 24985 chars fnv 017a0b9d2a2eadb3 utf8 24985 ms 84 | wall 1 s rss 265 MiB | load 7.19 7.17 8.63
+main -Xmx4096m sjars array 11200 Snowflake: main(2GiB-thread) A 190432 chars fnv f56012db99f0631e utf8 190432 ms 706 | wall 2 s rss 756 MiB | load 7.19 7.17 8.63
+swap -Xmx4096m sjars array 11200 Snowflake: swap(platform,core_rust_libsql_doors.jar) A 190432 chars fnv f56012db99f0631e utf8 190432 ms 94 | wall 1 s rss 263 MiB | load 7.19 7.17 8.63
+main -Xmx4096m sjars array 13184 MariaDb: main(2GiB-thread) A 342802 chars fnv 9939ab29bb7c2e9d utf8 342802 ms 49 | wall 1 s rss 188 MiB | load 7.10 7.15 8.61
+swap -Xmx4096m sjars array 13184 MariaDb: swap(platform,core_rust_libsql_doors.jar) A 342802 chars fnv 9939ab29bb7c2e9d utf8 342802 ms 106 | wall 1 s rss 281 MiB | load 7.10 7.15 8.61
+main -Xmx4096m sjars array 13696 MySql: main(2GiB-thread) A 356114 chars fnv ee4ba7039265cae4 utf8 356114 ms 51 | wall 1 s rss 197 MiB | load 7.10 7.15 8.61
+swap -Xmx4096m sjars array 13696 MySql: swap(platform,core_rust_libsql_doors.jar) A 356114 chars fnv ee4ba7039265cae4 utf8 356114 ms 110 | wall 1 s rss 290 MiB | load 7.10 7.15 8.61
+main -Xmx4096m sjars array 4088 SQLite: main(2GiB-thread) A 73604 chars fnv 23f1d8d20a6e09c7 utf8 73604 ms 127484 | wall 129 s rss 413 MiB | load 6.98 7.02 8.35
+swap -Xmx4096m sjars array 4088 SQLite: swap(platform,core_rust_libsql_doors.jar) A 73604 chars fnv 23f1d8d20a6e09c7 utf8 73604 ms 38 | wall 1 s rss 214 MiB | load 6.98 7.02 8.35
+main -Xmx4096m sjars array 20544 MongoDb: main(2GiB-thread) A 41215 chars fnv ed98e73d8fc3e9dd utf8 41215 ms 64 | wall 1 s rss 202 MiB | load 6.98 7.02 8.35
+swap -Xmx4096m sjars array 20544 MongoDb: swap(platform,core_rust_libsql_doors.jar) A 41215 chars fnv ed98e73d8fc3e9dd utf8 41215 ms 117 | wall 1 s rss 349 MiB | load 6.98 7.02 8.35
+main -Xmx4096m sjars array 4088 BigQuery: main(2GiB-thread) E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "nested arrays are not supported") | com.legend.sql.dialect.BigQuer
+swap -Xmx4096m sjars array 4088 BigQuery: swap(platform,core_rust_libsql_doors.jar) E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "nested arrays are not supported") | com.le
+# end 2026-12-29 23:49:06
+# 2026-12-29 23:49:06 Now drawing from 'AC Power' load 6.77 6.89 8.09 tip 62f78777ac sjars 62f78777ac dylib 80d5174fabf6a64e the deepest n each side answers where the answer's size ends main
+  main -Xmx512m sjars struct 8576 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacityNewCoder(AbstractS
+  main -Xmx512m sjars struct 512 Trino: main(2GiB-thread) A 1197383 chars fnv 92e8bde5eb12224c utf8 1197383 ms 86 | wall 1 s rss 448 MiB | load 6.53 6.77 7.88
+  main -Xmx512m sjars struct 4544 Trino: main(2GiB-thread) A 93072551 chars fnv df39f3fd4f875c6c utf8 93072551 ms 19043 | wall 20 s rss 647 MiB | load 6.24 6.68 7.83
+  main -Xmx512m sjars struct 6560 Trino: main(2GiB-thread) A 193877591 chars fnv 9e21258af26caf5c utf8 193877591 ms 56248 | wall 58 s rss 666 MiB | load 7.08 6.82 7.80
+  main -Xmx512m sjars struct 7552 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/java.
+  main -Xmx512m sjars struct 7040 Trino: main(2GiB-thread) A 223270151 chars fnv b1fea2e378d5ba0c utf8 223270151 ms 69429 | wall 70 s rss 663 MiB | load 7.91 7.38 7.87
+  main -Xmx512m sjars struct 7296 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/java.
+  main -Xmx512m sjars struct 7168 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/java.
+  main -Xmx512m sjars struct 7104 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/java.
+  main -Xmx512m sjars struct 7072 Trino: main(2GiB-thread) A 225303383 chars fnv d3306202cb38065c utf8 225303383 ms 70618 | wall 71 s rss 669 MiB | load 7.74 7.54 7.78
+DEEPEST main -Xmx512m struct Trino: 7072 (first non-answer tried: 7104) 225303383 chars fnv d3306202cb38065c utf8 225303383
+  swap -Xmx512m sjars struct 8576 Trino: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.java:384
+  swap -Xmx512m sjars struct 512 Trino: swap(platform,core_rust_libsql_doors.jar) A 1197383 chars fnv 92e8bde5eb12224c utf8 1197383 ms 110 | wall 1 s rss 193 MiB | load 7.22 7.41 7.72
+  swap -Xmx512m sjars struct 4544 Trino: swap(platform,core_rust_libsql_doors.jar) A 93072551 chars fnv df39f3fd4f875c6c utf8 93072551 ms 9561 | wall 10 s rss 837 MiB | load 6.87 7.33 7.68
+  swap -Xmx512m sjars struct 6560 Trino: swap(platform,core_rust_libsql_doors.jar) A 193877591 chars fnv 9e21258af26caf5c utf8 193877591 ms 28631 | wall 30 s rss 1560 MiB | load 6.69 7.24 7.64
+  swap -Xmx512m sjars struct 7552 Trino: swap(platform,core_rust_libsql_doors.jar) A 256907783 chars fnv f7e4a8586cd4510c utf8 256907783 ms 43482 | wall 44 s rss 2118 MiB | load 6.34 7.06 7.55
+  swap -Xmx512m sjars struct 8064 Trino: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.java:384
+  swap -Xmx512m sjars struct 7808 Trino: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.java:384
+  swap -Xmx512m sjars struct 7680 Trino: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.java:384
+  swap -Xmx512m sjars struct 7616 Trino: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.java:384
+  swap -Xmx512m sjars struct 7584 Trino: swap(platform,core_rust_libsql_doors.jar) A 259088471 chars fnv 41f99df2281f5d5c utf8 259088471 ms 43574 | wall 44 s rss 2090 MiB | load 5.42 6.18 7.04
+DEEPEST swap -Xmx512m struct Trino: 7584 (first non-answer tried: 7616) 259088471 chars fnv 41f99df2281f5d5c utf8 259088471
+  main -Xmx512m sjars struct 6163 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacityNewCoder(Abst
+  main -Xmx512m sjars struct 512 ClickHouse: main(2GiB-thread) A 5267776 chars fnv cce07c2f8d841a0a utf8 5267776 ms 142 | wall 1 s rss 472 MiB | load 5.84 6.01 6.85
+  main -Xmx512m sjars struct 3328 ClickHouse: main(2GiB-thread) A 221671744 chars fnv e3648e4876f0730a utf8 221671744 ms 20120 | wall 21 s rss 651 MiB | load 5.38 5.89 6.78
+  main -Xmx512m sjars struct 4736 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacityNewCoder(Abst
+  main -Xmx512m sjars struct 4032 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacityNewCoder(Abst
+  main -Xmx512m sjars struct 3680 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/
+  main -Xmx512m sjars struct 3488 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/
+  main -Xmx512m sjars struct 3392 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/
+  main -Xmx512m sjars struct 3360 ClickHouse: main(2GiB-thread) A 225953600 chars fnv 3f49ba2c7959a66a utf8 225953600 ms 20601 | wall 21 s rss 653 MiB | load 6.38 5.93 6.62
+DEEPEST main -Xmx512m struct ClickHouse: 3360 (first non-answer tried: 3392) 225953600 chars fnv 3f49ba2c7959a66a utf8 225953600
+  swap -Xmx512m sjars struct 6163 ClickHouse: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.AbstractStringBuilder.<init>(AbstractStringBuilder.java:101) | java.base/java.l
+  swap -Xmx512m sjars struct 512 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 5267776 chars fnv cce07c2f8d841a0a utf8 5267776 ms 155 | wall 1 s rss 227 MiB | load 5.16 5.63 6.43
+  swap -Xmx512m sjars struct 3328 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 221671744 chars fnv e3648e4876f0730a utf8 221671744 ms 13248 | wall 14 s rss 1538 MiB | load 5.13 5.60 6.41
+  swap -Xmx512m sjars struct 4736 ClickHouse: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.jav
+  swap -Xmx512m sjars struct 4032 ClickHouse: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.jav
+  swap -Xmx512m sjars struct 3680 ClickHouse: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.jav
+  swap -Xmx512m sjars struct 3488 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 243490624 chars fnv 0414296918405bea utf8 243490624 ms 15343 | wall 16 s rss 1562 MiB | load 5.27 5.47 6.26
+  swap -Xmx512m sjars struct 3584 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 257073472 chars fnv fdbf72d3057c1e0a utf8 257073472 ms 16548 | wall 17 s rss 1888 MiB | load 5.54 5.53 6.27
+  swap -Xmx512m sjars struct 3616 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 261683008 chars fnv cd29c75aae29916a utf8 261683008 ms 17065 | wall 18 s rss 1978 MiB | load 5.71 5.57 6.27
+  swap -Xmx512m sjars struct 3648 ClickHouse: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.jav
+DEEPEST swap -Xmx512m struct ClickHouse: 3616 (first non-answer tried: 3648) 261683008 chars fnv cd29c75aae29916a utf8 261683008
+  main -Xmx512m sjars struct 2552 BigQuery: main(2GiB-thread) A 39109432 chars fnv d0cf673213109f22 utf8 39109432 ms 77476 | wall 78 s rss 603 MiB | load 4.02 5.05 5.99
+DEEPEST main -Xmx512m struct BigQuery: 2552 (the ladder's top: main's deepest answer with no -Xmx) 39109432 chars fnv d0cf673213109f22 utf8 39109432
+  swap -Xmx512m sjars struct 2552 BigQuery: swap(platform,core_rust_libsql_doors.jar) A 39109432 chars fnv d0cf673213109f22 utf8 39109432 ms 1588 | wall 2 s rss 565 MiB | load 3.93 5.01 5.97
+DEEPEST swap -Xmx512m struct BigQuery: 2552 (the ladder's top: main's deepest answer with no -Xmx) 39109432 chars fnv d0cf673213109f22 utf8 39109432
+  main -Xmx256m sjars struct 8576 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacityNewCoder(AbstractS
+  main -Xmx256m sjars struct 512 Trino: main(2GiB-thread) A 1197383 chars fnv 92e8bde5eb12224c utf8 1197383 ms 87 | wall 1 s rss 291 MiB | load 4.37 4.94 5.89
+  main -Xmx256m sjars struct 4544 Trino: main(2GiB-thread) A 93072551 chars fnv df39f3fd4f875c6c utf8 93072551 ms 21352 | wall 22 s rss 392 MiB | load 4.48 4.91 5.85
+  main -Xmx256m sjars struct 6560 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacityNewCoder(AbstractS
+  main -Xmx256m sjars struct 5536 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/java.
+  main -Xmx256m sjars struct 5024 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/java.
+  main -Xmx256m sjars struct 4768 Trino: main(2GiB-thread) A 102466775 chars fnv 279bbd5821017edc utf8 102466775 ms 25995 | wall 28 s rss 399 MiB | load 5.87 5.23 5.81
+  main -Xmx256m sjars struct 4896 Trino: main(2GiB-thread) A 108037655 chars fnv cda2aeb281ade31c utf8 108037655 ms 27932 | wall 29 s rss 390 MiB | load 5.97 5.32 5.83
+  main -Xmx256m sjars struct 4960 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/java.
+  main -Xmx256m sjars struct 4928 Trino: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | com.legend.sql.dialect.RenderedStatement.<init>(RenderedStatement.java:28) | com.legend.sql.dialect.RenderedStatement.<init>(Ren
+DEEPEST main -Xmx256m struct Trino: 4896 (first non-answer tried: 4928) 108037655 chars fnv cda2aeb281ade31c utf8 108037655
+  swap -Xmx256m sjars struct 8576 Trino: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.AbstractStringBuilder.<init>(AbstractStringBuilder.java:101) | java.base/java.lang.S
+  swap -Xmx256m sjars struct 512 Trino: swap(platform,core_rust_libsql_doors.jar) A 1197383 chars fnv 92e8bde5eb12224c utf8 1197383 ms 107 | wall 1 s rss 194 MiB | load 5.52 5.46 5.82
+  swap -Xmx256m sjars struct 4544 Trino: swap(platform,core_rust_libsql_doors.jar) A 93072551 chars fnv df39f3fd4f875c6c utf8 93072551 ms 9730 | wall 11 s rss 814 MiB | load 5.54 5.46 5.81
+  swap -Xmx256m sjars struct 6560 Trino: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.java:384
+  swap -Xmx256m sjars struct 5536 Trino: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.java:384
+  swap -Xmx256m sjars struct 5024 Trino: swap(platform,core_rust_libsql_doors.jar) A 113755991 chars fnv a54dcf3a60b2aa5c utf8 113755991 ms 12811 | wall 14 s rss 1061 MiB | load 4.04 5.05 5.63
+  swap -Xmx256m sjars struct 5280 Trino: swap(platform,core_rust_libsql_doors.jar) A 125635031 chars fnv a75f1306b16ad5dc utf8 125635031 ms 14921 | wall 16 s rss 1103 MiB | load 4.18 5.03 5.61
+  swap -Xmx256m sjars struct 5408 Trino: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.java:384
+  swap -Xmx256m sjars struct 5344 Trino: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.java:384
+  swap -Xmx256m sjars struct 5312 Trino: swap(platform,core_rust_libsql_doors.jar) A 127161383 chars fnv cc09d858b94bfeec utf8 127161383 ms 15213 | wall 16 s rss 1105 MiB | load 4.61 5.02 5.58
+DEEPEST swap -Xmx256m struct Trino: 5312 (first non-answer tried: 5344) 127161383 chars fnv cc09d858b94bfeec utf8 127161383
+  main -Xmx256m sjars struct 6163 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/
+  main -Xmx256m sjars struct 512 ClickHouse: main(2GiB-thread) A 5267776 chars fnv cce07c2f8d841a0a utf8 5267776 ms 153 | wall 1 s rss 322 MiB | load 6.97 6.04 5.85
+  main -Xmx256m sjars struct 3328 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacityNewCoder(Abst
+  main -Xmx256m sjars struct 1920 ClickHouse: main(2GiB-thread) A 73820480 chars fnv 65ffeb149f63068a utf8 73820480 ms 4416 | wall 5 s rss 386 MiB | load 6.96 6.10 5.87
+  main -Xmx256m sjars struct 2624 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/
+  main -Xmx256m sjars struct 2272 ClickHouse: main(2GiB-thread) A 103349056 chars fnv 42825687eddd07aa utf8 103349056 ms 7174 | wall 8 s rss 388 MiB | load 6.61 6.08 5.87
+  main -Xmx256m sjars struct 2432 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/
+  main -Xmx256m sjars struct 2336 ClickHouse: main(2GiB-thread) E java.lang.OutOfMemoryError: Java heap space | com.legend.sql.dialect.RenderedStatement.<init>(RenderedStatement.java:28) | com.legend.sql.dialect.RenderedStatement.<init
+  main -Xmx256m sjars struct 2304 ClickHouse: main(2GiB-thread) A 106279232 chars fnv 39e2ea7ae125c70a utf8 106279232 ms 7412 | wall 8 s rss 388 MiB | load 6.38 6.07 5.87
+DEEPEST main -Xmx256m struct ClickHouse: 2304 (first non-answer tried: 2336) 106279232 chars fnv 39e2ea7ae125c70a utf8 106279232
+  swap -Xmx256m sjars struct 6163 ClickHouse: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.AbstractStringBuilder.<init>(AbstractStringBuilder.java:101) | java.base/java.l
+  swap -Xmx256m sjars struct 512 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 5267776 chars fnv cce07c2f8d841a0a utf8 5267776 ms 156 | wall 1 s rss 227 MiB | load 4.51 5.57 5.70
+  swap -Xmx256m sjars struct 3328 ClickHouse: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.jav
+  swap -Xmx256m sjars struct 1920 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 73820480 chars fnv 65ffeb149f63068a utf8 73820480 ms 2849 | wall 4 s rss 759 MiB | load 4.39 5.49 5.67
+  swap -Xmx256m sjars struct 2624 ClickHouse: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.jav
+  swap -Xmx256m sjars struct 2272 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 103349056 chars fnv 42825687eddd07aa utf8 103349056 ms 4546 | wall 5 s rss 782 MiB | load 4.16 5.39 5.63
+  swap -Xmx256m sjars struct 2432 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 118409536 chars fnv afd627b9dc165c8a utf8 118409536 ms 5481 | wall 7 s rss 956 MiB | load 4.55 5.45 5.65
+  swap -Xmx256m sjars struct 2528 ClickHouse: swap(platform,core_rust_libsql_doors.jar) A 127937344 chars fnv 2e5502b44d1172aa utf8 127937344 ms 6182 | wall 7 s rss 1035 MiB | load 4.53 5.42 5.63
+  swap -Xmx256m sjars struct 2560 ClickHouse: swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.lang.Object.clone(Native Method) | java.base/java.util.Arrays.copyOfRange(Arrays.jav
+DEEPEST swap -Xmx256m struct ClickHouse: 2528 (first non-answer tried: 2560) 127937344 chars fnv 2e5502b44d1172aa utf8 127937344
+  main -Xmx256m sjars struct 2552 BigQuery: main(2GiB-thread) A 39109432 chars fnv d0cf673213109f22 utf8 39109432 ms 77214 | wall 77 s rss 375 MiB | load 4.88 5.25 5.54
+DEEPEST main -Xmx256m struct BigQuery: 2552 (the ladder's top: main's deepest answer with no -Xmx) 39109432 chars fnv d0cf673213109f22 utf8 39109432
+  swap -Xmx256m sjars struct 2552 BigQuery: swap(platform,core_rust_libsql_doors.jar) A 39109432 chars fnv d0cf673213109f22 utf8 39109432 ms 1594 | wall 2 s rss 494 MiB | load 4.88 5.25 5.54
+DEEPEST swap -Xmx256m struct BigQuery: 2552 (the ladder's top: main's deepest answer with no -Xmx) 39109432 chars fnv d0cf673213109f22 utf8 39109432
+# end 2026-12-30 00:36:52

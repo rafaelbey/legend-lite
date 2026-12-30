@@ -67,6 +67,25 @@ The phase and position fields are always `-`; the message is the rest of the tex
   stack's state. A stack overflow aborts the process (it is not a panic); the depth limits and that headroom are
   what keep it out of reach. What a call commits of the worker's stack stays committed while the worker lives. If
   the host reserves no stack for a deep call, the call is refused `STACK_OVERFLOW` with the reason.
+- **How the JVM reads an answer** (stage S step S4, 2026-12-29; `com.legend.ffi.Lite.dialectAnswer`,
+  `RustDialectAnswer`, `RustDialect.asked`). The shim does not make the answer a `String`. It keeps the library's
+  allocation (`Lite.Answer`, closed = `lite_free`), finds the answer's end itself (the library hands no length:
+  a word-aligned scan for the NUL), and reads the bytes where they are. An answer of 65,536 bytes or more whose
+  form is one of the four an op answers SQL text in -- a JSON string; a statement `{"sql":"...",...}` (`sql` its
+  first field, §4); either as the `answer` of a hand-off's `{"types":[...],"answer":...}` (§2) -- has its TEXT
+  decoded straight from the bytes (JSON's escapes, UTF-8 of every width, a `\uD800` kept as the char it is) into
+  a `StringBuilder` of exactly the text's chars and that builder's `String`; the bytes around the text go through
+  `Json.parse` with the text's place left empty, and the text's node is put back at its place. Anything else -- a
+  shorter answer, another form, a text that is not strictly a JSON string of well-formed UTF-8 -- is read as it
+  always was (the bytes as a `String`, `Json.parse`: its errors its own). The two readings give equal nodes
+  (`RustDialectAnswerTest`; and every answer of the four render oracles, 48,463 answers in both forms: measured,
+  `docs/rust-port/SQL_FUZZ.md` round 13). The six ops that answer SQL text make their args INSIDE the call
+  (`asked` takes a supplier): the request's maps, its JSON text and its native copy are all gone before the answer
+  is read. So while a large answer crosses, the JVM's heap holds of the hand-off the text's builder (one byte a
+  char while every char is Latin-1, two after) and its `String`: the least main's own `StringBuilder` and
+  `toString` hold. This is what makes the swapped product answer wherever main answers at a given heap (§5,
+  `OUT_OF_MEMORY`). **A change of the answer's form must keep those four forms' starts** (`"`, `{"sql":"`,
+  `{"types":`...`,"answer":`): a form the reader does not know is still read, by `Json.parse`, at the old cost.
 - **Panics.** A panic on the worker, or a worker that cannot start, is answered `ERR\nINTERNAL\n-\n-\n<the panic's
   message>`; the panic is caught on the worker, so the worker outlives it, and nothing unwinds into the caller.
 - **Fresh per call.** The dialect is made from `spec` for each call and dropped after it: DuckDB, the H2 family,
@@ -771,10 +790,17 @@ and 1,073,741,822 chars once a char is above U+00FF, and one char more ends in `
 SQL text is longer than the <n> chars a Java StringBuilder holds (...)`), so that the caller sees main's class; a
 text of the limit's length is answered, main's byte for byte (`tests/dialect_text_cap.rs`). The limit is the JDK's
 array limit, which no heap moves; a JVM with too small a heap ends earlier, with the same class (`Java heap space`),
-where Rust still answers. That is the library natively: under the swap the answer crosses into the JVM's heap, and the
-swapped product answers main's levels or ONE FEWER -- one fewer at `-Xmx512m` and `-Xmx4096m`, which are suite
-settings (every `junit_test` carries `-Xmx<memory_mb>m`), equal at `-Xmx8192m` and with no `-Xmx` (measured per
-level, `docs/rust-port/SQL_FUZZ.md` round 10; listed `behaviour-through-the-hand-off heap`, not ruled).
+where Rust still answers. That is the library natively: under the swap the answer crosses into the JVM's heap, where
+its text is held as main's own is and nothing else of the hand-off beside it (§1, how the JVM reads an answer), so
+THE SWAPPED PRODUCT ANSWERS EVERY LEVEL MAIN ANSWERS AT THE SAME HEAP, with main's bytes, in every cell measured:
+per level at each of the suite's ten heaps (every `junit_test` carries `-Xmx<memory_mb>m`, 256 MB to 4,096 MB) for
+the literal pick and the canon nests at DuckDb and Databricks, at four and two of them for SQLite and BigQuery, and by
+the smallest heap that answers, which is the swapped product's at or under main's in all 23 cells bisected
+(`docs/rust-port/SQL_FUZZ.md` round 13; `query.renderStatement`, and `query.render` at six heap edges). An op that
+answers a TREE still crosses as a `String` through `Json.parse` and was not measured against main at a heap. Before stage S step S4's change of the reader it answered one level
+fewer at `-Xmx512m` and `-Xmx4096m` (round 12; the listed row `behaviour-through-the-hand-off heap`, now gone).
+Where main's own heap ends, the swapped product sometimes still answers (main's builder doubles as it grows and can
+hold up to 3 times the text; the reader's holds 2): listed as `resource-limit, heap-dependent`.
 
 The same kind refuses, BEFORE it is walked or written, a nest of literal picks of more than 153,391,688 `WHEN` arms
 (2026-12-29, stage S, S3 round 3; `rewriter::shared_whens`, `ansi::shared_case`: `a CASE of <n> WHEN arms (a literal
