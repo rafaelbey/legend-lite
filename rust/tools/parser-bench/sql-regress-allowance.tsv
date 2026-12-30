@@ -20,32 +20,39 @@
 # the same door's other two rounds while the door's other numbers stayed put:
 #   M1 (14:17 to 14:48)  medium ClickHouse/query.render, round 1: 4.45M calls/s against 6.72M and 6.76M (1.52x)
 #   M5 (16:29 to 17:01)  large Databricks/query.renderStatement, round 3: 0.757M against 1.130M and 1.136M (1.50x)
-# The per-minute samples show nothing beside M1's step (no process but the take's over 13% of a core at any minute
-# of M1; this helper's own single-thread analysis scripts ran during M1, and nothing of its ran during M2 to M6) and
-# the owner's programs beside M5's (Google Chrome up to 87% of a core, a video call). CAUSE NOT FOUND. Counted in,
-# the two would raise 32 rows, the most: large Trino/query.renderStatement p95_ns 0.0196 to 0.2063 (M5), large
+# The per-minute samples show nothing beside M1's step (no process but the take's over 13% of a core at any minute of
+# M1; this helper's own single-thread analysis scripts ran during M1, a few seconds each; in M2's second minute a few
+# reads of M1's files, about a second each; nothing of its beside M3 to M6) and, beside M5's, Google Chrome at up to
+# 87% of a core and a call's processes (cameracaptured, avconferenced). CAUSE NOT FOUND. Counted in, the two would
+# raise 32 rows, the most: large Trino/query.renderStatement p95_ns 0.0196 to 0.2063 (M5), large
 # MongoDb/query.renderStatement p50_ns 0.1182 to 0.1529 and p99_ns 0.1651 to 0.1921, large MySql/query.render p99_ns
 # 0.1597 to 0.1866 (M1).
 # What else ran. A take's head.txt samples the busiest processes at its start and end; G1 on have a sampler of the
 # six busiest every minute (<take>.samples). The lead's four: WindowServer 30% to 48% and loginwindow 20% to 35% of
 # a core throughout; at single samples runningboardd 8%, airportd 8%, WiFiAgent 6%, cloudd 12%, searchpartyuseragent
 # 9%, findmybeaconingd 8%, launchd 15%. G1, G2: the same two throughout; in G1 at single samples cloudd 31%, dasd
-# 11%, searchpartyd 8%, accountsd 7%. M2 (nobody at the machine): WindowServer 4% to 11%, loginwindow absent; at
-# single samples airportd 22% with WiFiAgent 15%, mdworker_shared 14%. M3, M4, M6: THE OWNER WAS AT THE MACHINE from
-# about 15:24: Google Chrome over 8% of a core in 14 of M3's 32 samples (at most 38%), in 2 of M4's (18%) and 8 of
-# M6's (21%); WindowServer up to 41%, 43% and 36%; at single samples Claude 70% (15:23, M3's first) and 159% (15:54,
-# M3's last), Claude 71% (16:06) and syspolicyd 97% with duetexpertd 48% (16:20) in M4, airportd 28%, Spotlight 13%.
-# The rule by which a take counts as undisturbed was fixed before M1's verdict was read and reads its samples, never
-# its red rows: no process but the take's over half a core in more than three of its 32 samples (the most: two, in
-# M3 and in M4). Without M3 the file would differ in 29 rows, among them its widest (below). The 1-minute load read
-# 3.0 to 3.9 at the start of the morning's six (they waited ten minutes for 2.5 and did not get it) and 2.3 to 2.5
-# at the afternoon's (one to two minutes' wait), and 5.0 to 8.7 at each end (the take's own 12-thread steps).
+# 11%, searchpartyd 8%, accountsd 7%. M2: WindowServer 4% to 11%, loginwindow absent, no browser (nobody at the
+# machine: INFERRED from that); at single samples airportd 22% with WiFiAgent 15%, mdworker_shared 14%. M3, M4, M6:
+# SOMEBODY WAS AT THE MACHINE from about 15:24 (INFERRED from the samples): Google Chrome over 8% of a core in 14 of
+# M3's 32 samples (at most 38%), in 2 of M4's (18%) and 8 of M6's (21%); WindowServer up to 41%, 43% and 36%; at
+# single samples Claude 70% (15:23, M3's first) and 159% (15:54, M3's last), Claude 71% (16:06) and syspolicyd 97%
+# with duetexpertd 48% (16:20) in M4, airportd 28%, Spotlight 13%. The rule by which a take counts as undisturbed was
+# fixed before M1's verdict was read and reads its samples, never its red rows: no SINGLE process but the take's over
+# half a core in more than three of its 32 samples (the most: two, in M3 and in M4). SUMMED over the six sampled
+# processes, the others were over half a core in 0 samples of M2, 9 of M3, 6 of M4 and 3 of M6 (their median 9%, 23%,
+# 13% and 9% of a core) and in all 32 of G1 and of G2 (median 60%: WindowServer and loginwindow, steady). Without M3
+# the file would differ in 29 rows, among them its widest (its widest would be 0.1651), and would rest on three
+# afternoon takes. The 1-minute load read 3.0 to 3.9 at the start of the morning's six (they waited ten minutes for
+# 2.5 and did not get it) and 2.3 to 2.5 at the afternoon's (one to two minutes' wait), and 5.0 to 8.7 at each end
+# (the take's own 12-thread steps).
 #
 # THE SCREEN (a take any line calls disturbed gives NO VERDICT, exit 2). Its lines are this layer's own, set between
 # the widest figure of the undisturbed runs (the record and the first four takes when the lines were set; the ten
 # takes' figures are beside each) and the narrowest of a deliberately disturbed take (D1, 09:16 to 09:53: twelve
 # threads of CPU load beside the whole take; D2, 11:34 to 12:11, the same; port-scratch/stageS/s4/allow/runs/D*).
-# NO LINE WAS MOVED by the ten takes:
+# NO LINE WAS MOVED by the ten takes, and the `rust calls_per_s_Nt` line is NOT CONFIRMED by them: two of the eight
+# takes from 14:17 on tripped it (above) with no disturbance in their samples that the takes counted lack. What a gate
+# does with that is open:
 #   rust calls_per_s_Nt 1.35   a door's rounds apart (worst round / least): at most 1.114 in the morning's six,
 #                              1.106 to 1.187 in the afternoon's four (M4 the widest), 1.50 and 1.52 in the two
 #                              takes left out; a round of D1 against the same door's round of an undisturbed take:

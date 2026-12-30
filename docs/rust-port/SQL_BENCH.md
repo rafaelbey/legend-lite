@@ -288,28 +288,28 @@ and every pass row inherited it. The cause, as far as it was found:
   run of a process that starts right after other work: 29 of 30 such processes, and 13 of their 600 later runs. A
   process that starts after three idle seconds never draws it in time (0 of 10): its first seven runs are the
   processor's frequency ramp, 19 ms down to 10.
-- What makes a run fast was FOUND with a probe that reads the process's cycle and instruction counters
-  (`proc_pid_rusage`) around every run and every phase of the same workload
-  (`port-scratch/stageS/s4/allow2/calib2.rs`, `calib3.rs`, `runs/cal/`). Every run executes the same 104M
+- What makes a run fast was LOCATED; its mechanism was NOT FOUND. A probe reads the process's cycle and instruction
+  counters (`proc_pid_rusage`) around every run and every phase of the same workload
+  (`port-scratch/stageS/s4/allow2/calib2.rs`, `calib3.rs`, `runs/cal/`). MEASURED: every run executes the same 104M
   instructions on a performance core (P-core share of the cycles 1.00) at the same clock (cycles over time: 3.6 to
   4.2 GHz in the seconds after a take, 4.3 to 4.5 GHz a minute after one, fast run or not). The fast run takes 40M
   cycles, the others 44M to 46M, and the whole difference is the first phase, the scan of the 32,768-unit text sixty
-  times: 9.4M to 10.4M cycles against 14.1M to 14.9M. It is the first run after the thread lands on another core:
-  the start of a process (46 of 49 processes started right after a take), and the scheduler's move of the thread to
-  another performance core (304 moves in 3,360 runs, one about every eleven; 176 of the 256 later fast runs fall
-  within two runs of one), which is the spacing of the fast runs inside a long process. In a variant that times each
-  of the sixty passes, a pass falls from about 80 microseconds to 25 as the run goes on (the text repeats exactly);
-  with the workload's other two phases removed the next run starts at the level the last one reached (23 to 46
-  microseconds), and with them every run starts again from 72 to 79. So the level is the state of the core's branch
-  predictor for the scan's one data-dependent branch when a run starts, and the workload's own allocation and map
-  phases undo what the scan taught it. That it is the predictor is INFERRED: the difference is cycles at equal
-  instructions in that loop, and a build of the probe whose scan loop compiled differently has no fast run (first
-  runs 8.23 to 8.25 ms against 8.05); no misprediction counter can be read without root. RULED OUT by the
-  measurement: the clock's frequency and the core class (equal, above), page faults (a fast run in the middle of a
-  process has none), the timer's first read (the difference is in the cycle counter and recurs mid-process),
-  mimalloc's first arena (the yardstick's binary reports `allocator system`, and the probes link none). After idle
-  the first run is also the short one in cycles (9.4M to 10.0M in 9 of 18 processes) but runs at 2.0 to 2.4 GHz: the
-  ramp hides it.
+  times: 9.4M to 10.4M cycles against 14.1M to 14.9M. The first run of a process started right after a take is at
+  the low level (46 of 49 processes). Later fast runs go with the scheduler's move of the thread to another
+  performance core (304 moves in 3,360 runs, one about every eleven: the spacing of the fast runs in a long
+  process): 176 of the 256 later fast runs fall within two runs of a move, where at most 27% of all runs do; the
+  other 80 include whole stays on a core at the low level. With the text made predictable (letter, space, letter,
+  ...: `runs/cal/final-plain.txt`) the scan still takes discrete levels, 2.0, 2.5, 3.5 and 4.0 cycles a unit,
+  constant through a stay on a core and drawn anew at each move, one core at different levels in different stays. So
+  the level is a state a core holds for the thread's stay, and it shows in a loop with no unpredictable branch:
+  misprediction of the text's branch is RULED OUT as the whole cause, and what the state is was NOT FOUND (no
+  counter but cycles and instructions can be read without root). Also ruled out by the measurement: the clock's
+  frequency and the core class (equal, above), page faults (a fast run in the middle of a process has none), the
+  timer's first read (the difference is in the cycle counter and recurs mid-process), mimalloc's first arena (the
+  yardstick's binary reports `allocator system`, and the probes link none). The effect depends on how the scan loop
+  compiled: one build of the probe has no fast run (first runs 8.23 to 8.25 ms against 8.05), and a variant that
+  times each pass has none either. After idle the first run is also at the low level in cycles (9.4M to 10.0M in 9
+  of 18 processes) but runs at 2.0 to 2.4 GHz: the ramp hides it.
 - The steady level also depends on how much the machine has worked: 9.97 ms after idling, 10.2 rising to 10.7 over
   ten 2-second 12-thread bursts, 10.9 to 11.2 inside a take.
 - So a step's fastest run depends on the step's place in the run. A regress run's first step follows `verify`'s
@@ -384,11 +384,11 @@ that set it, each side's number against the record's. The widest six:
 doors (large `ClickHouse/query.render`, `MySql/query.render`, `Trino/query.render`, `Snowflake/query.render`) Rust's
 p99 is 5% to 12% higher in most rounds of every take from 14:17 on (F1 and F2 too, but for Snowflake's) than in the
 record's and the morning's six takes' rounds (83 of those 84 rounds sit at the lower level), and at the morning's
-level in the rest. It is not the owner's use of the machine (M1, M2, F1 and F2 ran with nobody at it) and not the
-build: the afternoon's takes ran a binary built in another worktree, and the three builds' machine code is
-byte-identical (they differ in the 16 bytes of the Mach-O UUID and 68 or 69 bytes past the `__text` section), and
-that one binary drew both levels. Cause NOT FOUND. A record taken in the afternoon's state would hold these rows
-about 10% higher; the allowances now cover the level.
+level in the rest. It is not somebody's use of the machine (M1, M2, F1 and F2 show no browser and little
+window-server load) and not the build: the afternoon's takes ran a binary built in another worktree, and the three
+builds' machine code is byte-identical (they differ in the 16 bytes of the Mach-O UUID and 68 or 69 bytes past the
+`__text` section), and that one binary drew both levels. Cause NOT FOUND. A record taken in the afternoon's state
+would hold these rows about 10% higher; the allowances now cover the level.
 
 **Held to it: fresh takes not used to make the file.**
 
@@ -399,17 +399,18 @@ about 10% higher; the allowances now cover the level.
 | D2 | 11:34 to 12:11 | `bench.py sql regress` at 83ffe1f32a beside twelve threads of CPU load (load 18 to 22) | **exit 2, NO VERDICT** by the `java-share` line (1.69x); 8 rows red besides under either file |
 | D1 | 09:16 to 09:53 | the same load, before any file existed | `bench.py sql check` of its `raw.tsv`: **exit 2, NO VERDICT** by the `java-share` line (1.72x); 7 rows red besides |
 
-F1 and F2 ran after the file was committed (d53f7e5500) and are not in it. Both heavy slots were free of
-everything else, no Bazel command ran, nothing of this section's ran beside them, nobody was at the machine
-(WindowServer at most 9% and 18% of a core), and the sampler read the six busiest processes every minute
-(`runs/F1.samples`, `runs/F2.samples`): at single samples `routined` 99% (17:38, F1's first), `NotificationCenter`
-60% (18:11, F2's first), `corespotlightd` 55% with `suggestd` 46% and `photolibraryd` 31% (18:36); nothing else
-over 21%. Their figures on the screen's lines: Rust's 12-thread rounds at most 1.112 and 1.091 apart, Java's 1.134
-and 1.091, the `java-share` figure 0.979 and 0.978. F1 has 22 of the 396 ratio and peak rows past the ten-take
-maximum, by at most 6.4 points; F2 has 19, one by 9.5 points (large `Databricks/query.render` `p99_ns`, 1.120x
-against an allowance of 2.5%) and the rest by at most 5.2. The 10% absorbed them: no row was red and no number was
-widened. F2's row is half a point from red, so a third fresh take could be red on one row with no change: the
-leave-one-out figure below says how often.
+F1 and F2 ran after the file was committed (d53f7e5500) and are not in it. Both heavy slots were free of everything
+else, no Bazel command ran, nothing of this section's ran beside them, and the sampler read the six busiest
+processes every minute (`runs/F1.samples`, `runs/F2.samples`): no browser and WindowServer at most 9% and 18% of a
+core (nobody at the machine: inferred from that); at single samples `routined` 99% (17:38, F1's first),
+`NotificationCenter` 60% (18:11, F2's first), `corespotlightd` 55% with `suggestd` 46% and `photolibraryd` 31%
+(18:36); nothing else over 21%. Their figures on the screen's lines: Rust's 12-thread rounds at most 1.112 and 1.091
+apart, Java's 1.134 and 1.091, the `java-share` figure 0.979 and 0.978. F1 has 22 of the 396 ratio and peak rows
+past the ten-take maximum, by at most 6.4 points; F2 has 19, one by 9.5 points (large `Databricks/query.render`
+`p99_ns`, 1.120x against an allowance of 2.5% that M2 set) and the rest by at most 5.2. The 10% absorbed them: no
+row was red and no number was widened. F2's row is half a point from red, so a third fresh take could be red on one
+row with no change: the leave-one-out figure below says how often. Both are green under the file made without M3 too
+(`bench.py sql check`; nine takes, the widest allowance 16.5% instead of 46.3%).
 
 G1 (10:06 to 10:37) and G2 (10:47 to 11:18) were the first file's fresh takes, both exit 0 under it (G2's nearest
 row 1.8 points under its line), and are in the measurement now. The `java-share` line was placed from D1; D2 is the
@@ -430,27 +431,32 @@ measured maximum of a dozen or two rows by a few points, which the 10% absorbs, 
 10 here; the sample is small) draws a row no earlier take drew. The session matters more than the count: the
 afternoon's four takes set 100 of the 122 moved maxima, the morning's two fresh ones 22.
 
-**Two of the afternoon's eight takes got NO VERDICT with no known disturbance.** M1 (14:17 to 14:48) and M5 (16:29 to
-17:01) each had ONE one-second 12-thread step of Rust's a third under the same door's other two rounds (medium
-`ClickHouse/query.render` 4.45M calls/s against 6.72M and 6.76M, 1.52x; large `Databricks/query.renderStatement`
-0.757M against 1.130M and 1.136M, 1.50x) while the door's other numbers, and Java's step seconds before, stayed
-put. The screen's `rust calls_per_s_Nt` line (1.35) calls that disturbed, and `spread` leaves both takes out of
-the file. The per-minute samples show no process but the take's over 13% of a core in M1 (nobody was at the
-machine; this section's own single-thread analysis scripts ran during M1 and during no later take) and the owner's
-programs in M5. Cause NOT FOUND; a one-second event is under the sampler's resolution. The line was NOT moved: the
-widest take counted is 1.187, the two left out are 1.50 and 1.52, and a round of D1 against an undisturbed one is
-at least 1.62, so a line that passed them would sit within 0.10 of real other work. The verdict itself would not
-have moved (a throughput row reads the best round, and the step that fell is not it): M1 has no red row under
-the file, M5 one (large `Trino/query.renderStatement` `p95_ns`, 1.206x against 1.120x). What a gate does with a
-rate of one NO VERDICT in four (2 of the 8 takes from 14:17 on; 0 of the 6 before) is open.
+**Two of the afternoon's eight takes got NO VERDICT with no known disturbance: the `rust calls_per_s_Nt` line is not
+confirmed.** M1 (14:17 to 14:48) and M5 (16:29 to 17:01) each had ONE one-second 12-thread step of Rust's a third
+under the same door's other two rounds (medium `ClickHouse/query.render` 4.45M calls/s against 6.72M and 6.76M,
+1.52x; large `Databricks/query.renderStatement` 0.757M against 1.130M and 1.136M, 1.50x) while the door's other
+numbers, and Java's step seconds before, stayed put. The screen's line (1.35) calls that disturbed, and `spread`
+leaves both takes out of the file. The per-minute samples show no process but the take's over 13% of a core in M1
+(this section's own single-thread analysis scripts ran during M1, a few seconds each, and for about a second in M2's
+second minute; nothing of its ran beside a later take) and, in M5, a browser at up to 87% of a core and a call's
+processes. Cause NOT FOUND; a one-second event is under the sampler's resolution. The line was NOT moved: the widest
+take counted is 1.187, the two left out are 1.50 and 1.52, and a round of D1 against an undisturbed one is at least
+1.62, so a line that passed them would sit within 0.10 of real other work. The verdict itself would not have moved
+(a throughput row reads the best round, and the step that fell is not it): M1 has no red row under the file, M5 one
+(large `Trino/query.renderStatement` `p95_ns`, 1.206x against 1.120x). What a gate does with a rate of one NO
+VERDICT in four (2 of the 8 takes from 14:17 on; 0 of the 6 before) is open.
 
-**The start was quiet in every take.** All fourteen began after a wait for the 1-minute load to fall: up to ten
-minutes in the morning (3.0 to 3.9 at the start), one to two minutes in the afternoon (2.3 to 2.5).
-`core_rust/swap/gate.sh` starts the test straight after `bazel test //...`; that start is NOT measured for this
-layer. From 15:24 the owner was at the machine (a browser at up to 38% of a core, the window server at up to 43%; M5
-beside a video call): M3, M4 and M6 are counted by a rule fixed before any of their verdicts was read (no process
-but the take's over half a core in more than three of a take's 32 per-minute samples; the most was two), and without
-M3 the file would differ in 29 rows, the `H2` row among them.
+**The start was quiet in every take; the machine was not the same in every take.** All fourteen began after a wait
+for the 1-minute load to fall: up to ten minutes in the morning (3.0 to 3.9 at the start), one to two minutes in the
+afternoon (2.3 to 2.5). `core_rust/swap/gate.sh` starts the test straight after `bazel test //...`; that start is
+NOT measured for this layer. From about 15:24 somebody was at the machine (INFERRED from the samples: a browser at
+up to 38% of a core in M3, 87% in M5, the window server at up to 43%, a call's processes in M5). M3, M4 and M6 are
+counted by a rule fixed before any of their verdicts was read: no single process but the take's over half a core in
+more than three of a take's 32 per-minute samples (the most was two). Summed over the six sampled processes, the
+others were over half a core in 9 samples of M3, 6 of M4, 3 of M6 and none of M2 (median 23%, 13%, 9% and 9% of a
+core), and in all 32 samples of G1 and of G2 (median 60%: the window server and loginwindow, steady, as in the
+lead's four). Without M3 the file would differ in 29 rows, the `H2` row among them (the widest would be 16.5%), and
+the measurement would hold three further takes, not the four asked for.
 
 **What the test does not hold.**
 
