@@ -20,7 +20,7 @@ Rust (natively, and the swapped JVM where run) refuses EVERY cell at 23, 24, 26,
 2. THE SIX DROPPED CELLS ARE NOT "BOTH FAIL": a never-read subselect column at DuckDb, SQLite, H2, Postgres, ClickHouse, Snowflake (the dialects whose SelectMerge
    leaves the column out). MEASURED: main's statement there is 29 to 343 chars at every level run (9 to 16), the same chars and fnv as Rust's; its JVM stays at
    371-399 MiB resident at -Xmx512m (no heap growth with the level); its time is 2.9 to 3.5 times a level at 512m and 4096m alike (MEASURED by jstack at 240 s, six cells:
-   the thread is in AnsiSqlRenderer.passed -> SqlRewriter.rewriteRoot -> rewriteExpr, 113-116 rewriteExpr frames deep; WHICH pass is not identified, the frames are the
+   the thread is in AnsiSqlRenderer.passed -> SqlRewriter.rewriteRoot -> rewriteExpr, 108 to 121 SqlRewriter.rewriteExpr frames deep; WHICH pass is not identified, the frames are the
    base class's. INFERRED from main's source: every pass after DateTimeCanonText.Expansion walks the shared composition as a tree, 3 children a level, no memo).
    INFERRED: main has NO failure point there -- at 23 levels it would answer the same short statement after about 3.4 days at H2 (99.5 s at 16 levels, x3.13 a level) and weeks to months at the other
    five (x3.0 to x3.5 a level from 27-29 s at 13). NOT CONVERTED TO A MEASUREMENT in this call: levels 17 to 22 do not fit a 300 s cell. Only H2 is feasible: 17 about
