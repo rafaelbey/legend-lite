@@ -1,6 +1,6 @@
 # class	public	disposition	JVMs that loaded it	JVMs that entered it	entries from test (JVMs)	entries from product (JVMs)	entries from generator (JVMs)	entries from overlay (JVMs)	entries from third-party (JVMs)	linked from outside the layer by	loads, by origin kind	note
 com.legend.sql.dialect.AggregatesDeliverDouble	public	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery ClickHouse Databricks H2 +2	test 3; generator 1	-
-com.legend.sql.dialect.AnsiSqlRenderer	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: CapabilityMatrix CapabilityReach CarrierDifferentialTest DialectVocabularyTest +25; layer: BigQuery ClickHouse Databricks DuckDb +11	-	-
+com.legend.sql.dialect.AnsiSqlRenderer	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: CapabilityMatrix CapabilityReach CarrierDifferentialTest DialectVocabularyTest +26; layer: BigQuery ClickHouse Databricks DuckDb +11	-	-
 com.legend.sql.dialect.AnsiSqlRenderer$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.AnsiSqlRenderer$Infix	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.AnsiSqlRenderer$ParameterType	public	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery ClickHouse Databricks DuckDb +6	test 2	-
@@ -12,22 +12,22 @@ com.legend.sql.dialect.CarrierStrategies$1	internal	loaded-only	2	0	0 (0)	0 (0)	
 com.legend.sql.dialect.CarrierStrategies$AsOfKey	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AsOfAsPick Databricks	test 2	-
 com.legend.sql.dialect.CarrierStrategies$Caps	public	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CarrierDifferentialTest; layer: BigQuery ClickHouse Databricks DuckDb +7	test 2	-
 com.legend.sql.dialect.CarrierStrategies$Dedup	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
-com.legend.sql.dialect.CatalogModel	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	overlay: RustDialect RustDialectJson; test: CatalogModelTest HostOperationsTest PostgresCatalogTest TsGsquantParityTest +1; layer: CatalogRules DuckDb DuckDbHostOperations HostOperation +2	-	-
-com.legend.sql.dialect.CatalogModel$1	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-	-
-com.legend.sql.dialect.CatalogModel$Column	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	overlay: RustDialect RustDialectJson; test: CatalogModelTest HostOperationsTest PostgresCatalogTest TsGsquantParityTest +1; layer: CatalogRules DuckDb HostOperation Postgres +1	-	-
-com.legend.sql.dialect.CatalogModel$Conversion	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	overlay: RustDialect; test: CatalogModelTest HostOperationsTest PostgresCatalogTest; layer: DuckDb SqlDialect	-	-
-com.legend.sql.dialect.CatalogModel$Database	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest HostOperationsTest PostgresCatalogTest	-	-
-com.legend.sql.dialect.CatalogModel$Part	internal	not-loaded	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	-	-
-com.legend.sql.dialect.CatalogModel$Several	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest TsGsquantParityTest TsReplayTest	-	-
-com.legend.sql.dialect.CatalogModel$Table	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: CatalogModelTest TsGsquantParityTest TsReplayTest	-	-
+com.legend.sql.dialect.CatalogModel	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	overlay: RustDialect RustDialectJson RustDialectProvider RustDialects; test: CatalogModelTest HostOperationsTest PostgresCatalogTest SqlReachGuardTest +3; layer: CatalogRules DuckDb DuckDbHostOperations HostOperation +2	-	-
+com.legend.sql.dialect.CatalogModel$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
+com.legend.sql.dialect.CatalogModel$Column	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	overlay: RustDialect RustDialectJson RustDialectProvider RustDialects; test: CatalogModelTest HostOperationsTest PostgresCatalogTest SqlReachGuardTest +3; layer: CatalogRules DuckDb HostOperation Postgres +1	-	-
+com.legend.sql.dialect.CatalogModel$Conversion	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	overlay: RustDialect RustDialectProvider RustDialects; test: CatalogModelTest HostOperationsTest PostgresCatalogTest SqlShadowMembersTest; layer: DuckDb SqlDialect	-	-
+com.legend.sql.dialect.CatalogModel$Database	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	overlay: RustDialect RustDialectProvider RustDialects; test: CatalogModelTest HostOperationsTest PostgresCatalogTest SqlReachGuardTest +1	-	-
+com.legend.sql.dialect.CatalogModel$Part	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
+com.legend.sql.dialect.CatalogModel$Several	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	overlay: RustDialect RustDialectProvider RustDialects; test: CatalogModelTest SqlReachGuardTest SqlShadowMembersTest TsGsquantParityTest +1	-	-
+com.legend.sql.dialect.CatalogModel$Table	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	overlay: RustDialect RustDialectProvider RustDialects; test: CatalogModelTest SqlReachGuardTest SqlShadowMembersTest TsGsquantParityTest +1	-	-
 com.legend.sql.dialect.CatalogRules	public	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb Postgres	test 3; generator 1	-
-com.legend.sql.dialect.CatalogType	public	shared	112	110	1118 (3)	17034 (1)	0 (0)	9664 (110)	0 (0)	overlay: RustDialect RustDialectProvider; test: CatalogModelTest PostgresCatalogTest; layer: CatalogModel CatalogRules DuckDb Postgres	test 2; generator 1; overlay 109	-
-com.legend.sql.dialect.CatalogType$Read	public	shared	111	110	4 (4)	1 (1)	0 (0)	9774 (110)	0 (0)	overlay: RustDialect RustDialectProvider; test: CatalogModelTest PostgresCatalogTest; layer: CatalogModel	test 1; overlay 110	-
+com.legend.sql.dialect.CatalogType	public	shared	112	110	86 (1)	0 (0)	0 (0)	3644 (110)	0 (0)	overlay: RustDialect RustDialectProvider; test: CatalogModelTest PostgresCatalogTest SqlShadowMembersTest; layer: CatalogModel CatalogRules DuckDb Postgres	test 2; generator 1; overlay 109	-
+com.legend.sql.dialect.CatalogType$Read	public	shared	111	110	1 (1)	0 (0)	0 (0)	3754 (110)	0 (0)	overlay: RustDialect RustDialectProvider; test: CatalogModelTest PostgresCatalogTest; layer: CatalogModel	test 1; overlay 110	-
 com.legend.sql.dialect.CellTexts	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer MongoDb	test 3; generator 1	-
 com.legend.sql.dialect.CellTexts$Expansion	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer	test 2	-
 com.legend.sql.dialect.CellTexts$Rest	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer	test 2	-
 com.legend.sql.dialect.CheckedDefectsToLists	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ClickHouse Databricks DuckDb Snowflake +1	test 3; generator 1	-
-com.legend.sql.dialect.ClickHouse	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ClickHouseDialectTest ClickHouseLambdaRaiseTest +9	-	-
+com.legend.sql.dialect.ClickHouse	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ClickHouseDialectTest ClickHouseLambdaRaiseTest +10	-	-
 com.legend.sql.dialect.ClickHouse$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.ClickHouse$ArrayJoinColumnsNamed	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.ClickHouse$InnerAsOutput	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
@@ -43,7 +43,7 @@ com.legend.sql.dialect.CorrelatedFiltersAsJoins$Reads	internal	loaded-only	2	0	0
 com.legend.sql.dialect.CorrelatedFiltersAsJoins$Respell	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.CteReadsAsCtes	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: Snowflake	test 3; generator 1	-
 com.legend.sql.dialect.CteReadsAsCtes$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
-com.legend.sql.dialect.Databricks	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest SeedSpellingTest +5	-	-
+com.legend.sql.dialect.Databricks	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest SeamDepthTest +6	-	-
 com.legend.sql.dialect.Databricks$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.Databricks$SortKey	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.DateTimeCanonText	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: AnsiSqlRenderer	test 3; generator 1	-
@@ -127,9 +127,9 @@ com.legend.sql.dialect.LateralExplodeToUnion	public	loaded-only	4	0	0 (0)	0 (0)	
 com.legend.sql.dialect.LateralExplodeToUnion$Element	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.Lexicon	public	shared	112	110	110 (1)	0 (0)	0 (0)	110 (110)	0 (0)	overlay: RustDialectProvider; test: DuckDbKeywordsTest; layer: AnsiSqlRenderer BigQuery ClickHouse Databricks +8	test 2; generator 1; overlay 109	-
 com.legend.sql.dialect.LongRowsFramesAsRanges	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: Snowflake	test 3; generator 1	-
-com.legend.sql.dialect.MariaDb	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest ForeignSqlTest +6; layer: MySql	-	-
+com.legend.sql.dialect.MariaDb	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest ForeignSqlTest +7; layer: MySql	-	-
 com.legend.sql.dialect.MariaDb$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
-com.legend.sql.dialect.MongoDb	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: MongoDbDialectTest SqlShadowMembersTest; layer: MongoDbPipeline	-	-
+com.legend.sql.dialect.MongoDb	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: MongoDbDialectTest SeamDepthTest SqlShadowMembersTest; layer: MongoDbPipeline	-	-
 com.legend.sql.dialect.MongoDb$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.MongoDb$GroupField	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: MongoDbPipeline	test 2	-
 com.legend.sql.dialect.MongoDb$Scope	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
@@ -145,7 +145,7 @@ com.legend.sql.dialect.MongoDbPipeline$Stages	internal	loaded-only	2	0	0 (0)	0 (
 com.legend.sql.dialect.MongoDbPipeline$Subqueries	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.MongoDbPipeline$Windows	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.MongoJson	internal	test-direct	5	1	5 (1)	0 (0)	0 (0)	0 (0)	0 (0)	test: MongoDbDialectTest; layer: MongoDb MongoDbPipeline	test 4; generator 1	-
-com.legend.sql.dialect.MySql	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest ForeignSqlTest +6	-	-
+com.legend.sql.dialect.MySql	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest ForeignSqlTest +7	-	-
 com.legend.sql.dialect.MySql$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.OuterJoinResidualsAsMatches	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ClickHouse	test 3; generator 1	-
 com.legend.sql.dialect.OuterJoinSubqueryFilters	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb	test 3; generator 1	-
@@ -153,7 +153,7 @@ com.legend.sql.dialect.OuterJoinSubqueryFilters$1	internal	loaded-only	2	0	0 (0)
 com.legend.sql.dialect.OuterJoinSubqueryFilters$2	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.OuterJoinSubqueryFilters$Walk	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.PivotAsGroupBy	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ClickHouse Trino	test 3; generator 1	-
-com.legend.sql.dialect.Postgres	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest CatalogModelTest ConcatWsRenderTest +15	-	-
+com.legend.sql.dialect.Postgres	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest CatalogModelTest ConcatWsRenderTest +16	-	-
 com.legend.sql.dialect.Postgres$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.Postgres$JsonbRead	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.ProjectionWrapsFold	internal	test-direct	5	1	18 (1)	0 (0)	0 (0)	0 (0)	0 (0)	test: ProjectionWrapsFoldTest; layer: H2	test 4; generator 1	-
@@ -165,16 +165,16 @@ com.legend.sql.dialect.QualifyToSubselect$Walk	internal	loaded-only	2	0	0 (0)	0 
 com.legend.sql.dialect.QuantileOrder	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb	test 3; generator 1	-
 com.legend.sql.dialect.QueryBlocks	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: SourceSpelling StoredReads	test 3; generator 1	-
 com.legend.sql.dialect.RaiseSite	public	shared	156	112	1384 (4)	107364 (82)	6969 (27)	81193 (112)	0 (0)	product: LoadSteps PlanMaker; overlay: RustDialect; test: ComputedFrameOffsetTest CsvLoadRenderTest DataLoadsTest RaiseTextTest +1; layer: AnsiSqlRenderer RenderedStatement	test 1; product 97; generator 36; overlay 18; third-party 4	-
-com.legend.sql.dialect.RenderedStatement	public	shared	156	151	14231 (15)	1710216 (110)	264318 (39)	442764 (151)	1 (1)	product: JudgePlans PlanAllocations PlanMaker; overlay: RustDialect; test: ChainTypeDispatchTest ClickHouseLambdaRaiseTest ComputedFrameOffsetTest DataDeliveryDeclaredTest +13; layer: AnsiSqlRenderer BigQuery ClickHouse Databricks +9	test 2; generator 1; overlay 148; third-party 5	-
+com.legend.sql.dialect.RenderedStatement	public	shared	156	152	14231 (15)	1710216 (110)	264318 (39)	442872 (152)	55 (2)	product: JudgePlans PlanAllocations PlanMaker; overlay: RustDialect; test: ChainTypeDispatchTest ClickHouseLambdaRaiseTest ComputedFrameOffsetTest DataDeliveryDeclaredTest +13; layer: AnsiSqlRenderer BigQuery ClickHouse Databricks +9	test 2; generator 1; overlay 148; third-party 5	-
 com.legend.sql.dialect.RenderedStatement$AsText	public	shared	8	5	0 (0)	0 (0)	0 (0)	774 (5)	0 (0)	product: PlanMaker; overlay: RustDialect; test: SqlWriterTest; layer: AnsiSqlRenderer BigQuery ClickHouse Databricks +7	test 2; overlay 5; third-party 1	-
-com.legend.sql.dialect.RenderedStatement$Bind	public	shared	152	50	125 (7)	17004 (42)	840 (7)	13584 (50)	1 (1)	product: PlanMaker; overlay: RustDialect; test: DataDeliveryDeclaredTest DataSourcesDeliveryTest DuckDbValidityTest JsonPayloadFormsTest +3; layer: AnsiSqlRenderer BigQuery ClickHouse DuckDb +3	test 1; overlay 151	-
+com.legend.sql.dialect.RenderedStatement$Bind	public	shared	153	50	125 (7)	17004 (42)	840 (7)	13584 (50)	1 (1)	product: PlanMaker; overlay: RustDialect; test: DataDeliveryDeclaredTest DataSourcesDeliveryTest DuckDbValidityTest JsonPayloadFormsTest +3; layer: AnsiSqlRenderer BigQuery ClickHouse DuckDb +3	test 1; overlay 152	-
 com.legend.sql.dialect.RenderedStatement$Binding	public	shared	166	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: PlanMaker; overlay: RustDialect; test: DataDeliveryDeclaredTest DataSourcesDeliveryTest DuckDbValidityTest JsonPayloadFormsTest +2; layer: AnsiSqlRenderer DuckDb MongoDb SqlWriter	test 1; overlay 164; third-party 1	-
 com.legend.sql.dialect.RenderedStatement$Binding$Array	public	shared	166	5	1 (1)	140 (3)	0 (0)	140 (4)	0 (0)	product: PlanMaker; overlay: RustDialect; test: SqlWriterTest; layer: AnsiSqlRenderer MongoDb	test 1; overlay 165	-
 com.legend.sql.dialect.RenderedStatement$Binding$Key	public	shared	166	31	2 (1)	510 (24)	180 (7)	708 (31)	0 (0)	product: PlanMaker; overlay: RustDialect; test: DuckDbValidityTest; layer: SqlWriter	test 1; overlay 165	-
 com.legend.sql.dialect.RenderedStatement$Binding$One	public	shared	166	35	2 (1)	8822 (32)	144 (2)	4766 (35)	1 (1)	product: PlanMaker; overlay: RustDialect; test: SqlWriterTest; layer: AnsiSqlRenderer	test 1; overlay 165	-
 com.legend.sql.dialect.RenderedStatement$Binding$Payload	public	shared	166	19	74 (6)	2772 (17)	126 (1)	1117 (19)	40 (2)	product: PlanMaker; overlay: RustDialect; test: DataDeliveryDeclaredTest DataSourcesDeliveryTest JsonPayloadFormsTest PlantedBoundRaise; layer: AnsiSqlRenderer	test 1; overlay 165	-
 com.legend.sql.dialect.RenderedStatement$Binding$Source	public	shared	166	10	0 (0)	61 (10)	0 (0)	61 (10)	0 (0)	product: PlanMaker; overlay: RustDialect; layer: DuckDb	test 1; overlay 165	-
-com.legend.sql.dialect.RenderedStatement$Region	public	shared	152	151	133 (4)	5176 (24)	1104 (7)	452484 (151)	0 (0)	product: PlanMaker; overlay: RustDialect; test: DuckDbValidityTest PlanRoundTrip; layer: SqlWriter	test 1; overlay 151	-
+com.legend.sql.dialect.RenderedStatement$Region	public	shared	153	152	133 (4)	5176 (24)	1104 (7)	452592 (152)	0 (0)	product: PlanMaker; overlay: RustDialect; test: DuckDbValidityTest PlanRoundTrip; layer: SqlWriter	test 1; overlay 152	-
 com.legend.sql.dialect.RootNumericTypes	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: ClickHouse Databricks Postgres Snowflake +1	test 3; generator 1	-
 com.legend.sql.dialect.SQLite	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest FloatCarrierHookTest +11	-	-
 com.legend.sql.dialect.SQLite$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
@@ -205,13 +205,13 @@ com.legend.sql.dialect.Snowflake$Window	internal	loaded-only	2	0	0 (0)	0 (0)	0 (
 com.legend.sql.dialect.SourceSpelling	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: H2	test 3; generator 1	-
 com.legend.sql.dialect.SourceSpelling$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.SpellingArm	public	loaded-only	9	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: EdgeSpellingHookTest HookRulingTest	test 8; generator 1	-
-com.legend.sql.dialect.SqlDialect	public	shared	173	1	12 (1)	0 (0)	0 (0)	0 (0)	0 (0)	product: Compiler CreateClass CsvSeed DataSources +24; overlay: RustDialect RustDialectProvider RustDialects; test: ArchitectureTest BinaryCollateTest BoundaryRequestFieldsFuzzTest BurnLaneTest +98; layer: AnsiSqlRenderer BigQuery CatalogModel ClickHouse +10	test 105; product 14; generator 42; third-party 12	-
-com.legend.sql.dialect.SqlDialect$CsvLoad	public	shared	21	14	164 (4)	120 (9)	12 (2)	117 (14)	1 (1)	product: EffectPlanner LoadSteps; overlay: RustDialect; test: CsvLoadRenderTest DataLoadsPostgresTest DataLoadsTest ReplayRefereeFileReadTest +1; layer: AnsiSqlRenderer DuckDb H2 MongoDb	test 6; overlay 12; third-party 3	-
-com.legend.sql.dialect.SqlDialect$DataPayload	public	shared	28	23	222 (7)	2798 (20)	184 (2)	6800 (23)	0 (0)	product: DataSources; overlay: RustDialect; test: CarrierDifferentialTest DataDeliveryDeclaredTest DataSourcesDeliveryTest JsonPayloadFormsTest +1; layer: BigQuery ClickHouse Databricks DuckDb +7	test 5; product 20; generator 2; third-party 1	-
-com.legend.sql.dialect.SqlDialect$DatabaseSettings	public	shared	67	51	40 (9)	464174 (40)	42289 (9)	253433 (51)	2 (1)	product: Targets; overlay: RustDialect RustDialectProvider RustDialects; test: CarrierDifferentialTest H2SettingsReadBackTest SqlShadowMembersTest TestBackends; layer: BigQuery ClickHouse Databricks DuckDb +7	test 6; overlay 61	-
-com.legend.sql.dialect.SqlDialect$KeysSnapshot	public	shared	152	148	0 (0)	110 (110)	38 (38)	598 (32)	0 (0)	product: PlanMaker; overlay: RustDialect; layer: BigQuery ClickHouse Databricks DuckDb +7	test 5; product 109; generator 38	-
+com.legend.sql.dialect.SqlDialect	public	shared	173	1	12 (1)	0 (0)	0 (0)	0 (0)	0 (0)	product: Compiler CreateClass CsvSeed DataSources +24; overlay: RustDialect RustDialectProvider RustDialects; test: ArchitectureTest BinaryCollateTest BoundaryRequestFieldsFuzzTest BurnLaneTest +100; layer: AnsiSqlRenderer BigQuery CatalogModel ClickHouse +10	test 104; product 14; generator 42; third-party 13	-
+com.legend.sql.dialect.SqlDialect$CsvLoad	public	shared	26	14	164 (4)	120 (9)	12 (2)	117 (14)	1 (1)	product: EffectPlanner LoadSteps; overlay: RustDialect; test: CsvLoadRenderTest DataLoadsPostgresTest DataLoadsTest ReplayRefereeFileReadTest +1; layer: AnsiSqlRenderer DuckDb H2 MongoDb	test 5; overlay 18; third-party 3	-
+com.legend.sql.dialect.SqlDialect$DataPayload	public	shared	30	23	222 (7)	2798 (20)	184 (2)	6800 (23)	0 (0)	product: DataSources; overlay: RustDialect; test: CarrierDifferentialTest DataDeliveryDeclaredTest DataSourcesDeliveryTest JsonPayloadFormsTest +1; layer: BigQuery ClickHouse Databricks DuckDb +7	test 5; product 20; generator 2; overlay 2; third-party 1	-
+com.legend.sql.dialect.SqlDialect$DatabaseSettings	public	shared	68	51	40 (9)	464174 (40)	42289 (9)	253433 (51)	2 (1)	product: Targets; overlay: RustDialect RustDialectProvider RustDialects; test: CarrierDifferentialTest H2SettingsReadBackTest SqlShadowMembersTest TestBackends; layer: BigQuery ClickHouse Databricks DuckDb +7	test 6; overlay 62	-
+com.legend.sql.dialect.SqlDialect$KeysSnapshot	public	shared	152	148	0 (0)	110 (110)	38 (38)	598 (32)	0 (0)	product: PlanMaker; overlay: RustDialect; layer: BigQuery ClickHouse Databricks DuckDb +7	test 5; product 107; generator 38; overlay 2	-
 com.legend.sql.dialect.SqlDialect$RaiseReadBack	public	shared	38	10	2 (1)	22824 (9)	0 (0)	11416 (10)	2 (1)	product: Targets; overlay: RustDialect; test: CarrierDifferentialTest PlantedEdgeDecision RaiseReadBackTest; layer: BigQuery ClickHouse Databricks DuckDb +7	test 10; overlay 28	-
-com.legend.sql.dialect.SqlDialect$Savepoint	public	shared	18	8	0 (0)	4308 (7)	0 (0)	1437 (8)	0 (0)	product: HostAsserts JudgePlans; overlay: RustDialect; layer: DuckDb Postgres	test 10; overlay 8	-
+com.legend.sql.dialect.SqlDialect$Savepoint	public	shared	22	8	0 (0)	4308 (7)	0 (0)	1437 (8)	0 (0)	product: HostAsserts JudgePlans; overlay: RustDialect; layer: DuckDb Postgres	test 10; overlay 12	-
 com.legend.sql.dialect.SqlDialect$Setting	public	shared	167	165	144 (9)	2670830 (116)	221254 (39)	1229191 (165)	8 (2)	product: Databases Targets; overlay: RustDialect RustDialectProvider RustDialects; test: H2SettingsReadBackTest SqlShadowMembersTest TestBackends; layer: H2	test 2; overlay 165	-
 com.legend.sql.dialect.SqlWriter	public	test-direct	5	1	11 (1)	0 (0)	0 (0)	0 (0)	1 (1)	test: DialectVocabularyTest PlantedBoundRaise SqlWriterTest; layer: AnsiSqlRenderer BigQuery ClickHouse Databricks +15	test 3; generator 1; third-party 1	-
 com.legend.sql.dialect.SqlWriter$Expressions	public	loaded-only	3	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	test: SqlWriterTest; layer: AnsiSqlRenderer	test 3	-
@@ -235,7 +235,7 @@ com.legend.sql.dialect.StoredReads	internal	loaded-only	5	0	0 (0)	0 (0)	0 (0)	0 
 com.legend.sql.dialect.StoredReads$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.StringCountsAsInt	public	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: Postgres	test 3; generator 1	-
 com.legend.sql.dialect.SubstringClamp	public	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: BigQuery ClickHouse Databricks DuckDb +5	test 3; generator 1	-
-com.legend.sql.dialect.Trino	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest SqlShadowMembersTest +5	-	-
+com.legend.sql.dialect.Trino	public	shadow	0	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	product: Databases; test: BinaryCollateTest CatalogGridTest ConcatWsRenderTest SeamDepthTest +6	-	-
 com.legend.sql.dialect.Trino$1	internal	loaded-only	2	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	-	test 2	-
 com.legend.sql.dialect.UnqualifyPivotArgs	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: Databricks DuckDb	test 3; generator 1	-
 com.legend.sql.dialect.VariantEgress	internal	loaded-only	4	0	0 (0)	0 (0)	0 (0)	0 (0)	0 (0)	layer: DuckDb	test 3; generator 1	-
