@@ -7,6 +7,9 @@ measured (2026-12-23, on AC, at 991b219f45 plus this work) unless marked inferre
 `PARSER_ENTRY_POINTS.md`; the agent, the member reader, the census, the reach report and the tables' writer are the
 same programs, taking the layer (`com.legend.corerust.reach.ReachLayer`, `core_rust/swap/layers.py`).
 
+**The current numbers are the last dated section's** ("the full reach run at eeea4fb8ed", 2026-12-30); what follows
+first is the state at S2/S3, kept as written.
+
 **Item 5: met with list.** No row of table A is `OPEN`; no class of main's layer that is neither a shadow nor a
 shared type is reached from main's product code, a build action or the overlay. The list is the SHARED TYPES: the
 coordinator called `SqlDialect`, `HostOperation(s)`, `RenderedStatement` and `RaiseSite` shared (S2, answer 1), and
@@ -319,6 +322,81 @@ unchanged. The full reach run (re-measuring, step 2) is owed on AC; the guard be
 ops of S2 and these 5 are not among them (adding one moves the lane digests): the engine's own check
 (`the_engine_names_the_seams_dialects_and_ops`, not `#[ignore]`d, so not run by the Bazel target's `--ignored`) is
 RED under cargo at 3aab2e59de already. Open, the lead's call.
+
+## Stage S step S4 (2026-12-30): the full reach run at eeea4fb8ed -- no provisional row
+
+**This section supersedes the numbers above wherever they differ** (the S2/S3 text and the 2026-12-29 section are
+kept as written; the "PROVISIONAL reach columns" paragraph is closed by this run). Every statement is MEASURED on AC
+(`heavy.sh`, run `RA`, `port-scratch/stageS/s4/reach/`) unless marked.
+
+**The run.** Main's whole suite under `--//core_rust:swap=//core_rust:sql`, the reach agent in every test JVM
+(`--jvmopt`) and every `java_run` action (the uncommitted probe line in `tools/java_run/defs.bzl`, applied and
+reverted by the run: afterwards `git status` is empty and the file's blob is HEAD's): **776 targets -- 766 pass, 5
+fail, 5 skipped as incompatible with the platform; 39 failing cases in the 5 targets, the list's 39 exactly**
+(`swap_check.py sql`: 0 differences, 0 faults of the list's form; no row of `SWAP_DIFFERENCES.tsv` moved). 267 test
+JVMs and 134 `java_run` actions reported (131 + 42 swapped JVMs held a class of the layer; the same 3 test JVMs are
+not swapped by construction); 0 classes the agent failed to instrument. The census: 438 first-party jars of the
+run's own build events, 6,398 classes, 6,384 members and classes of the layer referenced. `entry_points.py sql` over
+this tree's class files, that census and the run's reports ALONE: exit 0, no fault.
+
+**Table A** (`SQL_ENTRY_POINTS.tsv`; 106 public classes, 785 public members -- main's layer is unchanged):
+
+| disposition | members | classes |
+|---|---|---|
+| `twin` | 242 | 21 (the renderer base, the twelve dialects, `DdlSpelling`, `SharedRelationsInPlace`, `CatalogModel` and its five records) |
+| `shared` | 463 | 71 (`no logic` 22, `a constant` 24, `no logic beyond the carrier` 339, `logic, answered by main's Java itself` 53 = 44 constructors + 9 methods, `a default, never run on the swapped path` 25) |
+| `out-of-scope`, `no-outside-caller` | 75 | 8 |
+| `out-of-scope`, `test-direct` | 5 | 6 |
+| `OPEN` | **0** | **0** |
+
+**Table B** (`SQL_REACH.tsv`; 244 classes): `shadow` 21, `shared` 71 (56 entered from main's product code, 61 from
+the overlay, 14 from build actions), `test-direct` 14 (the same 14), `loaded-only` 138 (40 of them nested classes of
+shadowed names, defined from main's jar by tests' class scans; their outer classes never are), `PRODUCT` 0,
+`generator` 0. Main's product code enters main's layer in the shared types only: the same 17 product classes, now 86
+methods of 56 shared classes; no default of `SqlDialect` was entered from product code, a build action or the
+overlay (one, `inlineRows`, from a test: `SqlShadowMembersTest`).
+
+**Table C** (`SQL_SHARED_REACH.tsv`): 182 methods (`HostOperation`'s family 114, `RenderedStatement`'s 30,
+`SqlDialect`'s records and enum 26, `HostOperations` 5, `RaiseSite` 4, `CatalogType` 2, `Lexicon` 1), 86 entered from
+product code, 102 from the overlay, 36 from build actions. **The logic entered from product code is 28 methods**,
+rows 5-32 of the list of 32 above, by name, each still shared for the reason its row there gives (a carrier's own
+constructor or check on the layer's INPUT; no dialect in scope, no SQL text kept): `HostOperation$Column`, `$Drop`,
+`$DropSchema`, `$DropSecret`, `$Extensions`, `$Formula$Alternate`, `$Formula$Cycle`, `$Formula$Days`,
+`$Formula$Numbered`, `$Formula$Spread`, `$IcebergManifests`, `$Insert`, `$Literal`, `$Location$Url`,
+`$Location$Variable`, `$MakeRelation`, `$MakeSchema`, `$Name`, `$ResetVariable`, `$SchemaExists`, `$Secret`,
+`$SetVariable`, `$Source$Remote`, `$Synthesize`, `$TablesIn` (25 constructors), `HostOperation$Location.noUserinfo`
+(26 of `HostOperation`'s), `SqlDialect$DataPayload.<init>` and `SqlDialect$Setting.<init>` (2).
+
+**What moved against the committed (provisional) tables**, row by row (`s4/reach/tools/rowdiff.py`; the generator
+was run twice, once over the new class files with the provisional reach, once with this run's):
+
+- *The census column only* ("linked from outside the layer by"): 43 rows of table A, 16 of table B. The
+  `CatalogModel` shadow (24 + 6 rows; `CatalogType` 2 + 1): its linkers are now the overlay's `RustDialect`,
+  `RustDialectJson`, `RustDialectProvider`, `RustDialects` and the tests `SqlShadowMembersTest`, `SqlReachGuardTest`
+  (the provisional tables kept S2's census). New test classes `SeamDepthTest` and `SeamRefusalClassesTest` (the
+  hand-off's work) link seven dialects (`ClickHouse`, `Databricks`, `MariaDb`, `MongoDb`, `MySql`, `Postgres`,
+  `Trino`), `AnsiSqlRenderer` and `SqlDialect` (17 + 9 rows). The type table's classes --
+  `com.legend.ffi.RustDialectAnswer`, `Lite$Answer`, `executionplan.SeamMirJson$TypeTable`, the three classes the
+  overlay's jars gained -- name no class of main's layer: **0 rows**.
+- *The reach*: no row of table A, none of table C; 13 rows of table B. `CatalogModel$1` and `CatalogModel$Part`
+  `not-loaded` -> `loaded-only` (the only two dispositions that moved: main's nested classes, defined in 2 JVMs by
+  `ArchitectureTest`'s and `NoEagerTypeReferencesTest`'s class scans and never entered -- the kind the other 38 are).
+  **Main's `CatalogModel` and its six public classes were loaded in no swapped JVM**: the shadow answered
+  `planner.Boundary` and the five test classes. `CatalogType` and `CatalogType$Read` are no longer entered from
+  product code (main's `CatalogModel` was the caller: 17,034 entries -> 0; the overlay builds them). The load and
+  entry counts of `RenderedStatement` (3 rows; `RustDialectAnswerTest` compares answers) and of six rows of
+  `SqlDialect` and its records (the shadow's `CatalogModel` is now a class that loads them).
+
+**The guards at this tip**, uncached: `//core_rust:sql_entry_points_test` and `//core_rust:sql_reach_guard_test`
+pass under the swap (the doors hold 30 classes of main's layer, every one shared; 0 methods of `SqlDialect` itself)
+and with the flag unset.
+
+**Item 5, for the gate: met with list.** Every public class and member of main's layer is a `twin` (21 classes, 242
+members), `shared` (71, 463) or out of scope (14, 80); `OPEN` 0. Under the swap no class of main's layer that is
+neither a shadow nor a shared type is entered or loaded from main's product code, a build action or the overlay
+(`PRODUCT` 0, `generator` 0), measured over the whole suite and held in the `core` lane by the two tests. The list
+is the seven shared types (`SqlDialect`, `HostOperation`, `HostOperations`, `RenderedStatement`, `RaiseSite`,
+`CatalogType`, `Lexicon`) and, of their Java that runs on the swapped path, the 28 methods above.
 
 ## The guards
 - (S4) `//core_rust:sql_reach_guard_test` also asks `CatalogModel.database` (both forms) and `copyConversions` of
