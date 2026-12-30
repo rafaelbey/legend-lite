@@ -6,14 +6,16 @@ renderer (`rust/lite-dialect`), called natively, must beat main's Java dialects 
 committed record. The method is the parser's (docs/rust-port/PARSER_BENCH.md), by the same driver; this file says
 what differs.
 
-**State (2026-12-24): ONE RECORD is taken, `sql-bench/record-20261224-0132.{tsv,md}` (2026-12-24 00:33 at
-f49bf900d1, alone, AC): native Rust LOSES 427 of the 612 gated rows.** On all 72 doors it loses warm `p50_ns`
-(1.57 to 5.78 times Java's, median 3.10), `calls_per_s_1t` (0.17 to 0.60 of Java's), `calls_per_s_Nt` (0.22 to 0.60)
-and `alloc_bytes_per_call` (1.13 to 8.46 times, median 3.81); `p95_ns` on 70 and `p99_ns` on 69. It wins every cold
-row (144) and every peak-RSS row (36). The gate's item 7 is NOT met; by the bar's rule nothing was tuned, and no
-allowance was measured (`sql regress` is red until `regress-allowance` holds measured rows: "The 10% test" below).
-Since that record lite-dialect HAS been tuned, on the owner's ruling ("What was tuned" at the end); no record has
-been taken since, so the numbers of this paragraph are the untuned renderer's.
+**State (2026-12-30): THREE RECORDS, each taken alone on AC. The last, `sql-bench/record-20261230-0526.{tsv,md}`
+(04:20 at f70655507e), has native Rust WINNING all 612 gated rows.** On the 72 doors: warm `p50_ns` 0.23 to 0.95
+times Java's (median 0.54), `p95_ns` 0.10 to 0.80, `p99_ns` 0.22 to 0.84, `calls_per_s_1t` 1.02 to 4.05 times
+Java's (median 1.64), `calls_per_s_Nt` 1.32 to 3.93, `alloc_bytes_per_call` 0.12 to 0.84; every cold row (144) and
+every peak-RSS row (36). The thinnest row is small H2/`query.renderStatement`: 1.024 times Java's calls a second on
+one thread, `p50_ns` 833 against 875. The earlier records stay as history: `record-20261224-0132` (the untuned
+renderer: Rust lost 427 of 612) and `record-20261229-0903` (after the first tuning rounds: lost 3 -- two p99 rows of
+the small class and one bytes-a-call row -- whose causes were then removed: "What was tuned"). The last record also
+carries the finer figure for rows within 3% (`BENCH_FINER_K=16`: reported, not gated). The 10% regression test has
+measured allowances and a measured screen for this layer ("The 10% regression test" below).
 Records are the stage lead's, alone on a quiet machine, written as `record-<yyyymmdd-hhmm>.tsv` and `.md`, never
 overwritten. The trial below ("The trial") preceded the record and is no record.
 
