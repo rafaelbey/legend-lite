@@ -1,8 +1,461 @@
-# The SQL generation benchmark's 10% regression test's allowances (bench.py sql regress; docs/rust-port/SQL_BENCH.md):
-# per ratio and peak row -- class, door (<Dialect>/<op>, or <Dialect>/all for a peak), metric, allowance -- the most
-# an undisturbed take's test number was measured past the record's, added to the 10%.
-# NOT MEASURED YET: no row. The allowances are taken by the stage lead from undisturbed regress takes against the
-# committed record (`bench.py sql spread OUT.tsv <the record's raw.tsv> fresh=<a take's raw.tsv>...` writes
-# OUT.allowance.tsv: its rows go here). Until then every ratio and peak row of `bench.py sql regress` is red by the
-# rule "a row with no allowance is red" (no silent pass); the pass and alloc rows need none.
+# The SQL generation benchmark's 10% regression test (bench.py sql regress; docs/rust-port/SQL_BENCH.md, "The 10%
+# regression test"): ITS SCREEN'S LINES (class `screen`: side, metric, line) and ITS ALLOWANCES -- per ratio and peak
+# row: class, door (<Dialect>/<op>, or <Dialect>/all for a peak), metric, allowance: the most an undisturbed take's
+# test number was measured past the record's, added to the 10%. A pass row has none (measured: it needs none).
+#
+# MEASURED 2026-12-30 against record-20261230-0526 (its raw.tsv: rust/target/sql-bench/record-20261230-042054) by
+#   BENCH_ALLOWANCE=<a file holding the four screen rows below> bench.py sql spread OUT.tsv <the record's raw.tsv>
+#       fresh=<take>/raw.tsv x4          (OUT.allowance.tsv = the rows below; OUT.pass.tsv = the pass rows' spread)
+# over the lead's FOUR regress takes at 60c93d08e1, one after the other, on AC, lid open, both heavy slots free, no
+# Bazel command running (two idle Bazel servers, 0.0% cpu): regress-20261230-053706 (05:37 to 06:08), -061819 (06:18
+# to 06:49), -065925 (06:59 to 07:30), -074033 (07:40 to 08:11). NONE WAS LEFT OUT: all four pass the screen below.
+# What else ran (each take's head.txt samples the busiest processes at its start and its end; no sampler in between):
+# WindowServer 30% to 48% and loginwindow 20% to 35% of a core throughout; at single samples runningboardd 8%
+# (06:18), airportd 8% and WiFiAgent 6% (06:49), cloudd 12%, searchpartyuseragent 9% and findmybeaconingd 8% (07:30),
+# launchd 15% (08:11); nothing else over 5%. The 1-minute load read 3.0 to 3.7 at each start (the take waits up to
+# ten minutes for 2.5 and did not get it: the two processes above) and 7.4 to 8.7 at each end (the take's own
+# 12-thread steps).
+#
+# THE SCREEN (a take any line calls disturbed gives NO VERDICT, exit 2). Its lines are this layer's own, set between
+# the widest figure of the five undisturbed runs (the record and the four takes) and the narrowest of a deliberately
+# disturbed take (D1, 09:16 to 09:53: twelve threads of CPU load beside the whole take;
+# port-scratch/stageS/s4/allow/runs/D1.*):
+#   rust calls_per_s_Nt 1.35   a door's rounds apart (worst round / least): undisturbed at most 1.114; a round of D1
+#   java calls_per_s_Nt 1.45   against the same door's round of an undisturbed take: Rust 1.62 to 1.86, Java 1.70 to
+#                              2.61 (all 144 rows over their line, whichever one round is D1's). Java's own widest
+#                              undisturbed: 1.177.
+#   java-share calls_per_s_Nt 1.25   NOT rounds apart: over the 72 doors, the median of the record's Java
+#                              calls_per_s_Nt / calls_per_s_1t over the take's (each the best round). 0.992 to 0.996
+#                              in the four takes (a door: 0.943 to 1.040); 1.72 in D1 (a door: at least 1.53). It is
+#                              what sees other work that lasts the whole take: D1's rounds are NOT apart (Rust's
+#                              12-thread rounds at most 1.108, the yardstick's steps 1.029), and D1 flatters Rust
+#                              (Java's 12-thread calls fell 1.90x, Rust's 1.70x).
+#   java-round p50_ns 1.2      no take-level line: a door's LATENCY rows do not read a round in which Java's p50_ns
+#                              is over 1.2 times the door's least round. `query.renderStatement` is the first op a
+#                              JVM process measures and its warm-up can stop while HotSpot's background compiler is
+#                              still at work (24 processes of one door: p50 1875 to 3333 ns, falling with the
+#                              warm-up's passes; under -Xbatch 1917 to 2000): rounds up to 1.80 apart in undisturbed
+#                              takes. `query.render`, never first, is at most 1.187 apart: the line. Such a round
+#                              would flatter Rust (the rule reads the best round).
+# NOT SCREENED, because twelve threads of other work do not move them on this 16-core machine (D1 against the
+# undisturbed takes: Rust p50_ns 1.00x to 1.11x, Rust calls_per_s_1t 1.07x to 1.11x): the one-thread rows' rounds
+# (Rust's are at most 1.066 and 1.047 apart undisturbed; Java's p50 is the java-round line's). Other work heavier
+# than D1's was not measured.
+#
+# THE ALLOWANCES: 396 rows (216 latency, 144 throughput, 36 peak); 298 need none; median 0.0000; 21 over 0.02; 5 over
+# 0.05. Throughput rows at most 0.0226, peak rows at most 0.0099. THE WIDEST FIVE, all latency rows on which Rust's
+# number is flat (within 3.5% over the five runs) and JAVA'S moves:
+#   large MongoDb/query.renderStatement p99_ns 0.1642, p50_ns 0.1182: the record's Java rounds are 9750 / 6708 / 7625
+#     ns (p50), its median 14% over its least: a first-op round (above) in the record itself. A take whose two other
+#     rounds are Java-slow (06:59: 8667 / 8625 / 7000) is read from Java's fastest round alone, 12% past the record's
+#     ratio. (Without the java-round line the two rows would need 0.1012 and 0.0536.)
+#   small MySql/query.renderStatement p99_ns 0.0869, p95_ns 0.0668: Java's tail, 4667 to 11167 ns (p99) between
+#     rounds against Rust's 2625 to 2708; the record drew 6750 / 5667 / 6792. Cause of Java's range: not found.
+#   large MySql/query.render p99_ns 0.0564: Java's p99 15458 to 20416 ns between rounds, Rust's 10166 to 10291; the
+#     record's median 18709. Cause of Java's range: not found.
+# PASS ROWS (72; no allowance): each door's pass_min_ns over the run's calibration_ns against the record's: 0.926x to
+# 1.058x over the four takes (the widest: large Postgres/query.render 1.058, small Trino/query.renderStatement 1.042).
+#
+# A row with no allowance is red; a file with no screen line gives no verdict. A clean row that goes red on a quiet
+# machine is a reason to measure again (the same command over more takes, restated here), never to edit a number.
 # class	door	metric	allowance
+screen	rust	calls_per_s_Nt	1.35
+screen	java	calls_per_s_Nt	1.45
+screen	java-share	calls_per_s_Nt	1.25
+screen	java-round	p50_ns	1.2
+small	BigQuery/all	peak_rss_bytes	0.0000
+small	BigQuery/query.render	calls_per_s_1t	0.0000
+small	BigQuery/query.render	calls_per_s_Nt	0.0000
+small	BigQuery/query.render	p50_ns	0.0000
+small	BigQuery/query.render	p95_ns	0.0000
+small	BigQuery/query.render	p99_ns	0.0000
+small	BigQuery/query.renderStatement	calls_per_s_1t	0.0000
+small	BigQuery/query.renderStatement	calls_per_s_Nt	0.0000
+small	BigQuery/query.renderStatement	p50_ns	0.0000
+small	BigQuery/query.renderStatement	p95_ns	0.0370
+small	BigQuery/query.renderStatement	p99_ns	0.0090
+small	ClickHouse/all	peak_rss_bytes	0.0047
+small	ClickHouse/query.render	calls_per_s_1t	0.0000
+small	ClickHouse/query.render	calls_per_s_Nt	0.0000
+small	ClickHouse/query.render	p50_ns	0.0000
+small	ClickHouse/query.render	p95_ns	0.0000
+small	ClickHouse/query.render	p99_ns	0.0000
+small	ClickHouse/query.renderStatement	calls_per_s_1t	0.0000
+small	ClickHouse/query.renderStatement	calls_per_s_Nt	0.0000
+small	ClickHouse/query.renderStatement	p50_ns	0.0000
+small	ClickHouse/query.renderStatement	p95_ns	0.0000
+small	ClickHouse/query.renderStatement	p99_ns	0.0000
+small	Databricks/all	peak_rss_bytes	0.0000
+small	Databricks/query.render	calls_per_s_1t	0.0000
+small	Databricks/query.render	calls_per_s_Nt	0.0000
+small	Databricks/query.render	p50_ns	0.0000
+small	Databricks/query.render	p95_ns	0.0000
+small	Databricks/query.render	p99_ns	0.0000
+small	Databricks/query.renderStatement	calls_per_s_1t	0.0000
+small	Databricks/query.renderStatement	calls_per_s_Nt	0.0000
+small	Databricks/query.renderStatement	p50_ns	0.0000
+small	Databricks/query.renderStatement	p95_ns	0.0000
+small	Databricks/query.renderStatement	p99_ns	0.0000
+small	DuckDb/all	peak_rss_bytes	0.0051
+small	DuckDb/query.render	calls_per_s_1t	0.0000
+small	DuckDb/query.render	calls_per_s_Nt	0.0000
+small	DuckDb/query.render	p50_ns	0.0008
+small	DuckDb/query.render	p95_ns	0.0000
+small	DuckDb/query.render	p99_ns	0.0000
+small	DuckDb/query.renderStatement	calls_per_s_1t	0.0000
+small	DuckDb/query.renderStatement	calls_per_s_Nt	0.0116
+small	DuckDb/query.renderStatement	p50_ns	0.0000
+small	DuckDb/query.renderStatement	p95_ns	0.0000
+small	DuckDb/query.renderStatement	p99_ns	0.0000
+small	H2/all	peak_rss_bytes	0.0047
+small	H2/query.render	calls_per_s_1t	0.0000
+small	H2/query.render	calls_per_s_Nt	0.0000
+small	H2/query.render	p50_ns	0.0219
+small	H2/query.render	p95_ns	0.0154
+small	H2/query.render	p99_ns	0.0000
+small	H2/query.renderStatement	calls_per_s_1t	0.0000
+small	H2/query.renderStatement	calls_per_s_Nt	0.0000
+small	H2/query.renderStatement	p50_ns	0.0000
+small	H2/query.renderStatement	p95_ns	0.0000
+small	H2/query.renderStatement	p99_ns	0.0000
+small	MariaDb/all	peak_rss_bytes	0.0000
+small	MariaDb/query.render	calls_per_s_1t	0.0000
+small	MariaDb/query.render	calls_per_s_Nt	0.0033
+small	MariaDb/query.render	p50_ns	0.0000
+small	MariaDb/query.render	p95_ns	0.0000
+small	MariaDb/query.render	p99_ns	0.0000
+small	MariaDb/query.renderStatement	calls_per_s_1t	0.0000
+small	MariaDb/query.renderStatement	calls_per_s_Nt	0.0000
+small	MariaDb/query.renderStatement	p50_ns	0.0000
+small	MariaDb/query.renderStatement	p95_ns	0.0000
+small	MariaDb/query.renderStatement	p99_ns	0.0000
+small	MongoDb/all	peak_rss_bytes	0.0052
+small	MongoDb/query.render	calls_per_s_1t	0.0000
+small	MongoDb/query.render	calls_per_s_Nt	0.0217
+small	MongoDb/query.render	p50_ns	0.0000
+small	MongoDb/query.render	p95_ns	0.0000
+small	MongoDb/query.render	p99_ns	0.0000
+small	MongoDb/query.renderStatement	calls_per_s_1t	0.0000
+small	MongoDb/query.renderStatement	calls_per_s_Nt	0.0000
+small	MongoDb/query.renderStatement	p50_ns	0.0000
+small	MongoDb/query.renderStatement	p95_ns	0.0000
+small	MongoDb/query.renderStatement	p99_ns	0.0000
+small	MySql/all	peak_rss_bytes	0.0000
+small	MySql/query.render	calls_per_s_1t	0.0000
+small	MySql/query.render	calls_per_s_Nt	0.0064
+small	MySql/query.render	p50_ns	0.0000
+small	MySql/query.render	p95_ns	0.0000
+small	MySql/query.render	p99_ns	0.0000
+small	MySql/query.renderStatement	calls_per_s_1t	0.0000
+small	MySql/query.renderStatement	calls_per_s_Nt	0.0074
+small	MySql/query.renderStatement	p50_ns	0.0000
+small	MySql/query.renderStatement	p95_ns	0.0668
+small	MySql/query.renderStatement	p99_ns	0.0869
+small	Postgres/all	peak_rss_bytes	0.0048
+small	Postgres/query.render	calls_per_s_1t	0.0000
+small	Postgres/query.render	calls_per_s_Nt	0.0000
+small	Postgres/query.render	p50_ns	0.0000
+small	Postgres/query.render	p95_ns	0.0000
+small	Postgres/query.render	p99_ns	0.0000
+small	Postgres/query.renderStatement	calls_per_s_1t	0.0000
+small	Postgres/query.renderStatement	calls_per_s_Nt	0.0000
+small	Postgres/query.renderStatement	p50_ns	0.0000
+small	Postgres/query.renderStatement	p95_ns	0.0000
+small	Postgres/query.renderStatement	p99_ns	0.0000
+small	SQLite/all	peak_rss_bytes	0.0022
+small	SQLite/query.render	calls_per_s_1t	0.0000
+small	SQLite/query.render	calls_per_s_Nt	0.0000
+small	SQLite/query.render	p50_ns	0.0000
+small	SQLite/query.render	p95_ns	0.0000
+small	SQLite/query.render	p99_ns	0.0229
+small	SQLite/query.renderStatement	calls_per_s_1t	0.0000
+small	SQLite/query.renderStatement	calls_per_s_Nt	0.0223
+small	SQLite/query.renderStatement	p50_ns	0.0000
+small	SQLite/query.renderStatement	p95_ns	0.0000
+small	SQLite/query.renderStatement	p99_ns	0.0079
+small	Snowflake/all	peak_rss_bytes	0.0000
+small	Snowflake/query.render	calls_per_s_1t	0.0019
+small	Snowflake/query.render	calls_per_s_Nt	0.0000
+small	Snowflake/query.render	p50_ns	0.0000
+small	Snowflake/query.render	p95_ns	0.0182
+small	Snowflake/query.render	p99_ns	0.0000
+small	Snowflake/query.renderStatement	calls_per_s_1t	0.0000
+small	Snowflake/query.renderStatement	calls_per_s_Nt	0.0000
+small	Snowflake/query.renderStatement	p50_ns	0.0000
+small	Snowflake/query.renderStatement	p95_ns	0.0000
+small	Snowflake/query.renderStatement	p99_ns	0.0000
+small	Trino/all	peak_rss_bytes	0.0024
+small	Trino/query.render	calls_per_s_1t	0.0000
+small	Trino/query.render	calls_per_s_Nt	0.0000
+small	Trino/query.render	p50_ns	0.0011
+small	Trino/query.render	p95_ns	0.0305
+small	Trino/query.render	p99_ns	0.0000
+small	Trino/query.renderStatement	calls_per_s_1t	0.0000
+small	Trino/query.renderStatement	calls_per_s_Nt	0.0000
+small	Trino/query.renderStatement	p50_ns	0.0000
+small	Trino/query.renderStatement	p95_ns	0.0000
+small	Trino/query.renderStatement	p99_ns	0.0000
+medium	BigQuery/all	peak_rss_bytes	0.0018
+medium	BigQuery/query.render	calls_per_s_1t	0.0000
+medium	BigQuery/query.render	calls_per_s_Nt	0.0015
+medium	BigQuery/query.render	p50_ns	0.0000
+medium	BigQuery/query.render	p95_ns	0.0000
+medium	BigQuery/query.render	p99_ns	0.0000
+medium	BigQuery/query.renderStatement	calls_per_s_1t	0.0000
+medium	BigQuery/query.renderStatement	calls_per_s_Nt	0.0014
+medium	BigQuery/query.renderStatement	p50_ns	0.0000
+medium	BigQuery/query.renderStatement	p95_ns	0.0000
+medium	BigQuery/query.renderStatement	p99_ns	0.0000
+medium	ClickHouse/all	peak_rss_bytes	0.0093
+medium	ClickHouse/query.render	calls_per_s_1t	0.0000
+medium	ClickHouse/query.render	calls_per_s_Nt	0.0000
+medium	ClickHouse/query.render	p50_ns	0.0000
+medium	ClickHouse/query.render	p95_ns	0.0000
+medium	ClickHouse/query.render	p99_ns	0.0000
+medium	ClickHouse/query.renderStatement	calls_per_s_1t	0.0000
+medium	ClickHouse/query.renderStatement	calls_per_s_Nt	0.0000
+medium	ClickHouse/query.renderStatement	p50_ns	0.0000
+medium	ClickHouse/query.renderStatement	p95_ns	0.0000
+medium	ClickHouse/query.renderStatement	p99_ns	0.0000
+medium	Databricks/all	peak_rss_bytes	0.0099
+medium	Databricks/query.render	calls_per_s_1t	0.0000
+medium	Databricks/query.render	calls_per_s_Nt	0.0000
+medium	Databricks/query.render	p50_ns	0.0000
+medium	Databricks/query.render	p95_ns	0.0100
+medium	Databricks/query.render	p99_ns	0.0029
+medium	Databricks/query.renderStatement	calls_per_s_1t	0.0000
+medium	Databricks/query.renderStatement	calls_per_s_Nt	0.0055
+medium	Databricks/query.renderStatement	p50_ns	0.0000
+medium	Databricks/query.renderStatement	p95_ns	0.0000
+medium	Databricks/query.renderStatement	p99_ns	0.0000
+medium	DuckDb/all	peak_rss_bytes	0.0000
+medium	DuckDb/query.render	calls_per_s_1t	0.0000
+medium	DuckDb/query.render	calls_per_s_Nt	0.0000
+medium	DuckDb/query.render	p50_ns	0.0000
+medium	DuckDb/query.render	p95_ns	0.0000
+medium	DuckDb/query.render	p99_ns	0.0000
+medium	DuckDb/query.renderStatement	calls_per_s_1t	0.0000
+medium	DuckDb/query.renderStatement	calls_per_s_Nt	0.0144
+medium	DuckDb/query.renderStatement	p50_ns	0.0000
+medium	DuckDb/query.renderStatement	p95_ns	0.0000
+medium	DuckDb/query.renderStatement	p99_ns	0.0000
+medium	H2/all	peak_rss_bytes	0.0018
+medium	H2/query.render	calls_per_s_1t	0.0000
+medium	H2/query.render	calls_per_s_Nt	0.0097
+medium	H2/query.render	p50_ns	0.0000
+medium	H2/query.render	p95_ns	0.0084
+medium	H2/query.render	p99_ns	0.0036
+medium	H2/query.renderStatement	calls_per_s_1t	0.0000
+medium	H2/query.renderStatement	calls_per_s_Nt	0.0096
+medium	H2/query.renderStatement	p50_ns	0.0000
+medium	H2/query.renderStatement	p95_ns	0.0000
+medium	H2/query.renderStatement	p99_ns	0.0000
+medium	MariaDb/all	peak_rss_bytes	0.0000
+medium	MariaDb/query.render	calls_per_s_1t	0.0000
+medium	MariaDb/query.render	calls_per_s_Nt	0.0000
+medium	MariaDb/query.render	p50_ns	0.0000
+medium	MariaDb/query.render	p95_ns	0.0000
+medium	MariaDb/query.render	p99_ns	0.0000
+medium	MariaDb/query.renderStatement	calls_per_s_1t	0.0000
+medium	MariaDb/query.renderStatement	calls_per_s_Nt	0.0000
+medium	MariaDb/query.renderStatement	p50_ns	0.0000
+medium	MariaDb/query.renderStatement	p95_ns	0.0000
+medium	MariaDb/query.renderStatement	p99_ns	0.0040
+medium	MongoDb/all	peak_rss_bytes	0.0000
+medium	MongoDb/query.render	calls_per_s_1t	0.0000
+medium	MongoDb/query.render	calls_per_s_Nt	0.0000
+medium	MongoDb/query.render	p50_ns	0.0000
+medium	MongoDb/query.render	p95_ns	0.0000
+medium	MongoDb/query.render	p99_ns	0.0000
+medium	MongoDb/query.renderStatement	calls_per_s_1t	0.0000
+medium	MongoDb/query.renderStatement	calls_per_s_Nt	0.0000
+medium	MongoDb/query.renderStatement	p50_ns	0.0000
+medium	MongoDb/query.renderStatement	p95_ns	0.0000
+medium	MongoDb/query.renderStatement	p99_ns	0.0000
+medium	MySql/all	peak_rss_bytes	0.0000
+medium	MySql/query.render	calls_per_s_1t	0.0000
+medium	MySql/query.render	calls_per_s_Nt	0.0000
+medium	MySql/query.render	p50_ns	0.0000
+medium	MySql/query.render	p95_ns	0.0000
+medium	MySql/query.render	p99_ns	0.0000
+medium	MySql/query.renderStatement	calls_per_s_1t	0.0000
+medium	MySql/query.renderStatement	calls_per_s_Nt	0.0000
+medium	MySql/query.renderStatement	p50_ns	0.0000
+medium	MySql/query.renderStatement	p95_ns	0.0000
+medium	MySql/query.renderStatement	p99_ns	0.0000
+medium	Postgres/all	peak_rss_bytes	0.0037
+medium	Postgres/query.render	calls_per_s_1t	0.0000
+medium	Postgres/query.render	calls_per_s_Nt	0.0000
+medium	Postgres/query.render	p50_ns	0.0000
+medium	Postgres/query.render	p95_ns	0.0000
+medium	Postgres/query.render	p99_ns	0.0000
+medium	Postgres/query.renderStatement	calls_per_s_1t	0.0000
+medium	Postgres/query.renderStatement	calls_per_s_Nt	0.0046
+medium	Postgres/query.renderStatement	p50_ns	0.0000
+medium	Postgres/query.renderStatement	p95_ns	0.0000
+medium	Postgres/query.renderStatement	p99_ns	0.0000
+medium	SQLite/all	peak_rss_bytes	0.0034
+medium	SQLite/query.render	calls_per_s_1t	0.0000
+medium	SQLite/query.render	calls_per_s_Nt	0.0001
+medium	SQLite/query.render	p50_ns	0.0000
+medium	SQLite/query.render	p95_ns	0.0000
+medium	SQLite/query.render	p99_ns	0.0000
+medium	SQLite/query.renderStatement	calls_per_s_1t	0.0000
+medium	SQLite/query.renderStatement	calls_per_s_Nt	0.0006
+medium	SQLite/query.renderStatement	p50_ns	0.0000
+medium	SQLite/query.renderStatement	p95_ns	0.0000
+medium	SQLite/query.renderStatement	p99_ns	0.0000
+medium	Snowflake/all	peak_rss_bytes	0.0036
+medium	Snowflake/query.render	calls_per_s_1t	0.0000
+medium	Snowflake/query.render	calls_per_s_Nt	0.0000
+medium	Snowflake/query.render	p50_ns	0.0000
+medium	Snowflake/query.render	p95_ns	0.0000
+medium	Snowflake/query.render	p99_ns	0.0000
+medium	Snowflake/query.renderStatement	calls_per_s_1t	0.0000
+medium	Snowflake/query.renderStatement	calls_per_s_Nt	0.0000
+medium	Snowflake/query.renderStatement	p50_ns	0.0000
+medium	Snowflake/query.renderStatement	p95_ns	0.0000
+medium	Snowflake/query.renderStatement	p99_ns	0.0000
+medium	Trino/all	peak_rss_bytes	0.0000
+medium	Trino/query.render	calls_per_s_1t	0.0000
+medium	Trino/query.render	calls_per_s_Nt	0.0000
+medium	Trino/query.render	p50_ns	0.0000
+medium	Trino/query.render	p95_ns	0.0047
+medium	Trino/query.render	p99_ns	0.0000
+medium	Trino/query.renderStatement	calls_per_s_1t	0.0000
+medium	Trino/query.renderStatement	calls_per_s_Nt	0.0000
+medium	Trino/query.renderStatement	p50_ns	0.0000
+medium	Trino/query.renderStatement	p95_ns	0.0000
+medium	Trino/query.renderStatement	p99_ns	0.0000
+large	BigQuery/all	peak_rss_bytes	0.0030
+large	BigQuery/query.render	calls_per_s_1t	0.0000
+large	BigQuery/query.render	calls_per_s_Nt	0.0000
+large	BigQuery/query.render	p50_ns	0.0000
+large	BigQuery/query.render	p95_ns	0.0000
+large	BigQuery/query.render	p99_ns	0.0000
+large	BigQuery/query.renderStatement	calls_per_s_1t	0.0000
+large	BigQuery/query.renderStatement	calls_per_s_Nt	0.0000
+large	BigQuery/query.renderStatement	p50_ns	0.0000
+large	BigQuery/query.renderStatement	p95_ns	0.0000
+large	BigQuery/query.renderStatement	p99_ns	0.0104
+large	ClickHouse/all	peak_rss_bytes	0.0000
+large	ClickHouse/query.render	calls_per_s_1t	0.0000
+large	ClickHouse/query.render	calls_per_s_Nt	0.0000
+large	ClickHouse/query.render	p50_ns	0.0000
+large	ClickHouse/query.render	p95_ns	0.0000
+large	ClickHouse/query.render	p99_ns	0.0000
+large	ClickHouse/query.renderStatement	calls_per_s_1t	0.0214
+large	ClickHouse/query.renderStatement	calls_per_s_Nt	0.0226
+large	ClickHouse/query.renderStatement	p50_ns	0.0253
+large	ClickHouse/query.renderStatement	p95_ns	0.0283
+large	ClickHouse/query.renderStatement	p99_ns	0.0402
+large	Databricks/all	peak_rss_bytes	0.0016
+large	Databricks/query.render	calls_per_s_1t	0.0000
+large	Databricks/query.render	calls_per_s_Nt	0.0000
+large	Databricks/query.render	p50_ns	0.0112
+large	Databricks/query.render	p95_ns	0.0000
+large	Databricks/query.render	p99_ns	0.0000
+large	Databricks/query.renderStatement	calls_per_s_1t	0.0000
+large	Databricks/query.renderStatement	calls_per_s_Nt	0.0000
+large	Databricks/query.renderStatement	p50_ns	0.0000
+large	Databricks/query.renderStatement	p95_ns	0.0000
+large	Databricks/query.renderStatement	p99_ns	0.0000
+large	DuckDb/all	peak_rss_bytes	0.0006
+large	DuckDb/query.render	calls_per_s_1t	0.0000
+large	DuckDb/query.render	calls_per_s_Nt	0.0000
+large	DuckDb/query.render	p50_ns	0.0110
+large	DuckDb/query.render	p95_ns	0.0000
+large	DuckDb/query.render	p99_ns	0.0000
+large	DuckDb/query.renderStatement	calls_per_s_1t	0.0000
+large	DuckDb/query.renderStatement	calls_per_s_Nt	0.0000
+large	DuckDb/query.renderStatement	p50_ns	0.0214
+large	DuckDb/query.renderStatement	p95_ns	0.0057
+large	DuckDb/query.renderStatement	p99_ns	0.0027
+large	H2/all	peak_rss_bytes	0.0000
+large	H2/query.render	calls_per_s_1t	0.0002
+large	H2/query.render	calls_per_s_Nt	0.0019
+large	H2/query.render	p50_ns	0.0122
+large	H2/query.render	p95_ns	0.0050
+large	H2/query.render	p99_ns	0.0106
+large	H2/query.renderStatement	calls_per_s_1t	0.0176
+large	H2/query.renderStatement	calls_per_s_Nt	0.0171
+large	H2/query.renderStatement	p50_ns	0.0260
+large	H2/query.renderStatement	p95_ns	0.0000
+large	H2/query.renderStatement	p99_ns	0.0000
+large	MariaDb/all	peak_rss_bytes	0.0030
+large	MariaDb/query.render	calls_per_s_1t	0.0000
+large	MariaDb/query.render	calls_per_s_Nt	0.0000
+large	MariaDb/query.render	p50_ns	0.0000
+large	MariaDb/query.render	p95_ns	0.0000
+large	MariaDb/query.render	p99_ns	0.0000
+large	MariaDb/query.renderStatement	calls_per_s_1t	0.0000
+large	MariaDb/query.renderStatement	calls_per_s_Nt	0.0077
+large	MariaDb/query.renderStatement	p50_ns	0.0118
+large	MariaDb/query.renderStatement	p95_ns	0.0000
+large	MariaDb/query.renderStatement	p99_ns	0.0050
+large	MongoDb/all	peak_rss_bytes	0.0000
+large	MongoDb/query.render	calls_per_s_1t	0.0000
+large	MongoDb/query.render	calls_per_s_Nt	0.0000
+large	MongoDb/query.render	p50_ns	0.0000
+large	MongoDb/query.render	p95_ns	0.0000
+large	MongoDb/query.render	p99_ns	0.0000
+large	MongoDb/query.renderStatement	calls_per_s_1t	0.0000
+large	MongoDb/query.renderStatement	calls_per_s_Nt	0.0000
+large	MongoDb/query.renderStatement	p50_ns	0.1182
+large	MongoDb/query.renderStatement	p95_ns	0.0315
+large	MongoDb/query.renderStatement	p99_ns	0.1642
+large	MySql/all	peak_rss_bytes	0.0060
+large	MySql/query.render	calls_per_s_1t	0.0000
+large	MySql/query.render	calls_per_s_Nt	0.0000
+large	MySql/query.render	p50_ns	0.0000
+large	MySql/query.render	p95_ns	0.0108
+large	MySql/query.render	p99_ns	0.0564
+large	MySql/query.renderStatement	calls_per_s_1t	0.0000
+large	MySql/query.renderStatement	calls_per_s_Nt	0.0054
+large	MySql/query.renderStatement	p50_ns	0.0000
+large	MySql/query.renderStatement	p95_ns	0.0000
+large	MySql/query.renderStatement	p99_ns	0.0098
+large	Postgres/all	peak_rss_bytes	0.0003
+large	Postgres/query.render	calls_per_s_1t	0.0000
+large	Postgres/query.render	calls_per_s_Nt	0.0009
+large	Postgres/query.render	p50_ns	0.0000
+large	Postgres/query.render	p95_ns	0.0000
+large	Postgres/query.render	p99_ns	0.0000
+large	Postgres/query.renderStatement	calls_per_s_1t	0.0000
+large	Postgres/query.renderStatement	calls_per_s_Nt	0.0000
+large	Postgres/query.renderStatement	p50_ns	0.0000
+large	Postgres/query.renderStatement	p95_ns	0.0135
+large	Postgres/query.renderStatement	p99_ns	0.0000
+large	SQLite/all	peak_rss_bytes	0.0006
+large	SQLite/query.render	calls_per_s_1t	0.0000
+large	SQLite/query.render	calls_per_s_Nt	0.0000
+large	SQLite/query.render	p50_ns	0.0082
+large	SQLite/query.render	p95_ns	0.0092
+large	SQLite/query.render	p99_ns	0.0001
+large	SQLite/query.renderStatement	calls_per_s_1t	0.0000
+large	SQLite/query.renderStatement	calls_per_s_Nt	0.0000
+large	SQLite/query.renderStatement	p50_ns	0.0100
+large	SQLite/query.renderStatement	p95_ns	0.0000
+large	SQLite/query.renderStatement	p99_ns	0.0000
+large	Snowflake/all	peak_rss_bytes	0.0000
+large	Snowflake/query.render	calls_per_s_1t	0.0000
+large	Snowflake/query.render	calls_per_s_Nt	0.0064
+large	Snowflake/query.render	p50_ns	0.0235
+large	Snowflake/query.render	p95_ns	0.0150
+large	Snowflake/query.render	p99_ns	0.0204
+large	Snowflake/query.renderStatement	calls_per_s_1t	0.0000
+large	Snowflake/query.renderStatement	calls_per_s_Nt	0.0000
+large	Snowflake/query.renderStatement	p50_ns	0.0017
+large	Snowflake/query.renderStatement	p95_ns	0.0000
+large	Snowflake/query.renderStatement	p99_ns	0.0123
+large	Trino/all	peak_rss_bytes	0.0021
+large	Trino/query.render	calls_per_s_1t	0.0000
+large	Trino/query.render	calls_per_s_Nt	0.0000
+large	Trino/query.render	p50_ns	0.0000
+large	Trino/query.render	p95_ns	0.0000
+large	Trino/query.render	p99_ns	0.0000
+large	Trino/query.renderStatement	calls_per_s_1t	0.0000
+large	Trino/query.renderStatement	calls_per_s_Nt	0.0000
+large	Trino/query.renderStatement	p50_ns	0.0000
+large	Trino/query.renderStatement	p95_ns	0.0000
+large	Trino/query.renderStatement	p99_ns	0.0113

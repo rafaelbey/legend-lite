@@ -6,7 +6,9 @@ LAYER is `parser` (the default: docs/rust-port/PARSER_BENCH.md; every command be
 unchanged) or `sql` (SQL generation: docs/rust-port/SQL_BENCH.md; its harnesses rust/lite-dialect/benches and
 SqlBench.java, its inputs sql_inputs.py, its records docs/rust-port/sql-bench/, its allowances
 sql-regress-allowance.tsv; the modes record, trial, regress, probe, table, check, spread, selftest, and `verify`: both
-sides' answers held to Java's frozen SQL text, nothing timed).
+sides' answers held to Java's frozen SQL text, nothing timed; its regression rule differs from the parser's in its
+yardstick (YARDSTICK), its screen (the allowance file's `screen` rows: `screen_lines`, `java_share`) and the rounds
+a latency row reads (`java_slow_rounds`): SQL_BENCH.md, "The 10% regression test").
 
   bench.py record     the record: everything, at full length, on a quiet machine; writes OUT and, when it ends,
                       docs/rust-port/parser-bench/record-<time>.tsv and .md beside the earlier records, which it
@@ -106,6 +108,11 @@ ALLOWANCE = os.environ.get("BENCH_ALLOWANCE") or os.path.join(
     HERE, "sql-regress-allowance.tsv" if LAYER == "sql" else "regress-allowance.tsv")
 # the finer figure (SQL generation, opt-in): K calls of one statement a sample; unset, nothing of it runs or is written
 FINER_K = int(os.environ.get("BENCH_FINER_K") or 0) if LAYER == "sql" else 0
+# The regression test's yardstick. The parser's: the run's fastest calibration run (`calibration_min_ns`). SQL
+# generation's: the median over the run's steps of each step's median run (`calibration_ns`; a record holds both) --
+# measured 2026-12-30 (docs/rust-port/SQL_BENCH.md, "The 10% regression test"): the fastest run of a run is its FIRST
+# step's, taken before the machine has worked, and moves 8.86M to 10.69M ns between runs; the median moves 0.5%.
+YARDSTICK = "calibration_ns" if LAYER == "sql" else "calibration_min_ns"
 FINER_CLASSES = tuple((os.environ.get("BENCH_FINER_CLASSES") or "small").split(","))
 FINER = tuple(f"{p}_k{k}_ns" for k in (1, FINER_K) for p in ("p50", "p95", "p99")) + ("tick_on_share_k1",) \
     if FINER_K else ()
@@ -840,12 +847,24 @@ def cost(metric, java, rust):
     return rust / java if metric in PERCENTILES else java / rust
 
 
-def fresh_cost(rounds, klass, door, metric):
+def fresh_cost(rounds, klass, door, metric, java_round=None):
     """A fresh run's cost of a ratio row: the BEST round's, each round's ratio taken from that round's two sides
-    (measured minutes apart; other work on the machine only ever adds to a side). None when a side is missing."""
+    (measured minutes apart; other work on the machine only ever adds to a side). None when a side is missing.
+    `java_round` (SQL generation: the screen's `java-round` line): a LATENCY row does not read a round in which the
+    door's Java `p50_ns` is over that many times its least round's -- Java's process measured before its compiler had
+    finished, a round that would flatter Rust."""
     java, rust = rounds.get(("java", klass, door, metric), {}), rounds.get(("rust", klass, door, metric), {})
-    both = [cost(metric, java[r], rust[r]) for r in java if r in rust and java[r] > 0 and rust[r] > 0]
+    use = [r for r in java if r in rust and java[r] > 0 and rust[r] > 0]
+    if java_round and metric in PERCENTILES:
+        use = [r for r in use if r not in java_slow_rounds(rounds, klass, door, java_round)]
+    both = [cost(metric, java[r], rust[r]) for r in use]
     return min(both) if both else None
+
+
+def java_slow_rounds(rounds, klass, door, java_round):
+    """The rounds of a door in which Java's `p50_ns` is over `java_round` times its least round's."""
+    p50 = {r: v for r, v in rounds.get(("java", klass, door, "p50_ns"), {}).items() if v > 0}
+    return {r for r, v in p50.items() if v > java_round * min(p50.values())} if java_round else set()
 
 
 # A take is DISTURBED when a side's number of a class and door in one round is over this many times its least
@@ -856,28 +875,76 @@ def fresh_cost(rounds, klass, door, metric):
 DISTURBED = {"p50_ns": 1.5, "calls_per_s_1t": 2.0, "calls_per_s_Nt": 2.0}
 
 
-def disturbed(rounds):
+def disturbed(rounds, lines=None):
     """The (side, class, door, metric, worst round / least round) of every median latency and throughput whose rounds
     are over DISTURBED apart. Such a take gives no verdict: the ratio rule reads the best round, and a round in which
     JAVA was held up flatters Rust (a real loss would pass), as one in which Rust was held up could turn a clean row
-    red."""
+    red. `lines` (SQL generation): that layer's own lines, (side, metric) -> line, read from its allowance file
+    (`screen_lines`); a side and metric with no line there is not screened."""
     out = []
     for (side, klass, door, metric), by_round in sorted(rounds.items()):
-        if metric in DISTURBED and side in ("java", "rust") and klass not in UNGATED and len(by_round) > 1:
+        line = DISTURBED.get(metric) if lines is None else lines.get((side, metric))
+        if line is not None and side in ("java", "rust") and klass not in UNGATED and len(by_round) > 1:
             least = min(by_round.values())
-            if least > 0 and max(by_round.values()) / least > DISTURBED[metric]:
+            if least > 0 and max(by_round.values()) / least > line:
                 out.append((side, klass, door, metric, max(by_round.values()) / least))
     return out
+
+
+def screen_lines(allowance):
+    """SQL generation's screen, kept beside its allowances (sql-regress-allowance.tsv's rows of class `screen`: side,
+    metric, line): (side, metric) -> line. Two sides are no rounds-apart line: `java-round` is `fresh_cost`'s, and
+    `java-share` is `java_share`'s."""
+    return {(door, metric): line for (klass, door, metric), line in allowance.items() if klass == "screen"}
+
+
+def java_share(record_path, rounds):
+    """How much less of the machine Java's N threads got in this take than in the record: over the gated doors, the
+    median of the record's `calls_per_s_Nt / calls_per_s_1t` of JAVA over the take's (each the best round). Java is
+    main's on both sides of the comparison, so the figure is the machine's state, not the port's: 0.99 to 1.00 in
+    undisturbed takes, 1.72 beside twelve threads of other work, a state no rounds-apart line sees (every round is
+    held up alike) and one that flatters Rust (Java's 12-thread figure fell 1.90x, Rust's 1.70x). None when the
+    record or the take holds no such pair. `record_path`: a record's .tsv, or (`spread`) a record-length run's
+    numbers as `load` gives them, the same statistic."""
+    then = {}
+    if isinstance(record_path, dict):
+        then = {k[1:]: v for k, v in record_path.items() if k[0] == "java" and k[3] in THROUGHPUTS and k[1] not in UNGATED}
+    else:
+        with open(record_path, encoding="utf-8") as f:
+            for line in f:
+                cells = line.rstrip("\n").split("\t")
+                if not line.startswith("#") and cells[2] in THROUGHPUTS and cells[0] not in UNGATED and cells[3]:
+                    then[(cells[0], cells[1], cells[2])] = float(cells[3])
+    over = []
+    for (klass, door, metric), wide in then.items():
+        one = then.get((klass, door, "calls_per_s_1t"))
+        now_wide = rounds.get(("java", klass, door, "calls_per_s_Nt"), {}).values()
+        now_one = rounds.get(("java", klass, door, "calls_per_s_1t"), {}).values()
+        if metric == "calls_per_s_Nt" and one and now_wide and now_one and max(now_wide) > 0:
+            over.append((wide / one) / (max(now_wide) / max(now_one)))
+    return statistics.median(over) if over else None
 
 
 def held(record_path, rounds, allowance):
     """The regression rule over a take, after the disturbance screen: prints, and returns the exit code -- 0 green,
     1 red, 2 no verdict (a disturbed take: run it again on a quiet machine)."""
     red, checked = regress_check(record_path, rounds, allowance)
-    upset = disturbed(rounds)
+    lines = screen_lines(allowance) if LAYER == "sql" else None
+    upset = disturbed(rounds, lines)
     for side, klass, door, metric, apart in upset:
         print(f"DISTURBED\t{side}\t{klass}\t{door}\t{metric}\tits rounds are {apart:.2f}x apart "
-              f"(the line: {DISTURBED[metric]}x)")
+              f"(the line: {DISTURBED[metric] if lines is None else lines[(side, metric)]}x)")
+    share = java_share(record_path, rounds) if lines and ("java-share", "calls_per_s_Nt") in lines else None
+    if share is not None and share > lines[("java-share", "calls_per_s_Nt")]:
+        upset.append(("java", "-", "-", "calls_per_s_Nt", share))
+        print(f"DISTURBED\tjava\tevery door\tcalls_per_s_Nt over calls_per_s_1t\tthe record's is {share:.2f}x this "
+              f"take's (the median door; the line: {lines[('java-share', 'calls_per_s_Nt')]}x): other work had the "
+              "machine throughout")
+    if lines is not None and not any(side in ("java", "rust") for side, _ in lines):
+        # no silent pass: a layer whose screen is not measured gives no verdict
+        print(f"{checked} numbers held to the record ({os.path.basename(record_path)}; allocator {ALLOCATOR}), "
+              f"{len(red)} red; NO VERDICT: {os.path.basename(ALLOWANCE)} holds no screen line (class `screen`)")
+        return 2
     print(f"{checked} numbers held to the record ({os.path.basename(record_path)}; allocator {ALLOCATOR}), {len(red)} red "
           "(worse by more than 10% plus the row's allowance, or not measured)"
           + (f"; NO VERDICT: the take was disturbed ({len(upset)} numbers too far apart between rounds): "
@@ -906,9 +973,11 @@ def regress_check(record_path, rounds, allowance):
     the record the fresh run did not measure):
     pass     each class and door's pass_min_ns (its fastest pass) over the same run's calibration_min_ns (the
              yardstick is measured on the machine the test runs on; minima, a busy machine only ever adds time);
+             SQL generation's yardstick is the run's calibration_ns (YARDSTICK), on both sides;
     alloc    alloc_bytes_per_call, which is exact; no allowance;
     ratio    p50/p95/p99_ns and calls_per_s_1t/_Nt: Rust's cost against JAVA'S IN THE SAME RUN (rust/java of a
-             latency, java/rust of a throughput), the best of the run's rounds, against the record's same ratio;
+             latency, java/rust of a throughput), the best of the run's rounds, against the record's same ratio
+             (SQL generation: a latency row reads no round the screen's `java-round` line calls Java-slow);
     peak     peak_rss_bytes of the Rust side, against the record's."""
     record = {}
     with open(record_path, encoding="utf-8") as f:
@@ -920,8 +989,9 @@ def regress_check(record_path, rounds, allowance):
                 record[(klass, door, metric)] = (float(java) if java else None, float(rust))
     fresh = {k: (min(v.values()) if k[3].endswith("_min_ns") else statistics.median(v.values())) for k, v in rounds.items()}
     red, checked = [], 0
-    calib_then = record.get(("-", "-", "calibration_min_ns"), (None, None))[1]
-    calib_now = fresh.get(("rust", "-", "-", "calibration_min_ns"))
+    calib_then = record.get(("-", "-", YARDSTICK), (None, None))[1]
+    calib_now = fresh.get(("rust", "-", "-", YARDSTICK))
+    java_round = allowance.get(("screen", "java-round", "p50_ns")) if LAYER == "sql" else None
     for (klass, door, metric), (java_then, then) in sorted(record.items()):
         if klass in UNGATED:
             continue
@@ -936,9 +1006,12 @@ def regress_check(record_path, rounds, allowance):
             kind = "ratio"
             if not java_then:
                 continue
-            q = fresh_cost(rounds, klass, door, metric)
+            q = fresh_cost(rounds, klass, door, metric, java_round)
             worse = q / cost(metric, java_then, then) if q is not None else None
             shown = "" if q is None else f"\tcost against java: record {cost(metric, java_then, then):.4f}, now {q:.4f}"
+            unread = java_slow_rounds(rounds, klass, door, java_round) if metric in PERCENTILES else ()
+            if unread and q is not None:
+                shown += f" (Java-slow rounds not read: {', '.join(str(int(r) + 1) for r in sorted(unread))})"
             missing = allowance.get((klass, door, metric))
         elif metric == "peak_rss_bytes":
             kind, worse = "peak", (now / then if now is not None else None)
@@ -967,7 +1040,7 @@ def selftest():
     fast nothing moves; a row with no allowance, or that the run did not measure, is red."""
     import tempfile
     with tempfile.NamedTemporaryFile("w", suffix=".tsv", delete=False) as f:
-        f.write("# test\n-\t-\tcalibration_min_ns\t\t100\t\treported\t\n")
+        f.write(f"# test\n-\t-\t{YARDSTICK}\t\t100\t\treported\t\n")
         f.write("small\tspec\tpass_min_ns\t900\t500\t0.5\treported\t\n")
         f.write("small\tspec\talloc_bytes_per_call\t9000\t2000\t0.2\trust wins\t\n")
         f.write("small\tspec\tp99_ns\t3000\t2000\t0.6667\trust wins\t\n")
@@ -979,7 +1052,7 @@ def selftest():
     def run(speed=1.0, pass_=1.0, alloc=1.0, p99=(1.0, 1.0, 1.0), nt=(1.0, 1.0, 1.0), rss=1.0, drop=None):
         """A fresh run: the record's numbers on a machine `speed` times slower, each Rust number worse by its factor
         (p99 and nt: one factor a round)."""
-        rounds = {("rust", "-", "-", "calibration_min_ns"): {"0.small": 100 * speed},
+        rounds = {("rust", "-", "-", YARDSTICK): {"0.small": 100 * speed},
                   ("rust", "small", "spec", "pass_min_ns"): {"0": 500 * speed * pass_},
                   ("rust", "small", "spec", "alloc_bytes_per_call"): {"0": 2000 * alloc},
                   ("rust", "small", "all", "peak_rss_bytes"): {"0": 4000000 * rss},
@@ -1034,8 +1107,83 @@ def selftest():
         if not ok:
             fails.append(name)
     os.unlink(f.name)
-    print(f"selftest: {len(cases) + 4 - len(fails)} of {len(cases) + 4} cases hold")
+    extra = sql_selftest(run, allowance, fails) if LAYER == "sql" else 0
+    print(f"selftest: {len(cases) + 4 + extra - len(fails)} of {len(cases) + 4 + extra} cases hold")
     sys.exit(1 if fails else 0)
+
+
+def sql_selftest(run, allowance, fails):
+    """SQL generation's own branches of the rule: the yardstick (the steps' median, not the run's fastest run), the
+    screen's lines read from the allowance file, a Java-slow round not read by a latency row. Returns the case count."""
+    import contextlib
+    import io
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".tsv", delete=False) as f:
+        f.write("# test\n-\t-\tcalibration_min_ns\t\t90\t\treported\t\n-\t-\tcalibration_ns\t\t100\t\treported\t\n")
+        f.write("small\tspec\tpass_min_ns\t900\t500\t0.5\treported\t\n")
+        f.write("small\tspec\tp50_ns\t1000\t320\t0.32\trust wins\t\n")
+        f.write("small\tspec\tp99_ns\t3000\t2000\t0.6667\trust wins\t\n")
+        f.write("small\tspec\tcalls_per_s_1t\t250000\t1000000\t4\trust wins\t\n")
+        f.write("small\tspec\tcalls_per_s_Nt\t1000000\t4000000\t4\trust wins\t\n")
+    screen = {("screen", "rust", "p50_ns"): 1.25, ("screen", "java", "calls_per_s_Nt"): 1.5,
+              ("screen", "java-round", "p50_ns"): 1.2, ("screen", "java-share", "calls_per_s_Nt"): 1.25}
+    allow = {**allowance, **screen, ("small", "spec", "p50_ns"): 0.0, ("small", "spec", "calls_per_s_1t"): 0.0}
+
+    def take(steps=(100, 100, 100), fastest=90, pass_=1.0, java_p50=(1000, 1000, 1000), rust_p50=(320, 320, 320),
+             p99=(1.0, 1.0, 1.0), java_nt=1.0, rust_nt=1.0, one=1.0):
+        """`java_nt`, `rust_nt`: how many times fewer 12-thread calls a side makes in every round; `one`: one-thread."""
+        rounds = run(p99=p99)
+        for r in range(3):
+            rounds[("java", "small", "spec", "calls_per_s_Nt")][str(r)] = 1000000 / java_nt
+            rounds[("rust", "small", "spec", "calls_per_s_Nt")][str(r)] = 4000000 / rust_nt
+        rounds[("java", "small", "spec", "calls_per_s_1t")] = {str(r): 250000 / one for r in range(3)}
+        rounds[("rust", "small", "spec", "calls_per_s_1t")] = {str(r): 1000000 / one for r in range(3)}
+        del rounds[("rust", "-", "-", YARDSTICK)]
+        rounds[("rust", "-", "-", "calibration_ns")] = {f"{i}.small": v for i, v in enumerate(steps)}
+        rounds[("rust", "-", "-", "calibration_min_ns")] = {"0.small": fastest, "1.small": 95, "2.small": 95}
+        rounds[("rust", "small", "spec", "pass_min_ns")] = {"0": 500 * pass_}
+        rounds[("java", "small", "spec", "p50_ns")] = {str(r): float(v) for r, v in enumerate(java_p50)}
+        rounds[("rust", "small", "spec", "p50_ns")] = {str(r): float(v) for r, v in enumerate(rust_p50)}
+        return rounds
+
+    slow = (1800, 1000, 1000)
+    cases = (
+        ("the record again", take(), allow, 0, 0, 0),
+        ("the run's fastest yardstick run 13% faster than the record's (one fast first step): no pass row moves",
+         take(fastest=78), allow, 0, 0, 0),
+        ("one yardstick step 30% slow: the steps' median holds", take(steps=(100, 130, 100)), allow, 0, 0, 0),
+        ("pass 11% worse over the steps' median", take(pass_=1.11), allow, 1, 0, 0),
+        ("Java's p50 1.8x in one round (its compiler not done), Rust the record's: a verdict, green",
+         take(java_p50=slow), allow, 0, 0, 0),
+        ("that round, and Rust's p50 60% worse in every round: red (the round is not read)",
+         take(java_p50=slow, rust_p50=(512, 512, 512)), allow, 1, 0, 0),
+        ("that round, and Rust's p99 16% worse in the other two: red (the door's latency rows read none of it)",
+         take(java_p50=slow, p99=(1.0, 1.16, 1.16)), allow, 1, 0, 0),
+        ("no java-round line: that p99 is read from the Java-slow round's own pair, as the parser's rule",
+         take(java_p50=slow, p99=(1.0, 1.16, 1.16)), {k: v for k, v in allow.items() if k[1] != "java-round"}, 0, 0, 0),
+        ("Java's p50 rounds 1.15x apart, Rust's 15% worse: every round read, the best is the record's", take(java_p50=(1150, 1000, 1000), rust_p50=(368, 368, 368)),
+         allow, 0, 0, 0),
+        ("Rust's p50 rounds 1.3x apart (the line 1.25): no verdict", take(rust_p50=(416, 320, 320)), allow, 0, 1, 2),
+        ("a side and metric with no line (Rust's 12-thread calls 3x apart) is not screened",
+         {**take(), ("rust", "small", "spec", "calls_per_s_Nt"): {"0": 4e6, "1": 4e6 / 3, "2": 4e6}}, allow, 0, 0, 0),
+        ("a file with no screen line: no verdict", take(), {k: v for k, v in allow.items() if k[0] != "screen"}, 0, 0, 2),
+        ("other work throughout (Java's 12-thread calls 1.9x fewer, Rust's 1.7x, in every round; no row red, the "
+         "throughput row flattered): no verdict by the java-share line", take(java_nt=1.9, rust_nt=1.7), allow, 0, 0, 2),
+        ("a machine half as fast at every throughput: Java's share is the record's, a verdict",
+         take(java_nt=2.0, rust_nt=2.0, one=2.0), allow, 0, 0, 0),
+        ("Java's share 1.2x under the record's (the line 1.25): a verdict", take(java_nt=1.2, rust_nt=1.2), allow, 0, 0, 0),
+    )
+    for name, rounds, file_, want_red, want_upset, want_exit in cases:
+        with contextlib.redirect_stdout(io.StringIO()):
+            red, checked = regress_check(f.name, rounds, file_)
+            upset = disturbed(rounds, screen_lines(file_))
+            code = held(f.name, rounds, file_)
+        ok = (len(red), len(upset), code) == (want_red, want_upset, want_exit or (1 if want_red else 0)) and checked == 5
+        print(f"{'ok  ' if ok else 'FAIL'} sql: {name}: {len(red)} red of {checked}, {len(upset)} flagged, exit {code}")
+        if not ok:
+            fails.append(name)
+    os.unlink(f.name)
+    return len(cases)
 
 
 def gated_rows(got, side="rust"):
@@ -1089,15 +1237,31 @@ def spread(out_path, raws):
     """The run-to-run spread of every gated row over several runs, and the allowance the regression test gives a row:
     how far the test's number of one clean run (a ratio row's best round against Java, the Rust peak) was measured
     past the record's number of ANOTHER clean run (the medians), the worst of every ordered pair of runs. `fresh=RAW`
-    names a run that is only ever the fresh side (a regress run: no cold rows, shorter rounds)."""
+    names a run that is only ever the fresh side (a regress run: no cold rows, shorter rounds). SQL generation: the
+    screen that leaves a take out and the `java-round` line are the allowance file's (BENCH_ALLOWANCE names a draft
+    holding the screen's rows alone); OUT.pass.tsv is how far each pass row was past the record's (the rule gives a
+    pass row no allowance: the file shows the 10% holds)."""
     records, fresh = [], []
+    screen = java_round = None
+    if LAYER == "sql":
+        screen = screen_lines(read_allowance(ALLOWANCE))
+        java_round = screen.get(("java-round", "p50_ns"))
+        if not any(side in ("java", "rust") for side, _ in screen):
+            # as `held`: no allowance is measured from takes no screen has passed
+            sys.exit(f"{ALLOWANCE} holds no screen line (class `screen`): name a file that does (BENCH_ALLOWANCE)")
     for raw in raws:
         only_fresh = raw.startswith("fresh=")
         path = raw.split("=", 1)[1] if only_fresh else raw
         entry = (path, load(path), load_rounds(path))
-        if disturbed(entry[2]):
+        if disturbed(entry[2], screen):
             print(f"# LEFT OUT, a disturbed take: {path}: "
-                  + ", ".join(f"{s} {k} {d} {m} {q:.2f}x" for s, k, d, m, q in disturbed(entry[2])))
+                  + ", ".join(f"{s} {k} {d} {m} {q:.2f}x" for s, k, d, m, q in disturbed(entry[2], screen)))
+            continue
+        # the whole of `held`'s screen: other work that lasted the take, against the first record-length run
+        share = java_share(records[0][1], entry[2]) if records and screen and ("java-share", "calls_per_s_Nt") in screen else None
+        if share is not None and share > screen[("java-share", "calls_per_s_Nt")]:
+            print(f"# LEFT OUT, a disturbed take: {path}: java every door calls_per_s_Nt over calls_per_s_1t {share:.2f}x "
+                  f"under the record's (the line: {screen[('java-share', 'calls_per_s_Nt')]}x)")
             continue
         fresh.append(entry)
         if not only_fresh:
@@ -1129,7 +1293,7 @@ def spread(out_path, raws):
                 if metric == "peak_rss_bytes":
                     now = fgot.get(("rust", klass, door, metric))
                 else:
-                    now = fresh_cost(frounds, klass, door, metric)
+                    now = fresh_cost(frounds, klass, door, metric, java_round)
                 for rp, rgot, _ in records:
                     then = gated_rows(rgot).get(row)
                     if now is None or then is None or rp == fp:
@@ -1147,6 +1311,19 @@ def spread(out_path, raws):
         f.write("# class\tdoor\tmetric\tallowance\n")
         for (klass, door, metric), a in sorted(allowances.items(), key=lambda kv: (CLASSES.index(kv[0][0]), kv[0][1], kv[0][2])):
             f.write(f"{klass}\t{door}\t{metric}\t{a:.4f}\n")
+    if LAYER == "sql":
+        # the pass rows: each run's pass_min_ns over its yardstick against every other record-length run's
+        with open(os.path.splitext(out_path)[0] + ".pass.tsv", "w", encoding="utf-8") as f:
+            f.write(f"# class\tdoor\tpass_min_ns over {YARDSTICK}: the most a run was past a record (1 = the record's)\n")
+            for klass, door in sorted({(k[1], k[2]) for _, got, _ in records for k in got
+                                       if k[0] == "rust" and k[3] == "pass_min_ns" and k[1] in CLASSES},
+                                      key=lambda k: (CLASSES.index(k[0]), k[1])):
+                def over(got):
+                    num, den = got.get(("rust", klass, door, "pass_min_ns")), got.get(("rust", "-", "-", YARDSTICK))
+                    return num / den if num and den else None
+                worst = [over(fgot) / over(rgot) for fp, fgot, _ in fresh for rp, rgot, _ in records
+                         if fp != rp and over(fgot) and over(rgot)]
+                f.write(f"{klass}\t{door}\t{max(worst):.4f}\n" if worst else f"{klass}\t{door}\t\n")
     print("\n".join(lines))
 
 
