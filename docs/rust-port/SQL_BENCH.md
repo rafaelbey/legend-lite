@@ -288,9 +288,10 @@ and every pass row inherited it. The cause, as far as it was found:
 - The steady level also depends on how much the machine has worked: 9.97 ms after idling, 10.2 rising to 10.7 over
   ten 2-second 12-thread bursts, 10.9 to 11.2 inside a take.
 - So a step's fastest run depends on the step's place in the run. A regress run's first step follows `verify`'s
-  short processes at once, on a machine that has not yet worked: 8.86M to 9.34M ns in the four takes. A record's
-  first step follows the hand-off's build: 10.69M, and the record's minimum (9.52M) came from a later step. Every
-  pass row of a take therefore started 2% to 7% past the record.
+  short processes at once, on a machine that has not yet worked: 8.86M to 9.34M ns in the four takes. The record's
+  first step drew 10.69M (it follows the hand-off's build and a longer `verify`; that this is why is INFERRED), and
+  the record's minimum (9.52M) came from a later step. Every pass row of a take therefore started 2% to 7% past the
+  record.
 
 The median over the nine steps of each step's median run (`calibration_ns`) moves 0.6% between the five runs
 (10.93M to 11.00M ns), and a record already holds it. Over it, the 288 pass numbers of the four takes are 0.90x to
@@ -305,9 +306,10 @@ are over 1.19 apart and 19 of the 180 `query.renderStatement` rows are over 1.20
 warm-up was shortest, and the same process's throughput step, seconds later, is flat. One door's Java process run
 24 times: the median falls steadily with the warm-up's passes, from 3333 ns after 17 passes to 1875 ns after 191
 (max/min 1.78; another door 1.38); with the compiler in the foreground (`-Xbatch`) the 24 medians are 1917 to 2000
-ns (1.04; the other door 1.03). The warm-up's stop rule (three batches within 2%) is met while HotSpot's background
-compiler is still at work. It is the harness's own state, in the record too, and not a disturbance; changing the
-warm-up would change what a record measures, so it was left.
+ns (1.04; the other door 1.03). So the warm-up's stop rule (three batches within 2%) is met while HotSpot's
+background compiler is still at work (INFERRED from the `-Xbatch` result; the compiler's log was not read). It is the
+harness's own state, in the record too, and not a disturbance; changing the warm-up would change what a record
+measures, so it was left.
 
 The lines are kept in `sql-regress-allowance.tsv` beside the allowances (rows of class `screen`; a file with none
 gives no verdict), each set between the widest figure of the five undisturbed runs and the narrowest of a
@@ -317,15 +319,16 @@ deliberately disturbed take (D1: twelve threads of CPU load beside the whole tak
 |---|---|---:|---:|---:|
 | `rust calls_per_s_Nt` | a door's rounds apart, worst over least | at most 1.114 | a D1 round against an undisturbed one: at least 1.62 | 1.35 |
 | `java calls_per_s_Nt` | the same, Java's | at most 1.177 | at least 1.70 | 1.45 |
-| `java-share calls_per_s_Nt` | over the 72 doors, the median of the record's Java `calls_per_s_Nt / calls_per_s_1t` over the take's | 0.992 to 0.996 | D1: 1.72 | 1.25 |
+| `java-share calls_per_s_Nt` | over the 72 doors, the median of the record's Java `calls_per_s_Nt / calls_per_s_1t` over the take's | 0.987 to 0.996 (six takes) | D1: 1.72; D2: 1.69 | 1.25 |
 
 **3. The `java-share` line is new: other work that lasts the whole take.** D1 showed that no rounds-apart line sees
 it: every round was held up alike (Rust's 12-thread rounds at most 1.108 apart, the yardstick's steps 1.029), and
 the take flatters Rust (Java's 12-thread calls fell 1.90 times, Rust's 1.70). Java is main's on both sides of the
 comparison, so how much of the machine its twelve threads got, against the record, is the machine's state and not
-the port's. The one-thread rows are not screened: twelve threads of other work do not move them on this 16-core
-machine (D1 against the undisturbed takes: Rust `p50_ns` 1.00x to 1.11x). Other work heavier than D1's was not
-measured.
+the port's. Two bands are NOT measured. Lighter work that lasts the take, a `java-share` figure between 1.0 and
+1.25, passes the screen: D1, at 1.72, flattered Rust's 12-thread rows by 1.12 times, and nothing was measured in
+between. And the one-thread rows are not screened: twelve threads of other work do not move them on this 16-core
+machine (D1 against the undisturbed takes: Rust `p50_ns` 1.00x to 1.11x), and work heavier than D1's was not tried.
 
 **4. A latency row does not read a Java-slow round (`java-round`, 1.2).** The rule reads the best round, and a round
 in which Java was slow is the best round: it would hide a Rust loss of up to 1.8 times on that door. A door's
@@ -351,16 +354,17 @@ is flat and Java's moves:
 |---|---|---|---|
 | G1 | 10:06 to 10:37 | `bench.py sql regress` at bd0514a1bb, alone | **exit 0**: 540 held, 0 red, 0 disturbed; the nearest row 3.9 points under its line (large `Postgres/query.render` pass, 1.061x) |
 | G2 | 10:47 to 11:18 | the same | **exit 0**: 540 held, 0 red, 0 disturbed; the nearest row 1.8 points under its line (small `Snowflake/query.render` `p95_ns`, 1.100x against 1.118x) |
-| D1 | 09:16 to 09:53 | the same beside twelve threads of CPU load (1180% of a core, load 18 to 21) | **exit 2, NO VERDICT** by the `java-share` line (1.72x); 7 rows red besides (5 Java-relative tail rows, 2 pass rows) |
+| D2 | 11:34 to 12:11 | `bench.py sql regress` at 83ffe1f32a beside twelve threads of CPU load (load 18 to 22) | **exit 2, NO VERDICT** by the `java-share` line (1.69x); 8 rows red besides (7 latency tail rows, 1 pass row) |
+| D1 | 09:16 to 09:53 | the same load, before the file existed | `bench.py sql check` of its `raw.tsv` under the file: **exit 2, NO VERDICT** by the `java-share` line (1.72x); 7 rows red besides |
 
 G1 and G2 ran after the file was committed and are not in it. Both heavy slots were free of everything else, no
 Bazel command ran (two idle servers), and a sampler read the five busiest processes every minute
 (`runs/G1.samples`, `runs/G2.samples`): WindowServer 31% to 48% and loginwindow 20% to 35% of a core throughout; in
 G1 at single samples `cloudd` 31%, `dasd` 11%, `searchpartyd` 8%, `accountsd` 7%; in G2 nothing else over 5%. Their
 figures on the screen's lines: Rust's 12-thread rounds at most 1.089 and 1.069 apart, Java's 1.128 and 1.146, the
-`java-share` figure 0.990 and 0.987. D1 was taken before the file existed (its own exit was 2 for want of a screen
-line); the result above is `bench.py sql check` of its `raw.tsv` under the committed file. Two more checks on
-doctored takes, by `bench.py sql check`:
+`java-share` figure 0.990 and 0.987. The `java-share` line was placed from D1; D2 is the take that was not used to
+place it. In both disturbed takes the rounds are NOT apart (Rust's 12-thread rounds at most 1.108 and 1.075). Two
+more checks on doctored takes, by `bench.py sql check`:
 
 - One round of an undisturbed take replaced by the same round of D1 (other work for a third of the take): NO
   VERDICT, all 144 12-thread rows over the rounds-apart lines, whichever round is replaced.
@@ -368,8 +372,15 @@ doctored takes, by `bench.py sql check`:
   rounds (small `BigQuery/query.renderStatement`: Java p50 1875 / 2333 / 3375 ns): red on the three rows (1.27x,
   1.35x, 1.31x). Without the `java-round` line the same take is green (0.71x, 0.48x, 0.38x): the loss is hidden.
 
-The margins are thin on a few rows: the allowances are the widest of four takes, and how often a fifth undisturbed
-take lands past one was not measured beyond these two.
+**Four takes under-sample the spread.** In G1 16 of the 396 ratio and peak rows were past their four-take maximum,
+by at most 2.7 points; in G2 24, three of them by over 5 points (small `Snowflake/query.render` `p95_ns` 8.2, large
+`MariaDb/query.renderStatement` `p95_ns` 7.4, large `MySql/query.render` `p99_ns` 5.3). The 10% absorbed them: no row
+was red, so no number was widened. A take that lands 10 points past a four-take maximum is red with no change; how
+often that happens is not measured. Measuring again over more takes, with two further fresh ones, is open.
+
+**The start was quiet in every take.** All six undisturbed takes began after a wait of up to ten minutes for the load
+to fall (3.0 to 3.9 at the start). `core_rust/swap/gate.sh` starts the test straight after `bazel test //...`; that
+start is NOT measured for this layer.
 
 **What the test does not hold.**
 
