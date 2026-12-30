@@ -145,7 +145,13 @@ public final class RustDialectProvider implements RustDialects {
     // ---- CatalogModel's statics (stage S step S4, 2026-12-29), each one op of the seam asked of the dialect's own
     // spec (H2's settings with it)
 
-    /** The library's dialect a shadow of {@code CatalogModel} was handed; another {@link SqlDialect} is none. */
+    @Override
+    public boolean librarys(SqlDialect dialect) {
+        return dialect instanceof RustDialect;
+    }
+
+    /** The library's dialect a shadow of {@code CatalogModel} was handed; another {@link SqlDialect} is none (the
+     *  shadow answers such a dialect itself, as main's class does, and never sends it here). */
     private static RustDialect library(SqlDialect dialect) {
         if (dialect instanceof RustDialect r) {
             return r;

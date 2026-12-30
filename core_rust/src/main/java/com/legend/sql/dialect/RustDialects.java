@@ -87,7 +87,14 @@ public interface RustDialects {
 
     /** The provider, found once. */
     // ---- CatalogModel's statics (stage S step S4, 2026-12-29: the coordinator's call 4), each one op of the seam,
-    // asked of the library's dialect {@code dialect} (a shadow's delegate); any other SqlDialect is refused by name
+    // asked of the library's dialect {@code dialect} (a shadow's delegate). The shadow sends here only a dialect that
+    // {@link #librarys} (or a shadow's delegate); any other SqlDialect it answers itself, as main's class does (the
+    // coordinator's S4 call 2, 2026-12-30), so the provider's refusal by name of another one is a guard, not a path
+
+    /** Whether {@code dialect} is the library's own dialect object (what {@link #dialect(String)} makes): the
+     *  question {@code CatalogModel}'s shadow asks of a dialect that is not a shadow, this package naming no class
+     *  of the provider's. */
+    boolean librarys(SqlDialect dialect);
 
     CatalogModel.Database catalogDatabase(SqlDialect dialect, String path, @com.legend.base.Nullable String schema,
             String table, java.util.List<CatalogModel.Column> columns, boolean convertible);

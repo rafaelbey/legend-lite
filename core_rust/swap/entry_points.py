@@ -84,7 +84,8 @@ SHARED_WHY = {
     'RenderedStatement': "the rendered statement's carrier (text, binds, regions): com.legend.ffi.RustDialect builds it from the seam's answer",
     'RaiseSite': "a raise's place in a statement (a record): built from the seam's answer",
     # (CatalogModel: SHADOWED since stage S step S4, 2026-12-29 -- its Database writer puts dialect-dependent text
-    # together, so it is the layer's: the overlay's shadow answers by the seam's catalogModel.* ops)
+    # together, so it is the layer's: the overlay's shadow answers by the seam's catalogModel.* ops; and, since
+    # 2026-12-30, a dialect that is not the layer's own by main's logic carried in the shadow: MIRROR below)
     'CatalogType': "a catalog type's reading (a record, its four factories, the enum Read): no text is written; the constructor checks that read / declared / conversion / reason agree. Under the swap RustDialect / RustDialectProvider build it from the seam's answer and main's CatalogModel reads it",
     'Lexicon': "a dialect's quote character and reserved words (a record): its constructor copies the set unmodifiable and nothing else; no text is written. Under the swap DuckDb.LEXICON is built by RustDialectProvider from the seam's answer",
 }
@@ -114,6 +115,11 @@ NOTES = {
     'com.legend.sql.dialect.SelectLayers': ('SelectMergeQueriedOperandsTest', "origin test: the same 2 cases of SelectMergeQueriedOperandsTest, through MAIN'S SelectLayers fed the shadow's OPERANDS_IN_A_QUERY (the Rust library's set)"),
 }
 RUST = ' -> com.legend.ffi.RustDialect* -> lite-ffi `lite_dialect` -> rust/lite-dialect'
+# THE MIRROR (stage S step S4, the coordinator's call 2, 2026-12-30): a shadow's methods of this prefix are main's logic
+# carried as Java for a dialect that is NOT the layer's own (another SqlDialect implementation, a subclass answering for
+# itself), which main's class answers by asking the object it is given. They are not a door to Rust and what they call
+# of SqlDialect is the GIVEN object, never a delegate: a door's row says so apart, with their instructions.
+MIRROR = 'asMains'
 sql_faults = []; sql_warnings = []
 if SQL:
     main_keys = {tuple(r) for r in main}
@@ -166,12 +172,27 @@ if SQL:
             return FIELD_DOORS.get((simple, name), '?')
         d = declarer(cls, kind, name, desc, static)
         n, calls = ob[(d, name, desc)]
-        calls = closure(ob_by_name, d, calls, lambda o: o in overlay_classes)
+        is_mirror = lambda c: c.rpartition('.')[2].startswith(MIRROR)
+        mirrored = sorted(c for c in calls if is_mirror(c))
+        calls = closure(ob_by_name, d, [c for c in calls if not is_mirror(c)], lambda o: o in overlay_classes)
+        if any(is_mirror(c) for c in calls): sql_faults.append('%s.%s reaches the mirror of main\'s logic past its own body' % (simple, name))
+        mirror = ''
+        if mirrored:
+            reached = closure(ob_by_name, d, mirrored, lambda o: o == d)
+            own = {m for (c, m, _), _ in ob.items() if c == d and (m.startswith(MIRROR) or m.startswith('lambda$' + MIRROR))}
+            used = sorted(m for m in own if d + '.' + (m.split('$')[1] if m.startswith('lambda$') else m) in reached)
+            asks = sorted(c[len(P):] for c in reached if c.startswith(P + 'SqlDialect.'))
+            stray = sorted(c for c in reached if c.startswith(P + 'RustDialects.') or c.startswith('com.legend.ffi.'))
+            if stray: sql_faults.append('the mirror of main\'s logic behind %s.%s calls the Rust library: %s' % (simple, name, ' '.join(stray)))
+            mirror = ("; a dialect that is not the layer's own: the overlay's Java mirror of main's logic (%s: %d instructions), asking the given object (%s), no call of the Rust library"
+                      % (' '.join(m for m in used if not m.startswith('lambda$')),
+                         sum(k for (c, m, _), (k, _) in ob.items() if c == d and m in used), ', '.join(asks) or 'nothing'))
         rust = sorted({c[len(P):] for c in calls if c.startswith(P + 'RustDialects.') and not c.endswith('.provider')}
                       | {'the delegate ' + c[len(P):] for c in calls if c.startswith(P + 'SqlDialect.') and not c.endswith('.getClass')}
                       | {c[len('com.legend.'):] for c in calls if c.startswith('com.legend.ffi.')})
         inherited = '' if d == cls else '(inherited from the shadow %s) ' % d.split('.')[-1]
-        if rust: return inherited + ', '.join(rust[:3]) + (' +%d' % (len(rust) - 3) if len(rust) > 3 else '') + RUST
+        if rust: return inherited + ', '.join(rust[:3]) + (' +%d' % (len(rust) - 3) if len(rust) > 3 else '') + RUST + mirror
+        if mirror: sql_faults.append('%s.%s has the mirror of main\'s logic and no door to Rust' % (simple, name))
         return inherited + "the overlay's own Java (%d instructions): no call of the Rust library" % n
     def layer_calls(cls, name, desc):
         """what a body of main's calls of the layer outside its own nest, through its nest's own methods: by whose"""

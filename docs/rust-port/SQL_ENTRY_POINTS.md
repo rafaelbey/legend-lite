@@ -303,12 +303,43 @@ shadow under the swap (the runs are named in `port-scratch/stageS/s4/catalog/RES
 (i) *error-only*: a null argument. The shadow refuses a null `table`, `columns`, `tables`, `dialect` or `name` with a
 `NullPointerException` BEFORE the seam; main's class throws one where it first reads the argument, after its earlier
 refusals (an empty column list, an accessor name), with the JVM's message. A null `path` is written `null` by both.
-No caller passes one: `Boundary` reads every field with `getString` (READ). (ii) *behaviour through the hand-off,
-NOT RULED, 0 saved or suite inputs*: a `SqlDialect` that is not one of the layer's -- not a shadow, not the library's
-dialect, or a subclass of a shadow that declares `catalogType` or `bareNameReaches` itself -- is refused by name
-(`IllegalStateException`); main's class would ask that object and answer. No product code has one (`Boundary.dialectOf`
-is `database.Databases`'s; the test backends' is `Databases.dialect(type)`; no test's subclass of a dialect declares
-either method: READ).
+No caller passes one: `Boundary` reads every field with `getString` (READ). (ii) *GONE, 2026-12-30 (the coordinator's
+S4 call 2)*: until then a `SqlDialect` that is not one of the layer's was refused by name (`IllegalStateException`), a
+row flagged NOT RULED. It is not listable -- the owner ruled that a dialect may stay Java under the swap (Deephaven's,
+at the resync with main), so a Java dialect reaching the shadowed class is a real path -- and the row is removed:
+see the next paragraph.
+
+**A dialect that is not the layer's own is answered as main's class answers it (2026-12-30).** The shadow decides per
+call (`CatalogModel.rust`): a shadow whose `catalogType` and `bareNameReaches` are both declared by a class of the
+overlay's jar (`libsql_doors.jar`: the code source of the declaring classes, read once a class), and the library's own
+dialect object (`RustDialects.librarys`, the provider's `instanceof RustDialect`), go to Rust as before. ANY OTHER
+`SqlDialect` -- another implementation, or a subclass of a shadow (or of the shadows' base) that declares either
+method itself -- takes the shadow's Java path: main's own logic (`copyConversions`, `database` both forms, `text`,
+`part`, `Part.block`, `accessorName`, `ident`, `sqlIdent`), carried in the shadow as the private `asMains*` methods
+for that path only, asking the object it is given and taking the arguments as they came (no null check of the
+shadow's before it, so its refusals are main's in class, message and order). The shadow's comment names the lines of
+main's `CatalogModel.java` at the pin (git blob `ffdd00f88d`) each method mirrors: **the weekly merge re-reads them
+when that file moves** (`port-scratch/WEEKLY_MERGE.md`). Two spellings differ and no answer: main's private record
+`Part` and its enum switch (`CatalogModel$Part`, `CatalogModel$1`) are not classes of the overlay (a class of either
+name in the overlay's jar would stand for main's in table B: `SqlEntryPointsTest` holds a shadow to be exactly a class
+the overlay has under main's name). MEASURED (`//core_rust:seam_tests`, `SqlShadowMembersTest.
+catalogModelAnswersADialectThatIsNotTheLayersOwn_asMainsClassDoes`, swapped and unset): MAIN'S CLASS ITSELF, defined
+from main's jar's bytes beside the shadow (its five public records the overlay's, the types `SqlDialect.catalogType`
+carries), over (1) a `SqlDialect` implementation the layer does not have, (2) a subclass of the `DuckDb` shadow
+answering `catalogType`, (3) a subclass of the `Postgres` shadow answering `bareNameReaches`: 619 calls each (the
+Database of one table over 8 column lists x convertible or not x 6 schemas x 6 tables, of several tables, `copyConversions`,
+`ident`), 1,857 in all, 0 different in answer, refusal class or message (122 / 122 / 56 answers; the rest refusals of
+`IllegalArgumentException` and `DialectCapability`). NOT RUN: a class that extends the shadows' base directly (the shape
+main's Deephaven dialect would have against the overlay; INFERRED from `rust`: its `catalogType` is declared by main's
+`SqlDialect` or by itself, neither the overlay's jar, so it takes the Java path and `delegate()` is never asked).
+**How the tables class it**: the three rows of `CatalogModel`'s statics that take a dialect stay `twin`, and each row's
+door now says both paths -- the seam's op, then "a dialect that is not the layer's own: the overlay's Java mirror of
+main's logic (`asMains...`: N instructions), asking the given object (...), no call of the Rust library" (79, 329 and
+463 instructions; `entry_points.py`'s `MIRROR`, which also faults a mirror method that calls the Rust library, or a door
+that has the mirror and no seam op). No other row of the three tables moved (MEASURED: the generator over this tree's
+class files and the reach run of `s4/reach`; over the base's class files it writes the committed tables byte for
+byte). This is Java logic of the layer in the overlay, on a path the twelve dialects never take: it is entered only by
+a dialect that is itself Java.
 
 **The tables.** `entry_points.py` no longer lists `CatalogModel` shared; `SQL_ENTRY_POINTS.tsv` gives its 4 public
 statics and the records' members `twin`, `SQL_REACH.tsv` its six public classes `shadow` (21 shadows; 71 shared
