@@ -904,13 +904,17 @@ def java_share(record_path, rounds):
     main's on both sides of the comparison, so the figure is the machine's state, not the port's: 0.99 to 1.00 in
     undisturbed takes, 1.72 beside twelve threads of other work, a state no rounds-apart line sees (every round is
     held up alike) and one that flatters Rust (Java's 12-thread figure fell 1.90x, Rust's 1.70x). None when the
-    record or the take holds no such pair."""
+    record or the take holds no such pair. `record_path`: a record's .tsv, or (`spread`) a record-length run's
+    numbers as `load` gives them, the same statistic."""
     then = {}
-    with open(record_path, encoding="utf-8") as f:
-        for line in f:
-            cells = line.rstrip("\n").split("\t")
-            if not line.startswith("#") and cells[2] in THROUGHPUTS and cells[0] not in UNGATED and cells[3]:
-                then[(cells[0], cells[1], cells[2])] = float(cells[3])
+    if isinstance(record_path, dict):
+        then = {k[1:]: v for k, v in record_path.items() if k[0] == "java" and k[3] in THROUGHPUTS and k[1] not in UNGATED}
+    else:
+        with open(record_path, encoding="utf-8") as f:
+            for line in f:
+                cells = line.rstrip("\n").split("\t")
+                if not line.startswith("#") and cells[2] in THROUGHPUTS and cells[0] not in UNGATED and cells[3]:
+                    then[(cells[0], cells[1], cells[2])] = float(cells[3])
     over = []
     for (klass, door, metric), wide in then.items():
         one = then.get((klass, door, "calls_per_s_1t"))
@@ -1242,6 +1246,9 @@ def spread(out_path, raws):
     if LAYER == "sql":
         screen = screen_lines(read_allowance(ALLOWANCE))
         java_round = screen.get(("java-round", "p50_ns"))
+        if not any(side in ("java", "rust") for side, _ in screen):
+            # as `held`: no allowance is measured from takes no screen has passed
+            sys.exit(f"{ALLOWANCE} holds no screen line (class `screen`): name a file that does (BENCH_ALLOWANCE)")
     for raw in raws:
         only_fresh = raw.startswith("fresh=")
         path = raw.split("=", 1)[1] if only_fresh else raw
@@ -1249,6 +1256,12 @@ def spread(out_path, raws):
         if disturbed(entry[2], screen):
             print(f"# LEFT OUT, a disturbed take: {path}: "
                   + ", ".join(f"{s} {k} {d} {m} {q:.2f}x" for s, k, d, m, q in disturbed(entry[2], screen)))
+            continue
+        # the whole of `held`'s screen: other work that lasted the take, against the first record-length run
+        share = java_share(records[0][1], entry[2]) if records and screen and ("java-share", "calls_per_s_Nt") in screen else None
+        if share is not None and share > screen[("java-share", "calls_per_s_Nt")]:
+            print(f"# LEFT OUT, a disturbed take: {path}: java every door calls_per_s_Nt over calls_per_s_1t {share:.2f}x "
+                  f"under the record's (the line: {screen[('java-share', 'calls_per_s_Nt')]}x)")
             continue
         fresh.append(entry)
         if not only_fresh:
