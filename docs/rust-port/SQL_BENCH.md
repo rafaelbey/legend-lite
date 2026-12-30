@@ -263,7 +263,8 @@ As the parser's: a gated row is `rust wins` when Rust's number is strictly bette
 one run of three rounds (31 minutes), 540 numbers. Exit 0 green, 1 red, 2 no verdict (the take was disturbed).
 Everything below is MEASURED on 2026-12-30 against `record-20261230-0526` unless it says inferred; the takes'
 `raw.tsv` are not committed (the lead's four: `rust/target/sql-bench/regress-20261230-{053706,061819,065925,074033}`;
-this section's own: `port-scratch/stageS/s4/allow/runs/`).
+this section's own: `port-scratch/stageS/s4/allow/runs/` for the morning's, `port-scratch/stageS/s4/allow2/runs/` for
+the afternoon's).
 
 | rows | what is held | red when |
 |---|---|---|
@@ -285,8 +286,30 @@ and every pass row inherited it. The cause, as far as it was found:
 
 - The workload's time has two levels: about 10.1 to 10.5 ms, and about 8.6 to 9.3 ms. The fast level is the FIRST
   run of a process that starts right after other work: 29 of 30 such processes, and 13 of their 600 later runs. A
-  process that starts after three idle seconds never draws it (0 of 10): its first seven runs are the processor's
-  frequency ramp, 19 ms down to 10. What makes a run fast was NOT FOUND.
+  process that starts after three idle seconds never draws it in time (0 of 10): its first seven runs are the
+  processor's frequency ramp, 19 ms down to 10.
+- What makes a run fast was LOCATED; its mechanism was NOT FOUND. A probe reads the process's cycle and instruction
+  counters (`proc_pid_rusage`) around every run and every phase of the same workload
+  (`port-scratch/stageS/s4/allow2/calib2.rs`, `calib3.rs`, `runs/cal/`). MEASURED: every run executes the same 104M
+  instructions on a performance core (P-core share of the cycles 1.00) at the same clock (cycles over time: 3.6 to
+  4.2 GHz in the seconds after a take, 4.3 to 4.5 GHz a minute after one, fast run or not). The fast run takes 40M
+  cycles, the others 44M to 46M, and the whole difference is the first phase, the scan of the 32,768-unit text sixty
+  times: 9.4M to 10.4M cycles against 14.1M to 14.9M. The first run of a process started right after a take is at
+  the low level (46 of 49 processes). Later fast runs go with the scheduler's move of the thread to another
+  performance core (304 moves in 3,360 runs, one about every eleven: the spacing of the fast runs in a long
+  process): 176 of the 256 later fast runs fall within two runs of a move, where at most 27% of all runs do; the
+  other 80 include whole stays on a core at the low level. With the text made predictable (letter, space, letter,
+  ...: `runs/cal/final-plain.txt`) the scan still takes discrete levels, 2.0, 2.5, 3.5 and 4.0 cycles a unit,
+  constant through a stay on a core and drawn anew at each move, one core at different levels in different stays. So
+  the level is a state a core holds for the thread's stay, and it shows in a loop with no unpredictable branch:
+  misprediction of the text's branch is RULED OUT as the whole cause, and what the state is was NOT FOUND (no
+  counter but cycles and instructions can be read without root). Also ruled out by the measurement: the clock's
+  frequency and the core class (equal, above), page faults (a fast run in the middle of a process has none), the
+  timer's first read (the difference is in the cycle counter and recurs mid-process), mimalloc's first arena (the
+  yardstick's binary reports `allocator system`, and the probes link none). The effect depends on how the scan loop
+  compiled: one build of the probe has no fast run (first runs 8.23 to 8.25 ms against 8.05), and a variant that
+  times each pass has none either. After idle the first run is also at the low level in cycles (9.4M to 10.0M in 9
+  of 18 processes) but runs at 2.0 to 2.4 GHz: the ramp hides it.
 - The steady level also depends on how much the machine has worked: 9.97 ms after idling, 10.2 rising to 10.7 over
   ten 2-second 12-thread bursts, 10.9 to 11.2 inside a take.
 - So a step's fastest run depends on the step's place in the run. A regress run's first step follows `verify`'s
@@ -295,10 +318,12 @@ and every pass row inherited it. The cause, as far as it was found:
   the record's minimum (9.52M) came from a later step. Every pass row of a take therefore started 2% to 7% past the
   record.
 
-The median over the nine steps of each step's median run (`calibration_ns`) moves 0.6% between the five runs
-(10.93M to 11.00M ns), and a record already holds it. Over it, the 288 pass numbers of the four takes are 0.90x to
-1.058x of the record's; over the fastest run they reached 1.137x. Pass rows have no allowance and need none. No
-record changes: both numbers are in every record's `.tsv`.
+The median over the nine steps of each step's median run (`calibration_ns`) moves 0.6% between the first five runs
+(10.93M to 11.00M ns) and 1.3% between all fifteen (the record and fourteen takes: 10.86M to 11.00M ns; the
+fastest run of each: 8.69M to 9.65M ns), and a record already holds it. Over it, the 288 pass numbers of the first
+four takes are 0.90x to 1.058x of the record's (the file's seven takes: at most 1.061x); over the fastest run they
+reached 1.137x. Pass rows have no allowance and need none. No record changes: both numbers are in every record's
+`.tsv`.
 
 **2. The screen's lines are this layer's own, and none is on Java's median latency.** The parser's screen calls a
 take disturbed when a side's `p50_ns` rounds are over 1.5 times apart. Here Java's were 1.53 to 1.80 times apart on
@@ -319,9 +344,9 @@ deliberately disturbed take (D1: twelve threads of CPU load beside the whole tak
 
 | line | what it reads | undisturbed | disturbed | the line |
 |---|---|---:|---:|---:|
-| `rust calls_per_s_Nt` | a door's rounds apart, worst over least | at most 1.114 | a D1 round against an undisturbed one: at least 1.62 | 1.35 |
+| `rust calls_per_s_Nt` | a door's rounds apart, worst over least | at most 1.147 (the file's seven takes; 1.114 in the morning's six) | a D1 round against an undisturbed one: at least 1.62 | 1.35 |
 | `java calls_per_s_Nt` | the same, Java's | at most 1.177 | at least 1.70 | 1.45 |
-| `java-share calls_per_s_Nt` | over the 72 doors, the median of the record's Java `calls_per_s_Nt / calls_per_s_1t` over the take's | 0.987 to 0.996 (six takes) | D1: 1.72; D2: 1.69 | 1.25 |
+| `java-share calls_per_s_Nt` | over the 72 doors, the median of the record's Java `calls_per_s_Nt / calls_per_s_1t` over the take's | 0.976 to 0.996 (the file's seven takes) | D1: 1.72; D2: 1.69 | 1.25 |
 
 **3. The `java-share` line is new: other work that lasts the whole take.** D1 showed that no rounds-apart line sees
 it: every round was held up alike (Rust's 12-thread rounds at most 1.108 apart, the yardstick's steps 1.029), and
@@ -335,38 +360,90 @@ machine (D1 against the undisturbed takes: Rust `p50_ns` 1.00x to 1.11x), and wo
 **4. A latency row does not read a Java-slow round (`java-round`, 1.2).** The rule reads the best round, and a round
 in which Java was slow is the best round: it would hide a Rust loss of up to 1.8 times on that door. A door's
 `p50/p95/p99_ns` rows therefore skip a round whose Java `p50_ns` is over 1.2 times the door's least round
-(`query.render`'s widest undisturbed figure is 1.187), and say so on the row. In the four takes that is 17 doors.
+(`query.render`'s widest undisturbed figure is 1.187, in the seven takes too), and say so on the row. In the first
+four takes that is 17 doors; in the seven, 2 to 8 doors a take.
 
-**The allowances** (`bench.py sql spread`, the four takes against the record; the file's header has the command,
-the takes, what else ran and the widest rows): 396 rows, 298 need none, the median is 0, 21 are over 2%, 5 over 5%.
-Throughput rows need at most 2.3%, peak rows at most 1.0%. The widest five are latency rows on which Rust's number
-is flat and Java's moves:
+**The allowances** (`bench.py sql spread`, SEVEN takes taken alone against the record; the file's header has the
+command, the takes, what else ran, the takes left out and the widest rows): 396 rows, 262 need none, the median is 0,
+the widest is 16.4%; 40 are over 2%, 13 over 5%, 4 over 10%. Throughput rows need at most 5.5%, peak rows at most
+1.1%. The seven are the lead's four (05:37 to 08:11), G1 and G2 (10:06 to 11:18; the first file's fresh takes) and M2
+(14:50 to 15:21; that nobody was at the machine in M2 is INFERRED from its samples: no browser, the window server at
+4% to 11% of a core). **That is seven takes and two fresh ones (below), short of the eight or more asked for.**
 
-| row | allowance | cause |
-|---|---:|---|
-| large `MongoDb/query.renderStatement` `p99_ns` | 16.4% | the record's own Java rounds (p50 9750 / 6708 / 7625 ns): its median is 14% over its least, a first-op round in the record itself |
-| large `MongoDb/query.renderStatement` `p50_ns` | 11.8% | the same |
-| small `MySql/query.renderStatement` `p99_ns` | 8.7% | Java's tail, 4667 to 11167 ns between rounds (Rust: 2625 to 2708); cause not found |
-| small `MySql/query.renderStatement` `p95_ns` | 6.7% | the same |
-| large `MySql/query.render` `p99_ns` | 5.6% | Java's p99, 15458 to 20416 ns between rounds (Rust: 10166 to 10291); cause not found |
+The first file was measured from the lead's four alone (298 needed none, 21 over 2%, 5 over 5%, the widest 16.4%).
+Three further takes moved the maximum of 72 rows, 16 of them by 2 points or more (Java's number moved the more in 9
+of those, Rust's in 7); G1 set 11 of the new maxima, G2 19, M2 42. `port-scratch/stageS/s4/allow2/runs/moved-7.txt`
+lists every moved row: old, new, the take that set it, each side's number against the record's. The widest six:
 
-**Held to it: fresh takes not used to make the file.**
+| row | allowance (first file) | set by | whose number moves, and the cause |
+|---|---:|---|---|
+| large `MongoDb/query.renderStatement` `p99_ns` | 16.4% (16.4%) | 06:59 | JAVA'S. The record's own Java rounds (p50 9750 / 6708 / 7625 ns): its median is 14% over its least, a first-op round in the record itself |
+| large `MongoDb/query.renderStatement` `p50_ns` | 11.8% (11.8%) | 06:59 | the same |
+| large `MySql/query.render` `p99_ns` | 10.9% (5.6%) | G2 | JAVA'S p99, 15334 to 20416 ns between rounds, the record's median its high end; cause not found |
+| large `ClickHouse/query.render` `p99_ns` | 10.7% (0) | M2 | RUST'S. 6958 to 7167 ns in all 21 rounds of the record and the morning's six takes, 7709 to 7792 in M2's three; cause not found (next paragraph) |
+| small `Snowflake/query.render` `p95_ns` | 10.0% (1.8%) | G2 | JAVA'S (0.909x of the record's in the round read; Rust's unmoved); cause not found |
+| small `MySql/query.renderStatement` `p99_ns` | 9.4% (8.7%) | G2 | JAVA'S tail, 4667 to 11167 ns between rounds (Rust: 2625 to 2708); cause not found |
 
-| take | when | what | result |
+**Rust's `p99_ns` of the large class has two levels, and the morning drew the higher one in 1 round of 84.** On four
+doors (large `ClickHouse/query.render`, `MySql/query.render`, `Trino/query.render`, `Snowflake/query.render`) Rust's
+p99 is 5% to 12% higher in most rounds of every take from 14:17 on (F1 and F2 too, but for Snowflake's) than in the
+record's and the morning's six takes' rounds (83 of those 84 rounds sit at the lower level), and at the morning's
+level in the rest. It is not somebody's use of the machine (the samples of M1, M2, F1 and F2 show no browser and
+little window-server load) and not the build: the afternoon's takes ran a binary built in another worktree, and the
+three builds' machine code is byte-identical (they differ in the 16 bytes of the Mach-O UUID and 68 or 69 bytes past
+the `__text` section), and that one binary drew both levels. Cause NOT FOUND. Of the seven takes only M2 holds the
+higher level, and it set 42 of the 72 moved maxima; a record taken in the afternoon's state would hold these rows
+about 10% higher.
+
+**The takes left out, and why.** Five further takes of the afternoon are not in the file
+(`port-scratch/stageS/s4/allow2/runs/`).
+
+- M3 (15:23 to 15:54), M4 (15:56 to 16:27), M6 (17:02 to 17:33) were NOT TAKEN ALONE: somebody was at the machine
+  from about 15:24. That is INFERRED from the takes' per-minute samples, not from the screen, which passes all
+  three: a browser over 8% of a core in 14 of M3's 32 samples (at most 38%), the window server at up to 43%, and
+  every sampled process but the take's, summed, over half a core in 9 samples of M3, 6 of M4, 3 of M6 and none of
+  M2. Nothing measured while the owner uses the machine is evidence.
+- M1 (14:17 to 14:48) and M5 (16:29 to 17:01) are left out BY THE SCREEN (`spread` leaves them out itself): next
+  paragraph but one.
+
+**Held to it: takes not used to make the file** (`bench.py sql check`, or the take's own verdict where it ran at
+the file):
+
+| take | when | what | result under the seven-take file |
 |---|---|---|---|
-| G1 | 10:06 to 10:37 | `bench.py sql regress` at bd0514a1bb, alone | **exit 0**: 540 held, 0 red, 0 disturbed; the nearest row 3.9 points under its line (large `Postgres/query.render` pass, 1.061x) |
-| G2 | 10:47 to 11:18 | the same | **exit 0**: 540 held, 0 red, 0 disturbed; the nearest row 1.8 points under its line (small `Snowflake/query.render` `p95_ns`, 1.100x against 1.118x) |
-| D2 | 11:34 to 12:11 | `bench.py sql regress` at 83ffe1f32a beside twelve threads of CPU load (load 18 to 22) | **exit 2, NO VERDICT** by the `java-share` line (1.69x); 8 rows red besides (7 latency tail rows, 1 pass row) |
-| D1 | 09:16 to 09:53 | the same load, before the file existed | `bench.py sql check` of its `raw.tsv` under the file: **exit 2, NO VERDICT** by the `java-share` line (1.72x); 7 rows red besides |
+| F1 | 17:38 to 18:09 | fresh, alone (`bench.py sql regress`; it ran at the ten-take file, exit 0 there too) | **exit 0**: 540 held, 0 red, 0 disturbed; the nearest row 1.9 points under its line (large `MySql/query.render` `p99_ns`, 1.190x against 1.209x) |
+| F2 | 18:11 to 18:43 | the same | **exit 0**: 0 red, 0 disturbed; the nearest row 0.5 points under its line (large `Databricks/query.render` `p99_ns`, 1.120x against 1.125x) |
+| the sql gate's own take | 13:42 | `port-scratch/stageS/runs/G9sql` (started at a load of 8.1) | **exit 0**; the nearest row 5.5 points |
+| M4, M6 | above | not alone | **exit 0**, **exit 0**; the nearest row 4.9 points each |
+| M3 | above | not alone | **exit 1, one red**: large `H2/query.renderStatement` `p95_ns` 1.463x (line 1.100x) |
+| M1, M5 | above | the screen | **exit 2, NO VERDICT**; no red row in M1, one in M5 (large `Trino/query.renderStatement` `p95_ns` 1.206x, line 1.100x) |
+| D2 | 11:34 to 12:11 | beside twelve threads of CPU load (load 18 to 22) | **exit 2, NO VERDICT** by the `java-share` line (1.69x); 8 rows red besides |
+| D1 | 09:16 to 09:53 | the same load | **exit 2, NO VERDICT** by the `java-share` line (1.72x); 7 rows red besides |
 
-G1 and G2 ran after the file was committed and are not in it. Both heavy slots were free of everything else, no
-Bazel command ran (two idle servers), and a sampler read the five busiest processes every minute
-(`runs/G1.samples`, `runs/G2.samples`): WindowServer 31% to 48% and loginwindow 20% to 35% of a core throughout; in
-G1 at single samples `cloudd` 31%, `dasd` 11%, `searchpartyd` 8%, `accountsd` 7%; in G2 nothing else over 5%. Their
-figures on the screen's lines: Rust's 12-thread rounds at most 1.089 and 1.069 apart, Java's 1.128 and 1.146, the
-`java-share` figure 0.990 and 0.987. The `java-share` line was placed from D1; D2 is the take that was not used to
-place it. In both disturbed takes the rounds are NOT apart (Rust's 12-thread rounds at most 1.108 and 1.075). Two
-more checks on doctored takes, by `bench.py sql check`:
+F1 and F2 ran after M2 and are not in the file. Both heavy slots were free of everything else, no Bazel command
+ran, nothing of this section's ran beside them, and the sampler read the six busiest processes every minute
+(`runs/F1.samples`, `runs/F2.samples`): no browser and WindowServer at most 9% and 18% of a core (nobody at the
+machine: inferred from that); at single samples `routined` 99% (17:38, F1's first), `NotificationCenter` 60% (18:11,
+F2's first), `corespotlightd` 55% with `suggestd` 46% and `photolibraryd` 31% (18:36); nothing else over 21%. Their
+figures on the screen's lines: Rust's 12-thread rounds at most 1.112 and 1.091 apart, Java's 1.134 and 1.091, the
+`java-share` figure 0.979 and 0.978. F1 has 34 of the 396 ratio and peak rows past the seven-take maximum, by at
+most 8.1 points (large `MySql/query.render` `p99_ns`); F2 has 32, one by 9.5 points (large `Databricks/query.render`
+`p99_ns`, against an allowance of 2.5% that M2 set) and the rest by at most 5.2. The 10% absorbed them: no row was
+red and no number was widened. F2's row is half a point from red and F1's two points: a third fresh take could be
+red on one row with no change.
+
+**OPEN: large `H2/query.renderStatement` `p95_ns` has no allowance and M3 is red on it.** Rust's `p95_ns` of that
+door sits on the edge of a slow mode of about 5% of the statements: its `p50_ns` (141K ns) and `p99_ns` (2.0M ns)
+are flat in every round of every take, and its `p95_ns` is 172K to 558K ns in 38 of the 39 rounds of the record and
+twelve takes and 1929K in one (M3's first; M3's others 345K and 558K; the record's 239K / 306K / 194K). Java's is
+flat (2.24M to 2.35M ns). What moves the edge in a round was NOT FOUND, and whether somebody's use of the machine
+did it in M3 is not known (under twelve threads of load the row reads 2.10x and 2.22x in D1 and D2). The file made
+from TEN takes (these seven and M3, M4, M6) gives the row 46.3%; it is `sql-regress-allowance.tsv` at commit
+d53f7e5500 (163 rows over 0, 14 over 5%), the alternative for the coordinator's call.
+
+The `java-share` line was placed from D1; D2 is the take that was not used to place it. In both disturbed takes the
+rounds are NOT apart (Rust's 12-thread rounds at most 1.108 and 1.075). Two more checks on doctored takes, by
+`bench.py sql check`:
 
 - One round of an undisturbed take replaced by the same round of D1 (other work for a third of the take): NO
   VERDICT, all 144 12-thread rows over the rounds-apart lines, whichever round is replaced.
@@ -374,15 +451,34 @@ more checks on doctored takes, by `bench.py sql check`:
   rounds (small `BigQuery/query.renderStatement`: Java p50 1875 / 2333 / 3375 ns): red on the three rows (1.27x,
   1.35x, 1.31x). Without the `java-round` line the same take is green (0.71x, 0.48x, 0.38x): the loss is hidden.
 
-**Four takes under-sample the spread.** In G1 16 of the 396 ratio and peak rows were past their four-take maximum,
-by at most 2.7 points; in G2 24, three of them by over 5 points (small `Snowflake/query.render` `p95_ns` 8.2, large
-`MariaDb/query.renderStatement` `p95_ns` 7.4, large `MySql/query.render` `p99_ns` 5.3). The 10% absorbed them: no row
-was red, so no number was widened. A take that lands 10 points past a four-take maximum is red with no change; how
-often that happens is not measured. Measuring again over more takes, with two further fresh ones, is open.
+**Seven takes, and what they say about an eighth.** Every one of the seven is green under the file made from all
+seven (`bench.py sql check`; the nearest row of a take is 3.9 to 6.9 points under its line). Held instead to the
+other six's allowances, six are green and one is red: M2, the one afternoon take, on large `ClickHouse/query.render`
+`p99_ns` (1.107x against 1.100x). Each take has 8 to 42 rows past the other six's maximum (M2 the 42), by at most
+8.2 points in the morning's six and 10.7 in M2. So a fresh take sits past the measured maximum of one to three dozen
+rows by a few points, which the 10% absorbs, and a take from another state of the machine (the afternoon's) draws
+rows the morning never drew: the session matters more than the count, and the file holds one afternoon take.
 
-**The start was quiet in every take.** All six undisturbed takes began after a wait of up to ten minutes for the load
-to fall (3.0 to 3.9 at the start). `core_rust/swap/gate.sh` starts the test straight after `bazel test //...`; that
-start is NOT measured for this layer.
+**One of the four afternoon takes taken alone got NO VERDICT with nothing in its samples: the `rust calls_per_s_Nt`
+line is not confirmed.** M1 (14:17 to 14:48) and M5 (16:29 to 17:01) each had ONE one-second 12-thread step of Rust's
+a third under the same door's other two rounds (medium `ClickHouse/query.render` 4.45M calls/s against 6.72M and
+6.76M, 1.52x; large `Databricks/query.renderStatement` 0.757M against 1.130M and 1.136M, 1.50x) while the door's other
+numbers, and Java's step seconds before, stayed put. The screen's line (1.35) calls that disturbed. The per-minute
+samples show no process but the take's over 13% of a core in M1 (this section's own single-thread analysis scripts ran
+during M1, a few seconds each, and for about a second in M2's second minute; nothing of its ran beside a later take)
+and, in M5, a browser at up to 87% of a core and a call's processes. Cause NOT FOUND; a one-second event is under the
+sampler's resolution. The line was NOT moved: the widest take in the file is 1.147, the two are 1.50 and 1.52, and a
+round of D1 against an undisturbed one is at least 1.62, so a line that passed them would sit within 0.10 of real
+other work. The verdict itself would not have moved (a throughput row reads the best round, and the step that fell is
+not it). Of the takes taken alone, the line was tripped by 1 of the afternoon's 4 (M1; not M2, F1, F2) and 0 of the
+morning's 6; M5 tripped it with the owner at the machine and is no evidence either way. What a gate does with that
+rate is open.
+
+**The start was quiet in every take.** All began after a wait for the 1-minute load to fall: up to ten minutes in the
+morning (3.0 to 3.9 at the start), one to two minutes in the afternoon (2.3 to 2.5). `core_rust/swap/gate.sh` starts
+the test straight after `bazel test //...`; that start is NOT measured for this layer beyond the gate's one take above
+(green, from a load of 8.1). The morning's six ran beside the window server and loginwindow at a steady 30% to 48% and
+20% to 35% of a core (the lock screen); M2, F1 and F2 beside a window server at 2% to 18% and no loginwindow.
 
 **What the test does not hold.**
 
