@@ -669,6 +669,9 @@ junit_test(
         # hand-off made again on a deep stack where its own recursion overflows; past the seam's limit, main's class
         # (stage S, step S3)
         "com.legend.sql.dialect.SeamDepthTest",
+        # an answer's SQL text read in the library's memory is the text Json.parse reads of the answer as a String,
+        # over every form, escape and width of UTF-8; the library's own answers the same both ways (stage S, step S4)
+        "com.legend.ffi.RustDialectAnswerTest",
     ]],
     runtime_deps = [
         ":sql",

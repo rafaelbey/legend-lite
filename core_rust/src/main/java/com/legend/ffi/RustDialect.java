@@ -190,15 +190,17 @@ public final class RustDialect implements SqlDialect {
             sent = new LinkedHashMap<>(args);
             sent.put("types", types.written());
         }
-        String answer;
+        Json.Node parsed;
         try {
-            answer = Lite.shared().dialect(spec, op, Json.toCompact(sent));
+            // an answer is as deep as the query it answers (a statement's raise sites carry their operands as MIR, a
+            // wide sum's nesting: //core:iq_parity_test, stage B, 2026-12-01): read at the seam's own depth. Read
+            // where the library left it (RustDialectAnswer, stage S step S4): a large answer's SQL text enters the
+            // heap once, at its own length, as main's own text does -- never as a String of the whole JSON besides
+            parsed = Lite.shared().dialect(spec, op, Json.toCompact(sent),
+                    (answer, from, to) -> RustDialectAnswer.read(answer, from, to, ANSWER_DEPTH));
         } catch (LiteRefusal refusal) {
             throw rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
         }
-        // an answer is as deep as the query it answers (a statement's raise sites carry their operands as MIR, a
-        // wide sum's nesting: //core:iq_parity_test, stage B, 2026-12-01): read at the seam's own depth
-        Json.Node parsed = Json.parse(answer, new Json.Config(ANSWER_DEPTH));
         if (types == null) {
             return parsed;
         }

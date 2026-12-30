@@ -12,6 +12,7 @@ import java.lang.invoke.MethodHandle;
 import java.nio.file.Path;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
@@ -225,6 +226,85 @@ public final class Lite {
             }
             throw refusal;
         }
+    }
+
+    /** A reader of an answer where the library left it: the bytes {@code from} to {@code to} of {@code answer} are
+     *  the answer's UTF-8 text (after its {@code OK\n}, before its NUL), the library's until the reader returns. */
+    @FunctionalInterface
+    public interface AnswerReader<T> {
+        T read(MemorySegment answer, long from, long to);
+    }
+
+    /**
+     * {@link #dialect(String, String, String)}, the answer READ IN THE LIBRARY'S OWN MEMORY by {@code reader} and
+     * never made a {@code String} whole (stage S, step S4): the answer is the library's allocation until the reader
+     * has returned or thrown, then freed. An answer made a {@code String} first is held by the JVM once more than
+     * what is read from it -- MEASURED (docs/rust-port/SQL_FUZZ.md round 10): the swapped product ended in
+     * {@code Java heap space} one nesting level before main's Java at -Xmx512m and -Xmx4096m. A refusal is thrown as
+     * that method throws it. No downcall of its own: {@code lite_dialect} and {@code lite_free} as before.
+     */
+    public <T> T dialect(String spec, String op, String args, AnswerReader<T> reader) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment s = utf8(arena, spec);
+            MemorySegment o = utf8(arena, op);
+            MemorySegment a = utf8(arena, args);
+            return read(guarded(() -> (MemorySegment) dialect.invokeExact(s, o, a)), reader);
+        } catch (LiteRefusal refusal) {
+            if (NUL_ESCAPED.equals(refusal.phase())) {
+                throw new LiteRefusal(refusal.kind(), null, 0, 0, nulUnescaped(String.valueOf(refusal.getMessage())));
+            }
+            throw refusal;
+        }
+    }
+
+    /** An answer read where it is, then freed; one that is not {@code OK\n...} taken as text ({@link #answer}: its
+     *  refusal thrown). */
+    private <T> T read(MemorySegment answer, AnswerReader<T> reader) {
+        if (answer.equals(MemorySegment.NULL)) {
+            throw new IllegalStateException("the Rust library answered null");
+        }
+        try {
+            MemorySegment unbounded = answer.reinterpret(Long.MAX_VALUE);
+            long length = length(unbounded);
+            if (length >= 3 && unbounded.get(JAVA_BYTE, 0) == 'O' && unbounded.get(JAVA_BYTE, 1) == 'K'
+                    && unbounded.get(JAVA_BYTE, 2) == '\n') {
+                return reader.read(answer.reinterpret(length), 3, length);
+            }
+            // a refusal (ERR\n...), short: as text, thrown
+            throw new IllegalStateException("not an answer of the Rust library: " + answer(unbounded.getString(0)));
+        } finally {
+            guarded(() -> {
+                free.invokeExact(answer);
+                return answer;
+            });
+        }
+    }
+
+    /** The bytes of the NUL-terminated text at {@code text} before its NUL (C's {@code strlen}; the library hands no
+     *  length, and a downcall of libc's would be one more descriptor for an image to declare): byte by byte to an
+     *  address that is a multiple of eight, then eight at a time -- an aligned word never crosses a page, so nothing
+     *  past the NUL's own word is touched. */
+    static long length(MemorySegment text) {
+        long address = text.address();
+        long i = 0;
+        while (((address + i) & 7) != 0) {
+            if (text.get(JAVA_BYTE, i) == 0) {
+                return i;
+            }
+            i++;
+        }
+        while (true) {
+            long word = text.get(JAVA_LONG, i);
+            // some byte of the word is zero (the classic test: a byte's high bit set by the borrow, not by itself)
+            if (((word - 0x0101010101010101L) & ~word & 0x8080808080808080L) != 0) {
+                break;
+            }
+            i += 8;
+        }
+        while (text.get(JAVA_BYTE, i) != 0) {
+            i++;
+        }
+        return i;
     }
 
     /** The phase of a dialect's refusal whose message held a NUL: its text is escaped (lite-ffi's
