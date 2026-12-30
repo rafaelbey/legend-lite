@@ -41,8 +41,8 @@
 //! `LITE_FUZZ_CASES`, a directory each case's share of the digest is written to (a file a job: the case's index, its
 //! hash, what it is; the file named by the test), by which two runs name the cases their digests differ by;
 //! `LITE_FUZZ_MEMORY_MIB`, the resident memory a child may hold (default [`MEMORY_MIB`]);
-//! `LITE_FUZZ_RESIDUE_MIB`, the resident memory a child may still hold between two cases (default [`RESIDUE_MIB`]: past
-//! it the next case begins in a new child);
+//! `LITE_FUZZ_RESIDUE_MIB`, the resident memory a child may still hold between two cases (default [`RESIDUE_MIB`]: off; set,
+//! past it the next case begins in a new child);
 //! `LITE_FUZZ_SHAPE` = `<a deep or wide shape's name>@<levels>,<levels>,...` (with `LITE_FUZZ_DIALECT`, `LITE_FUZZ_OP`),
 //! to ask one shape at those levels with each call's time printed (a growth table) and nothing else; with
 //! `LITE_FUZZ_SHAPE_TEXT=<dir>` beside it the shape's args are written there as `<shape>@<levels>.json` and nothing
@@ -88,7 +88,15 @@ pub const MEMORY_MIB: u64 = 24_576;
 /// charging a case its neighbours' memory. The case is not asked twice and no verdict is taken back: the child is
 /// ended BETWEEN cases, each case is asked once, and a case past [`MEMORY_MIB`] fails wherever it stands. The
 /// restarts are counted and printed (growth across cases shows there).
-pub const RESIDUE_MIB: u64 = 3_072;
+///
+/// OFF BY DEFAULT (the stage lead, 2026-12-30): the rule is a diagnosis knob, not part of the test. MEASURED on AC
+/// at the full size (757,563 inputs, both targets, dccbc23624): with the rule at 3,072 MiB and with it off
+/// (`LITE_FUZZ_RESIDUE_MIB=999999`) the run is the same -- 0 calls past the memory bound, the same digests
+/// (seam 8d6d472b1f6fb213, C boundary b4da974f5a6026c7), the children's most resident memory 7,661 / 5,397 MiB
+/// with it and 7,733 / 7,776 MiB without, against [`MEMORY_MIB`] 24,576. So no case is charged past the bound for
+/// its neighbours' memory (affected cases: 0), and the test stands on the old rule alone: every case asked once,
+/// in the child it falls in, a case past the bound fails.
+pub const RESIDUE_MIB: u64 = u64::MAX;
 /// The mutation kinds ([`mutate`]).
 pub const KINDS: usize = 20;
 /// The words the seam's refusal of a MIR nested past a limit begins with (class `java.lang.StackOverflowError`, the
