@@ -1,0 +1,84 @@
+# S4 helper heap, 2026-12-29: THE CAUSE of the level the hand-off loses. The swapped JVM, -Xmx512m, H2, the pick nested 22 (main answers it: 205,520,884 chars), light cells taken beside other runs (load 30).
+# 1. -XX:+CrashOnOutOfMemoryError: the Java frames at the first OutOfMemoryError (hs_err)
+Java frames: (J=compiled Java code, j=interpreted, Vv=VM code)
+v  ~RuntimeStub::C1 Runtime new_type_array_blob 0x00000001244e5734
+J 379 c1 java.util.Arrays.copyOf([BI)[B java.base@25.0.4 (33 bytes) @ 0x000000011cfe101c [0x000000011cfe0d00+0x000000000000031c]
+J 791 c1 java.lang.AbstractStringBuilder.ensureCapacityNewCoder([BBIIB)[B java.base@25.0.4 (125 bytes) @ 0x000000011d072658 [0x000000011d072480+0x00000000000001d8]
+J 1012% c2 com.legend.json.Json$Parser.finishString(I)Ljava/lang/String; (392 bytes) @ 0x0000000124b46d1c [0x0000000124b46c40+0x00000000000000dc]
+J 952 c2 com.legend.json.Json$Parser.parseString()Ljava/lang/String; (148 bytes) @ 0x0000000124b449a0 [0x0000000124b443c0+0x00000000000005e0]
+J 770 c1 com.legend.json.Json$Parser.parseValue()Lcom/legend/json/Json$Node; (136 bytes) @ 0x000000011d06d534 [0x000000011d06ca40+0x0000000000000af4]
+J 913 c1 com.legend.json.Json$Parser.parseObject()Lcom/legend/json/Json$Obj; (203 bytes) @ 0x000000011d097ca0 [0x000000011d097100+0x0000000000000ba0]
+J 770 c1 com.legend.json.Json$Parser.parseValue()Lcom/legend/json/Json$Node; (136 bytes) @ 0x000000011d06d2c4 [0x000000011d06ca40+0x0000000000000884]
+J 913 c1 com.legend.json.Json$Parser.parseObject()Lcom/legend/json/Json$Obj; (203 bytes) @ 0x000000011d097ca0 [0x000000011d097100+0x0000000000000ba0]
+J 770 c1 com.legend.json.Json$Parser.parseValue()Lcom/legend/json/Json$Node; (136 bytes) @ 0x000000011d06d2c4 [0x000000011d06ca40+0x0000000000000884]
+j  com.legend.json.Json.parse(Ljava/lang/String;Lcom/legend/json/Json$Config;)Lcom/legend/json/Json$Node;+15
+j  com.legend.ffi.RustDialect.asked(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/legend/json/Json$Node;+83
+j  com.legend.ffi.RustDialect.call(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/legend/json/Json$Node;+3
+j  com.legend.ffi.RustDialect.lambda$renderStatement$0(Ljava/lang/String;Lcom/legend/sql/SqlQuery;)Lcom/legend/sql/dialect/RenderedStatement;+24
+j  com.legend.ffi.RustDialect$$Lambda+0x00000c0001078668.get()Ljava/lang/Object;+8
+j  com.legend.ffi.RustDialect.lambda$handed$0(Ljava/util/function/Supplier;)Ljava/lang/Object;+5
+j  com.legend.ffi.RustDialect$$Lambda+0x00000c0001078898.get()Ljava/lang/Object;+4
+j  com.legend.ffi.RustDialect.handed(Ljava/util/function/Supplier;)Ljava/lang/Object;+18
+j  com.legend.ffi.RustDialect.renderStatement(Lcom/legend/sql/SqlQuery;)Lcom/legend/sql/dialect/RenderedStatement;+18
+j  com.legend.sql.dialect.H2.renderStatement(Lcom/legend/sql/SqlQuery;)Lcom/legend/sql/dialect/RenderedStatement;+5
+j  DepthMain.lambda$main$3(Ljava/lang/String;Ljava/lang/String;LDepthMain$Loaded;)Ljava/lang/String;+200
+j  DepthMain$$Lambda+0x00000c0001077500.run()Ljava/lang/String;+12
+j  DepthMain.lambda$on$0(LDepthMain$Work;[Ljava/lang/String;)V+5
+j  DepthMain$$Lambda+0x00000c0001077730.run()V+8
+j  java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V+5 java.base@25.0.4
+j  java.lang.Thread.run()V+19 java.base@25.0.4
+v  ~StubRoutines::call_stub 0x00000001243d8154
+Lock stack of current Java thread (top to bottom):
+
+# 2. -Xlog:gc, the swapped JVM, the same cell (the error after the last line)
+[0.008s][info][gc] Using G1
+[30.902s][info][gc] GC(0) Pause Young (Concurrent Start) (G1 Humongous Allocation) 219M->207M(512M) 12.568ms
+[30.903s][info][gc] GC(1) Concurrent Undo Cycle
+[30.903s][info][gc] GC(1) Concurrent Undo Cycle 0.112ms
+[31.001s][info][gc] GC(2) Pause Young (Concurrent Start) (G1 Humongous Allocation) 412M->207M(512M) 1.166ms
+[31.001s][info][gc] GC(3) Concurrent Undo Cycle
+[31.001s][info][gc] GC(3) Concurrent Undo Cycle 0.072ms
+[31.121s][info][gc] GC(4) Pause Young (Concurrent Start) (G1 Humongous Allocation) 413M->207M(512M) 1.733ms
+[31.122s][info][gc] GC(5) Concurrent Undo Cycle
+[31.122s][info][gc] GC(5) Concurrent Undo Cycle 0.074ms
+[31.270s][info][gc] GC(6) Pause Young (Concurrent Start) (G1 Humongous Allocation) 222M->215M(512M) 11.808ms
+[31.270s][info][gc] GC(7) Concurrent Undo Cycle
+[31.270s][info][gc] GC(7) Concurrent Undo Cycle 0.148ms
+[31.356s][info][gc] GC(8) Pause Young (Concurrent Start) (G1 Humongous Allocation) 231M->223M(512M) 0.932ms
+[31.356s][info][gc] GC(9) Concurrent Undo Cycle
+[31.356s][info][gc] GC(9) Concurrent Undo Cycle 0.068ms
+[31.554s][info][gc] GC(10) Pause Young (Concurrent Start) (G1 Humongous Allocation) 254M->238M(512M) 11.548ms
+[31.554s][info][gc] GC(11) Concurrent Mark Cycle
+[31.569s][info][gc] GC(11) Pause Remark 300M->300M(512M) 0.771ms
+[31.609s][info][gc] GC(11) Pause Cleanup 300M->300M(512M) 0.051ms
+[31.611s][info][gc] GC(11) Concurrent Mark Cycle 56.569ms
+[32.816s][info][gc] GC(12) Pause Young (Prepare Mixed) (G1 Humongous Allocation) 423M->330M(512M) 1.460ms
+[32.820s][info][gc] GC(13) Pause Full (G1 Compaction Pause) 330M->330M(512M) 4.693ms
+[32.840s][info][gc] GC(14) Pause Full (G1 Compaction Pause) 330M->330M(512M) 19.479ms
+# 3. -Xlog:gc, the swapped JVM, 21 levels (answered)
+[0.005s][info][gc] Using G1
+[4.895s][info][gc] GC(0) Pause Young (Concurrent Start) (G1 Humongous Allocation) 220M->105M(512M) 2.016ms
+[4.895s][info][gc] GC(1) Concurrent Undo Cycle
+[4.895s][info][gc] GC(1) Concurrent Undo Cycle 0.109ms
+[4.935s][info][gc] GC(2) Pause Young (Concurrent Start) (G1 Humongous Allocation) 224M->113M(512M) 1.304ms
+[4.935s][info][gc] GC(3) Concurrent Undo Cycle
+[4.935s][info][gc] GC(3) Concurrent Undo Cycle 0.070ms
+[5.106s][info][gc] GC(4) Pause Young (Concurrent Start) (G1 Humongous Allocation) 217M->164M(512M) 1.093ms
+[5.106s][info][gc] GC(5) Concurrent Undo Cycle
+[5.106s][info][gc] GC(5) Concurrent Undo Cycle 0.069ms
+[5.248s][info][gc] GC(6) Pause Young (Concurrent Start) (G1 Humongous Allocation) 282M->223M(512M) 1.482ms
+[5.248s][info][gc] GC(7) Concurrent Undo Cycle
+[5.248s][info][gc] GC(7) Concurrent Undo Cycle 0.076ms
+# 4. -Xlog:gc, main's Java, 22 levels (answered): its last 12 lines
+[75.497s][info][gc] GC(274) Pause Young (Concurrent Start) (G1 Evacuation Pause) 483M->290M(512M) 1.098ms
+[75.497s][info][gc] GC(275) Concurrent Mark Cycle
+[75.501s][info][gc] GC(275) Pause Remark 298M->298M(512M) 1.101ms
+[75.501s][info][gc] GC(275) Pause Cleanup 301M->301M(512M) 0.009ms
+[75.502s][info][gc] GC(275) Concurrent Mark Cycle 4.109ms
+[75.531s][info][gc] GC(276) Pause Young (Normal) (G1 Evacuation Pause) 483M->290M(512M) 1.269ms
+[75.551s][info][gc] GC(277) Pause Young (Concurrent Start) (G1 Humongous Allocation) 382M->290M(512M) 1.400ms
+[75.551s][info][gc] GC(278) Concurrent Mark Cycle
+[75.552s][info][gc] GC(279) Pause Young (Normal) (G1 Humongous Allocation) 290M->290M(512M) 0.549ms
+[75.556s][info][gc] GC(280) Pause Full (G1 Compaction Pause) 290M->290M(512M) 4.377ms
+[75.570s][info][gc] GC(281) Pause Full (G1 Compaction Pause) 290M->290M(512M) 13.190ms
+[75.570s][info][gc] GC(278) Concurrent Mark Cycle 18.380ms

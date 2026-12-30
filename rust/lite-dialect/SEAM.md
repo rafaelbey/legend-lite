@@ -758,7 +758,10 @@ and 1,073,741,822 chars once a char is above U+00FF, and one char more ends in `
 SQL text is longer than the <n> chars a Java StringBuilder holds (...)`), so that the caller sees main's class; a
 text of the limit's length is answered, main's byte for byte (`tests/dialect_text_cap.rs`). The limit is the JDK's
 array limit, which no heap moves; a JVM with too small a heap ends earlier, with the same class (`Java heap space`),
-where Rust still answers.
+where Rust still answers. That is the library natively: under the swap the answer crosses into the JVM's heap, and the
+swapped product answers main's levels or ONE FEWER -- one fewer at `-Xmx512m` and `-Xmx4096m`, which are suite
+settings (every `junit_test` carries `-Xmx<memory_mb>m`), equal at `-Xmx8192m` and with no `-Xmx` (measured per
+level, `docs/rust-port/SQL_FUZZ.md` round 10; listed `behaviour-through-the-hand-off heap`, not ruled).
 
 The same kind refuses, BEFORE it is walked or written, a nest of literal picks of more than 153,391,688 `WHEN` arms
 (2026-12-29, stage S, S3 round 3; `rewriter::shared_whens`, `ansi::shared_case`: `a CASE of <n> WHEN arms (a literal

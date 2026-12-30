@@ -1,0 +1,21 @@
+# S4 helper heap (2026-12-29): THE SUITE'S JVM FLAGS. tools/junit/defs.bzl appends "-Xmx%dm" % memory_mb to every junit_test's jvm_flags (line 58) and fails a -Xmx in jvm_flags (line 50).
+# The launcher stubs of the lead worktree's output base (bazel-bin, executables at depth <= 4 holding -Dlegend.plan.roundtrip=true: 376), tallied by their -Xmx; 0 of them hold -Xss:
+  92 -Xmx1024m
+   3 -Xmx1280m
+   5 -Xmx1536m
+  35 -Xmx2048m
+   8 -Xmx256m
+   2 -Xmx2816m
+   5 -Xmx3072m
+  52 -Xmx4096m
+ 111 -Xmx512m
+  63 -Xmx768m
+# //core_rust:seam_tests launcher:
+Duser.timezone=GMT -Duser.language=en -Duser.country=US -Dfile.encoding=UTF-8 -Dlegend.plan.roundtrip=true -Xmx512m
+# BUILD files, memory_mb literals (count value):
+   5 256;  23 512;  53 768;  32 1024;   3 1280;   6 1536;  18 2048;   2 2816;   4 3072;  30 4096;   1 8192;
+# the suite's JDK with NO flag (-XX:+PrintFlagsFinal -version): what a JVM with no -Xmx gets on this 64 GiB Mac
+   size_t MaxHeapSize                              = 17179869184                               {product} {ergonomic}
+     intx ThreadStackSize                          = 2048                                   {pd product} {default}
+openjdk version "25.0.4" 2026-07-21 LTS
+OpenJDK Runtime Environment Zulu25.36+15-CA (build 25.0.4+7-LTS)
