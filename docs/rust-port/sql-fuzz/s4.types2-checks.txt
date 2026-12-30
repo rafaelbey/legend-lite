@@ -1,0 +1,63 @@
+# stage S step S4, helper types2: the Bazel check set at 375e0ad297 (stageS-types2), one command through heavy.sh on AC, 2026-12-29 19:27:58 to 19:32:54 (load 3 at the start, 18 during: another helper's job in the second slot).
+head 375e0ad29798e1b1e711f812a681e8841e4f4c99 status-lines 0 rc 0 Now drawing from 'AC Power'
+//core_rust:generators_test                                              PASSED in 0.9s
+//core_rust:seam_tests                                                   PASSED in 6.5s
+//rust/lite-dialect:dialect_crash_test                                   PASSED in 29.6s
+//rust/lite-dialect:dialect_differential_test                            PASSED in 114.8s
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 128.3s
+//rust/lite-dialect:lite_dialect_test                                    PASSED in 11.1s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 280.1s
+//rust/lite-ffi:ffi_fuzz_test                                            PASSED in 145.6s
+//rust/lite-ffi:lite_ffi_test                                            PASSED in 0.4s
+//rust/lite-guards:guards_test                                           PASSED in 0.3s
+//rust/lite-sql:lite_sql_test                                            PASSED in 0.6s
+//rust/lite-sql:mir_round_trip_test                                      PASSED in 98.1s
+Executed 12 out of 12 tests: 12 tests pass.
+== dialect_fuzz_test
+[dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21798250168 bytes of args)
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 130d11290dccf83b; 18856 inputs answered whole; 106.4 s on 8 jobs; the time bound 120 s a call; the children's most residen
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 127.88s
+== ffi_dialect_fuzz_test
+[ffi-dialect-fuzz] seed 0x4c49544553320004, size lane: 15337 oracle lines x 1 mutations + 3519 fixed cases = 18856 inputs (21798250168 bytes of args)
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 96c566906da48780; 18856 inputs answered whole; 128.4 s on 8 jobs; the time bound 120 s a call; the children's most res
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 279.58s
+== dialect_differential_test
+test an_identical_statement_is_green_and_a_moved_answer_is_red ... ok
+[ops-differential] op	lines	direct identical	seam identical	no Rust twin	no seam op	Java's refusals
+[dialect-differential] MongoDb: total 27032 = identical 27032 + listed 0; unlisted 0; Java's refusals 4806
+[dialect-differential] MySql: total 29473 = identical 29473 + listed 0; unlisted 0; Java's refusals 4451
+[dialect-differential] Databricks: total 29538 = identical 29538 + listed 0; unlisted 0; Java's refusals 3473
+[dialect-differential] BigQuery: total 29554 = identical 29554 + listed 0; unlisted 0; Java's refusals 4647
+[dialect-differential] MariaDb: total 29480 = identical 29480 + listed 0; unlisted 0; Java's refusals 4635
+[dialect-differential] ClickHouse: total 46802 = identical 46802 + listed 0; unlisted 0; Java's refusals 4408
+[dialect-differential] Snowflake: total 46857 = identical 46857 + listed 0; unlisted 0; Java's refusals 4946
+[inline-differential] op	dialect	inputs	identical	Java's JDK crash, the class's refusal	tagged form, no Java answer
+[dialect-differential] SQLite: total 49146 = identical 49140 + listed 6; unlisted 0; Java's refusals 7683
+[dialect-differential] Trino: total 29465 = identical 29465 + listed 0; unlisted 0; Java's refusals 3339
+[dialect-differential] Postgres: total 64506 = identical 64506 + listed 0; unlisted 0; Java's refusals 6422
+[dialect-differential] H2: total 150287 = identical 150287 + listed 0; unlisted 0; Java's refusals 45008
+[dialect-differential] DuckDb: total 166901 = identical 166901 + listed 0; unlisted 0; Java's refusals 2565
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 114.27s
+== dialect_crash_test
+test an_identical_statement_is_green_and_a_moved_answer_is_red ... ok
+[dialect-differential] Databricks: 282 of Java's JDK crashes answered, 0 panics
+[dialect-differential] MariaDb: 325 of Java's JDK crashes answered, 0 panics
+[dialect-differential] MongoDb: 243 of Java's JDK crashes answered, 0 panics
+[dialect-differential] H2: 393 of Java's JDK crashes answered, 0 panics
+[dialect-differential] DuckDb: 594 of Java's JDK crashes answered, 0 panics
+[dialect-differential] MySql: 325 of Java's JDK crashes answered, 0 panics
+[dialect-differential] BigQuery: 281 of Java's JDK crashes answered, 0 panics
+[dialect-differential] SQLite: 1043 of Java's JDK crashes answered, 0 panics
+[dialect-differential] Postgres: 860 of Java's JDK crashes answered, 0 panics
+[dialect-differential] Snowflake: 1165 of Java's JDK crashes answered, 0 panics
+[dialect-differential] ClickHouse: 1225 of Java's JDK crashes answered, 0 panics
+[dialect-differential] Trino: 361 of Java's JDK crashes answered, 0 panics
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.02s
+
+# //core_rust:seam_tests alone on the quiet machine, three runs (at 69615f428f; the test's sources unchanged since):
+# 2026-12-29 18:00:38 Now drawing from 'AC Power' load { 2.54 4.69 12.06 } head 69615f428f
+//core_rust:seam_tests                                                   PASSED in 3.8s
+  Stats over 3 runs: max = 3.8s, min = 3.7s, avg = 3.8s, dev = 0.1s
+Executed 1 out of 1 test: 1 test passes.
+# end 18:00:42 load { 3.37 4.82 12.06 }
+# JUnit's own time of the three runs: 3.342 s, 3.497 s, 3.439 s (33 tests)

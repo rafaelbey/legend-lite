@@ -1,0 +1,43 @@
+# stage S step S4, helper types2 (branch stageS-types2), 2026-12-29. AC power, through heavy.sh; suite JVM settings (JDK 25.0.4, no -Xmx = 16 GiB, no -Xss);
+# main = main's dialect classes from core_libsql_dialect.jar by their own loader, on a 2 GiB thread; swapped = the overlay's shadow on a platform thread; one fresh JVM a cell.
+# "load { 1 5 15 }" is the machine's load average at the cell (another helper's job ran in the second slot). docs/rust-port/SQL_FUZZ.md round 10.
+# WHERE THE BASE (3aab2e59de, its own class path and library) FAILED: a bisect a shape, swapped alone.
+# 2026-12-29 17:16:13 base bisect struct MongoDb lo 6000 hi 9000 tol 250; Now drawing from 'AC Power'; load { 9.77 23.08 23.04 }; sjars-base worktree <...>/wtS-types2-base head 3aab2e59de1647119b7e6ecfa631ae1ee8f9b8ff status-lines 0
+## n=9000 load { 9.77 23.08 23.04 } 17:16:13
+swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.HashMap.resize(HashMap.java:711) | java.base/java.util.HashMap.putVal(HashMap.java:636) | java.base/java.util.HashMap.put(HashMap.java:619) | com.legend.executionplan.SeamMirJson.type(SeamMirJson.java:707) | com.legend.executionplan.SeamMirJson.type(SeamMirJson.java:708) | com.legend.executionplan.SeamMirJson.type(SeamMirJson.java:708) ms 9301
+  ['AC Power' wall 11 s peak-rss 16872 MiB ]
+## n=7500 load { 10.30 22.75 22.92 } 17:16:24
+swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacityNewCoder(AbstractStringBuilder.java:282) | java.base/java.lang.AbstractStringBuilder.append(AbstractStringBuilder.java:897) | java.base/java.lang.StringBuilder.append(StringBuilder.java:246) | java.base/java.lang.StringBuilder.append(StringBuilder.java:91) | com.legend.json.Json$Writer.append(Json.java:702) ms 16288
+  ['AC Power' wall 17 s peak-rss 16896 MiB ]
+## n=6750 load { 10.59 22.22 22.73 } 17:16:41
+swap(platform,core_rust_libsql_doors.jar) A 47377 chars fnv 110eb7bcfdf3cb97 ms 31106
+  ['AC Power' wall 32 s peak-rss 33846 MiB ]
+## n=7125 load { 12.08 21.38 22.41 } 17:17:13
+swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacitySameCoder(AbstractStringBuilder.java:309) | java.base/java.lang.AbstractStringBuilder.append(AbstractStringBuilder.java:761) | java.base/java.lang.StringBuilder.append(StringBuilder.java:218) | java.base/java.lang.StringBuilder.append(StringBuilder.java:91) | com.legend.json.Json.escapeTo(Json.java:765) ms 12981
+  ['AC Power' wall 13 s peak-rss 16902 MiB ]
+## n=6937 load { 11.41 20.78 22.18 } 17:17:26
+swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/java.lang.StringBuilder.toString(StringBuilder.java:478) | com.legend.json.Json$Writer.toString(Json.java:673) | com.legend.json.Json.toCompact(Json.java:375) | com.legend.ffi.RustDialect.call(RustDialect.java:169) ms 16674
+  ['AC Power' wall 19 s peak-rss 16915 MiB ]
+# RESULT struct MongoDb: answers at 6750, fails at 6937 (see the kind above) 2026-12-29 17:17:45 load { 13.21 20.73 22.14 }
+# 2026-12-29 17:17:45 base bisect array Trino lo 6000 hi 20544 tol 500; Now drawing from 'AC Power'; load { 13.21 20.73 22.14 }; sjars-base worktree <...>/wtS-types2-base head 3aab2e59de1647119b7e6ecfa631ae1ee8f9b8ff status-lines 0
+## n=20544 load { 13.21 20.73 22.14 } 17:17:45
+swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.LinkedHashMap.newNode(LinkedHashMap.java:281) | java.base/java.util.HashMap.putVal(HashMap.java:638) | java.base/java.util.HashMap.put(HashMap.java:619) | com.legend.executionplan.SeamMirJson.type(SeamMirJson.java:695) | com.legend.executionplan.SeamMirJson.type(SeamMirJson.java:695) | com.legend.executionplan.SeamMirJson.type(SeamMirJson.java:695) ms 22787
+  ['AC Power' wall 23 s peak-rss 18032 MiB ]
+## n=13272 load { 15.02 20.56 22.03 } 17:18:08
+swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | com.legend.executionplan.SeamMirJson.type(SeamMirJson.java:682) | com.legend.executionplan.SeamMirJson.type(SeamMirJson.java:695) | com.legend.executionplan.SeamMirJson.type(SeamMirJson.java:695) | com.legend.executionplan.SeamMirJson.type(SeamMirJson.java:695) | com.legend.executionplan.SeamMirJson.type(SeamMirJson.java:695) | com.legend.executionplan.SeamMirJson.type(SeamMirJson.java:695) ms 30579
+  ['AC Power' wall 32 s peak-rss 17999 MiB ]
+## n=9636 load { 14.80 19.95 21.76 } 17:18:40
+swap(platform,core_rust_libsql_doors.jar) A 67493 chars fnv eefe0e2c36c6e611 ms 18846
+  ['AC Power' wall 20 s peak-rss 32611 MiB ]
+## n=11454 load { 14.16 19.48 21.55 } 17:19:00
+swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOf(Arrays.java:3537) | java.base/java.lang.AbstractStringBuilder.ensureCapacitySameCoder(AbstractStringBuilder.java:309) | java.base/java.lang.AbstractStringBuilder.append(AbstractStringBuilder.java:761) | java.base/java.lang.StringBuilder.append(StringBuilder.java:218) | java.base/java.lang.StringBuilder.append(StringBuilder.java:91) | com.legend.json.Json.escapeTo(Json.java:765) ms 27592
+  ['AC Power' wall 29 s peak-rss 17542 MiB ]
+## n=10545 load { 14.18 18.97 21.29 } 17:19:29
+swap(platform,core_rust_libsql_doors.jar) E java.lang.OutOfMemoryError: Java heap space | java.base/java.util.Arrays.copyOfRange(Arrays.java:3849) | java.base/java.lang.String.<init>(String.java:4863) | java.base/java.lang.StringBuilder.toString(StringBuilder.java:478) | com.legend.json.Json$Writer.toString(Json.java:673) | com.legend.json.Json.toCompact(Json.java:375) | com.legend.ffi.RustDialect.call(RustDialect.java:169) ms 26805
+  ['AC Power' wall 28 s peak-rss 17699 MiB ]
+## n=10090 load { 14.63 18.65 21.09 } 17:19:57
+swap(platform,core_rust_libsql_doors.jar) A 70671 chars fnv 4eebb304b17fb1a3 ms 29059
+  ['AC Power' wall 30 s peak-rss 35455 MiB ]
+# RESULT array Trino: answers at 10090, fails at 10545 (see the kind above) 2026-12-29 17:20:27 load { 14.89 18.41 20.93 }
+
+# heavy.sh: start 2026-12-29 17:16:13 local | end 2026-12-29 17:20:27 local rc=0 | # pmset at end: Now drawing from 'AC Power' | slot 1 given back by types2-base
