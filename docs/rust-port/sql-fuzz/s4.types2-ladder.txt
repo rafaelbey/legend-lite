@@ -2,6 +2,44 @@
 # main = main's dialect classes from core_libsql_dialect.jar by their own loader, on a 2 GiB thread; swapped = the overlay's shadow on a platform thread; one fresh JVM a cell.
 # "load { 1 5 15 }" is the machine's load average at the cell (another helper's job ran in the second slot). docs/rust-port/SQL_FUZZ.md round 10.
 # THE LADDER at the tip: each dialect at main's own deepest answer of both shapes (main given 1,800 s a cell), and ten rungs to main's deepest.
+# 2026-12-29 20:27:08 ladder at c60323dd81 dirty 0; sjars worktree <...>/wtS-types2 head 69615f428fd19d656a309bb1eac2ee303b94520e status-lines 0; Now drawing from 'AC Power'
+struct DuckDb 13696 SAME | main A 95898 chars fnv b314548c5d7fcf26 utf8 95898 ms 3195 | swap ms 73 | ['AC Power' wall 5 s peak-rss 1673 MiB ] | load  { 6.22 10.57 7.54 } 2
+struct H2 13696 SAME | main A 246558 chars fnv 5f3015ee3d4d16a6 utf8 246558 ms 3242 | swap ms 76 | ['AC Power' wall 4 s peak-rss 1668 MiB ] | load  { 5.89 10.43 7.51 } 2
+struct Postgres 12320 SAME | main A 308030 chars fnv 893d954bd8138c26 utf8 308030 ms 2896 | swap ms 65 | ['AC Power' wall 4 s peak-rss 1632 MiB ] | load  { 5.89 10.43 7.51 } 2
+struct Trino 8576 SAME | main A 331260935 chars fnv 1c1f7b2a22257f0c utf8 331260935 ms 88683 | swap ms 64114 | ['AC Power' wall 154 s peak-rss 6059 MiB ] | load  { 5.73 10.32 7.49 } 2
+struct Databricks 8192 SAME | main A 155681 chars fnv d9c58a2f76f0fbb2 utf8 155681 ms 57 | swap ms 73 | ['AC Power' wall 1 s peak-rss 270 MiB ] | load  { 3.40 7.51 6.80 } 20
+struct SQLite 2997 SAME | main A 71948 chars fnv 212e41d9af212649 utf8 71948 ms 102293 | swap ms 30 | ['AC Power' wall 103 s peak-rss 763 MiB ] | load  { 3.40 7.51 6.80 } 20
+struct ClickHouse 6163 SAME | main A 759947524 chars fnv a88d34ad5ebd2b6a utf8 759947524 ms 89217 | swap ms 91081 | ['AC Power' wall 181 s peak-rss 11241 MiB ] | load  { 3.30 6.23 6.38 } 20
+struct Snowflake 8192 SAME | main A 270368 chars fnv c96d9e5ae4cc60de utf8 270368 ms 1203 | swap ms 74 | ['AC Power' wall 2 s peak-rss 1273 MiB ] | load  { 3.05 4.81 5.75 } 20
+struct BigQuery 2552 SAME | main A 39109432 chars fnv d0cf673213109f22 utf8 39109432 ms 76323 | swap ms 1560 | ['AC Power' wall 79 s peak-rss 4215 MiB ] | load  { 3.05 4.81 5.75 } 20
+struct MariaDb 13696 SAME | main A 438290 chars fnv cf2e31853908879d utf8 438290 ms 54 | swap ms 104 | ['AC Power' wall 1 s peak-rss 347 MiB ] | load  { 3.09 4.40 5.51 } 20
+struct MySql 13696 SAME | main A 438290 chars fnv ae81ff843b8ccee4 utf8 438290 ms 77 | swap ms 103 | ['AC Power' wall 1 s peak-rss 349 MiB ] | load  { 3.09 4.40 5.51 } 20
+struct MongoDb 17600 SAME | main A 123327 chars fnv db5c2f4dcb68f19d utf8 123327 ms 93 | swap ms 119 | ['AC Power' wall 1 s peak-rss 391 MiB ] | load  { 3.09 4.40 5.51 } 20
+struct MongoDb 1100 SAME | main A 7827 chars fnv 0af659d3151f28e1 utf8 7827 ms 21 | swap ms 38 | ['AC Power' wall 1 s peak-rss 189 MiB ] | load  { 3.00 4.36 5.49 } 20
+struct MongoDb 2200 SAME | main A 15527 chars fnv 4f7cd890b3ecb035 utf8 15527 ms 23 | swap ms 44 | ['AC Power' wall 1 s peak-rss 199 MiB ] | load  { 3.00 4.36 5.49 } 20
+struct MongoDb 4400 SAME | main A 30927 chars fnv a1fa5c7d3e95120d utf8 30927 ms 33 | swap ms 59 | ['AC Power' wall 1 s peak-rss 229 MiB ] | load  { 3.00 4.36 5.49 } 20
+struct MongoDb 8800 SAME | main A 61727 chars fnv 9e7f9bc960bc5dbd utf8 61727 ms 49 | swap ms 80 | ['AC Power' wall 1 s peak-rss 296 MiB ] | load  { 3.00 4.36 5.49 } 20
+struct MongoDb 13200 SAME | main A 92527 chars fnv a259fe89963e06ed utf8 92527 ms 65 | swap ms 97 | ['AC Power' wall 1 s peak-rss 345 MiB ] | load  { 3.00 4.36 5.49 } 20
+array Trino 1284 SAME | main A 9029 chars fnv a8a62541cbab8c71 utf8 9029 ms 20 | swap ms 37 | ['AC Power' wall 1 s peak-rss 190 MiB ] | load  { 3.40 4.42 5.50 } 20
+array Trino 2568 SAME | main A 18017 chars fnv 8a7a0d6b4cbd03fd utf8 18017 ms 22 | swap ms 43 | ['AC Power' wall 1 s peak-rss 197 MiB ] | load  { 3.40 4.42 5.50 } 20
+array Trino 5136 SAME | main A 35993 chars fnv d575ffe980e29225 utf8 35993 ms 30 | swap ms 52 | ['AC Power' wall 1 s peak-rss 216 MiB ] | load  { 3.40 4.42 5.50 } 20
+array Trino 10272 SAME | main A 71945 chars fnv a94f352055d2cb75 utf8 71945 ms 44 | swap ms 69 | ['AC Power' wall 1 s peak-rss 261 MiB ] | load  { 3.40 4.42 5.50 } 20
+array Trino 15408 SAME | main A 107897 chars fnv 5948b52b1a85e945 utf8 107897 ms 58 | swap ms 91 | ['AC Power' wall 1 s peak-rss 322 MiB ] | load  { 3.40 4.42 5.50 } 20
+array DuckDb 20544 SAME | main A 41114 chars fnv f58854c44152f1a6 utf8 41114 ms 2036 | swap ms 74 | ['AC Power' wall 3 s peak-rss 1345 MiB ] | load  { 3.53 4.43 5.50 } 20
+array H2 20544 SAME | main A 513630 chars fnv 2f0f3855432d5326 utf8 513630 ms 2115 | swap ms 86 | ['AC Power' wall 3 s peak-rss 1095 MiB ] | load  { 3.53 4.43 5.50 } 20
+array Postgres 13696 SAME | main A 465685 chars fnv 237050c9d1710360 utf8 465685 ms 1022 | swap ms 61 | ['AC Power' wall 2 s peak-rss 846 MiB ] | load  { 3.49 4.41 5.48 } 20
+array Trino 20544 SAME | main A 143849 chars fnv c16ae7cf7ea12515 utf8 143849 ms 61 | swap ms 112 | ['AC Power' wall 1 s peak-rss 354 MiB ] | load  { 3.49 4.41 5.48 } 20
+array Databricks 20544 SAME | main A 143841 chars fnv 7443027b560cae72 utf8 143841 ms 56 | swap ms 112 | ['AC Power' wall 1 s peak-rss 350 MiB ] | load  { 3.37 4.37 5.46 } 20
+array ClickHouse 12320 SAME | main A 24985 chars fnv 017a0b9d2a2eadb3 utf8 24985 ms 832 | swap ms 75 | ['AC Power' wall 2 s peak-rss 827 MiB ] | load  { 3.37 4.37 5.46 } 20
+array Snowflake 11200 SAME | main A 190432 chars fnv f56012db99f0631e utf8 190432 ms 697 | swap ms 74 | ['AC Power' wall 2 s peak-rss 827 MiB ] | load  { 3.37 4.37 5.46 } 20
+array MariaDb 13184 SAME | main A 342802 chars fnv 9939ab29bb7c2e9d utf8 342802 ms 40 | swap ms 84 | ['AC Power' wall 1 s peak-rss 294 MiB ] | load  { 3.26 4.33 5.44 } 20
+array MySql 13696 SAME | main A 356114 chars fnv ee4ba7039265cae4 utf8 356114 ms 47 | swap ms 86 | ['AC Power' wall 1 s peak-rss 299 MiB ] | load  { 3.26 4.33 5.44 } 20
+array SQLite 4088 SAME | main A 73604 chars fnv 23f1d8d20a6e09c7 utf8 73604 ms 132157 | swap ms 29 | ['AC Power' wall 133 s peak-rss 471 MiB ] | load  { 3.26 4.33 5.44 } 20
+array MongoDb 20544 SAME | main A 41215 chars fnv ed98e73d8fc3e9dd utf8 41215 ms 63 | swap ms 113 | ['AC Power' wall 1 s peak-rss 358 MiB ] | load  { 3.04 3.88 5.10 } 20
+array BigQuery 4088 DIFF | main E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "nested arrays are not supported") | com.l | swap E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "nested arrays are not supported") | com.l | ['AC Power' wall 134 s peak-rss 216 MiB ] | load  { 3.04 3.88 5.10 } 20
+TOTAL same 33 not same 1
+
+# The same ladder at 375e0ad297:
 # 2026-12-29 19:32:58 ladder at 375e0ad297 dirty 0; sjars worktree <...>/wtS-types2 head 69615f428fd19d656a309bb1eac2ee303b94520e status-lines 0; Now drawing from 'AC Power'
 struct DuckDb 13696 SAME | main A 95898 chars fnv b314548c5d7fcf26 utf8 95898 ms 3280 | swap ms 74 | ['AC Power' wall 4 s peak-rss 1656 MiB ] | load  { 8.78 12.01 9.05 } 1
 struct H2 13696 SAME | main A 246558 chars fnv 5f3015ee3d4d16a6 utf8 246558 ms 3246 | swap ms 77 | ['AC Power' wall 4 s peak-rss 1653 MiB ] | load  { 8.32 11.86 9.02 } 1
@@ -39,7 +77,7 @@ array MongoDb 20544 SAME | main A 41215 chars fnv ed98e73d8fc3e9dd utf8 41215 ms
 array BigQuery 4088 DIFF | main E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "nested arrays are not supported") | com.l | swap E com.legend.sql.DialectCapability: a list of lists reached BigQuery, whose arrays hold no array (measured: "nested arrays are not supported") | com.l | ['AC Power' wall 134 s peak-rss 217 MiB ] | load  { 3.51 4.49 6.06 } 19
 TOTAL same 33 not same 1
 
-# The same ladder at 69615f428f (before the name bound), 17:49 to 18:02:
+# The same ladder at 69615f428f (before the name bound):
 # 2026-12-29 17:49:12 ladder at 69615f428f dirty 0; sjars worktree <...>/wtS-types2 head 69615f428fd19d656a309bb1eac2ee303b94520e status-lines 0; Now drawing from 'AC Power'
 struct DuckDb 13696 SAME | main A 95898 chars fnv b314548c5d7fcf26 utf8 95898 ms 3098 | swap ms 73 | ['AC Power' wall 5 s peak-rss 1666 MiB ] | load  { 16.62 22.83 23.53 }
 struct H2 13696 SAME | main A 246558 chars fnv 5f3015ee3d4d16a6 utf8 246558 ms 3030 | swap ms 79 | ['AC Power' wall 4 s peak-rss 1714 MiB ] | load  { 15.61 22.51 23.42 }

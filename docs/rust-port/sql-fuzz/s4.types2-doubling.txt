@@ -4,110 +4,118 @@
 # THE DOUBLING LADDER: a struct literal of two fields, ONE type object in both, nested N levels (N records, 2^N type objects in place). `double` = SeamDepthTest.doubled; `doubleo` = the same with the column's origin stamped (H2).
 
 ## at the tip (cap 100 s a side)
-# 2026-12-29 19:46:15 Now drawing from 'AC Power' load { 3.72 4.16 5.69 } lib 375e0ad297 dirty 0
-double 16 DuckDb statement         SAME BYTES             main: A 321 chars fnv 386fec22a956360a utf8 321 ms 16 | swapped: A 321 chars fnv 386fec22a956360a utf8 321 ms 6 | ['AC Power' wall 1 s peak-rss 180 MiB ]
-double 24 DuckDb statement         SAME BYTES             main: A 465 chars fnv 3bf8c4126847fb4a utf8 465 ms 17 | swapped: A 465 chars fnv 3bf8c4126847fb4a utf8 465 ms 6 | ['AC Power' wall 1 s peak-rss 180 MiB ]
-double 32 DuckDb statement         SAME BYTES             main: A 609 chars fnv 335faca7e5baf50a utf8 609 ms 17 | swapped: A 609 chars fnv 335faca7e5baf50a utf8 609 ms 7 | ['AC Power' wall 1 s peak-rss 179 MiB ]
-double 40 DuckDb statement         SAME BYTES             main: A 753 chars fnv 195e550480680f4a utf8 753 ms 17 | swapped: A 753 chars fnv 195e550480680f4a utf8 753 ms 7 | ['AC Power' wall 1 s peak-rss 178 MiB ]
+# 2026-12-29 20:41:00 Now drawing from 'AC Power' load { 3.10 3.63 4.82 } lib c60323dd81 dirty 0
+double 16 DuckDb statement         SAME BYTES             main: A 321 chars fnv 386fec22a956360a utf8 321 ms 15 | swapped: A 321 chars fnv 386fec22a956360a utf8 321 ms 6 | ['AC Power' wall 1 s peak-rss 179 MiB ]
+double 24 DuckDb statement         SAME BYTES             main: A 465 chars fnv 3bf8c4126847fb4a utf8 465 ms 16 | swapped: A 465 chars fnv 3bf8c4126847fb4a utf8 465 ms 6 | ['AC Power' wall 1 s peak-rss 180 MiB ]
+double 32 DuckDb statement         SAME BYTES             main: A 609 chars fnv 335faca7e5baf50a utf8 609 ms 16 | swapped: A 609 chars fnv 335faca7e5baf50a utf8 609 ms 7 | ['AC Power' wall 1 s peak-rss 185 MiB ]
+double 40 DuckDb statement         SAME BYTES             main: A 753 chars fnv 195e550480680f4a utf8 753 ms 17 | swapped: A 753 chars fnv 195e550480680f4a utf8 753 ms 7 | ['AC Power' wall 1 s peak-rss 181 MiB ]
 double 16 H2 statement             SAME CLASS             main: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | swapped: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | ['AC Power' wall 1 s peak-rss 180 MiB ]
-double 24 H2 statement             SAME CLASS             main: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | swapped: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | ['AC Power' wall 1 s peak-rss 182 MiB ]
-double 32 H2 statement             SAME CLASS             main: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | swapped: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | ['AC Power' wall 1 s peak-rss 181 MiB ]
-double 40 H2 statement             SAME CLASS             main: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | swapped: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | ['AC Power' wall 2 s peak-rss 181 MiB ]
-double 16 Postgres statement       SAME BYTES             main: A 695 chars fnv b9c5de085a6376fc utf8 695 ms 16 | swapped: A 695 chars fnv b9c5de085a6376fc utf8 695 ms 4 | ['AC Power' wall 1 s peak-rss 180 MiB ]
-double 24 Postgres statement       SAME BYTES             main: A 1015 chars fnv 66d9e5050d808c9c utf8 1015 ms 17 | swapped: A 1015 chars fnv 66d9e5050d808c9c utf8 1015 ms 4 | ['AC Power' wall 1 s peak-rss 179 MiB ]
-double 32 Postgres statement       SAME BYTES             main: A 1335 chars fnv 81ea460de3f01cbc utf8 1335 ms 17 | swapped: A 1335 chars fnv 81ea460de3f01cbc utf8 1335 ms 4 | ['AC Power' wall 1 s peak-rss 184 MiB ]
-double 40 Postgres statement       SAME BYTES             main: A 1655 chars fnv e9af8320742a9b5c utf8 1655 ms 17 | swapped: A 1655 chars fnv e9af8320742a9b5c utf8 1655 ms 4 | ['AC Power' wall 1 s peak-rss 182 MiB ]
-double 16 Trino statement          SAME BYTES             main: A 5898420 chars fnv 6f75a745a5630c20 utf8 5898420 ms 106 | swapped: A 5898420 chars fnv 6f75a745a5630c20 utf8 5898420 ms 113 | ['AC Power' wall 1 s peak-rss 680 MiB ]
-double 24 Trino statement          SAME BYTES             main: A 1509949700 chars fnv 716dea8a5366e2a8 utf8 1509949700 ms 11622 | swapped: A 1509949700 chars fnv 716dea8a5366e2a8 utf8 1509949700 ms 19100 | ['AC Power' wall 32 s peak-rss 19030 MiB ]
-double 32 Trino statement          SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 872415559 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 40 s peak-rss 16881 MiB ]
-double 40 Trino statement          SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 872415631 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 40 s peak-rss 16410 MiB ]
-double 16 Databricks statement     SAME BYTES             main: A 596 chars fnv cdb7e8f2ecdae32e utf8 596 ms 14 | swapped: A 596 chars fnv cdb7e8f2ecdae32e utf8 596 ms 29 | ['AC Power' wall 1 s peak-rss 181 MiB ]
-double 24 Databricks statement     SAME BYTES             main: A 868 chars fnv c79a155a4ce2aa5e utf8 868 ms 15 | swapped: A 868 chars fnv c79a155a4ce2aa5e utf8 868 ms 29 | ['AC Power' wall 1 s peak-rss 178 MiB ]
-double 32 Databricks statement     SAME BYTES             main: A 1140 chars fnv 8600f17f056f9b4e utf8 1140 ms 15 | swapped: A 1140 chars fnv 8600f17f056f9b4e utf8 1140 ms 30 | ['AC Power' wall 1 s peak-rss 179 MiB ]
-double 40 Databricks statement     SAME BYTES             main: A 1412 chars fnv cfb7dae07d5cebfe utf8 1412 ms 15 | swapped: A 1412 chars fnv cfb7dae07d5cebfe utf8 1412 ms 30 | ['AC Power' wall 1 s peak-rss 179 MiB ]
-double 16 SQLite statement         SAME BYTES             main: A 700 chars fnv e5a78c2710e09df1 utf8 700 ms 33 | swapped: A 700 chars fnv e5a78c2710e09df1 utf8 700 ms 4 | ['AC Power' wall 1 s peak-rss 180 MiB ]
-double 24 SQLite statement         SAME BYTES             main: A 1028 chars fnv a3a2ae84a6872651 utf8 1028 ms 3187 | swapped: A 1028 chars fnv a3a2ae84a6872651 utf8 1028 ms 4 | ['AC Power' wall 4 s peak-rss 179 MiB ]
-double 32 SQLite statement         NO END                 main: - | swapped: - | ['AC Power' wall 101 s peak-rss 173 MiB STOPPED after 100 s (rss 173 MiB)]
-double 40 SQLite statement         NO END                 main: - | swapped: - | ['AC Power' wall 101 s peak-rss 174 MiB STOPPED after 100 s (rss 174 MiB)]
-double 16 ClickHouse statement     SAME BYTES             main: A 15990288 chars fnv 929df96ad6fc83c2 utf8 15990288 ms 116 | swapped: A 15990288 chars fnv 929df96ad6fc83c2 utf8 15990288 ms 186 | ['AC Power' wall 1 s peak-rss 876 MiB ]
-double 24 ClickHouse statement     SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 411040692 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 26 s peak-rss 17082 MiB ]
-double 32 ClickHouse statement     SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 1946157029 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 51 s peak-rss 24525 MiB ]
-double 40 ClickHouse statement     SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 1946157029 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 51 s peak-rss 24513 MiB ]
-double 16 Snowflake statement      SAME BYTES             main: A 833 chars fnv 44d9f277f5d6886e utf8 833 ms 18 | swapped: A 833 chars fnv 44d9f277f5d6886e utf8 833 ms 28 | ['AC Power' wall 2 s peak-rss 183 MiB ]
-double 24 Snowflake statement      SAME BYTES             main: A 1217 chars fnv 1c63438dbdeb2a7e utf8 1217 ms 17 | swapped: A 1217 chars fnv 1c63438dbdeb2a7e utf8 1217 ms 29 | ['AC Power' wall 1 s peak-rss 179 MiB ]
-double 32 Snowflake statement      SAME BYTES             main: A 1601 chars fnv f2dc5597666e494e utf8 1601 ms 18 | swapped: A 1601 chars fnv f2dc5597666e494e utf8 1601 ms 30 | ['AC Power' wall 1 s peak-rss 179 MiB ]
-double 40 Snowflake statement      SAME BYTES             main: A 1985 chars fnv 8e4ba5b0783152de utf8 1985 ms 18 | swapped: A 1985 chars fnv 8e4ba5b0783152de utf8 1985 ms 29 | ['AC Power' wall 1 s peak-rss 179 MiB ]
-double 16 BigQuery statement       SAME BYTES             main: A 4587405 chars fnv 21b94990a8021f85 utf8 4587405 ms 82 | swapped: A 4587405 chars fnv 21b94990a8021f85 utf8 4587405 ms 89 | ['AC Power' wall 1 s peak-rss 466 MiB ]
-double 24 BigQuery statement       SAME BYTES             main: A 1174404957 chars fnv 3c111fbdb2dea31d utf8 1174404957 ms 10088 | swapped: A 1174404957 chars fnv 3c111fbdb2dea31d utf8 1174404957 ms 12901 | ['AC Power' wall 23 s peak-rss 13529 MiB ]
+double 24 H2 statement             SAME CLASS             main: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | swapped: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | ['AC Power' wall 1 s peak-rss 192 MiB ]
+double 32 H2 statement             SAME CLASS             main: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | swapped: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | ['AC Power' wall 1 s peak-rss 178 MiB ]
+double 40 H2 statement             SAME CLASS             main: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | swapped: E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.de | ['AC Power' wall 1 s peak-rss 183 MiB ]
+double 16 Postgres statement       SAME BYTES             main: A 695 chars fnv b9c5de085a6376fc utf8 695 ms 16 | swapped: A 695 chars fnv b9c5de085a6376fc utf8 695 ms 4 | ['AC Power' wall 1 s peak-rss 178 MiB ]
+double 24 Postgres statement       SAME BYTES             main: A 1015 chars fnv 66d9e5050d808c9c utf8 1015 ms 17 | swapped: A 1015 chars fnv 66d9e5050d808c9c utf8 1015 ms 4 | ['AC Power' wall 2 s peak-rss 182 MiB ]
+double 32 Postgres statement       SAME BYTES             main: A 1335 chars fnv 81ea460de3f01cbc utf8 1335 ms 17 | swapped: A 1335 chars fnv 81ea460de3f01cbc utf8 1335 ms 4 | ['AC Power' wall 1 s peak-rss 180 MiB ]
+double 40 Postgres statement       SAME BYTES             main: A 1655 chars fnv e9af8320742a9b5c utf8 1655 ms 17 | swapped: A 1655 chars fnv e9af8320742a9b5c utf8 1655 ms 5 | ['AC Power' wall 1 s peak-rss 181 MiB ]
+double 16 Trino statement          SAME BYTES             main: A 5898420 chars fnv 6f75a745a5630c20 utf8 5898420 ms 105 | swapped: A 5898420 chars fnv 6f75a745a5630c20 utf8 5898420 ms 80 | ['AC Power' wall 1 s peak-rss 681 MiB ]
+double 24 Trino statement          SAME BYTES             main: A 1509949700 chars fnv 716dea8a5366e2a8 utf8 1509949700 ms 11835 | swapped: A 1509949700 chars fnv 716dea8a5366e2a8 utf8 1509949700 ms 10637 | ['AC Power' wall 23 s peak-rss 19750 MiB ]
+double 32 Trino statement          SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 872415559 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 23 s peak-rss 20122 MiB ]
+double 40 Trino statement          SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 872415631 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 23 s peak-rss 20344 MiB ]
+double 16 Databricks statement     SAME BYTES             main: A 596 chars fnv cdb7e8f2ecdae32e utf8 596 ms 14 | swapped: A 596 chars fnv cdb7e8f2ecdae32e utf8 596 ms 29 | ['AC Power' wall 1 s peak-rss 177 MiB ]
+double 24 Databricks statement     SAME BYTES             main: A 868 chars fnv c79a155a4ce2aa5e utf8 868 ms 14 | swapped: A 868 chars fnv c79a155a4ce2aa5e utf8 868 ms 29 | ['AC Power' wall 1 s peak-rss 176 MiB ]
+double 32 Databricks statement     SAME BYTES             main: A 1140 chars fnv 8600f17f056f9b4e utf8 1140 ms 15 | swapped: A 1140 chars fnv 8600f17f056f9b4e utf8 1140 ms 29 | ['AC Power' wall 1 s peak-rss 181 MiB ]
+double 40 Databricks statement     SAME BYTES             main: A 1412 chars fnv cfb7dae07d5cebfe utf8 1412 ms 15 | swapped: A 1412 chars fnv cfb7dae07d5cebfe utf8 1412 ms 30 | ['AC Power' wall 1 s peak-rss 181 MiB ]
+double 16 SQLite statement         SAME BYTES             main: A 700 chars fnv e5a78c2710e09df1 utf8 700 ms 33 | swapped: A 700 chars fnv e5a78c2710e09df1 utf8 700 ms 4 | ['AC Power' wall 1 s peak-rss 182 MiB ]
+double 24 SQLite statement         SAME BYTES             main: A 1028 chars fnv a3a2ae84a6872651 utf8 1028 ms 2902 | swapped: A 1028 chars fnv a3a2ae84a6872651 utf8 1028 ms 4 | ['AC Power' wall 4 s peak-rss 180 MiB ]
+double 32 SQLite statement         NO END                 main: - | swapped: - | ['AC Power' wall 101 s peak-rss 172 MiB STOPPED after 100 s (rss 172 MiB)]
+double 40 SQLite statement         NO END                 main: - | swapped: - | ['AC Power' wall 101 s peak-rss 172 MiB STOPPED after 100 s (rss 172 MiB)]
+double 16 ClickHouse statement     SAME BYTES             main: A 15990288 chars fnv 929df96ad6fc83c2 utf8 15990288 ms 115 | swapped: A 15990288 chars fnv 929df96ad6fc83c2 utf8 15990288 ms 138 | ['AC Power' wall 1 s peak-rss 897 MiB ]
+double 24 ClickHouse statement     SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 411040692 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 13 s peak-rss 17462 MiB ]
+double 32 ClickHouse statement     SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 1946157029 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 25 s peak-rss 28439 MiB ]
+double 40 ClickHouse statement     SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 1946157029 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 24 s peak-rss 26108 MiB ]
+double 16 Snowflake statement      SAME BYTES             main: A 833 chars fnv 44d9f277f5d6886e utf8 833 ms 17 | swapped: A 833 chars fnv 44d9f277f5d6886e utf8 833 ms 29 | ['AC Power' wall 2 s peak-rss 178 MiB ]
+double 24 Snowflake statement      SAME BYTES             main: A 1217 chars fnv 1c63438dbdeb2a7e utf8 1217 ms 18 | swapped: A 1217 chars fnv 1c63438dbdeb2a7e utf8 1217 ms 30 | ['AC Power' wall 1 s peak-rss 181 MiB ]
+double 32 Snowflake statement      SAME BYTES             main: A 1601 chars fnv f2dc5597666e494e utf8 1601 ms 17 | swapped: A 1601 chars fnv f2dc5597666e494e utf8 1601 ms 31 | ['AC Power' wall 1 s peak-rss 182 MiB ]
+double 40 Snowflake statement      SAME BYTES             main: A 1985 chars fnv 8e4ba5b0783152de utf8 1985 ms 19 | swapped: A 1985 chars fnv 8e4ba5b0783152de utf8 1985 ms 29 | ['AC Power' wall 1 s peak-rss 180 MiB ]
+double 16 BigQuery statement       SAME BYTES             main: A 4587405 chars fnv 21b94990a8021f85 utf8 4587405 ms 80 | swapped: A 4587405 chars fnv 21b94990a8021f85 utf8 4587405 ms 88 | ['AC Power' wall 1 s peak-rss 465 MiB ]
+double 24 BigQuery statement       SAME BYTES             main: A 1174404957 chars fnv 3c111fbdb2dea31d utf8 1174404957 ms 9869 | swapped: A 1174404957 chars fnv 3c111fbdb2dea31d utf8 1174404957 ms 13729 | ['AC Power' wall 24 s peak-rss 16876 MiB ]
 double 32 BigQuery statement       NO END                 main: - | swapped: - | ['AC Power' wall 101 s peak-rss 172 MiB STOPPED after 100 s (rss 172 MiB)]
-double 40 BigQuery statement       NO END                 main: - | swapped: - | ['AC Power' wall 101 s peak-rss 173 MiB STOPPED after 100 s (rss 173 MiB)]
-double 16 MariaDb statement        SAME BYTES             main: A 1026 chars fnv 67291c7b8b832371 utf8 1026 ms 15 | swapped: A 1026 chars fnv 67291c7b8b832371 utf8 1026 ms 28 | ['AC Power' wall 1 s peak-rss 177 MiB ]
-double 24 MariaDb statement        SAME BYTES             main: A 1514 chars fnv 10a3d7791beb19b1 utf8 1514 ms 14 | swapped: A 1514 chars fnv 10a3d7791beb19b1 utf8 1514 ms 29 | ['AC Power' wall 1 s peak-rss 178 MiB ]
+double 40 BigQuery statement       NO END                 main: - | swapped: - | ['AC Power' wall 101 s peak-rss 172 MiB STOPPED after 100 s (rss 172 MiB)]
+double 16 MariaDb statement        SAME BYTES             main: A 1026 chars fnv 67291c7b8b832371 utf8 1026 ms 14 | swapped: A 1026 chars fnv 67291c7b8b832371 utf8 1026 ms 29 | ['AC Power' wall 1 s peak-rss 180 MiB ]
+double 24 MariaDb statement        SAME BYTES             main: A 1514 chars fnv 10a3d7791beb19b1 utf8 1514 ms 14 | swapped: A 1514 chars fnv 10a3d7791beb19b1 utf8 1514 ms 29 | ['AC Power' wall 1 s peak-rss 180 MiB ]
 double 32 MariaDb statement        SAME BYTES             main: A 2002 chars fnv e8b01073775c5431 utf8 2002 ms 15 | swapped: A 2002 chars fnv e8b01073775c5431 utf8 2002 ms 30 | ['AC Power' wall 1 s peak-rss 181 MiB ]
-double 40 MariaDb statement        SAME BYTES             main: A 2490 chars fnv d44ac13bf9b32871 utf8 2490 ms 15 | swapped: A 2490 chars fnv d44ac13bf9b32871 utf8 2490 ms 30 | ['AC Power' wall 1 s peak-rss 179 MiB ]
-double 16 MySql statement          SAME BYTES             main: A 1026 chars fnv 14af37acf8562421 utf8 1026 ms 15 | swapped: A 1026 chars fnv 14af37acf8562421 utf8 1026 ms 28 | ['AC Power' wall 1 s peak-rss 193 MiB ]
-double 24 MySql statement          SAME BYTES             main: A 1514 chars fnv 11bde0697bda11a9 utf8 1514 ms 15 | swapped: A 1514 chars fnv 11bde0697bda11a9 utf8 1514 ms 29 | ['AC Power' wall 1 s peak-rss 181 MiB ]
-double 32 MySql statement          SAME BYTES             main: A 2002 chars fnv 9e989ebfd6324e51 utf8 2002 ms 15 | swapped: A 2002 chars fnv 9e989ebfd6324e51 utf8 2002 ms 29 | ['AC Power' wall 1 s peak-rss 182 MiB ]
-double 40 MySql statement          SAME BYTES             main: A 2490 chars fnv e99573b838443a19 utf8 2490 ms 16 | swapped: A 2490 chars fnv e99573b838443a19 utf8 2490 ms 30 | ['AC Power' wall 1 s peak-rss 180 MiB ]
-double 16 MongoDb statement        SAME BYTES             main: A 470 chars fnv 96ed0795f2f88d1d utf8 470 ms 14 | swapped: A 470 chars fnv 96ed0795f2f88d1d utf8 470 ms 29 | ['AC Power' wall 1 s peak-rss 178 MiB ]
-double 24 MongoDb statement        SAME BYTES             main: A 638 chars fnv de74651a7f45d5bd utf8 638 ms 15 | swapped: A 638 chars fnv de74651a7f45d5bd utf8 638 ms 29 | ['AC Power' wall 1 s peak-rss 182 MiB ]
-double 32 MongoDb statement        SAME BYTES             main: A 806 chars fnv cfe22d54b10d515d utf8 806 ms 15 | swapped: A 806 chars fnv cfe22d54b10d515d utf8 806 ms 29 | ['AC Power' wall 1 s peak-rss 177 MiB ]
-double 40 MongoDb statement        SAME BYTES             main: A 974 chars fnv 748ecd7da1caadfd utf8 974 ms 15 | swapped: A 974 chars fnv 748ecd7da1caadfd utf8 974 ms 29 | ['AC Power' wall 2 s peak-rss 180 MiB ]
-# done 2026-12-29 19:58:05 load { 2.52 3.21 4.29 }
+double 40 MariaDb statement        SAME BYTES             main: A 2490 chars fnv d44ac13bf9b32871 utf8 2490 ms 15 | swapped: A 2490 chars fnv d44ac13bf9b32871 utf8 2490 ms 29 | ['AC Power' wall 1 s peak-rss 180 MiB ]
+double 16 MySql statement          SAME BYTES             main: A 1026 chars fnv 14af37acf8562421 utf8 1026 ms 16 | swapped: A 1026 chars fnv 14af37acf8562421 utf8 1026 ms 30 | ['AC Power' wall 1 s peak-rss 180 MiB ]
+double 24 MySql statement          SAME BYTES             main: A 1514 chars fnv 11bde0697bda11a9 utf8 1514 ms 15 | swapped: A 1514 chars fnv 11bde0697bda11a9 utf8 1514 ms 30 | ['AC Power' wall 1 s peak-rss 185 MiB ]
+double 32 MySql statement          SAME BYTES             main: A 2002 chars fnv 9e989ebfd6324e51 utf8 2002 ms 14 | swapped: A 2002 chars fnv 9e989ebfd6324e51 utf8 2002 ms 28 | ['AC Power' wall 1 s peak-rss 179 MiB ]
+double 40 MySql statement          SAME BYTES             main: A 2490 chars fnv e99573b838443a19 utf8 2490 ms 15 | swapped: A 2490 chars fnv e99573b838443a19 utf8 2490 ms 30 | ['AC Power' wall 1 s peak-rss 180 MiB ]
+double 16 MongoDb statement        SAME BYTES             main: A 470 chars fnv 96ed0795f2f88d1d utf8 470 ms 14 | swapped: A 470 chars fnv 96ed0795f2f88d1d utf8 470 ms 28 | ['AC Power' wall 1 s peak-rss 178 MiB ]
+double 24 MongoDb statement        SAME BYTES             main: A 638 chars fnv de74651a7f45d5bd utf8 638 ms 14 | swapped: A 638 chars fnv de74651a7f45d5bd utf8 638 ms 28 | ['AC Power' wall 1 s peak-rss 178 MiB ]
+double 32 MongoDb statement        SAME BYTES             main: A 806 chars fnv cfe22d54b10d515d utf8 806 ms 15 | swapped: A 806 chars fnv cfe22d54b10d515d utf8 806 ms 29 | ['AC Power' wall 2 s peak-rss 178 MiB ]
+double 40 MongoDb statement        SAME BYTES             main: A 974 chars fnv 748ecd7da1caadfd utf8 974 ms 15 | swapped: A 974 chars fnv 748ecd7da1caadfd utf8 974 ms 30 | ['AC Power' wall 1 s peak-rss 178 MiB ]
+# done 2026-12-29 20:51:02 load { 3.61 3.45 4.14 }
 
 ## H2
-# 2026-12-29 19:58:05 Now drawing from 'AC Power' load { 2.52 3.21 4.29 } lib 375e0ad297 dirty 1
-doubleo 16 H2 statement            SAME BYTES             main: A 544 chars fnv cea6e2bd4a8ceae7 utf8 544 ms 17 | swapped: A 544 chars fnv cea6e2bd4a8ceae7 utf8 544 ms 5 | ['AC Power' wall 1 s peak-rss 180 MiB ]
-doubleo 24 H2 statement            SAME BYTES             main: A 792 chars fnv 508a997d2a479357 utf8 792 ms 17 | swapped: A 792 chars fnv 508a997d2a479357 utf8 792 ms 4 | ['AC Power' wall 1 s peak-rss 191 MiB ]
-doubleo 32 H2 statement            SAME BYTES             main: A 1040 chars fnv 18b734cee69dacc7 utf8 1040 ms 18 | swapped: A 1040 chars fnv 18b734cee69dacc7 utf8 1040 ms 4 | ['AC Power' wall 1 s peak-rss 179 MiB ]
-doubleo 40 H2 statement            SAME BYTES             main: A 1288 chars fnv cf75905c0a07eeb7 utf8 1288 ms 19 | swapped: A 1288 chars fnv cf75905c0a07eeb7 utf8 1288 ms 5 | ['AC Power' wall 1 s peak-rss 181 MiB ]
-# done 2026-12-29 19:58:09 load { 3.12 3.32 4.32 }
+# 2026-12-29 20:51:02 Now drawing from 'AC Power' load { 3.61 3.45 4.14 } lib c60323dd81 dirty 0
+doubleo 16 H2 statement            SAME BYTES             main: A 544 chars fnv cea6e2bd4a8ceae7 utf8 544 ms 16 | swapped: A 544 chars fnv cea6e2bd4a8ceae7 utf8 544 ms 4 | ['AC Power' wall 1 s peak-rss 182 MiB ]
+doubleo 24 H2 statement            SAME BYTES             main: A 792 chars fnv 508a997d2a479357 utf8 792 ms 17 | swapped: A 792 chars fnv 508a997d2a479357 utf8 792 ms 4 | ['AC Power' wall 1 s peak-rss 180 MiB ]
+doubleo 32 H2 statement            SAME BYTES             main: A 1040 chars fnv 18b734cee69dacc7 utf8 1040 ms 18 | swapped: A 1040 chars fnv 18b734cee69dacc7 utf8 1040 ms 4 | ['AC Power' wall 1 s peak-rss 180 MiB ]
+doubleo 40 H2 statement            SAME BYTES             main: A 1288 chars fnv cf75905c0a07eeb7 utf8 1288 ms 18 | swapped: A 1288 chars fnv cf75905c0a07eeb7 utf8 1288 ms 5 | ['AC Power' wall 1 s peak-rss 182 MiB ]
+# done 2026-12-29 20:51:06 load { 3.40 3.41 4.12 }
 
 ## MongoDb at 17,600
-# 2026-12-29 19:58:09 Now drawing from 'AC Power' load { 3.12 3.32 4.32 } lib 375e0ad297 dirty 1
-double 17600 MongoDb statement     SAME BYTES             main: A 369734 chars fnv 9eea60445c35c3dd utf8 369734 ms 79 | swapped: A 369734 chars fnv 9eea60445c35c3dd utf8 369734 ms 173 | ['AC Power' wall 1 s peak-rss 497 MiB ]
-# done 2026-12-29 19:58:10 load { 3.12 3.32 4.32 }
+# 2026-12-29 20:51:06 Now drawing from 'AC Power' load { 3.40 3.41 4.12 } lib c60323dd81 dirty 0
+double 17600 MongoDb statement     SAME BYTES             main: A 369734 chars fnv 9eea60445c35c3dd utf8 369734 ms 74 | swapped: A 369734 chars fnv 9eea60445c35c3dd utf8 369734 ms 170 | ['AC Power' wall 1 s peak-rss 497 MiB ]
+# done 2026-12-29 20:51:07 load { 3.40 3.41 4.12 }
 
 ## main's end at Trino
-# 2026-12-29 19:58:10 Now drawing from 'AC Power' load { 3.12 3.32 4.32 } lib 375e0ad297 dirty 1
-double 25 Trino statement          SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 872415477 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 39 s peak-rss 15560 MiB ]
-# done 2026-12-29 19:58:49 load { 3.24 3.34 4.28 }
+# 2026-12-29 20:51:07 Now drawing from 'AC Power' load { 3.40 3.41 4.12 } lib c60323dd81 dirty 0
+double 25 Trino statement          SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 872415477 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 23 s peak-rss 17180 MiB ]
+# done 2026-12-29 20:51:30 load { 3.32 3.41 4.10 }
 
 ## main's end at ClickHouse
-# 2026-12-29 19:58:49 Now drawing from 'AC Power' load { 3.24 3.34 4.28 } lib 375e0ad297 dirty 1
-double 22 ClickHouse statement     SAME BYTES             main: A 1023409440 chars fnv 209af9fa762c6902 utf8 1023409440 ms 3673 | swapped: A 1023409440 chars fnv 209af9fa762c6902 utf8 1023409440 ms 9666 | ['AC Power' wall 15 s peak-rss 15213 MiB ]
-double 23 ClickHouse statement     DIFFERENT              main: A 2046819576 chars fnv d5f827f86dc81d73 utf8 2046819576 ms 7363 | swapped: E java.lang.IllegalStateException: INVALID_ARGUMENT: answer too large: the call's answer is more than the 2147483639 bytes its caller takes | ['AC Power' wall 20 s peak-rss 20180 MiB ]
-# done 2026-12-29 19:59:24 load { 2.76 3.20 4.19 }
+# 2026-12-29 20:51:30 Now drawing from 'AC Power' load { 3.32 3.41 4.10 } lib c60323dd81 dirty 0
+double 22 ClickHouse statement     SAME BYTES             main: A 1023409440 chars fnv 209af9fa762c6902 utf8 1023409440 ms 3527 | swapped: A 1023409440 chars fnv 209af9fa762c6902 utf8 1023409440 ms 6427 | ['AC Power' wall 11 s peak-rss 16064 MiB ]
+double 23 ClickHouse statement     DIFFERENT              main: A 2046819576 chars fnv d5f827f86dc81d73 utf8 2046819576 ms 7661 | swapped: E java.lang.IllegalStateException: INVALID_ARGUMENT: answer too large: the call's answer is more than the 2147483639 bytes its caller takes | ['AC Power' wall 15 s peak-rss 22707 MiB ]
+# done 2026-12-29 20:51:56 load { 2.59 3.23 4.02 }
 
 ## main's end at BigQuery
-# 2026-12-29 19:59:24 Now drawing from 'AC Power' load { 2.76 3.20 4.19 } lib 375e0ad297 dirty 1
-double 25 BigQuery statement       SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 54525899 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 31 s peak-rss 12571 MiB ]
-# done 2026-12-29 19:59:55 load { 2.63 3.13 4.13 }
+# 2026-12-29 20:51:56 Now drawing from 'AC Power' load { 2.59 3.23 4.02 } lib c60323dd81 dirty 0
+double 25 BigQuery statement       SAME CLASS             main: E java.lang.OutOfMemoryError: Required array length 2147483639 + 54525899 is too large | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 31 s peak-rss 12576 MiB ]
+# done 2026-12-29 20:52:27 load { 2.25 3.08 3.93 }
 
 ## main's time at SQLite
-# 2026-12-29 19:59:55 Now drawing from 'AC Power' load { 2.63 3.13 4.13 } lib 375e0ad297 dirty 1
-double 26 SQLite statement         SAME BYTES             main: A 1110 chars fnv e5b376bb38ae0519 utf8 1110 ms 11260 | swapped: A 1110 chars fnv e5b376bb38ae0519 utf8 1110 ms 4 | ['AC Power' wall 12 s peak-rss 179 MiB ]
-double 28 SQLite statement         SAME BYTES             main: A 1192 chars fnv a66c939e62bba561 utf8 1192 ms 46038 | swapped: A 1192 chars fnv a66c939e62bba561 utf8 1192 ms 4 | ['AC Power' wall 47 s peak-rss 181 MiB ]
-# done 2026-12-29 20:00:55 load { 2.31 2.94 3.99 }
+# 2026-12-29 20:52:27 Now drawing from 'AC Power' load { 2.25 3.08 3.93 } lib c60323dd81 dirty 0
+double 26 SQLite statement         SAME BYTES             main: A 1110 chars fnv e5b376bb38ae0519 utf8 1110 ms 11181 | swapped: A 1110 chars fnv e5b376bb38ae0519 utf8 1110 ms 4 | ['AC Power' wall 12 s peak-rss 184 MiB ]
+double 28 SQLite statement         SAME BYTES             main: A 1192 chars fnv a66c939e62bba561 utf8 1192 ms 44182 | swapped: A 1192 chars fnv a66c939e62bba561 utf8 1192 ms 4 | ['AC Power' wall 45 s peak-rss 179 MiB ]
+# done 2026-12-29 20:53:24 load { 1.90 2.83 3.78 }
 
 ## swapped alone where main does not end in the cap
-# 2026-12-29 20:00:55 Now drawing from 'AC Power' load { 2.31 2.94 3.99 } lib 375e0ad297 dirty 1
+# 2026-12-29 20:53:24 Now drawing from 'AC Power' load { 1.90 2.83 3.78 } lib c60323dd81 dirty 0
 double 32 SQLite statement         swapped only           main: - | swapped: A 1356 chars fnv 5935a2ce039e5b31 utf8 1356 ms 7 | ['AC Power' wall 1 s peak-rss 179 MiB ]
-double 40 SQLite statement         swapped only           main: - | swapped: A 1684 chars fnv 2f7a78e90c591491 utf8 1684 ms 7 | ['AC Power' wall 1 s peak-rss 177 MiB ]
-double 32 BigQuery statement       swapped only           main: - | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 16 s peak-rss 5051 MiB ]
-double 40 BigQuery statement       swapped only           main: - | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 17 s peak-rss 5050 MiB ]
-# done 2026-12-29 20:01:30 load { 2.32 2.87 3.92 }
+double 40 SQLite statement         swapped only           main: - | swapped: A 1684 chars fnv 2f7a78e90c591491 utf8 1684 ms 7 | ['AC Power' wall 1 s peak-rss 176 MiB ]
+double 32 BigQuery statement       swapped only           main: - | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 16 s peak-rss 5045 MiB ]
+double 40 BigQuery statement       swapped only           main: - | swapped: E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) | ['AC Power' wall 16 s peak-rss 5047 MiB ]
+# done 2026-12-29 20:53:59 load { 1.89 2.72 3.70 }
 
 ## the tree passed back (op passed)
-# 2026-12-29 20:01:30 Now drawing from 'AC Power' load { 2.32 2.87 3.92 } lib 375e0ad297 dirty 1
-double 40 DuckDb passed            SAME BYTES             main: A 753 chars fnv 195e550480680f4a utf8 753 ms 18 | swapped: A 753 chars fnv 195e550480680f4a utf8 753 ms 14 | ['AC Power' wall 1 s peak-rss 183 MiB ]
-double 40 Postgres passed          SAME BYTES             main: A 1655 chars fnv e9af8320742a9b5c utf8 1655 ms 19 | swapped: A 1655 chars fnv e9af8320742a9b5c utf8 1655 ms 13 | ['AC Power' wall 1 s peak-rss 182 MiB ]
-double 40 Databricks passed        SAME BYTES             main: A 1412 chars fnv cfb7dae07d5cebfe utf8 1412 ms 16 | swapped: A 1412 chars fnv cfb7dae07d5cebfe utf8 1412 ms 35 | ['AC Power' wall 1 s peak-rss 178 MiB ]
-double 40 Snowflake passed         SAME BYTES             main: A 1985 chars fnv 8e4ba5b0783152de utf8 1985 ms 20 | swapped: A 1985 chars fnv 8e4ba5b0783152de utf8 1985 ms 38 | ['AC Power' wall 1 s peak-rss 181 MiB ]
-double 40 MariaDb passed           SAME BYTES             main: A 2490 chars fnv d44ac13bf9b32871 utf8 2490 ms 17 | swapped: A 2490 chars fnv d44ac13bf9b32871 utf8 2490 ms 36 | ['AC Power' wall 1 s peak-rss 181 MiB ]
-double 40 MySql passed             SAME BYTES             main: A 2490 chars fnv e99573b838443a19 utf8 2490 ms 17 | swapped: A 2490 chars fnv e99573b838443a19 utf8 2490 ms 35 | ['AC Power' wall 1 s peak-rss 186 MiB ]
-double 40 MongoDb passed           SAME BYTES             main: A 974 chars fnv 748ecd7da1caadfd utf8 974 ms 16 | swapped: A 974 chars fnv 748ecd7da1caadfd utf8 974 ms 35 | ['AC Power' wall 1 s peak-rss 181 MiB ]
-# done 2026-12-29 20:01:37 load { 2.51 2.89 3.92 }
+# 2026-12-29 20:53:59 Now drawing from 'AC Power' load { 1.89 2.72 3.70 } lib c60323dd81 dirty 0
+double 40 DuckDb passed            SAME BYTES             main: A 753 chars fnv 195e550480680f4a utf8 753 ms 18 | swapped: A 753 chars fnv 195e550480680f4a utf8 753 ms 14 | ['AC Power' wall 1 s peak-rss 181 MiB ]
+double 40 Postgres passed          SAME BYTES             main: A 1655 chars fnv e9af8320742a9b5c utf8 1655 ms 18 | swapped: A 1655 chars fnv e9af8320742a9b5c utf8 1655 ms 13 | ['AC Power' wall 1 s peak-rss 181 MiB ]
+double 40 Databricks passed        SAME BYTES             main: A 1412 chars fnv cfb7dae07d5cebfe utf8 1412 ms 14 | swapped: A 1412 chars fnv cfb7dae07d5cebfe utf8 1412 ms 34 | ['AC Power' wall 1 s peak-rss 184 MiB ]
+double 40 Snowflake passed         SAME BYTES             main: A 1985 chars fnv 8e4ba5b0783152de utf8 1985 ms 19 | swapped: A 1985 chars fnv 8e4ba5b0783152de utf8 1985 ms 35 | ['AC Power' wall 1 s peak-rss 182 MiB ]
+double 40 MariaDb passed           SAME BYTES             main: A 2490 chars fnv d44ac13bf9b32871 utf8 2490 ms 16 | swapped: A 2490 chars fnv d44ac13bf9b32871 utf8 2490 ms 35 | ['AC Power' wall 1 s peak-rss 182 MiB ]
+double 40 MySql passed             SAME BYTES             main: A 2490 chars fnv e99573b838443a19 utf8 2490 ms 16 | swapped: A 2490 chars fnv e99573b838443a19 utf8 2490 ms 35 | ['AC Power' wall 1 s peak-rss 181 MiB ]
+double 40 MongoDb passed           SAME BYTES             main: A 974 chars fnv 748ecd7da1caadfd utf8 974 ms 15 | swapped: A 974 chars fnv 748ecd7da1caadfd utf8 974 ms 34 | ['AC Power' wall 1 s peak-rss 180 MiB ]
+# done 2026-12-29 20:54:07 load { 1.74 2.68 3.68 }
+
+## a StructGet chain over the doubled type at Snowflake (main's time doubles a level)
+# 2026-12-29 21:23:03 Now drawing from 'AC Power' load { 2.03 1.70 1.87 } lib c60323dd81 dirty 0
+double:get 16 Snowflake statement  SAME BYTES             main: A 455 chars fnv c1cfcbc54a9c583b utf8 455 ms 40 | swapped: A 455 chars fnv c1cfcbc54a9c583b utf8 455 ms 27 | ['AC Power' wall 1 s peak-rss 218 MiB ]
+double:get 20 Snowflake statement  SAME BYTES             main: A 559 chars fnv 9345e0368a9faa8f utf8 559 ms 161 | swapped: A 559 chars fnv 9345e0368a9faa8f utf8 559 ms 26 | ['AC Power' wall 1 s peak-rss 593 MiB ]
+double:get 22 Snowflake statement  SAME BYTES             main: A 611 chars fnv 696dd87f4bb1cd75 utf8 611 ms 456 | swapped: A 611 chars fnv 696dd87f4bb1cd75 utf8 611 ms 26 | ['AC Power' wall 1 s peak-rss 745 MiB ]
+double:get 24 Snowflake statement  SAME BYTES             main: A 663 chars fnv 8a10a94485e62b53 utf8 663 ms 1695 | swapped: A 663 chars fnv 8a10a94485e62b53 utf8 663 ms 27 | ['AC Power' wall 4 s peak-rss 1586 MiB ]
+# done 2026-12-29 21:23:10 load { 2.03 1.71 1.87 }
 
 ## BEFORE the name bound, at 69615f428f (cap 200 s): ClickHouse 32 and 40 swapped did not end
 # 2026-12-29 18:02:34 Now drawing from 'AC Power' load { 13.51 8.49 12.64 } lib 69615f428f dirty 2
@@ -177,6 +185,77 @@ double 40 BigQuery statement       NO END                 main: - | swapped: - |
 # done 2026-12-29 18:56:24 load { 6.79 7.38 7.92 }
 
 ## native Rust at the tip (release, the seam's dispatch on a 256 MB thread; time and peak resident of the process)
+# native Rust (release, the seam's dispatch; cargo target of wtS-types2 at c60323dd81), 2026-12-29 20:54:07 Now drawing from 'AC Power' load { 1.74 2.68 3.68 }
+DuckDb query.renderStatement double16.json: PROBE A sql 321 utf8-bytes fnv1a64 386fec22a956360a (answer 389 bytes) 7.3 ms | wall 0.2 s peak rss 4 MiB
+DuckDb query.renderStatement double24.json: PROBE A sql 465 utf8-bytes fnv1a64 3bf8c4126847fb4a (answer 533 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+DuckDb query.renderStatement double32.json: PROBE A sql 609 utf8-bytes fnv1a64 335faca7e5baf50a (answer 677 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+DuckDb query.renderStatement double40.json: PROBE A sql 753 utf8-bytes fnv1a64 195e550480680f4a (answer 821 bytes) 0.5 ms | wall 0.2 s peak rss 4 MiB
+H2 query.renderStatement double16.json: PROBE E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.derived/physical or an OutputCol door) 3.6 ms | wall 0.2 s peak rss 4 MiB
+H2 query.renderStatement double24.json: PROBE E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.derived/physical or an OutputCol door) 0.3 ms | wall 0.2 s peak rss 4 MiB
+H2 query.renderStatement double32.json: PROBE E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.derived/physical or an OutputCol door) 0.3 ms | wall 0.2 s peak rss 4 MiB
+H2 query.renderStatement double40.json: PROBE E com.legend.sql.DialectCapability: origin-less column reference reached the case-sensitive H2 renderer: t0.n — stamp the construction site (Column.derived/physical or an OutputCol door) 0.5 ms | wall 0.2 s peak rss 4 MiB
+Postgres query.renderStatement double16.json: PROBE A sql 695 utf8-bytes fnv1a64 b9c5de085a6376fc (answer 831 bytes) 2.5 ms | wall 0.2 s peak rss 4 MiB
+Postgres query.renderStatement double24.json: PROBE A sql 1015 utf8-bytes fnv1a64 66d9e5050d808c9c (answer 1183 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+Postgres query.renderStatement double32.json: PROBE A sql 1335 utf8-bytes fnv1a64 81ea460de3f01cbc (answer 1535 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+Postgres query.renderStatement double40.json: PROBE A sql 1655 utf8-bytes fnv1a64 e9af8320742a9b5c (answer 1887 bytes) 0.4 ms | wall 0.2 s peak rss 4 MiB
+Trino query.renderStatement double16.json: PROBE A sql 5898420 utf8-bytes fnv1a64 6f75a745a5630c20 (answer 7078128 bytes) 15.0 ms | wall 0.2 s peak rss 32 MiB
+Trino query.renderStatement double24.json: PROBE A sql 1509949700 utf8-bytes fnv1a64 716dea8a5366e2a8 (answer 1811939648 bytes) 3575.6 ms | wall 5.1 s peak rss 6422 MiB
+Trino query.renderStatement double32.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 2090.8 ms | wall 2.2 s peak rss 9135 MiB
+Trino query.renderStatement double40.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 2097.0 ms | wall 2.2 s peak rss 9135 MiB
+Databricks query.renderStatement double16.json: PROBE A sql 596 utf8-bytes fnv1a64 cdb7e8f2ecdae32e (answer 664 bytes) 1.9 ms | wall 0.2 s peak rss 3 MiB
+Databricks query.renderStatement double24.json: PROBE A sql 868 utf8-bytes fnv1a64 c79a155a4ce2aa5e (answer 936 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+Databricks query.renderStatement double32.json: PROBE A sql 1140 utf8-bytes fnv1a64 8600f17f056f9b4e (answer 1208 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+Databricks query.renderStatement double40.json: PROBE A sql 1412 utf8-bytes fnv1a64 cfb7dae07d5cebfe (answer 1480 bytes) 0.5 ms | wall 0.2 s peak rss 4 MiB
+SQLite query.renderStatement double16.json: PROBE A sql 700 utf8-bytes fnv1a64 e5a78c2710e09df1 (answer 768 bytes) 2.3 ms | wall 0.2 s peak rss 4 MiB
+SQLite query.renderStatement double24.json: PROBE A sql 1028 utf8-bytes fnv1a64 a3a2ae84a6872651 (answer 1096 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+SQLite query.renderStatement double32.json: PROBE A sql 1356 utf8-bytes fnv1a64 5935a2ce039e5b31 (answer 1424 bytes) 0.4 ms | wall 0.2 s peak rss 4 MiB
+SQLite query.renderStatement double40.json: PROBE A sql 1684 utf8-bytes fnv1a64 2f7a78e90c591491 (answer 1752 bytes) 1.6 ms | wall 0.2 s peak rss 5 MiB
+ClickHouse query.renderStatement double16.json: PROBE A sql 15990288 utf8-bytes fnv1a64 929df96ad6fc83c2 (answer 17563077 bytes) 36.2 ms | wall 0.2 s peak rss 75 MiB
+ClickHouse query.renderStatement double24.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 2270.4 ms | wall 2.5 s peak rss 7755 MiB
+ClickHouse query.renderStatement double32.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 2679.5 ms | wall 2.9 s peak rss 11715 MiB
+ClickHouse query.renderStatement double40.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 2777.2 ms | wall 2.9 s peak rss 11959 MiB
+Snowflake query.renderStatement double16.json: PROBE A sql 833 utf8-bytes fnv1a64 44d9f277f5d6886e (answer 971 bytes) 1.2 ms | wall 0.2 s peak rss 4 MiB
+Snowflake query.renderStatement double24.json: PROBE A sql 1217 utf8-bytes fnv1a64 1c63438dbdeb2a7e (answer 1387 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+Snowflake query.renderStatement double32.json: PROBE A sql 1601 utf8-bytes fnv1a64 f2dc5597666e494e (answer 1803 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+Snowflake query.renderStatement double40.json: PROBE A sql 1985 utf8-bytes fnv1a64 8e4ba5b0783152de (answer 2219 bytes) 0.5 ms | wall 0.2 s peak rss 4 MiB
+BigQuery query.renderStatement double16.json: PROBE A sql 4587405 utf8-bytes fnv1a64 21b94990a8021f85 (answer 4587473 bytes) 59.9 ms | wall 0.2 s peak rss 17 MiB
+BigQuery query.renderStatement double24.json: PROBE A sql 1174404957 utf8-bytes fnv1a64 3c111fbdb2dea31d (answer 1174405025 bytes) 16716.9 ms | wall 18.0 s peak rss 4861 MiB
+BigQuery query.renderStatement double32.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 30309.3 ms | wall 30.5 s peak rss 7614 MiB
+BigQuery query.renderStatement double40.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 29591.8 ms | wall 29.8 s peak rss 7619 MiB
+MariaDb query.renderStatement double16.json: PROBE A sql 1026 utf8-bytes fnv1a64 67291c7b8b832371 (answer 1164 bytes) 1.3 ms | wall 0.2 s peak rss 4 MiB
+MariaDb query.renderStatement double24.json: PROBE A sql 1514 utf8-bytes fnv1a64 10a3d7791beb19b1 (answer 1684 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+MariaDb query.renderStatement double32.json: PROBE A sql 2002 utf8-bytes fnv1a64 e8b01073775c5431 (answer 2204 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+MariaDb query.renderStatement double40.json: PROBE A sql 2490 utf8-bytes fnv1a64 d44ac13bf9b32871 (answer 2724 bytes) 0.5 ms | wall 0.2 s peak rss 4 MiB
+MySql query.renderStatement double16.json: PROBE A sql 1026 utf8-bytes fnv1a64 14af37acf8562421 (answer 1164 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+MySql query.renderStatement double24.json: PROBE A sql 1514 utf8-bytes fnv1a64 11bde0697bda11a9 (answer 1684 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+MySql query.renderStatement double32.json: PROBE A sql 2002 utf8-bytes fnv1a64 9e989ebfd6324e51 (answer 2204 bytes) 0.4 ms | wall 0.2 s peak rss 4 MiB
+MySql query.renderStatement double40.json: PROBE A sql 2490 utf8-bytes fnv1a64 e99573b838443a19 (answer 2724 bytes) 0.5 ms | wall 0.2 s peak rss 4 MiB
+MongoDb query.renderStatement double16.json: PROBE A sql 470 utf8-bytes fnv1a64 96ed0795f2f88d1d (answer 657 bytes) 2.0 ms | wall 0.2 s peak rss 3 MiB
+MongoDb query.renderStatement double24.json: PROBE A sql 638 utf8-bytes fnv1a64 de74651a7f45d5bd (answer 873 bytes) 0.3 ms | wall 0.2 s peak rss 3 MiB
+MongoDb query.renderStatement double32.json: PROBE A sql 806 utf8-bytes fnv1a64 cfe22d54b10d515d (answer 1089 bytes) 0.3 ms | wall 0.2 s peak rss 3 MiB
+MongoDb query.renderStatement double40.json: PROBE A sql 974 utf8-bytes fnv1a64 748ecd7da1caadfd (answer 1305 bytes) 0.4 ms | wall 0.2 s peak rss 4 MiB
+# done 2026-12-29 20:55:54 load { 1.74 2.38 3.44 }
+
+## native at the tip: H2 on the stamped shape; Snowflake StructGet 22 levels
+# native Rust at c60323dd81, H2 on the stamped shape (doubleo) and Snowflake's StructGet chain (double:get), 2026-12-29 21:24:12 Now drawing from 'AC Power' load { 3.21 2.06 1.99 }
+H2 query.renderStatement doubleo16.json: PROBE A sql 544 utf8-bytes fnv1a64 cea6e2bd4a8ceae7 (answer 648 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+H2 query.renderStatement doubleo24.json: PROBE A sql 792 utf8-bytes fnv1a64 508a997d2a479357 (answer 912 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
+H2 query.renderStatement doubleo32.json: PROBE A sql 1040 utf8-bytes fnv1a64 18b734cee69dacc7 (answer 1176 bytes) 0.4 ms | wall 0.2 s peak rss 4 MiB
+H2 query.renderStatement doubleo40.json: PROBE A sql 1288 utf8-bytes fnv1a64 cf75905c0a07eeb7 (answer 1440 bytes) 0.5 ms | wall 0.2 s peak rss 4 MiB
+Snowflake query.renderStatement get22.json: PROBE A sql 611 utf8-bytes fnv1a64 696dd87f4bb1cd75 (answer 689 bytes) 0.7 ms | wall 0.2 s peak rss 4 MiB
+Snowflake query.renderStatement get40.json: PROBE A sql 1079 utf8-bytes fnv1a64 c36d860e0faea3e3 (answer 1157 bytes) 0.7 ms | wall 0.2 s peak rss 4 MiB
+# before ansi::struct_name (375e0ad297's library): Snowflake get22 the same 611 bytes in 750.7 ms; get40 no end (sampled: Snowflake::typed > ansi::cast_type_name > struct_type_name > ansi::struct_fields, recursing)
+
+## native, the library of ab8789bfec (names not yet held: each name spelled through), the cells that end at the limit
+# native Rust (release, the seam's dispatch), 2026-12-29 18:40:59 Now drawing from 'AC Power' load { 7.86 8.00 8.74 }
+ClickHouse query.renderStatement double32.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 60044.3 ms | wall 60.4 s peak rss 10973 MiB
+ClickHouse query.renderStatement double40.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 58130.7 ms | wall 58.3 s peak rss 10971 MiB
+Trino query.renderStatement double40.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 37185.7 ms | wall 37.3 s peak rss 6935 MiB
+BigQuery query.renderStatement double32.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 31125.1 ms | wall 31.3 s peak rss 6920 MiB
+BigQuery query.renderStatement double40.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 30480.3 ms | wall 30.6 s peak rss 7656 MiB
+# done 2026-12-29 18:44:37 load { 7.07 7.40 8.30 }
+
+## native at 375e0ad297 (before ansi::struct_name), the whole column
 # native Rust (release, the seam's dispatch; cargo target of wtS-types2 at 375e0ad297), 2026-12-29 20:01:37 Now drawing from 'AC Power' load { 2.51 2.89 3.92 }
 DuckDb query.renderStatement double16.json: PROBE A sql 321 utf8-bytes fnv1a64 386fec22a956360a (answer 389 bytes) 7.2 ms | wall 0.2 s peak rss 3 MiB
 DuckDb query.renderStatement double24.json: PROBE A sql 465 utf8-bytes fnv1a64 3bf8c4126847fb4a (answer 533 bytes) 0.2 ms | wall 0.2 s peak rss 4 MiB
@@ -227,12 +306,3 @@ MongoDb query.renderStatement double24.json: PROBE A sql 638 utf8-bytes fnv1a64 
 MongoDb query.renderStatement double32.json: PROBE A sql 806 utf8-bytes fnv1a64 cfe22d54b10d515d (answer 1089 bytes) 0.3 ms | wall 0.2 s peak rss 4 MiB
 MongoDb query.renderStatement double40.json: PROBE A sql 974 utf8-bytes fnv1a64 748ecd7da1caadfd (answer 1305 bytes) 0.4 ms | wall 0.2 s peak rss 4 MiB
 # done 2026-12-29 20:07:08 load { 2.72 2.62 3.44 }
-
-## native, the library of ab8789bfec, the cells that end at the limit
-# native Rust (release, the seam's dispatch), 2026-12-29 18:40:59 Now drawing from 'AC Power' load { 7.86 8.00 8.74 }
-ClickHouse query.renderStatement double32.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 60044.3 ms | wall 60.4 s peak rss 10973 MiB
-ClickHouse query.renderStatement double40.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 58130.7 ms | wall 58.3 s peak rss 10971 MiB
-Trino query.renderStatement double40.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 37185.7 ms | wall 37.3 s peak rss 6935 MiB
-BigQuery query.renderStatement double32.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 31125.1 ms | wall 31.3 s peak rss 6920 MiB
-BigQuery query.renderStatement double40.json: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 30480.3 ms | wall 30.6 s peak rss 7656 MiB
-# done 2026-12-29 18:44:37 load { 7.07 7.40 8.30 }

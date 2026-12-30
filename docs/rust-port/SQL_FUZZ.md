@@ -1629,11 +1629,30 @@ writer's larger limit, never below main's): `ansi::cast_type_name` with `struct_
 seam (`seam::answered`). The refusal is the writer's cap's, word for word. Listed, error-only
 (`listed-differences.tsv`: `a type's name or text past a Java String`).
 
-After, natively (a 256 MB thread, release): ClickHouse 32 and 40 levels refused in 58 to 60 s at 11.0 GB peak
-resident; BigQuery 32 and 40 in 31 s at 6.9 to 7.7 GB; Trino 40 in 37 s at 6.9 GB (the writer's cap, as before).
-The time is the name built to the limit once a level of the nest above it (no memo of names: about 30 levels of
-2 GB), bounded whatever the depth. **Not bounded**: a message that holds MANY
-type texts each under the limit (inferred from the code, not measured).
+After, natively (a 256 MB thread, release), at that commit: ClickHouse 32 and 40 levels refused in 58 to 60 s at
+11.0 GB peak resident; BigQuery 32 and 40 in 31 s at 6.9 to 7.7 GB; Trino 40 in 37 s at 6.9 GB (the writer's cap,
+as before). The time was the name built to the limit once a level of the nest above it; the next commit removes
+that for every dialect but BigQuery. **Not bounded**: a message that holds MANY type texts each under the limit
+(inferred from the code, not measured).
+
+### 2b. A struct's name is spelled once a shared type (`c60323dd81`)
+
+Found by the holders below: of 96 cells one did not end on the swapped side -- **a `StructGet` chain at Snowflake**,
+no end in 90 s at 177 MiB (main's Java: no end in 60 s either). Sampled natively: `Snowflake::typed` >
+`ansi::cast_type_name` > `struct_type_name` > `ansi::struct_fields`, recursing through the type by value. Snowflake's
+struct name is the constant `OBJECT`, but each field's own name is still spelled (for its refusals, as main's
+`structFields` is called): two to the levels of them at flat memory. **This was a by-value walk of the shared
+type**, and main's Java walks the same way: its time doubles a level (40 ms at 16 levels, 161 ms at 20, 456 ms at
+22, 1.7 s at 24; inferred: 40 levels more than a day).
+
+`ansi::struct_name`: under one outermost `cast_type_name`, past its 64th struct name, a struct type's name is taken
+from what the call already spelled for the same fields (by identity; the map holds the fields) and the same
+dialect. A type of at most 64 struct types is spelled exactly as before, nothing held or allocated
+(`sql_bench_alloc mem` byte-identical to the commit before). After: Snowflake's chain answers 16, 20, 22 and 24
+levels in main's bytes in 26 to 27 ms through the JVM and 40 levels in 0.7 ms natively (1,079 bytes); and the
+refusals at the name's limit are quick -- natively ClickHouse 24, 32, 40 levels in 2.3 to 2.8 s (7.8 to 12.0 GB
+peak resident), Trino 32 and 40 in 2.1 s (9.1 GB); Trino's 24 levels (1.5 GB of SQL) in 3.6 s, was 21.5 s. BigQuery
+spells its names in `bq_type`, outside this: still 30 s to its refusal (7.6 GB).
 
 ### 3. The doubling ladder: main / swapped / native Rust
 
@@ -1642,10 +1661,10 @@ column's origin stamped, which its renderer needs). `=` the same bytes as main; 
 
 | dialect | 16 | 24 | 32 | 40 | main's end |
 |---|---|---|---|---|---|
-| DuckDb, H2, Postgres, Databricks, Snowflake, MariaDb, MySql, MongoDb | = | = | = | = (main 15 to 46 ms, swapped 7 to 83 ms, native 1 to 3 ms) | none found: MongoDb = at 17,600 (369,734 chars), H2 = at 13,696 |
-| Trino | = 5,898,420 chars | = 1,509,949,700 chars (main 12 to 24 s, swapped 19 to 40 s by the load) | both `OutOfMemoryError` | both `OutOfMemoryError` | answers 24, ends 25 (`Required array length ...`); swapped and native end 25 in the writer's cap |
-| ClickHouse | = 15,990,288 chars | both `OutOfMemoryError` | both `OutOfMemoryError` (the cell, both sides: 52 s) | both `OutOfMemoryError` (53 s) | answers 22 (= 1,023,409,440 chars) and 23 (2,046,819,576 chars: swapped refuses `answer too large`, the ruled `answer-size` row); ends 24 |
-| BigQuery | = 4,587,405 chars | = 1,174,404,957 chars (main 9.6 s, swapped 12.8 s) | main: no end in 300 s; the cap's refusal from swapped in 16 to 17 s (5.1 GB), natively in 31 s | the same | answers 24, ends 25 (`Required array length ...`); past it main's time, below |
+| DuckDb, H2, Postgres, Databricks, Snowflake, MariaDb, MySql, MongoDb | = | = | = | = (main 15 to 46 ms, swapped 4 to 83 ms, native 0.4 to 0.7 ms) | none found: MongoDb = at 17,600 (369,734 chars), H2 = at 13,696 |
+| Trino | = 5,898,420 chars | = 1,509,949,700 chars (main 12 s, swapped 11 s; native 3.6 s) | both `OutOfMemoryError` | both `OutOfMemoryError` | answers 24, ends 25 (`Required array length ...`); swapped and native end 25 in the writer's cap |
+| ClickHouse | = 15,990,288 chars | both `OutOfMemoryError` | both `OutOfMemoryError` | both `OutOfMemoryError` | answers 22 (= 1,023,409,440 chars) and 23 (2,046,819,576 chars: swapped refuses `answer too large`, the ruled `answer-size` row); ends 24 |
+| BigQuery | = 4,587,405 chars | = 1,174,404,957 chars (main 9.6 s, swapped 12.8 s) | main: no end in 300 s; the cap's refusal from swapped in 16 to 17 s (5.1 GB), natively in 30 s | the same | answers 24, ends 25 (`Required array length ...`); past it main's time, below |
 | SQLite | = (main 61 ms, swapped 12 ms) | = (main 4.6 s, swapped 11 ms) | main: no end in 200 s; swapped and native answer in ms | the same | main's TIME doubles a level: 4.6 s at 24, 11.5 s at 26, 46.8 s at 28 (= at each); `CommonSubexpressions`' `HashMap<SqlSelect>` hashes the record through (READ: `CommonSubexpressions.java:44`) |
 
 So: wherever main was measured to answer, the swapped product gives the same bytes, with the one ruled exception of
@@ -1655,21 +1674,23 @@ text's limit.
 
 **Other holders of the doubled type at 40 levels** (`s4.types2-holders.txt`; 8 holders x 12 dialects, main asked
 with a 60 s cap, swapped alone with 90 s): a column, a `StructGet` chain, a repeated subexpression, a filter, a
-typed NULL, IS NULL, CASE, CAST. 96 cells: **70 the same bytes; 11 the same class of error** (the name's or the
-text's limit against main's `OutOfMemoryError`, or the same `DialectCapability` words); **14 where main did not end
-in 60 s and swapped ends** (SQLite and BigQuery: main's hashing; swapped answers, or refuses at the cap); **1 where
-neither ends**: `StructGet` at Snowflake, whose time is about 1.7 times a level on both sides (the same bytes at 16,
-20, 22; direct probes, load 20 to 37: direction).
+typed NULL, IS NULL, CASE, CAST. 96 cells at the tip: **70 the same bytes; 11 the same class of error** (the
+name's or the text's limit against main's `OutOfMemoryError`, or the same `DialectCapability` words); **15 where
+main did not end in 60 s and swapped ends** (SQLite and BigQuery: main's hashing; Snowflake's `StructGet`: main's
+walk of the type, 2b; swapped answers, or refuses at the cap); **0 where swapped does not end.** Before 2b the
+Snowflake cell was the one where neither side ended.
 
 ### 4. Round 9's evidence owed on AC
 
 **(0) `//core_rust:seam_tests`**: 33 tests, 3.7 to 3.8 s over three runs on the quiet machine (load 2.5; JUnit's own
 time 3.3 to 3.5 s), 6.5 s inside the full check set at load 18. It fits its size; no BUILD line is needed.
 
-**(1) The check set at the tip** (`375e0ad297`, one Bazel command, 4 min 56 s): 12 of 12 pass. Differential
+**(1) The check set at the tip** (`c60323dd81`, one Bazel command, about 6 min; and the same at `375e0ad297`,
+4 min 56 s): 12 of 12 pass. Differential
 699,041 = 699,035 identical + 6 listed, 0 unlisted; ops 215,858 lines, 215,695 direct identical, 215,839 through
 the seam; crash test 7,097 of Java's JDK crashes answered, 0 panics, its classes held; `mir_round_trip_test` 98 s;
 lane digests `130d11290dccf83b` (seam) and `96c566906da48780` (C boundary), unchanged; guards and generators pass.
+The two fuzz tests (size `large`) took 128 to 211 s and 280 to 326 s with the re-frozen rows in them.
 
 **(2) Where the base failed** (`3aab2e59de`, its own class path and library): struct literals at MongoDb answered
 at 6,750 nested (31 s, 33.8 GB resident) and ended at 6,937 in `java.lang.OutOfMemoryError: Java heap space`, in
@@ -1681,14 +1702,15 @@ first) was wrong: the text's own copy ends first.
 **(3) The ladder** (`s4.types2-ladder.txt`): each dialect at main's own deepest answer of both shapes, all 12, main
 given 1,800 s a cell, and ten rungs up to main's deepest at MongoDb (struct) and Trino (array). **34 cells: 33 the
 same bytes as main, 1 the same refusal** (array literals at BigQuery: main's `DialectCapability`, class and words).
-The six cells round 9 could not ask: struct literals at Trino 8,576 (331,260,935 chars; main 88 s, swapped 43 s),
-SQLite 2,997 (main 105 s, swapped 31 ms), ClickHouse 6,163 (759,947,524 chars; main 87 s, swapped 76 s, 11.4 GB),
+The six cells round 9 could not ask: struct literals at Trino 8,576 (331,260,935 chars; main 88 s, swapped 43 to
+64 s), SQLite 2,997 (main 102 to 105 s, swapped 30 ms), ClickHouse 6,163 (759,947,524 chars; main 87 to 89 s,
+swapped 76 to 91 s, 11.4 GB),
 BigQuery 2,552 (39,109,432 chars; main 75 s, swapped 1.5 s); array literals at SQLite 4,088 (main 127 s, swapped
 29 ms) and BigQuery 4,088 (the refusal). **The 348 frozen cells** through the JVM's hand-off
-(`s4.types2-cells.txt`, at `375e0ad297`, 3 min 55 s in all): **330 the same bytes as main's frozen answer, 18 refused
+(`s4.types2-cells.txt`, at `c60323dd81`, 3 min 55 s in all): **330 the same bytes as main's frozen answer, 18 refused
 by both** (the listed DML row), 0 stopped, 0 failed; the slowest text 11.3 s (CTEs in the body, 20,544), the largest
-JVM 6.3 GB resident (joins to the left at MongoDb 8,800). Round 9's four slow cells on battery (212 s, 57 s, 38 s,
-9.5 s a cell) are 6.7 s, 7.7 s, 8.2 s and 6.6 s here for the whole text, every dialect of it (inferred: that time
+JVM 7.3 GB resident (CTEs in a definition, 12,320). Round 9's four slow cells on battery (212 s, 57 s, 38 s,
+9.5 s a cell) are each under 9 s here for the whole text, every dialect of it (inferred: that time
 was the battery's and the load's).
 
 **(4) Re-frozen** (`375e0ad297`): main's answers at those rungs are in the committed oracle,
@@ -1701,13 +1723,18 @@ otherwise, 0 different. The 36 alone, natively: 94 s, 3.8 GB peak resident.
 ### Not closed / not done
 
 1. **A decision**: where main's own time doubles a level (SQLite, BigQuery, Snowflake's `StructGet`), Rust answers
-   in milliseconds or refuses at the text's limit while main would take hours; no cell where main ENDED differs.
+   in milliseconds or refuses at the text's limit while main would take hours; no cell where main ENDED differs,
+   but for the ruled `answer-size` row (ClickHouse, 23 levels: an answer past 2 GB).
 2. The raise sites' lookup (`ansi.rs` `Sites::number`) hashes through `content_identity` under the memo: READ, no
    input of this round reaches it with a doubled type (not measured).
-3. Names are not memoised by identity: a refusal at the name's limit costs up to a minute and 11 GB (measured
-   above; main's own time to its `OutOfMemoryError` there was not separated from the cell's).
+3. A refusal at the name's limit still builds up to the limit: 2 to 3 s and 8 to 12 GB natively, 30 s at BigQuery
+   (`bq_type` holds no names). Main's own time to its `OutOfMemoryError` there was not separated from the cell's.
 4. `sql_type_text`'s cut is ended by the seam; a caller of a dialect that does not go through `seam::answered`
    (unit tests) gets the cut text.
+5. **What "every walk" rests on**: the measured cells (nine holders of the doubled type, 12 dialects,
+   `query.renderStatement`, and `passed`) and a read of the functions over `&SqlType` (none other recurses). Not
+   measured: two EQUAL types that are different objects all the way down (`==` then walks both, as Java's
+   `equals` does), a `{:?}` of a type outside `TypeMemo::keyed`, the other ops.
 
 ## Open
 
