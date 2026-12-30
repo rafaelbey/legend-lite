@@ -373,8 +373,8 @@ was run twice, once over the new class files with the provisional reach, once wi
 - *The census column only* ("linked from outside the layer by"): 43 rows of table A, 16 of table B. The
   `CatalogModel` shadow (24 + 6 rows; `CatalogType` 2 + 1): its linkers are now the overlay's `RustDialect`,
   `RustDialectJson`, `RustDialectProvider`, `RustDialects` and the tests `SqlShadowMembersTest`, `SqlReachGuardTest`
-  (the provisional tables kept S2's census). New test classes `SeamDepthTest` and `SeamRefusalClassesTest` (the
-  hand-off's work) link seven dialects (`ClickHouse`, `Databricks`, `MariaDb`, `MongoDb`, `MySql`, `Postgres`,
+  (the provisional tables kept S2's census). New test classes `SeamDepthTest` (449846b754) and `SeamRefusalClassesTest`
+  (8b416b3f20) link seven dialects (`ClickHouse`, `Databricks`, `MariaDb`, `MongoDb`, `MySql`, `Postgres`,
   `Trino`), `AnsiSqlRenderer` and `SqlDialect` (17 + 9 rows). The type table's classes --
   `com.legend.ffi.RustDialectAnswer`, `Lite$Answer`, `executionplan.SeamMirJson$TypeTable`, the three classes the
   overlay's jars gained -- name no class of main's layer: **0 rows**.
@@ -383,13 +383,33 @@ was run twice, once over the new class files with the provisional reach, once wi
   `ArchitectureTest`'s and `NoEagerTypeReferencesTest`'s class scans and never entered -- the kind the other 38 are).
   **Main's `CatalogModel` and its six public classes were loaded in no swapped JVM**: the shadow answered
   `planner.Boundary` and the five test classes. `CatalogType` and `CatalogType$Read` are no longer entered from
-  product code (main's `CatalogModel` was the caller: 17,034 entries -> 0; the overlay builds them). The load and
-  entry counts of `RenderedStatement` (3 rows; `RustDialectAnswerTest` compares answers) and of six rows of
+  product code (17,034 entries -> 0; the overlay builds them. In the older run their origin was
+  `planner.Boundary.databaseFromCatalog`; INFERRED: through main's `CatalogModel`, whose frames the agent sees through). The load and
+  entry counts of `RenderedStatement` (3 rows; `RustDialectAnswerTest`, ac563197e1, compares answers) and of six rows of
   `SqlDialect` and its records (the shadow's `CatalogModel` is now a class that loads them).
 
 **The guards at this tip**, uncached: `//core_rust:sql_entry_points_test` and `//core_rust:sql_reach_guard_test`
 pass under the swap (the doors hold 30 classes of main's layer, every one shared; 0 methods of `SqlDialect` itself)
 and with the flag unset.
+
+**The oracle, completed (2026-12-30).** The calls of the two test classes the 2026-12-29 capture left out, captured
+the same way (main's Java, the flag unset, the same agent; `//core:ts_gsquant_parity_test` and
+`//core:ts_replay_postgres_test`, both passing, 0 skipped): 4 + 4 calls, all `CatalogModel.database(path, tables,
+dialect)` over DuckDb, 3 distinct inputs (3, 1 and 8 tables), none of them a line of the oracle. Main's class
+answers all three; `ops-catalog.jsonl.zst` is **15,843 lines** (the first 15,840 byte for byte the lines of before;
+`OpsArms.java catalog` reproduces the old file from the old inputs first). The differential:
+`catalogModel.several` **2,472 of 2,472 identical called directly and through the seam**, the ops table's TOTAL
+215,861 lines, no other row moved (`tests/ops-counts.tsv`). Not captured: `TsReplayTest`'s ClickHouse lane (the
+target is incompatible with the Mac) and its Snowflake parts (manual); READ, `TsReplayTest.model` calls over
+`reference()` = `TestBackends.platform()` whichever lane, so INFERRED the same input.
+**A consequence outside the counts**: the mutation engine reads the same files in name order and picks a lane's
+lines of the later ops by their index over all of them (`tests/support/fuzz.rs`, `g % LANE_STRIDE`), so three more
+lines in `ops-catalog` shift the picks in `ops-derived` behind it: the lane is 20,253 inputs (was 20,252; the later
+ops' picked lines 460 -> 461; the 18,856 inputs of before stage S4 keep their count, and every tally of the two
+runs' logs that moved -- 3 calls, 2 answers, 1 refusal -- is the later ops' `inlineRows` and `duckdb.joinCondition`), and **the lane digests moved, seam
+`5c8b5632c302e3d8` -> `906b0e4cf5e024b0`, C boundary `966d1354b8f650dd` -> `22f70fe72ffb27c1`** (both targets pass:
+0 panics, aborts, hangs, calls past the memory bound). No answer moved: the same library answered. The full-size
+digests move likewise (not re-measured here).
 
 **Item 5, for the gate: met with list.** Every public class and member of main's layer is a `twin` (21 classes, 242
 members), `shared` (71, 463) or out of scope (14, 80); `OPEN` 0. Under the swap no class of main's layer that is
