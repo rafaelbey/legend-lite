@@ -6,7 +6,9 @@ LAYER is `parser` (the default: docs/rust-port/PARSER_BENCH.md; every command be
 unchanged) or `sql` (SQL generation: docs/rust-port/SQL_BENCH.md; its harnesses rust/lite-dialect/benches and
 SqlBench.java, its inputs sql_inputs.py, its records docs/rust-port/sql-bench/, its allowances
 sql-regress-allowance.tsv; the modes record, trial, regress, probe, table, check, spread, selftest, and `verify`: both
-sides' answers held to Java's frozen SQL text, nothing timed).
+sides' answers held to Java's frozen SQL text, nothing timed; its regression rule differs from the parser's in its
+yardstick (YARDSTICK), its screen (the allowance file's `screen` rows: `screen_lines`, `java_share`) and the rounds
+a latency row reads (`java_slow_rounds`): SQL_BENCH.md, "The 10% regression test").
 
   bench.py record     the record: everything, at full length, on a quiet machine; writes OUT and, when it ends,
                       docs/rust-port/parser-bench/record-<time>.tsv and .md beside the earlier records, which it

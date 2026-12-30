@@ -21,7 +21,7 @@ overwritten. The trial below ("The trial") preceded the record and is no record.
 
 ```
 python3 rust/tools/parser-bench/bench.py sql record      # the record: 60 to 90 minutes (inferred, below)
-python3 rust/tools/parser-bench/bench.py sql regress     # the 10% test: 30 to 45 minutes; exit 1 red, 2 no verdict
+python3 rust/tools/parser-bench/bench.py sql regress     # the 10% test: 31 minutes; exit 1 red, 2 no verdict
 python3 rust/tools/parser-bench/bench.py sql verify      # both sides' answers held to Java's frozen SQL; nothing timed
 python3 rust/tools/parser-bench/bench.py sql trial       # every step at a fraction of the length: never a record
 ```
@@ -257,32 +257,144 @@ As the parser's: a gated row is `rust wins` when Rust's number is strictly bette
 
 ## The 10% regression test
 
-`bench.py sql regress` is the parser's test in the parser's form, reading the newest record under
-`docs/rust-port/sql-bench/`: Rust beside Java in one run of three rounds; **pass** rows (72: each door's fastest
-pass over the yardstick's fastest run), **alloc** rows (72: exact), **ratio** rows (360: `p50/p95/p99_ns` and both
-throughputs as Rust's cost against Java's in the same run, the best round) and **peak** rows (36: Rust's peak RSS):
-540 numbers. Red is worse than the record by more than 10% plus the row's allowance; the take-level screen gives NO
-VERDICT (exit 2) when a side's `p50_ns` rounds are over 1.5 times apart or its throughput rounds over 2.0 times.
-`bench.py sql selftest` runs the rule's own cases (the parser's 22: the rule is one function).
+`bench.py sql regress` holds a fresh run to the newest record under `docs/rust-port/sql-bench/`: Rust beside Java in
+one run of three rounds (31 minutes), 540 numbers. Exit 0 green, 1 red, 2 no verdict (the take was disturbed).
+Everything below is MEASURED on 2026-12-30 against `record-20261230-0526` unless it says inferred; the takes'
+`raw.tsv` are not committed (the lead's four: `rust/target/sql-bench/regress-20261230-{053706,061819,065925,074033}`;
+this section's own: `port-scratch/stageS/s4/allow/runs/`).
 
-- **The allowances are NOT MEASURED.** `rust/tools/parser-bench/sql-regress-allowance.tsv` holds no row; the lead
-  takes them from undisturbed takes (`bench.py sql spread OUT.tsv <record raw.tsv> fresh=<take raw.tsv>...`). Until
-  then every ratio and peak row is red by the rule "a row with no allowance is red".
-- **The screen's two lines (1.5 and 2.0) are the parser's**, measured on the parser's rows; they are NOT measured
-  for these rows. An in-region throughput and a 20-statement class may spread otherwise.
-- The cold rows are gated by the record and not held by this test, as the parser's.
-- A record's throughput is the best of its three rounds and its latency the median; the test reads the best round's
-  ratio. PARSER_BENCH.md's first limit ("the record's number is not the test's") applies unchanged.
+| rows | what is held | red when |
+|---|---|---|
+| **pass** (72) | each door's fastest pass (`pass_min_ns`) over the run's yardstick, against the record's | over 1.10x |
+| **alloc** (72) | `alloc_bytes_per_call`, exact | over 1.10x |
+| **ratio** (360) | `p50/p95/p99_ns`, `calls_per_s_1t/_Nt`: Rust's cost against Java's in the same run, the best round | over 1.10x + the row's allowance |
+| **peak** (36) | Rust's `peak_rss_bytes` of a dialect and class | over 1.10x + the row's allowance |
+
+The rule is the parser's function (`regress_check`), and `bench.py sql selftest` runs the parser's 22 cases through
+it and 15 of this layer's own. It differs from the parser's rule in four places, each because the parser's form
+misfired on this layer's rows on an undisturbed machine (the lead's four takes, 05:37 to 08:11: three got NO
+VERDICT, and 1, 6, 0 and 1 pass rows were red with no change). The parser's rule, numbers and outputs are untouched
+(its `selftest`, `table`, `check` and `spread` over its kept runs are byte-identical before and after).
+
+**1. The yardstick is `calibration_ns`, not `calibration_min_ns`.** A run takes the yardstick (a fixed workload, 21
+runs of about 10 ms) nine times, once before each class of each round. The parser's rule divides by the fastest of
+all those runs. On this layer that number moved between 8.86M and 10.69M ns from one undisturbed run to the next,
+and every pass row inherited it. The cause, as far as it was found:
+
+- The workload's time has two levels: about 10.1 to 10.5 ms, and about 8.6 to 9.3 ms. The fast level is the FIRST
+  run of a process that starts right after other work: 29 of 30 such processes, and 13 of their 600 later runs. A
+  process that starts after three idle seconds never draws it (0 of 10): its first seven runs are the processor's
+  frequency ramp, 19 ms down to 10. What makes a run fast was NOT FOUND.
+- The steady level also depends on how much the machine has worked: 9.97 ms after idling, 10.2 rising to 10.7 over
+  ten 2-second 12-thread bursts, 10.9 to 11.2 inside a take.
+- So a step's fastest run depends on the step's place in the run. A regress run's first step follows `verify`'s
+  short processes at once, on a machine that has not yet worked: 8.86M to 9.34M ns in the four takes. A record's
+  first step follows the hand-off's build: 10.69M, and the record's minimum (9.52M) came from a later step. Every
+  pass row of a take therefore started 2% to 7% past the record.
+
+The median over the nine steps of each step's median run (`calibration_ns`) moves 0.6% between the five runs
+(10.93M to 11.00M ns), and a record already holds it. Over it, the 288 pass numbers of the four takes are 0.90x to
+1.058x of the record's; over the fastest run they reached 1.137x. Pass rows have no allowance and need none. No
+record changes: both numbers are in every record's `.tsv`.
+
+**2. The screen's lines are this layer's own, and none is on Java's median latency.** The parser's screen calls a
+take disturbed when a side's `p50_ns` rounds are over 1.5 times apart. Here Java's were 1.53 to 1.80 times apart on
+one to two rows of three undisturbed takes, with nothing else on the machine. Every such row is
+`query.renderStatement`, the first op a JVM process measures: in the five runs, 0 of the 180 `query.render` rows
+are over 1.19 apart and 19 of the 180 `query.renderStatement` rows are over 1.20. The slow round is the one whose
+warm-up was shortest, and the same process's throughput step, seconds later, is flat. One door's Java process run
+24 times: the median falls steadily with the warm-up's passes, from 3333 ns after 17 passes to 1875 ns after 191
+(max/min 1.78; another door 1.38); with the compiler in the foreground (`-Xbatch`) the 24 medians are 1917 to 2000
+ns (1.04; the other door 1.03). The warm-up's stop rule (three batches within 2%) is met while HotSpot's background
+compiler is still at work. It is the harness's own state, in the record too, and not a disturbance; changing the
+warm-up would change what a record measures, so it was left.
+
+The lines are kept in `sql-regress-allowance.tsv` beside the allowances (rows of class `screen`; a file with none
+gives no verdict), each set between the widest figure of the five undisturbed runs and the narrowest of a
+deliberately disturbed take (D1: twelve threads of CPU load beside the whole take, 09:16 to 09:53):
+
+| line | what it reads | undisturbed | disturbed | the line |
+|---|---|---:|---:|---:|
+| `rust calls_per_s_Nt` | a door's rounds apart, worst over least | at most 1.114 | a D1 round against an undisturbed one: at least 1.62 | 1.35 |
+| `java calls_per_s_Nt` | the same, Java's | at most 1.177 | at least 1.70 | 1.45 |
+| `java-share calls_per_s_Nt` | over the 72 doors, the median of the record's Java `calls_per_s_Nt / calls_per_s_1t` over the take's | 0.992 to 0.996 | D1: 1.72 | 1.25 |
+
+**3. The `java-share` line is new: other work that lasts the whole take.** D1 showed that no rounds-apart line sees
+it: every round was held up alike (Rust's 12-thread rounds at most 1.108 apart, the yardstick's steps 1.029), and
+the take flatters Rust (Java's 12-thread calls fell 1.90 times, Rust's 1.70). Java is main's on both sides of the
+comparison, so how much of the machine its twelve threads got, against the record, is the machine's state and not
+the port's. The one-thread rows are not screened: twelve threads of other work do not move them on this 16-core
+machine (D1 against the undisturbed takes: Rust `p50_ns` 1.00x to 1.11x). Other work heavier than D1's was not
+measured.
+
+**4. A latency row does not read a Java-slow round (`java-round`, 1.2).** The rule reads the best round, and a round
+in which Java was slow is the best round: it would hide a Rust loss of up to 1.8 times on that door. A door's
+`p50/p95/p99_ns` rows therefore skip a round whose Java `p50_ns` is over 1.2 times the door's least round
+(`query.render`'s widest undisturbed figure is 1.187), and say so on the row. In the four takes that is 17 doors.
+
+**The allowances** (`bench.py sql spread`, the four takes against the record; the file's header has the command,
+the takes, what else ran and the widest rows): 396 rows, 298 need none, the median is 0, 21 are over 2%, 5 over 5%.
+Throughput rows need at most 2.3%, peak rows at most 1.0%. The widest five are latency rows on which Rust's number
+is flat and Java's moves:
+
+| row | allowance | cause |
+|---|---:|---|
+| large `MongoDb/query.renderStatement` `p99_ns` | 16.4% | the record's own Java rounds (p50 9750 / 6708 / 7625 ns): its median is 14% over its least, a first-op round in the record itself |
+| large `MongoDb/query.renderStatement` `p50_ns` | 11.8% | the same |
+| small `MySql/query.renderStatement` `p99_ns` | 8.7% | Java's tail, 4667 to 11167 ns between rounds (Rust: 2625 to 2708); cause not found |
+| small `MySql/query.renderStatement` `p95_ns` | 6.7% | the same |
+| large `MySql/query.render` `p99_ns` | 5.6% | Java's p99, 15458 to 20416 ns between rounds (Rust: 10166 to 10291); cause not found |
+
+**Held to it: fresh takes not used to make the file.**
+
+| take | when | what | result |
+|---|---|---|---|
+| G1 | 10:06 to 10:37 | `bench.py sql regress` at bd0514a1bb, alone | **exit 0**: 540 held, 0 red, 0 disturbed; the nearest row 3.9 points under its line (large `Postgres/query.render` pass, 1.061x) |
+| G2 | 10:47 to 11:18 | the same | **exit 0**: 540 held, 0 red, 0 disturbed; the nearest row 1.8 points under its line (small `Snowflake/query.render` `p95_ns`, 1.100x against 1.118x) |
+| D1 | 09:16 to 09:53 | the same beside twelve threads of CPU load (1180% of a core, load 18 to 21) | **exit 2, NO VERDICT** by the `java-share` line (1.72x); 7 rows red besides (5 Java-relative tail rows, 2 pass rows) |
+
+G1 and G2 ran after the file was committed and are not in it. Both heavy slots were free of everything else, no
+Bazel command ran (two idle servers), and a sampler read the five busiest processes every minute
+(`runs/G1.samples`, `runs/G2.samples`): WindowServer 31% to 48% and loginwindow 20% to 35% of a core throughout; in
+G1 at single samples `cloudd` 31%, `dasd` 11%, `searchpartyd` 8%, `accountsd` 7%; in G2 nothing else over 5%. Their
+figures on the screen's lines: Rust's 12-thread rounds at most 1.089 and 1.069 apart, Java's 1.128 and 1.146, the
+`java-share` figure 0.990 and 0.987. D1 was taken before the file existed (its own exit was 2 for want of a screen
+line); the result above is `bench.py sql check` of its `raw.tsv` under the committed file. Two more checks on
+doctored takes, by `bench.py sql check`:
+
+- One round of an undisturbed take replaced by the same round of D1 (other work for a third of the take): NO
+  VERDICT, all 144 12-thread rows over the rounds-apart lines, whichever round is replaced.
+- An undisturbed take (05:37) with Rust's `p50/p95/p99_ns` made 1.3 times worse on a door whose Java had two slow
+  rounds (small `BigQuery/query.renderStatement`: Java p50 1875 / 2333 / 3375 ns): red on the three rows (1.27x,
+  1.35x, 1.31x). Without the `java-round` line the same take is green (0.71x, 0.48x, 0.38x): the loss is hidden.
+
+The margins are thin on a few rows: the allowances are the widest of four takes, and how often a fifth undisturbed
+take lands past one was not measured beyond these two.
+
+**What the test does not hold.**
+
+- *The cold rows* (first call of a fresh process, the whole process) are gated by the record and not measured by a
+  regress run, as the parser's.
+- *The record's number is not the test's.* A record holds each side's median over its rounds and the best
+  throughput; the test reads the best round. Where an undisturbed take sits under the record by `s`, red starts near
+  10% + `s`. In all four takes 76 of the 360 ratio rows sit over 5% under the record and 32 over 10% (27 `p99_ns`,
+  25 `p95_ns`, 14 `p50_ns`, 10 throughputs; the deepest, small `Databricks/query.renderStatement` `p95_ns`, at
+  0.53x to 0.57x). Three pass rows sit 5% to 7% under. Closing it needs a record that keeps its rounds: a record
+  definition change, not made.
+- *One round of Java just under the `java-round` line* (1.19 times its least) still flatters that door's latency
+  rows by up to that much, as in the parser's rule.
+- A clean row that goes red on a quiet machine is a reason to measure again with more takes and restate the file,
+  never to edit a number.
 
 ## Duration
 
 INFERRED, not measured: scaled from the step times of one trial (14.5 minutes end to end on a machine at load 6 to
-15); a record's and a regress take's lengths were never timed. A record: 60 to 90 minutes on a quiet machine (3
+15), but for a regress take's length, which is measured. A record: 60 to 90 minutes on a quiet machine (3
 rounds x 36 dialect-classes x 2 sides, each a JVM start and the class's trees read, a warm-up of up to 6 s, 1.5 to
 4.5 s of latency and 2 x 2 s of throughput: 40 to 50 minutes; 30 cold processes a dialect-class, memory and peak:
-about 8; the views and the setup ops: 12 to 20; verification under 1). A regress take: 30 to 45 minutes. The
-parser's are 25 and 18 minutes for 7 doors; this is 72. A busy machine multiplies it: the same trial took 40 minutes
-at load 12 to 34.
+about 8; the views and the setup ops: 12 to 20; verification under 1). A regress take: MEASURED 2026-12-30, 31
+minutes alone (six takes), 37 beside twelve threads of other work. The parser's are 25 and 18 minutes for 7 doors;
+this is 72. A busy machine multiplies it: the same trial took 40 minutes at load 12 to 34.
 
 ## The trial
 
