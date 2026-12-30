@@ -8,13 +8,41 @@ Inputs: port-scratch/stageS/s4/canon23/tools/gen.py -- a nest of DATETIME_CANON_
   onN      ... FROM t AS t0 INNER JOIN t AS t1 ON <nest> IS NULL                   orderN  ... ORDER BY <nest>
 A line `R A chars fnv ms` is an answer; `R E` an error; `NO ANSWER in 300 s` is the runner's cut-off, NOT an end of main's.
 
+== VERDICT OF PART A (each line MEASURED or INFERRED) ==
+Rust (natively, and the swapped JVM where run) refuses EVERY cell at 23, 24, 26, 30 levels with the 23-level rule's words in under a millisecond: 288/288 natively
+(six positions x 12 dialects x four levels; MEASURED); the swapped JVM (classpath of 62f78777ac) the same words at the cells run (MEASURED).
+1. NO CELL WAS FOUND WHERE MAIN ANSWERS IN THE TIME GIVEN (300 s) AND RUST REFUSES (MEASURED: every level-23 cell of main's run was cut off at 300 s, working).
+   MAIN'S LEVEL-23 CELLS RUN, each cut off WORKING (300 s unless said): unread23 at -Xmx512m SQLite, BigQuery, H2, DuckDb; unread23 at -Xmx4096m DuckDb; where23 and
+   order23 at -Xmx512m DuckDb; SQLite on23 at -Xmx512m (120 s). The swapped JVM beside each: the 23-level refusal in 5 to 9 ms.
+2. THE SIX DROPPED CELLS ARE NOT "BOTH FAIL": a never-read subselect column at DuckDb, SQLite, H2, Postgres, ClickHouse, Snowflake (the dialects whose SelectMerge
+   leaves the column out). MEASURED: main's statement there is 29 to 343 chars at every level run (9 to 16), the same chars and fnv as Rust's; its JVM stays at
+   371-399 MiB resident at -Xmx512m (no heap growth with the level); its time is 2.9 to 3.5 times a level at 512m and 4096m alike (AnsiSqlRenderer.passed ->
+   SqlRewriter.rewriteRoot -> rewriteExpr: the passes after DateTimeCanonText.Expansion walk the shared composition as a tree, 3 children a level; jstack at 240 s).
+   INFERRED: main has NO failure point there -- at 23 levels it would answer the same short statement after about 3.4 days at H2 (99.5 s at 16 levels, x3.13 a level) and 20 to 96 days at the other
+   five (the last measured time x the measured ratio; levels 18 to 22 do not fit a 300 s cell and were not timed). Rust refuses these in 0.2 ms.
+   Whether "an answer after days" is an answer is the owner's ruling; by "only both-fail cells may stay listed" these six cells cannot stay listed as both-fail.
+   WHAT A FIX NEEDS (not done in this call): rust/lite-dialect/src/texts.rs CanonNest::expr (the 23 rule, read of the whole tree before the walk) must not fire for
+   a nest held only by a subselect column that the dialect's SelectMerge (select_levels.rs) drops; un-refused, Rust walks 3x a level as main does (MEASURED natively:
+   DuckDb 1.8 / 5.7 / 18.5 s, H2 1.2 / 3.8 / 11.1 s at 12 / 13 / 14) -- days at 23 -- unless the passes' walk is memoised over the shared composition lists
+   (lite_sql::Args::Shared), which would answer in the nest's time; main's answer at 23 cannot be compared (not measurable), only predicted (the same short text).
+3. EVERY OTHER CELL WRITES THE NEST'S TEXT (MEASURED, 66 of the 72 shape x dialect cells: 58 answered at 9 and 11 levels with a text x3 a level, x2 where
+   CommonSubexpressions binds -- BigQuery at unread/read/upper/where, SQLite at read/upper/where; Databricks' six x4 a level: main answers 9, ends in its 512 MB heap
+   at 11 where Rust natively writes 448.8 million chars; SQLite's ON and ORDER BY are past a StringBuilder at 9 levels already). INFERRED from that exact growth: at
+   23 levels the text is past a Java StringBuilder's 2,147,483,645 chars at every one (the least: BigQuery 1,032,076 chars at 11 -> 4.23e9 at 23), so main cannot
+   answer; its end itself is NOT measured at 23 (cut off at 300 s, in its passes: they walk 3x a level before the writer starts). Main's end MEASURED lower: SQLite
+   ON / ORDER BY at 9 levels (heap space after 1 s at 512m; StringBuilder `Required array length 2147483639 + 32 is too large` after 6.8 s at 4096m; Rust the cap's
+   refusal after 13 s); DuckDb 16 at the root (489 s, sql-fuzz/s4.heap-*).
+   BigQuery does NOT drop the never-read column (no SelectMerge in its passes): a bind cell, its text written.
+NOT REACHED in this call: main at 24, 26, 30 (Rust natively: measured); main's level-23 cells at 256m/1024m/2048m; where/on/order/upper 23 at dialects other than
+DuckDb; read23; positions (d): GROUP BY, window and reducer arguments, CTE and set-operation arms, the nest through other expressions; the swapped classpath at the tip.
+
 == GROWTH (tools/growth.py) ==
 main, a never-read subselect column (unreadN), the cells where the text is gone: seconds by level; ratio a level; level 23 INFERRED = last time x (last ratio)^(23-last)
--Xmx4096m DuckDb     chars 29 fnv c24921b86356f004 | 10:0.89s 11:2.64s 12:8.23s 13:27.99s | x a level 2.98 3.12 3.40 | 23: 5761911 s = 66.7 days INFERRED
+-Xmx4096m DuckDb     chars 29 fnv c24921b86356f004 | 10:0.89s 11:2.64s 12:8.23s 13:27.99s | x a level 2.98 3.12 3.40 | 23: 5761911 s = 66.7 days INFERRED | MEASURED at 23: no answer in 300 s
 -Xmx4096m SQLite     chars 29 fnv c24921b86356f004 | 10:0.91s 11:2.74s 12:8.57s 13:27.84s | x a level 3.00 3.13 3.25 | 23: 3642350 s = 42.2 days INFERRED
 -Xmx512m  ClickHouse chars 343 fnv 500f4fdfca2dbb38 | 9:0.30s 11:2.63s 12:8.56s | x a level 2.94 3.26 | 23: 3737562 s = 43.3 days INFERRED
 -Xmx512m  DuckDb     chars 29 fnv c24921b86356f004 | 9:0.30s 10:0.85s 11:2.62s 12:8.32s 13:29.21s | x a level 2.86 3.09 3.17 3.51 | 23: 8307117 s = 96.1 days INFERRED | MEASURED at 23: no answer in 300 s
--Xmx512m  H2         chars 35 fnv d5a3d51915ffb196 | 9:0.08s 11:0.36s 12:1.04s 13:3.13s 14:10.16s | x a level 2.18 2.89 3.00 3.24 | 23: 404117 s = 4.7 days INFERRED | MEASURED at 23: no answer in 300 s
+-Xmx512m  H2         chars 35 fnv d5a3d51915ffb196 | 9:0.08s 11:0.36s 12:1.04s 13:3.13s 14:10.16s 15:31.82s 16:99.50s | x a level 2.18 2.89 3.00 3.24 3.13 3.13 | 23: 290615 s = 3.4 days INFERRED | MEASURED at 23: no answer in 300 s
 -Xmx512m  Postgres   chars 35 fnv d5a3d51915ffb196 | 9:0.31s 11:2.77s 12:8.77s | x a level 2.97 3.17 | 23: 2851195 s = 33.0 days INFERRED
 -Xmx512m  SQLite     chars 29 fnv c24921b86356f004 | 9:0.32s 10:0.89s 11:2.68s 12:8.39s 13:27.05s | x a level 2.82 3.02 3.13 3.22 | 23: 3272141 s = 37.9 days INFERRED | MEASURED at 23: no answer in 300 s
 -Xmx512m  Snowflake  chars 39 fnv 3abd8562c14f7d86 | 9:0.30s 11:2.64s 12:8.47s | x a level 2.97 3.21 | 23: 3188498 s = 36.9 days INFERRED
@@ -166,6 +194,18 @@ main -Xmx512m H2 unread23: NO ANSWER in 300 s (cut off by the runner: not an end
 swap -Xmx512m DuckDb unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 4 | wall 0.1 s rss 74 MiB | maxMemory 512 MiB | load 3.96 4.12 4.01
 main -Xmx512m DuckDb unread23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 4.03 4.19 4.08
 swap -Xmx4096m DuckDb unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 3 | wall 0.1 s rss 76 MiB | maxMemory 4096 MiB | load 4.03 4.19 4.08
+main -Xmx4096m DuckDb unread23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 3.87 4.09 4.07
+# STOP 19:33:14
+
+== RAW: run5 ==
+# 2026-12-30 19:33:16 Now drawing from 'AC Power' load 3.88 4.08 4.06 lead tip cf5e465a72; main = s3/depth/jars; swap = handoff/sjars (62f78777ac)
+main -Xmx512m H2 unread15: R A 35 d5a3d51915ffb196 31822 | wall 31.9 s rss 372 MiB | maxMemory 512 MiB | load 4.05 4.11 4.07
+main -Xmx512m H2 unread16: R A 35 d5a3d51915ffb196 99495 | wall 99.6 s rss 371 MiB | maxMemory 512 MiB | load 4.06 4.05 4.05
+swap -Xmx512m DuckDb where23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 3 | wall 0.1 s rss 74 MiB | maxMemory 512 MiB | load 4.06 4.05 4.05
+main -Xmx512m DuckDb where23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 4.35 4.19 4.11
+swap -Xmx512m DuckDb order23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 3 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.35 4.19 4.11
+main -Xmx512m DuckDb order23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 5.03 4.52 4.26
+# STOP 19:45:28
 
 == RAW: run2 ==
 # 2026-12-30 19:12:32 Now drawing from 'AC Power' load 3.99 4.05 3.81 lead tip cf5e465a72; main = s3/depth/jars; swap = handoff/sjars (62f78777ac)
