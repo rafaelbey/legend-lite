@@ -1,0 +1,26 @@
+# The lane size five times at f70655507e (2026-12-30, AC; both targets, uncached; stageS/runs/F3/lane*.log)
+lane 1 exit=0 03:51:28 load averages: 5.55 9.09 8.61
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 906b0e4cf5e024b0; 20253 inputs answered whole; 129.1 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2619 MiB (at case 15832, call DuckDb query.renderStatement); children ended 
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 22f70fe72ffb27c1; 20253 inputs answered whole; 117.2 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended betwee
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 177.2s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 285.8s
+lane 2 exit=0 03:56:14 load averages: 5.06 9.62 9.41
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 906b0e4cf5e024b0; 20253 inputs answered whole; 129.2 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2611 MiB (at case 15832, call DuckDb query.renderStatement); children ended 
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 22f70fe72ffb27c1; 20253 inputs answered whole; 117.4 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended betwee
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 177.7s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 284.7s
+lane 3 exit=0 04:00:59 load averages: 4.65 9.88 10.03
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 906b0e4cf5e024b0; 20253 inputs answered whole; 128.4 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2367 MiB (at case 15832, call DuckDb query.renderStatement); children ended 
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 22f70fe72ffb27c1; 20253 inputs answered whole; 118.0 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call (before its first call)); children ended be
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 178.5s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 284.4s
+lane 4 exit=0 04:05:45 load averages: 4.45 9.97 10.48
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 906b0e4cf5e024b0; 20253 inputs answered whole; 129.5 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2377 MiB (at case 2374, call Trino sharedRelationsInPlace); children ended b
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 22f70fe72ffb27c1; 20253 inputs answered whole; 118.0 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended betwee
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 174.7s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 285.3s
+lane 5 exit=0 04:10:31 load averages: 4.68 10.17 10.88
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 906b0e4cf5e024b0; 20253 inputs answered whole; 128.2 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2336 MiB (at case 2374, call SQLite passed); children ended between two case
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 22f70fe72ffb27c1; 20253 inputs answered whole; 117.5 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 2077 MiB (at case 2374, call DuckDb query.render); children ended betwee
+//rust/lite-dialect:dialect_fuzz_test                                    PASSED in 177.0s
+//rust/lite-ffi:ffi_dialect_fuzz_test                                    PASSED in 284.4s

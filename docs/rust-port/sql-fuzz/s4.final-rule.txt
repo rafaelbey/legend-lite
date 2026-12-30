@@ -1,0 +1,25 @@
+# The full size with the between-cases rule at 3,072 MiB (F1) and off (F2), at dccbc23624 (2026-12-29 21:32-23:09, AC; another helper's measurements ran beside it: load 7-19)
+## F1
+Tue Dec 29 21:32:06 AST 2026
+dccbc23624 merge stageS-heap into the stage S lead branch (S4, the SQL generation gate)
+       0
+flags: 
+Now drawing from 'AC Power'
+21:32  up  4:56, 1 user, load averages: 2.30 2.71 2.46
+seam exit=0 21:54:35 load averages: 7.46 8.17 7.32
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 8d6d472b1f6fb213; 757563 inputs answered whole; 1339.5 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 7661 MiB (at case 690536, call H2 dml.render); children ended between two cases for the memory they still held 12 (the most 7651 MiB, after case 690536)
+ffi exit=0 22:18:10 load averages: 13.06 16.60 17.26
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest b4da974f5a6026c7; 757563 inputs answered whole; 1408.6 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 5397 MiB (at case 632276, call DuckDb query.renderStatement); children ended between two cases for the memory they still held 8 (the most 4030 MiB, after case 14957)
+Now drawing from 'AC Power'
+## F2 (LITE_FUZZ_RESIDUE_MIB=999999)
+Tue Dec 29 22:18:10 AST 2026
+dccbc23624 merge stageS-heap into the stage S lead branch (S4, the SQL generation gate)
+       0
+flags: --test_env=LITE_FUZZ_RESIDUE_MIB=999999
+Now drawing from 'AC Power'
+22:18  up  5:42, 1 user, load averages: 13.06 16.60 17.26
+seam exit=0 22:44:12 load averages: 12.68 14.09 15.36
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest 8d6d472b1f6fb213; 757563 inputs answered whole; 1558.8 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 7733 MiB (at case 632276, call Databricks query.renderStatement); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+ffi exit=0 23:09:25 load averages: 14.22 16.27 19.38
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest b4da974f5a6026c7; 757563 inputs answered whole; 1509.8 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 7776 MiB (at case 632276, call DuckDb query.renderStatement); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+Now drawing from 'AC Power'

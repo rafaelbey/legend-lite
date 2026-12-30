@@ -1,0 +1,12 @@
+# The mutation test's record at the frozen stage S tree f70655507e (2026-12-30, AC, lid open, heavy.sh; stageS/runs/F3)
+Wed Dec 30 02:45:11 AST 2026
+f70655507e merge stageS-reach into the stage S lead branch (S4, the SQL generation gate)
+       0
+flags: 
+Now drawing from 'AC Power'
+ 2:45  up 10:09, 1 user, load averages: 2.66 3.62 5.62
+seam exit=0 03:28:11 load averages: 5.21 6.01 7.26
+[dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest d33fe3eba220f85b; 757566 inputs answered whole; 1338.2 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 7596 MiB (at case 632276, call DuckDb query.renderStatement); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+ffi exit=0 03:46:41 load averages: 5.11 6.30 7.09
+[ffi-dialect-fuzz] panics 0, aborts (stack overflows) 0, hangs 0, calls past the memory bound 0, other failures 0; digest c19ff8ea27fbc4da; 757566 inputs answered whole; 1084.9 s on 8 jobs; the time bound 120 s a call; the children's most resident memory seen 7776 MiB (at case 632276, call DuckDb query.renderStatement); children ended between two cases for the memory they still held 0 (the most 0 MiB, after case -)
+Now drawing from 'AC Power'

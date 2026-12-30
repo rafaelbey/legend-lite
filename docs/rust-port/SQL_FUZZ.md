@@ -2189,6 +2189,44 @@ evidence here -- every table of this round is of 62f78777ac.
 6. Ruling 66's answer-size row (the C boundary's 2^31-9 bytes) is untouched.
 7. The tree-answering ops at a heap (the section on the ops): not measured, not changed.
 
+## Round 14 (2026-12-30; stage S step S4, the stage lead): the record at the frozen tree
+
+Tree f70655507e (every round above merged). AC, lid open, through heavy.sh; the gate's suite ran beside the first
+target (load 5 to 7), nothing else of the port's. Evidence: `sql-fuzz/s4.final-full.txt`, `sql-fuzz/s4.final-lane.txt`,
+`sql-fuzz/s4.final-rule.txt`.
+
+| | the seam (`dialect_fuzz_test`) | the C boundary (`ffi_dialect_fuzz_test`) |
+|---|---|---|
+| full size: inputs answered whole | 757,566 | 757,566 |
+| panics / aborts / hangs / calls past the memory bound / other failures | 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 |
+| full size: digest | `d33fe3eba220f85b` | `c19ff8ea27fbc4da` |
+| full size: time (8 jobs) | 1,338 s | 1,085 s |
+| full size: a child's most resident memory (the bound: 24,576 MiB) | 7,596 MiB (case 632276, DuckDb query.renderStatement) | 7,776 MiB (the same case and call) |
+| lane size: inputs | 20,253 | 20,253 |
+| lane size: digest, five runs equal | `906b0e4cf5e024b0` | `22f70fe72ffb27c1` |
+| lane size: the target's time, five runs | 175 to 179 s | 284 to 286 s |
+
+**The rule in force is the first one**: every case is asked once, in the child it falls in; a case past the memory
+bound fails. The re-ask rule of round 6 was taken out in round 8 (cb75febb40). Round 8's between-cases rule (a child
+holding more than 3,072 MiB between two cases is ended) is OFF by default (eeea4fb8ed): measured at the full size at
+dccbc23624 with it and without it, the run is the same -- 757,563 inputs, 0 calls past the bound, the same digests
+(`8d6d472b1f6fb213`, `b4da974f5a6026c7`), 12 and 8 children ended with it, a child's most resident memory 7,733 and
+7,776 MiB without it. So no case was being charged for its neighbours past the bound: affected cases 0. The three
+cases round 6 asked again (358679, 502659, 671199) and round 6's six pass in their own batches because the copies
+they made are gone (rounds 7 and 8), not because of a harness rule.
+
+**What this record supersedes.** Round 7's "The record: NOT TAKEN", round 8's "the AC re-run is owed", round 10's
+full size "NOT RUN": this is that run. Round 10's lane digests (`5c8b5632c302e3d8`, `966d1354b8f650dd`) were the
+tree's until the catalog oracle gained three lines (148038de0f: `ts_gsquant_parity_test` and
+`ts_replay_postgres_test`'s calls of `catalogModel.several`): the later ops' lane lines are picked by a global index
+over the oracle files, so the three lines moved which lines of the later ops the lane asks -- the earlier 18,856
+cases are untouched (round 10's per-case comparison) -- and the lane's digests are the table's.
+
+**Not done.** A child reaches 7.6 GB on single mutated calls: case 632276 is Open item 1's decimal literal
+(`1.01E+2147483647`, an answer of gigabytes the boundary then refuses); case 690536 (H2 `dml.render`, round 13's
+run) was not looked at. Both are under the bound. The 13 later ops are asked at the lane's rate of their oracle lines; no
+ladder of deep or wide shapes is built for them.
+
 ## Open
 
 1. **No bound on the text (the owner's decision).** The oracle line
@@ -2234,9 +2272,13 @@ evidence here -- every table of this round is of 62f78777ac.
    is gone, and a nest of more than 153,391,688 arms -- no Java StringBuilder holds its text -- is refused before
    it is walked (crash-to-error). Open: through the JVM's hand-off the swapped product answers one level less than
    main at 512 MB and at 4,096 MB (its heap; not ruled). Round 5's section.*
-   *Round 10: re-measured at the tip, and the suite's JVMs DO carry `-Xmx` (256 MB to 4,096 MB, 512 MB most often):
+   *Round 12: re-measured at the tip, and the suite's JVMs DO carry `-Xmx` (256 MB to 4,096 MB, 512 MB most often):
    the level lost at 512 MB and at 4,096 MB is lost at suite settings; equal at 8,192 MB and with no `-Xmx`. The
    cause is measured (the shim's JSON parse of the answer beside the live answer). Not ruled, not reclassified.*
+   *Round 13: closed through the hand-off too. The answer is read from the native bytes into a builder of its
+   exact size; at every suite heap measured (256 MB to 4,096 MB) the swapped product answers every level main
+   answers, with main's bytes. What is left is the class `resource-limit, heap-dependent` (Rust answering where
+   main's own heap ends): the owner's ruling at sign-off.*
 3. **A refusal whose message holds a NUL is `ERR INTERNAL` at the C boundary** (`an answer held a NUL character`,
    as SEAM.md section 5 says): the message quotes a string of the input. 109 at the lane size, 5,097 at the full
    size, 25 of them of an input the reader read (16 at MongoDb). At the seam the same refusals keep their class
