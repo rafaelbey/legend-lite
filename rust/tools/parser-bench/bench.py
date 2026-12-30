@@ -891,8 +891,32 @@ def disturbed(rounds, lines=None):
 
 def screen_lines(allowance):
     """SQL generation's screen, kept beside its allowances (sql-regress-allowance.tsv's rows of class `screen`: side,
-    metric, line): (side, metric) -> line. The side `java-round` is no take-level line: `fresh_cost`'s."""
+    metric, line): (side, metric) -> line. Two sides are no rounds-apart line: `java-round` is `fresh_cost`'s, and
+    `java-share` is `java_share`'s."""
     return {(door, metric): line for (klass, door, metric), line in allowance.items() if klass == "screen"}
+
+
+def java_share(record_path, rounds):
+    """How much less of the machine Java's N threads got in this take than in the record: over the gated doors, the
+    median of the record's `calls_per_s_Nt / calls_per_s_1t` of JAVA over the take's (each the best round). Java is
+    main's on both sides of the comparison, so the figure is the machine's state, not the port's: 0.99 to 1.00 in
+    undisturbed takes, 1.72 beside twelve threads of other work, a state no rounds-apart line sees (every round is
+    held up alike) and one that flatters Rust (Java's 12-thread figure fell 1.90x, Rust's 1.70x). None when the
+    record or the take holds no such pair."""
+    then = {}
+    with open(record_path, encoding="utf-8") as f:
+        for line in f:
+            cells = line.rstrip("\n").split("\t")
+            if not line.startswith("#") and cells[2] in THROUGHPUTS and cells[0] not in UNGATED and cells[3]:
+                then[(cells[0], cells[1], cells[2])] = float(cells[3])
+    over = []
+    for (klass, door, metric), wide in then.items():
+        one = then.get((klass, door, "calls_per_s_1t"))
+        now_wide = rounds.get(("java", klass, door, "calls_per_s_Nt"), {}).values()
+        now_one = rounds.get(("java", klass, door, "calls_per_s_1t"), {}).values()
+        if metric == "calls_per_s_Nt" and one and now_wide and now_one and max(now_wide) > 0:
+            over.append((wide / one) / (max(now_wide) / max(now_one)))
+    return statistics.median(over) if over else None
 
 
 def held(record_path, rounds, allowance):
@@ -904,6 +928,12 @@ def held(record_path, rounds, allowance):
     for side, klass, door, metric, apart in upset:
         print(f"DISTURBED\t{side}\t{klass}\t{door}\t{metric}\tits rounds are {apart:.2f}x apart "
               f"(the line: {DISTURBED[metric] if lines is None else lines[(side, metric)]}x)")
+    share = java_share(record_path, rounds) if lines and ("java-share", "calls_per_s_Nt") in lines else None
+    if share is not None and share > lines[("java-share", "calls_per_s_Nt")]:
+        upset.append(("java", "-", "-", "calls_per_s_Nt", share))
+        print(f"DISTURBED\tjava\tevery door\tcalls_per_s_Nt over calls_per_s_1t\tthe record's is {share:.2f}x this "
+              f"take's (the median door; the line: {lines[('java-share', 'calls_per_s_Nt')]}x): other work had the "
+              "machine throughout")
     if lines is not None and not any(side in ("java", "rust") for side, _ in lines):
         # no silent pass: a layer whose screen is not measured gives no verdict
         print(f"{checked} numbers held to the record ({os.path.basename(record_path)}; allocator {ALLOCATOR}), "
@@ -1087,13 +1117,21 @@ def sql_selftest(run, allowance, fails):
         f.write("small\tspec\tpass_min_ns\t900\t500\t0.5\treported\t\n")
         f.write("small\tspec\tp50_ns\t1000\t320\t0.32\trust wins\t\n")
         f.write("small\tspec\tp99_ns\t3000\t2000\t0.6667\trust wins\t\n")
+        f.write("small\tspec\tcalls_per_s_1t\t250000\t1000000\t4\trust wins\t\n")
+        f.write("small\tspec\tcalls_per_s_Nt\t1000000\t4000000\t4\trust wins\t\n")
     screen = {("screen", "rust", "p50_ns"): 1.25, ("screen", "java", "calls_per_s_Nt"): 1.5,
-              ("screen", "java-round", "p50_ns"): 1.2}
-    allow = {**allowance, **screen, ("small", "spec", "p50_ns"): 0.0}
+              ("screen", "java-round", "p50_ns"): 1.2, ("screen", "java-share", "calls_per_s_Nt"): 1.25}
+    allow = {**allowance, **screen, ("small", "spec", "p50_ns"): 0.0, ("small", "spec", "calls_per_s_1t"): 0.0}
 
     def take(steps=(100, 100, 100), fastest=90, pass_=1.0, java_p50=(1000, 1000, 1000), rust_p50=(320, 320, 320),
-             p99=(1.0, 1.0, 1.0)):
+             p99=(1.0, 1.0, 1.0), java_nt=1.0, rust_nt=1.0, one=1.0):
+        """`java_nt`, `rust_nt`: how many times fewer 12-thread calls a side makes in every round; `one`: one-thread."""
         rounds = run(p99=p99)
+        for r in range(3):
+            rounds[("java", "small", "spec", "calls_per_s_Nt")][str(r)] = 1000000 / java_nt
+            rounds[("rust", "small", "spec", "calls_per_s_Nt")][str(r)] = 4000000 / rust_nt
+        rounds[("java", "small", "spec", "calls_per_s_1t")] = {str(r): 250000 / one for r in range(3)}
+        rounds[("rust", "small", "spec", "calls_per_s_1t")] = {str(r): 1000000 / one for r in range(3)}
         del rounds[("rust", "-", "-", YARDSTICK)]
         rounds[("rust", "-", "-", "calibration_ns")] = {f"{i}.small": v for i, v in enumerate(steps)}
         rounds[("rust", "-", "-", "calibration_min_ns")] = {"0.small": fastest, "1.small": 95, "2.small": 95}
@@ -1123,13 +1161,18 @@ def sql_selftest(run, allowance, fails):
         ("a side and metric with no line (Rust's 12-thread calls 3x apart) is not screened",
          {**take(), ("rust", "small", "spec", "calls_per_s_Nt"): {"0": 4e6, "1": 4e6 / 3, "2": 4e6}}, allow, 0, 0, 0),
         ("a file with no screen line: no verdict", take(), {k: v for k, v in allow.items() if k[0] != "screen"}, 0, 0, 2),
+        ("other work throughout (Java's 12-thread calls 1.9x fewer, Rust's 1.7x, in every round; no row red, the "
+         "throughput row flattered): no verdict by the java-share line", take(java_nt=1.9, rust_nt=1.7), allow, 0, 0, 2),
+        ("a machine half as fast at every throughput: Java's share is the record's, a verdict",
+         take(java_nt=2.0, rust_nt=2.0, one=2.0), allow, 0, 0, 0),
+        ("Java's share 1.2x under the record's (the line 1.25): a verdict", take(java_nt=1.2, rust_nt=1.2), allow, 0, 0, 0),
     )
     for name, rounds, file_, want_red, want_upset, want_exit in cases:
         with contextlib.redirect_stdout(io.StringIO()):
             red, checked = regress_check(f.name, rounds, file_)
             upset = disturbed(rounds, screen_lines(file_))
             code = held(f.name, rounds, file_)
-        ok = (len(red), len(upset), code) == (want_red, want_upset, want_exit or (1 if want_red else 0)) and checked == 3
+        ok = (len(red), len(upset), code) == (want_red, want_upset, want_exit or (1 if want_red else 0)) and checked == 5
         print(f"{'ok  ' if ok else 'FAIL'} sql: {name}: {len(red)} red of {checked}, {len(upset)} flagged, exit {code}")
         if not ok:
             fails.append(name)
