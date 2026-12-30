@@ -1,0 +1,255 @@
+# S4 helper heap, 2026-12-29, AC through heavy.sh, tip 5759cc9842. main = main's Java (main's jars by cquery, s3/depth/jars: byte-identical to the tip's); swap = the swapped JVM (//core_rust:sql's class path by cquery + the release liblite_ffi of the tip, sha256 dce07e36b066...); DepthMain hash, a fresh JVM a cell, platform thread (2 MB), no-Xmx = no heap flag (maxMemory printed by the JVM). R A <chars> <fnv1a64> <ms> | R E <error> <ms> | wall, the process's peak resident | maxMemory | load at the cell's end. rust native = release probe, one call a process (SQL bytes, fnv1a64, ms | wall, peak resident). Streams ran beside each other and beside other helpers' runs: seconds are a direction.
+# DATETIME_CANON_TEXT nested through its first argument: dcN over a timestamp literal (DuckDb, SQLite), dkN over a column (Databricks, BigQuery). main's DuckDb and SQLite cells at -Xmx512m/4096m/8192m are sql-fuzz/s3r5.share-canon.txt (AC).
+# 2026-12-29 19:05:45 Now drawing from 'AC Power' load 4.53 5.77 6.83 tip 5759cc9842 dylib dce07e36b0669398 phase 2: no -Xmx; streams main | swap beside each other, each serial
+main no-Xmx DuckDb dc10: R A 6967733 536b7985727a8853 556 | wall 0.6 s rss 688 MiB | maxMemory 16384 MiB | load 4.53 5.77 6.83
+main no-Xmx DuckDb dc11: R A 20903297 a591b826aeaaacf6 1571 | wall 1.6 s rss 778 MiB | maxMemory 16384 MiB | load 4.48 5.74 6.81
+main no-Xmx DuckDb dc12: R A 62709989 68454094c6d24885 5590 | wall 5.7 s rss 850 MiB | maxMemory 16384 MiB | load 4.36 5.69 6.79
+main no-Xmx DuckDb dc13: R A 188130065 0479de4a10ec13b0 15552 | wall 15.6 s rss 1293 MiB | maxMemory 16384 MiB | load 4.28 5.61 6.74
+main no-Xmx DuckDb dc14: R A 564390293 e72458dd886a42e3 49416 | wall 49.5 s rss 1484 MiB | maxMemory 16384 MiB | load 4.41 5.46 6.62
+main no-Xmx DuckDb dc15: R A 1693170977 cf4a99c7d4b5d706 160297 | wall 160.4 s rss 4711 MiB | maxMemory 16384 MiB | load 4.64 5.25 6.34
+main no-Xmx DuckDb dc16: R E java.lang.OutOfMemoryError: Required array length 2147483639 + 10 is too large 506381 | wall 506.4 s rss 5564 MiB | maxMemory 16384 MiB | load 4.94 5.19 5.80
+main no-Xmx Databricks dk8: R A 7012285 1ae034b613224d54 116 | wall 0.2 s rss 168 MiB | maxMemory 16384 MiB | load 4.94 5.19 5.80
+main no-Xmx Databricks dk9: R A 28049341 53b182e4f2009814 251 | wall 0.3 s rss 486 MiB | maxMemory 16384 MiB | load 4.94 5.19 5.80
+main no-Xmx Databricks dk10: R A 112197565 c5d183c06f866dd4 718 | wall 0.8 s rss 1022 MiB | maxMemory 16384 MiB | load 4.94 5.19 5.80
+main no-Xmx Databricks dk11: R A 448790461 05b1eac18ea1de54 2554 | wall 2.6 s rss 2010 MiB | maxMemory 16384 MiB | load 5.27 5.25 5.82
+main no-Xmx Databricks dk12: R A 1795162045 5e198d34e5d37754 9794 | wall 9.9 s rss 5245 MiB | maxMemory 16384 MiB | load 5.07 5.21 5.80
+main no-Xmx Databricks dk13: R E java.lang.OutOfMemoryError: Required array length 2147483642 + 6 is too large 10473 | wall 10.6 s rss 8851 MiB | maxMemory 16384 MiB | load 4.98 5.19 5.78
+main no-Xmx SQLite dc10: R A 3500332 960b9668fb2afa42 656 | wall 0.7 s rss 704 MiB | maxMemory 16384 MiB | load 4.98 5.19 5.78
+main no-Xmx SQLite dc11: R A 7012864 a8e618123173320f 1758 | wall 1.8 s rss 746 MiB | maxMemory 16384 MiB | load 4.98 5.19 5.78
+main no-Xmx SQLite dc12: R A 14038389 6c66359f10ec6f56 5350 | wall 5.4 s rss 778 MiB | maxMemory 16384 MiB | load 4.90 5.17 5.77
+main no-Xmx SQLite dc13: R A 28096581 e0d768abd6d00833 16645 | wall 16.7 s rss 810 MiB | maxMemory 16384 MiB | load 5.33 5.24 5.78
+main no-Xmx SQLite dc14: R A 56213269 25eff14770f8f8fc 52977 | wall 53.1 s rss 911 MiB | maxMemory 16384 MiB | load 5.26 5.23 5.74
+main no-Xmx SQLite dc15: R A 112446949 82060926e81d169b 167929 | wall 168.0 s rss 1027 MiB | maxMemory 16384 MiB | load 5.69 5.30 5.67
+main no-Xmx SQLite dc16: R A 224959294 d423cfd942cd51bd 623136 | wall 623.2 s rss 1799 MiB | maxMemory 16384 MiB | load 8.78 12.01 9.05
+main no-Xmx SQLite dc17: R A 450009614 b019f888e43ba8e5 1662616 | wall 1662.7 s rss 1702 MiB | maxMemory 16384 MiB | load 2.27 2.96 4.01
+main no-Xmx BigQuery dk12: R A 2064790 450bb32d904c332b 992 | wall 1.1 s rss 204 MiB | maxMemory 16384 MiB | load 2.27 2.96 4.01
+main no-Xmx BigQuery dk13: R A 4133270 7704abebc4f1dae6 2679 | wall 2.7 s rss 334 MiB | maxMemory 16384 MiB | load 2.27 2.96 4.01
+main no-Xmx BigQuery dk14: R A 8270230 75a0a3adc1448511 9936 | wall 10.0 s rss 746 MiB | maxMemory 16384 MiB | load 2.31 2.94 3.99
+main no-Xmx BigQuery dk15: R A 16544150 e8a7f7a6ba0027fa 25804 | wall 25.9 s rss 767 MiB | maxMemory 16384 MiB | load 2.20 2.86 3.93
+main no-Xmx BigQuery dk16: R A 33111139 8ae795c5acb20568 79161 | wall 79.2 s rss 836 MiB | maxMemory 16384 MiB | load 2.35 2.78 3.81
+main no-Xmx BigQuery dk17: R A 66255971 b8b4dd4c8f2fdd96 232310 | wall 232.4 s rss 912 MiB | maxMemory 16384 MiB | load 2.66 2.60 3.46
+main no-Xmx BigQuery dk18: R A 132545635 e6d450734361ddef 731506 | wall 731.7 s rss 1087 MiB | maxMemory 16384 MiB | load 1.68 1.85 2.60
+# end 2026-12-29 20:18:45
+# 2026-12-29 19:05:45 Now drawing from 'AC Power' load 4.53 5.77 6.83 tip 5759cc9842 dylib dce07e36b0669398 phase 2: no -Xmx; streams main | swap beside each other, each serial
+swap no-Xmx DuckDb dc10: R A 6967733 536b7985727a8853 123 | wall 0.2 s rss 142 MiB | maxMemory 16384 MiB | load 4.53 5.77 6.83
+swap no-Xmx DuckDb dc11: R A 20903297 a591b826aeaaacf6 299 | wall 0.4 s rss 254 MiB | maxMemory 16384 MiB | load 4.53 5.77 6.83
+swap no-Xmx DuckDb dc12: R A 62709989 68454094c6d24885 827 | wall 0.9 s rss 594 MiB | maxMemory 16384 MiB | load 4.48 5.74 6.81
+swap no-Xmx DuckDb dc13: R A 188130065 0479de4a10ec13b0 2438 | wall 2.5 s rss 1334 MiB | maxMemory 16384 MiB | load 4.48 5.74 6.81
+swap no-Xmx DuckDb dc14: R A 564390293 e72458dd886a42e3 7308 | wall 7.4 s rss 4960 MiB | maxMemory 16384 MiB | load 4.34 5.67 6.78
+swap no-Xmx DuckDb dc15: R A 1693170977 cf4a99c7d4b5d706 22902 | wall 23.1 s rss 10906 MiB | maxMemory 16384 MiB | load 4.63 5.64 6.74
+swap no-Xmx DuckDb dc16: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 3 | wall 0.1 s rss 75 MiB | maxMemory 16384 MiB | load 4.63 5.64 6.74
+swap no-Xmx Databricks dk8: R A 7012285 1ae034b613224d54 97 | wall 0.2 s rss 150 MiB | maxMemory 16384 MiB | load 4.63 5.64 6.74
+swap no-Xmx Databricks dk9: R A 28049341 53b182e4f2009814 319 | wall 0.4 s rss 351 MiB | maxMemory 16384 MiB | load 4.63 5.64 6.74
+swap no-Xmx Databricks dk10: R A 112197565 c5d183c06f866dd4 1201 | wall 1.3 s rss 954 MiB | maxMemory 16384 MiB | load 4.74 5.65 6.73
+swap no-Xmx Databricks dk11: R A 448790461 05b1eac18ea1de54 4744 | wall 4.9 s rss 3830 MiB | maxMemory 16384 MiB | load 4.68 5.62 6.72
+swap no-Xmx Databricks dk12: R A 1795162045 5e198d34e5d37754 20537 | wall 20.7 s rss 14776 MiB | maxMemory 16384 MiB | load 4.48 5.51 6.65
+swap no-Xmx Databricks dk13: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 11503 | wall 11.6 s rss 5196 MiB | maxMemory 16384 MiB | load 4.41 5.46 6.62
+swap no-Xmx SQLite dc10: R A 3500332 960b9668fb2afa42 166 | wall 0.3 s rss 111 MiB | maxMemory 16384 MiB | load 4.41 5.46 6.62
+swap no-Xmx SQLite dc11: R A 7012864 a8e618123173320f 392 | wall 0.5 s rss 144 MiB | maxMemory 16384 MiB | load 4.41 5.46 6.62
+swap no-Xmx SQLite dc12: R A 14038389 6c66359f10ec6f56 1010 | wall 1.1 s rss 210 MiB | maxMemory 16384 MiB | load 4.41 5.46 6.62
+swap no-Xmx SQLite dc13: R A 28096581 e0d768abd6d00833 2765 | wall 2.9 s rss 324 MiB | maxMemory 16384 MiB | load 4.70 5.50 6.63
+swap no-Xmx SQLite dc14: R A 56213269 25eff14770f8f8fc 7914 | wall 8.0 s rss 565 MiB | maxMemory 16384 MiB | load 4.59 5.45 6.60
+swap no-Xmx SQLite dc15: R A 112446949 82060926e81d169b 22987 | wall 23.1 s rss 933 MiB | maxMemory 16384 MiB | load 4.66 5.41 6.56
+swap no-Xmx SQLite dc16: R A 224959294 d423cfd942cd51bd 67770 | wall 67.9 s rss 1539 MiB | maxMemory 16384 MiB | load 5.31 5.46 6.49
+swap no-Xmx SQLite dc17: R A 450009614 b019f888e43ba8e5 202322 | wall 202.5 s rss 3009 MiB | maxMemory 16384 MiB | load 4.34 4.90 6.03
+swap no-Xmx BigQuery dk12: R A 2064790 450bb32d904c332b 793 | wall 0.9 s rss 106 MiB | maxMemory 16384 MiB | load 4.34 4.90 6.03
+swap no-Xmx BigQuery dk13: R A 4133270 7704abebc4f1dae6 2258 | wall 2.4 s rss 132 MiB | maxMemory 16384 MiB | load 5.20 5.07 6.08
+swap no-Xmx BigQuery dk14: R A 8270230 75a0a3adc1448511 6544 | wall 6.6 s rss 195 MiB | maxMemory 16384 MiB | load 5.10 5.05 6.07
+swap no-Xmx BigQuery dk15: R A 16544150 e8a7f7a6ba0027fa 19441 | wall 19.5 s rss 290 MiB | maxMemory 16384 MiB | load 5.07 5.05 6.04
+swap no-Xmx BigQuery dk16: R A 33111139 8ae795c5acb20568 57899 | wall 58.0 s rss 482 MiB | maxMemory 16384 MiB | load 5.49 5.16 6.01
+swap no-Xmx BigQuery dk17: R A 66255971 b8b4dd4c8f2fdd96 172599 | wall 172.7 s rss 868 MiB | maxMemory 16384 MiB | load 5.24 5.28 5.91
+swap no-Xmx BigQuery dk18: R A 132545635 e6d450734361ddef 545010 | wall 545.1 s rss 1413 MiB | maxMemory 16384 MiB | load 4.96 5.16 5.53
+# end 2026-12-29 19:25:31
+# 2026-12-29 18:27:25 Now drawing from 'AC Power' load 2.32 4.52 9.80 tip 5759cc9842 dylib dce07e36b0669398 phase 1: streams 512m | 4096m | 8192m | rust beside each other
+swap -Xmx8192m DuckDb dc10: R A 6967733 536b7985727a8853 123 | wall 0.2 s rss 143 MiB | maxMemory 8192 MiB | load 2.32 4.52 9.80
+swap -Xmx8192m DuckDb dc11: R A 20903297 a591b826aeaaacf6 305 | wall 0.4 s rss 255 MiB | maxMemory 8192 MiB | load 2.53 4.52 9.77
+swap -Xmx8192m DuckDb dc12: R A 62709989 68454094c6d24885 837 | wall 0.9 s rss 594 MiB | maxMemory 8192 MiB | load 2.53 4.52 9.77
+swap -Xmx8192m DuckDb dc13: R A 188130065 0479de4a10ec13b0 2450 | wall 2.6 s rss 1334 MiB | maxMemory 8192 MiB | load 2.53 4.52 9.77
+swap -Xmx8192m DuckDb dc14: R A 564390293 e72458dd886a42e3 7321 | wall 7.5 s rss 4964 MiB | maxMemory 8192 MiB | load 3.31 4.62 9.74
+swap -Xmx8192m DuckDb dc15: R A 1693170977 cf4a99c7d4b5d706 22907 | wall 23.1 s rss 8673 MiB | maxMemory 8192 MiB | load 4.13 4.73 9.66
+swap -Xmx8192m DuckDb dc16: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 3 | wall 0.1 s rss 75 MiB | maxMemory 8192 MiB | load 4.13 4.73 9.66
+swap -Xmx8192m Databricks dk8: R A 7012285 1ae034b613224d54 97 | wall 0.2 s rss 150 MiB | maxMemory 8192 MiB | load 4.13 4.73 9.66
+swap -Xmx8192m Databricks dk9: R A 28049341 53b182e4f2009814 319 | wall 0.4 s rss 351 MiB | maxMemory 8192 MiB | load 4.36 4.76 9.64
+swap -Xmx8192m Databricks dk10: R A 112197565 c5d183c06f866dd4 1204 | wall 1.3 s rss 951 MiB | maxMemory 8192 MiB | load 4.36 4.76 9.64
+swap -Xmx8192m Databricks dk11: R A 448790461 05b1eac18ea1de54 4817 | wall 4.9 s rss 3825 MiB | maxMemory 8192 MiB | load 4.49 4.79 9.62
+swap -Xmx8192m Databricks dk12: R A 1795162045 5e198d34e5d37754 20761 | wall 20.9 s rss 10035 MiB | maxMemory 8192 MiB | load 5.06 4.90 9.55
+swap -Xmx8192m Databricks dk13: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 11599 | wall 11.7 s rss 5197 MiB | maxMemory 8192 MiB | load 5.28 4.95 9.51
+swap -Xmx8192m SQLite dc10: R A 3500332 960b9668fb2afa42 167 | wall 0.3 s rss 113 MiB | maxMemory 8192 MiB | load 5.28 4.95 9.51
+swap -Xmx8192m SQLite dc11: R A 7012864 a8e618123173320f 393 | wall 0.5 s rss 144 MiB | maxMemory 8192 MiB | load 5.28 4.95 9.51
+swap -Xmx8192m SQLite dc12: R A 14038389 6c66359f10ec6f56 1022 | wall 1.1 s rss 211 MiB | maxMemory 8192 MiB | load 5.42 4.98 9.50
+swap -Xmx8192m SQLite dc13: R A 28096581 e0d768abd6d00833 2810 | wall 2.9 s rss 324 MiB | maxMemory 8192 MiB | load 5.42 4.98 9.50
+swap -Xmx8192m SQLite dc14: R A 56213269 25eff14770f8f8fc 8033 | wall 8.1 s rss 566 MiB | maxMemory 8192 MiB | load 5.59 5.03 9.46
+swap -Xmx8192m SQLite dc15: R A 112446949 82060926e81d169b 23288 | wall 23.4 s rss 934 MiB | maxMemory 8192 MiB | load 5.94 5.16 9.38
+swap -Xmx8192m SQLite dc16: R A 224959294 d423cfd942cd51bd 70649 | wall 70.8 s rss 1626 MiB | maxMemory 8192 MiB | load 9.28 6.16 9.41
+swap -Xmx8192m SQLite dc17: R A 450009614 b019f888e43ba8e5 205547 | wall 205.7 s rss 3014 MiB | maxMemory 8192 MiB | load 7.34 6.81 9.00
+swap -Xmx8192m BigQuery dk12: R A 2064790 450bb32d904c332b 806 | wall 0.9 s rss 106 MiB | maxMemory 8192 MiB | load 7.34 6.81 9.00
+swap -Xmx8192m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2285 | wall 2.4 s rss 133 MiB | maxMemory 8192 MiB | load 7.34 6.81 9.00
+swap -Xmx8192m BigQuery dk14: R A 8270230 75a0a3adc1448511 6649 | wall 6.8 s rss 196 MiB | maxMemory 8192 MiB | load 7.13 6.78 8.97
+swap -Xmx8192m BigQuery dk15: R A 16544150 e8a7f7a6ba0027fa 19586 | wall 19.7 s rss 290 MiB | maxMemory 8192 MiB | load 7.09 6.79 8.92
+swap -Xmx8192m BigQuery dk16: R A 33111139 8ae795c5acb20568 58673 | wall 58.8 s rss 546 MiB | maxMemory 8192 MiB | load 7.04 6.84 8.80
+swap -Xmx8192m BigQuery dk17: R A 66255971 b8b4dd4c8f2fdd96 175972 | wall 176.1 s rss 900 MiB | maxMemory 8192 MiB | load 7.46 7.42 8.70
+swap -Xmx8192m BigQuery dk18: R A 132545635 e6d450734361ddef 548410 | wall 548.5 s rss 1445 MiB | maxMemory 8192 MiB | load 7.78 7.48 8.16
+main -Xmx8192m Databricks dk8: R A 7012285 1ae034b613224d54 116 | wall 0.2 s rss 168 MiB | maxMemory 8192 MiB | load 7.78 7.48 8.16
+main -Xmx8192m Databricks dk9: R A 28049341 53b182e4f2009814 247 | wall 0.3 s rss 492 MiB | maxMemory 8192 MiB | load 7.78 7.48 8.16
+main -Xmx8192m Databricks dk10: R A 112197565 c5d183c06f866dd4 715 | wall 0.8 s rss 1030 MiB | maxMemory 8192 MiB | load 7.78 7.48 8.16
+main -Xmx8192m Databricks dk11: R A 448790461 05b1eac18ea1de54 2528 | wall 2.6 s rss 1436 MiB | maxMemory 8192 MiB | load 7.80 7.49 8.16
+main -Xmx8192m Databricks dk12: R A 1795162045 5e198d34e5d37754 9642 | wall 9.7 s rss 5575 MiB | maxMemory 8192 MiB | load 8.71 7.69 8.22
+main -Xmx8192m Databricks dk13: R E java.lang.OutOfMemoryError: Required array length 2147483642 + 6 is too large 10340 | wall 10.4 s rss 6786 MiB | maxMemory 8192 MiB | load 8.30 7.63 8.20
+main -Xmx8192m BigQuery dk12: R A 2064790 450bb32d904c332b 1009 | wall 1.1 s rss 202 MiB | maxMemory 8192 MiB | load 8.30 7.63 8.20
+main -Xmx8192m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2994 | wall 3.1 s rss 722 MiB | maxMemory 8192 MiB | load 8.19 7.62 8.19
+main -Xmx8192m BigQuery dk14: R A 8270230 75a0a3adc1448511 8838 | wall 8.9 s rss 758 MiB | maxMemory 8192 MiB | load 8.56 7.72 8.22
+main -Xmx8192m BigQuery dk15: R A 16544150 e8a7f7a6ba0027fa 27110 | wall 27.2 s rss 778 MiB | maxMemory 8192 MiB | load 8.39 7.74 8.21
+main -Xmx8192m BigQuery dk16: R A 33111139 8ae795c5acb20568 83944 | wall 84.0 s rss 848 MiB | maxMemory 8192 MiB | load 9.10 8.55 8.50
+main -Xmx8192m BigQuery dk17: R A 66255971 b8b4dd4c8f2fdd96 238787 | wall 238.9 s rss 919 MiB | maxMemory 8192 MiB | load 6.91 7.65 8.11
+main -Xmx8192m BigQuery dk18: R A 132545635 e6d450734361ddef 710908 | wall 711.0 s rss 1103 MiB | maxMemory 8192 MiB | load 4.53 5.77 6.83
+# end 2026-12-29 19:05:45
+# 2026-12-29 18:27:25 Now drawing from 'AC Power' load 2.32 4.52 9.80 tip 5759cc9842 dylib dce07e36b0669398 phase 1: streams 512m | 4096m | 8192m | rust beside each other
+swap -Xmx4096m DuckDb dc10: R A 6967733 536b7985727a8853 124 | wall 0.2 s rss 142 MiB | maxMemory 4096 MiB | load 2.32 4.52 9.80
+swap -Xmx4096m DuckDb dc11: R A 20903297 a591b826aeaaacf6 303 | wall 0.4 s rss 255 MiB | maxMemory 4096 MiB | load 2.53 4.52 9.77
+swap -Xmx4096m DuckDb dc12: R A 62709989 68454094c6d24885 846 | wall 1.0 s rss 595 MiB | maxMemory 4096 MiB | load 2.53 4.52 9.77
+swap -Xmx4096m DuckDb dc13: R A 188130065 0479de4a10ec13b0 2467 | wall 2.6 s rss 1335 MiB | maxMemory 4096 MiB | load 2.53 4.52 9.77
+swap -Xmx4096m DuckDb dc14: R A 564390293 e72458dd886a42e3 7318 | wall 7.4 s rss 4966 MiB | maxMemory 4096 MiB | load 3.31 4.62 9.74
+swap -Xmx4096m DuckDb dc15: R E java.lang.OutOfMemoryError: Java heap space 21240 | wall 21.4 s rss 7635 MiB | maxMemory 4096 MiB | load 4.13 4.73 9.66
+swap -Xmx4096m Databricks dk8: R A 7012285 1ae034b613224d54 98 | wall 0.2 s rss 150 MiB | maxMemory 4096 MiB | load 4.13 4.73 9.66
+swap -Xmx4096m Databricks dk9: R A 28049341 53b182e4f2009814 321 | wall 0.4 s rss 352 MiB | maxMemory 4096 MiB | load 4.13 4.73 9.66
+swap -Xmx4096m Databricks dk10: R A 112197565 c5d183c06f866dd4 1235 | wall 1.3 s rss 952 MiB | maxMemory 4096 MiB | load 4.13 4.73 9.66
+swap -Xmx4096m Databricks dk11: R A 448790461 05b1eac18ea1de54 4837 | wall 5.0 s rss 3829 MiB | maxMemory 4096 MiB | load 4.36 4.76 9.64
+swap -Xmx4096m Databricks dk12: R E java.lang.OutOfMemoryError: Java heap space 17832 | wall 18.0 s rss 8322 MiB | maxMemory 4096 MiB | load 4.97 4.88 9.57
+swap -Xmx4096m SQLite dc10: R A 3500332 960b9668fb2afa42 166 | wall 0.3 s rss 112 MiB | maxMemory 4096 MiB | load 4.97 4.88 9.57
+swap -Xmx4096m SQLite dc11: R A 7012864 a8e618123173320f 394 | wall 0.5 s rss 144 MiB | maxMemory 4096 MiB | load 4.97 4.88 9.57
+swap -Xmx4096m SQLite dc12: R A 14038389 6c66359f10ec6f56 1028 | wall 1.1 s rss 211 MiB | maxMemory 4096 MiB | load 4.97 4.88 9.57
+swap -Xmx4096m SQLite dc13: R A 28096581 e0d768abd6d00833 2819 | wall 2.9 s rss 325 MiB | maxMemory 4096 MiB | load 5.06 4.90 9.55
+swap -Xmx4096m SQLite dc14: R A 56213269 25eff14770f8f8fc 8008 | wall 8.1 s rss 565 MiB | maxMemory 4096 MiB | load 5.28 4.95 9.51
+swap -Xmx4096m SQLite dc15: R A 112446949 82060926e81d169b 23246 | wall 23.4 s rss 935 MiB | maxMemory 4096 MiB | load 5.62 5.05 9.44
+swap -Xmx4096m SQLite dc16: R A 224959294 d423cfd942cd51bd 70490 | wall 70.6 s rss 1540 MiB | maxMemory 4096 MiB | load 8.90 5.91 9.41
+swap -Xmx4096m SQLite dc17: R A 450009614 b019f888e43ba8e5 206318 | wall 206.4 s rss 3016 MiB | maxMemory 4096 MiB | load 7.19 6.75 9.02
+swap -Xmx4096m BigQuery dk12: R A 2064790 450bb32d904c332b 804 | wall 0.9 s rss 107 MiB | maxMemory 4096 MiB | load 7.19 6.75 9.02
+swap -Xmx4096m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2286 | wall 2.4 s rss 133 MiB | maxMemory 4096 MiB | load 7.19 6.75 9.02
+swap -Xmx4096m BigQuery dk14: R A 8270230 75a0a3adc1448511 6661 | wall 6.8 s rss 197 MiB | maxMemory 4096 MiB | load 7.45 6.82 9.02
+swap -Xmx4096m BigQuery dk15: R A 16544150 e8a7f7a6ba0027fa 19568 | wall 19.7 s rss 290 MiB | maxMemory 4096 MiB | load 7.12 6.78 8.96
+swap -Xmx4096m BigQuery dk16: R A 33111139 8ae795c5acb20568 58251 | wall 58.4 s rss 482 MiB | maxMemory 4096 MiB | load 7.14 6.85 8.84
+swap -Xmx4096m BigQuery dk17: R A 66255971 b8b4dd4c8f2fdd96 178814 | wall 178.9 s rss 901 MiB | maxMemory 4096 MiB | load 7.68 7.46 8.73
+swap -Xmx4096m BigQuery dk18: R A 132545635 e6d450734361ddef 548849 | wall 549.0 s rss 1412 MiB | maxMemory 4096 MiB | load 7.11 7.34 8.12
+main -Xmx4096m Databricks dk8: R A 7012285 1ae034b613224d54 115 | wall 0.2 s rss 170 MiB | maxMemory 4096 MiB | load 7.11 7.34 8.12
+main -Xmx4096m Databricks dk9: R A 28049341 53b182e4f2009814 249 | wall 0.3 s rss 491 MiB | maxMemory 4096 MiB | load 7.83 7.48 8.17
+main -Xmx4096m Databricks dk10: R A 112197565 c5d183c06f866dd4 710 | wall 0.8 s rss 1021 MiB | maxMemory 4096 MiB | load 7.83 7.48 8.17
+main -Xmx4096m Databricks dk11: R A 448790461 05b1eac18ea1de54 2546 | wall 2.6 s rss 2011 MiB | maxMemory 4096 MiB | load 7.83 7.48 8.17
+main -Xmx4096m Databricks dk12: R A 1795162045 5e198d34e5d37754 9808 | wall 9.9 s rss 4292 MiB | maxMemory 4096 MiB | load 7.78 7.48 8.16
+main -Xmx4096m Databricks dk13: R E java.lang.OutOfMemoryError: Java heap space 10255 | wall 10.4 s rss 4289 MiB | maxMemory 4096 MiB | load 7.73 7.48 8.15
+main -Xmx4096m BigQuery dk12: R A 2064790 450bb32d904c332b 988 | wall 1.1 s rss 202 MiB | maxMemory 4096 MiB | load 8.71 7.69 8.22
+main -Xmx4096m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2990 | wall 3.1 s rss 733 MiB | maxMemory 4096 MiB | load 8.71 7.69 8.22
+main -Xmx4096m BigQuery dk14: R A 8270230 75a0a3adc1448511 8765 | wall 8.8 s rss 768 MiB | maxMemory 4096 MiB | load 8.30 7.63 8.20
+main -Xmx4096m BigQuery dk15: R A 16544150 e8a7f7a6ba0027fa 26510 | wall 26.6 s rss 786 MiB | maxMemory 4096 MiB | load 8.49 7.73 8.21
+main -Xmx4096m BigQuery dk16: R A 33111139 8ae795c5acb20568 85502 | wall 85.6 s rss 822 MiB | maxMemory 4096 MiB | load 9.62 8.61 8.52
+main -Xmx4096m BigQuery dk17: R A 66255971 b8b4dd4c8f2fdd96 231990 | wall 232.1 s rss 914 MiB | maxMemory 4096 MiB | load 7.08 7.72 8.14
+main -Xmx4096m BigQuery dk18: R A 132545635 e6d450734361ddef 706097 | wall 706.2 s rss 1098 MiB | maxMemory 4096 MiB | load 5.13 5.96 6.92
+# end 2026-12-29 19:05:21
+# 2026-12-29 18:27:25 Now drawing from 'AC Power' load 2.32 4.52 9.80 tip 5759cc9842 dylib dce07e36b0669398 phase 1: streams 512m | 4096m | 8192m | rust beside each other
+swap -Xmx512m DuckDb dc10: R A 6967733 536b7985727a8853 124 | wall 0.2 s rss 142 MiB | maxMemory 512 MiB | load 2.32 4.52 9.80
+swap -Xmx512m DuckDb dc11: R A 20903297 a591b826aeaaacf6 302 | wall 0.4 s rss 253 MiB | maxMemory 512 MiB | load 2.53 4.52 9.77
+swap -Xmx512m DuckDb dc12: R A 62709989 68454094c6d24885 843 | wall 1.0 s rss 476 MiB | maxMemory 512 MiB | load 2.53 4.52 9.77
+swap -Xmx512m DuckDb dc13: R E java.lang.OutOfMemoryError: Java heap space 2244 | wall 2.4 s rss 1166 MiB | maxMemory 512 MiB | load 2.53 4.52 9.77
+swap -Xmx512m Databricks dk8: R A 7012285 1ae034b613224d54 99 | wall 0.2 s rss 149 MiB | maxMemory 512 MiB | load 2.53 4.52 9.77
+swap -Xmx512m Databricks dk9: R A 28049341 53b182e4f2009814 323 | wall 0.4 s rss 351 MiB | maxMemory 512 MiB | load 2.53 4.52 9.77
+swap -Xmx512m Databricks dk10: R A 112197565 c5d183c06f866dd4 1246 | wall 1.4 s rss 909 MiB | maxMemory 512 MiB | load 2.81 4.55 9.75
+swap -Xmx512m Databricks dk11: R E java.lang.OutOfMemoryError: Java heap space 3276 | wall 3.4 s rss 2026 MiB | maxMemory 512 MiB | load 2.81 4.55 9.75
+swap -Xmx512m SQLite dc10: R A 3500332 960b9668fb2afa42 166 | wall 0.3 s rss 110 MiB | maxMemory 512 MiB | load 2.81 4.55 9.75
+swap -Xmx512m SQLite dc11: R A 7012864 a8e618123173320f 394 | wall 0.5 s rss 142 MiB | maxMemory 512 MiB | load 2.81 4.55 9.75
+swap -Xmx512m SQLite dc12: R A 14038389 6c66359f10ec6f56 1016 | wall 1.1 s rss 210 MiB | maxMemory 512 MiB | load 3.31 4.62 9.74
+swap -Xmx512m SQLite dc13: R A 28096581 e0d768abd6d00833 2801 | wall 2.9 s rss 323 MiB | maxMemory 512 MiB | load 3.31 4.62 9.74
+swap -Xmx512m SQLite dc14: R A 56213269 25eff14770f8f8fc 8026 | wall 8.1 s rss 511 MiB | maxMemory 512 MiB | load 3.79 4.68 9.70
+swap -Xmx512m SQLite dc15: R A 112446949 82060926e81d169b 23372 | wall 23.5 s rss 824 MiB | maxMemory 512 MiB | load 4.61 4.81 9.60
+swap -Xmx512m SQLite dc16: R E java.lang.OutOfMemoryError: Java heap space 68146 | wall 68.3 s rss 1423 MiB | maxMemory 512 MiB | load 5.94 5.16 9.38
+swap -Xmx512m BigQuery dk12: R A 2064790 450bb32d904c332b 802 | wall 0.9 s rss 105 MiB | maxMemory 512 MiB | load 5.94 5.16 9.38
+swap -Xmx512m BigQuery dk13: R A 4133270 7704abebc4f1dae6 2271 | wall 2.4 s rss 133 MiB | maxMemory 512 MiB | load 5.94 5.17 9.36
+swap -Xmx512m BigQuery dk14: R A 8270230 75a0a3adc1448511 6631 | wall 6.7 s rss 196 MiB | maxMemory 512 MiB | load 6.03 5.20 9.34
+swap -Xmx512m BigQuery dk15: R A 16544150 e8a7f7a6ba0027fa 19611 | wall 19.7 s rss 289 MiB | maxMemory 512 MiB | load 6.02 5.25 9.27
+swap -Xmx512m BigQuery dk16: R A 33111139 8ae795c5acb20568 61949 | wall 62.1 s rss 545 MiB | maxMemory 512 MiB | load 9.48 6.51 9.45
+swap -Xmx512m BigQuery dk17: R A 66255971 b8b4dd4c8f2fdd96 174224 | wall 174.3 s rss 741 MiB | maxMemory 512 MiB | load 7.58 6.83 9.04
+swap -Xmx512m BigQuery dk18: R A 132545635 e6d450734361ddef 553965 | wall 554.1 s rss 1317 MiB | maxMemory 512 MiB | load 7.05 7.58 8.47
+main -Xmx512m Databricks dk8: R A 7012285 1ae034b613224d54 113 | wall 0.2 s rss 162 MiB | maxMemory 512 MiB | load 7.05 7.58 8.47
+main -Xmx512m Databricks dk9: R A 28049341 53b182e4f2009814 245 | wall 0.3 s rss 407 MiB | maxMemory 512 MiB | load 7.05 7.58 8.47
+main -Xmx512m Databricks dk10: R A 112197565 c5d183c06f866dd4 707 | wall 0.8 s rss 623 MiB | maxMemory 512 MiB | load 7.05 7.58 8.47
+main -Xmx512m Databricks dk11: R E java.lang.OutOfMemoryError: Java heap space 1462 | wall 1.5 s rss 630 MiB | maxMemory 512 MiB | load 7.05 7.58 8.47
+main -Xmx512m BigQuery dk12: R A 2064790 450bb32d904c332b 996 | wall 1.1 s rss 198 MiB | maxMemory 512 MiB | load 7.05 7.57 8.46
+main -Xmx512m BigQuery dk13: R A 4133270 7704abebc4f1dae6 3079 | wall 3.2 s rss 429 MiB | maxMemory 512 MiB | load 7.05 7.57 8.46
+main -Xmx512m BigQuery dk14: R A 8270230 75a0a3adc1448511 9082 | wall 9.2 s rss 447 MiB | maxMemory 512 MiB | load 6.89 7.52 8.43
+main -Xmx512m BigQuery dk15: R A 16544150 e8a7f7a6ba0027fa 26835 | wall 26.9 s rss 485 MiB | maxMemory 512 MiB | load 6.82 7.44 8.37
+main -Xmx512m BigQuery dk16: R A 33111139 8ae795c5acb20568 78995 | wall 79.1 s rss 513 MiB | maxMemory 512 MiB | load 7.36 7.43 8.28
+main -Xmx512m BigQuery dk17: R A 66255971 b8b4dd4c8f2fdd96 247385 | wall 247.5 s rss 609 MiB | maxMemory 512 MiB | load 11.67 8.84 8.60
+main -Xmx512m BigQuery dk18: R A 132545635 e6d450734361ddef 707937 | wall 708.0 s rss 633 MiB | maxMemory 512 MiB | load 6.22 6.71 7.46
+# end 2026-12-29 19:00:58
+# 2026-12-29 18:27:25 Now drawing from 'AC Power' load 2.32 4.52 9.80 tip 5759cc9842 dylib dce07e36b0669398 Rust natively, beside phase 1
+rust native DuckDb dc10: PROBE A sql 6967733 utf8-bytes fnv1a64 536b7985727a8853 (answer 6967779 bytes) 110.6 ms | wall 0.5 s rss 26 MiB | load 2.53 4.52 9.77
+rust native DuckDb dc11: PROBE A sql 20903297 utf8-bytes fnv1a64 a591b826aeaaacf6 (answer 20903343 bytes) 317.5 ms | wall 0.5 s rss 68 MiB | load 2.53 4.52 9.77
+rust native DuckDb dc12: PROBE A sql 62709989 utf8-bytes fnv1a64 68454094c6d24885 (answer 62710035 bytes) 969.3 ms | wall 1.0 s rss 186 MiB | load 2.53 4.52 9.77
+rust native DuckDb dc13: PROBE A sql 188130065 utf8-bytes fnv1a64 0479de4a10ec13b0 (answer 188130111 bytes) 2845.7 ms | wall 3.1 s rss 547 MiB | load 2.53 4.52 9.77
+rust native DuckDb dc14: PROBE A sql 564390293 utf8-bytes fnv1a64 e72458dd886a42e3 (answer 564390339 bytes) 8464.4 ms | wall 9.4 s rss 1623 MiB | load 3.31 4.62 9.74
+rust native DuckDb dc15: PROBE A sql 1693170977 utf8-bytes fnv1a64 cf4a99c7d4b5d706 (answer 1693171023 bytes) 26172.9 ms | wall 28.1 s rss 4772 MiB | load 4.49 4.79 9.62
+rust native DuckDb dc16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.1 ms | wall 0.5 s rss 3 MiB | load 4.49 4.79 9.62
+rust native Databricks dk8: PROBE A sql 7012285 utf8-bytes fnv1a64 1ae034b613224d54 (answer 7318161 bytes) 71.4 ms | wall 0.5 s rss 26 MiB | load 4.49 4.79 9.62
+rust native Databricks dk9: PROBE A sql 28049341 utf8-bytes fnv1a64 53b182e4f2009814 (answer 29272721 bytes) 270.7 ms | wall 0.5 s rss 88 MiB | load 4.49 4.79 9.62
+rust native Databricks dk10: PROBE A sql 112197565 utf8-bytes fnv1a64 c5d183c06f866dd4 (answer 117090961 bytes) 1076.3 ms | wall 1.6 s rss 334 MiB | load 4.61 4.81 9.60
+rust native Databricks dk11: PROBE A sql 448790461 utf8-bytes fnv1a64 05b1eac18ea1de54 (answer 468363921 bytes) 4352.9 ms | wall 5.2 s rss 1311 MiB | load 4.88 4.86 9.59
+rust native Databricks dk12: PROBE A sql 1795162045 utf8-bytes fnv1a64 5e198d34e5d37754 (answer 1873455761 bytes) 18532.3 ms | wall 20.8 s rss 5217 MiB | load 5.28 4.95 9.51
+rust native Databricks dk13: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 18323.7 ms | wall 18.7 s rss 2054 MiB | load 5.59 5.03 9.46
+rust native SQLite dc10: PROBE A sql 3500332 utf8-bytes fnv1a64 960b9668fb2afa42 (answer 3500378 bytes) 177.0 ms | wall 0.5 s rss 18 MiB | load 5.62 5.05 9.44
+rust native SQLite dc11: PROBE A sql 7012864 utf8-bytes fnv1a64 a8e618123173320f (answer 7012910 bytes) 485.6 ms | wall 0.5 s rss 33 MiB | load 5.62 5.05 9.44
+rust native SQLite dc12: PROBE A sql 14038389 utf8-bytes fnv1a64 6c66359f10ec6f56 (answer 14038435 bytes) 1363.4 ms | wall 1.6 s rss 57 MiB | load 5.62 5.05 9.44
+rust native SQLite dc13: PROBE A sql 28096581 utf8-bytes fnv1a64 e0d768abd6d00833 (answer 28096627 bytes) 3950.4 ms | wall 4.2 s rss 101 MiB | load 5.65 5.06 9.42
+rust native SQLite dc14: PROBE A sql 56213269 utf8-bytes fnv1a64 25eff14770f8f8fc (answer 56213315 bytes) 11526.5 ms | wall 12.0 s rss 195 MiB | load 5.93 5.14 9.40
+rust native SQLite dc15: PROBE A sql 112446949 utf8-bytes fnv1a64 82060926e81d169b (answer 112446995 bytes) 33495.2 ms | wall 33.8 s rss 381 MiB | load 6.02 5.25 9.27
+rust native SQLite dc16: PROBE A sql 224959294 utf8-bytes fnv1a64 d423cfd942cd51bd (answer 224959340 bytes) 104202.9 ms | wall 104.9 s rss 755 MiB | load 8.44 6.60 9.34
+rust native SQLite dc17: PROBE A sql 450009614 utf8-bytes fnv1a64 b019f888e43ba8e5 (answer 450009660 bytes) 301622.1 ms | wall 302.5 s rss 1632 MiB | load 9.37 7.60 8.92
+rust native BigQuery dk12: PROBE A sql 2064790 utf8-bytes fnv1a64 450bb32d904c332b (answer 2064836 bytes) 1088.1 ms | wall 1.6 s rss 16 MiB | load 9.18 7.59 8.91
+rust native BigQuery dk13: PROBE A sql 4133270 utf8-bytes fnv1a64 7704abebc4f1dae6 (answer 4133316 bytes) 3207.1 ms | wall 3.7 s rss 31 MiB | load 9.18 7.59 8.91
+rust native BigQuery dk14: PROBE A sql 8270230 utf8-bytes fnv1a64 75a0a3adc1448511 (answer 8270276 bytes) 9613.4 ms | wall 9.9 s rss 57 MiB | load 8.85 7.57 8.89
+rust native BigQuery dk15: PROBE A sql 16544150 utf8-bytes fnv1a64 e8a7f7a6ba0027fa (answer 16544196 bytes) 28356.4 ms | wall 28.8 s rss 107 MiB | load 7.95 7.48 8.81
+rust native BigQuery dk16: PROBE A sql 33111139 utf8-bytes fnv1a64 8ae795c5acb20568 (answer 33111185 bytes) 87153.8 ms | wall 87.7 s rss 206 MiB | load 10.37 8.13 8.91
+rust native BigQuery dk17: PROBE A sql 66255971 utf8-bytes fnv1a64 b8b4dd4c8f2fdd96 (answer 66256017 bytes) 259863.9 ms | wall 260.2 s rss 406 MiB | load 6.88 7.53 8.44
+rust native BigQuery dk18: PROBE A sql 132545635 utf8-bytes fnv1a64 e6d450734361ddef (answer 132545681 bytes) 761134.4 ms | wall 761.5 s rss 802 MiB | load 6.98 7.48 7.98
+# end 2026-12-29 18:55:50
+# ---- summary (tools/table.py)
+== BigQuery dk levels 12..18
+  main  -Xmx512m   answers to 18 (708.0 s, 633 MiB) ; no non-answer asked
+  main  -Xmx4096m  answers to 18 (706.2 s, 1098 MiB) ; no non-answer asked
+  main  -Xmx8192m  answers to 18 (711.0 s, 1103 MiB) ; no non-answer asked
+  main  no-Xmx     answers to 18 (731.7 s, 1087 MiB) ; no non-answer asked
+  swap  -Xmx512m   answers to 18 (554.1 s, 1317 MiB) ; no non-answer asked
+  swap  -Xmx4096m  answers to 18 (549.0 s, 1412 MiB) ; no non-answer asked
+  swap  -Xmx8192m  answers to 18 (548.5 s, 1445 MiB) ; no non-answer asked
+  swap  no-Xmx     answers to 18 (545.1 s, 1413 MiB) ; no non-answer asked
+  rust  native     answers to 18 (761.5 s, 802 MiB) ; no non-answer asked
+  answers (chars, fnv1a64) identical on every side at every level answered: YES
+== Databricks dk levels 8..13
+  main  -Xmx512m   answers to 10 (0.8 s, 623 MiB) ; 11: Java heap space (1.5 s)
+  main  -Xmx4096m  answers to 12 (9.9 s, 4292 MiB) ; 13: Java heap space (10.4 s)
+  main  -Xmx8192m  answers to 12 (9.7 s, 5575 MiB) ; 13: StringBuilder/array limit (10.4 s)
+  main  no-Xmx     answers to 12 (9.9 s, 5245 MiB) ; 13: StringBuilder/array limit (10.6 s)
+  swap  -Xmx512m   answers to 10 (1.4 s, 909 MiB) ; 11: Java heap space (3.4 s)
+  swap  -Xmx4096m  answers to 11 (5.0 s, 3829 MiB) ; 12: Java heap space (18.0 s)
+  swap  -Xmx8192m  answers to 12 (20.9 s, 10035 MiB) ; 13: the writer's cap (11.7 s)
+  swap  no-Xmx     answers to 12 (20.7 s, 14776 MiB) ; 13: the writer's cap (11.6 s)
+  rust  native     answers to 12 (20.8 s, 5217 MiB) ; 13: the writer's cap (18.7 s)
+  answers (chars, fnv1a64) identical on every side at every level answered: YES
+== DuckDb dc levels 10..16
+  main  no-Xmx     answers to 15 (160.4 s, 4711 MiB) ; 16: StringBuilder/array limit (506.4 s)
+  swap  -Xmx512m   answers to 12 (1.0 s, 476 MiB) ; 13: Java heap space (2.4 s)
+  swap  -Xmx4096m  answers to 14 (7.4 s, 4966 MiB) ; 15: Java heap space (21.4 s)
+  swap  -Xmx8192m  answers to 15 (23.1 s, 8673 MiB) ; 16: the writer's cap (0.1 s)
+  swap  no-Xmx     answers to 15 (23.1 s, 10906 MiB) ; 16: the writer's cap (0.1 s)
+  rust  native     answers to 15 (28.1 s, 4772 MiB) ; 16: the writer's cap (0.5 s)
+  answers (chars, fnv1a64) identical on every side at every level answered: YES
+== SQLite dc levels 10..17
+  main  no-Xmx     answers to 17 (1662.7 s, 1702 MiB) ; no non-answer asked
+  swap  -Xmx512m   answers to 15 (23.5 s, 824 MiB) ; 16: Java heap space (68.3 s)
+  swap  -Xmx4096m  answers to 17 (206.4 s, 3016 MiB) ; no non-answer asked
+  swap  -Xmx8192m  answers to 17 (205.7 s, 3014 MiB) ; no non-answer asked
+  swap  no-Xmx     answers to 17 (202.5 s, 3009 MiB) ; no non-answer asked
+  rust  native     answers to 17 (302.5 s, 1632 MiB) ; no non-answer asked
+  answers (chars, fnv1a64) identical on every side at every level answered: YES
+# ---- main's Java, SQLite dc17 at -Xmx4096m and -Xmx8192m (the two beside each other; round 7's cells were cut off at 1,800 s under load 25-36)
+# 2026-12-29 20:24:00 Now drawing from 'AC Power' load 23.04 14.17 7.76 tip 5759cc9842; the two SQLite cells beside each other
+main -Xmx4096m SQLite dc17: R A 450009614 b019f888e43ba8e5 1614490 | wall 1614.6 s rss 1659 MiB | maxMemory 4096 MiB | load 3.40 3.41 4.13
+main -Xmx8192m SQLite dc17: R A 450009614 b019f888e43ba8e5 1644098 | wall 1644.3 s rss 1467 MiB | maxMemory 8192 MiB | load 3.52 3.45 4.12
+# end 2026-12-29 20:51:24

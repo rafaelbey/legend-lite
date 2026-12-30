@@ -1,0 +1,135 @@
+# S4 helper heap, 2026-12-29, AC through heavy.sh, tip 5759cc9842. main = main's Java (main's jars by cquery, s3/depth/jars: byte-identical to the tip's); swap = the swapped JVM (//core_rust:sql's class path by cquery + the release liblite_ffi of the tip, sha256 dce07e36b066...); DepthMain hash, a fresh JVM a cell, platform thread (2 MB), no-Xmx = no heap flag (maxMemory printed by the JVM). R A <chars> <fnv1a64> <ms> | R E <error> <ms> | wall, the process's peak resident | maxMemory | load at the cell's end. rust native = release probe, one call a process (SQL bytes, fnv1a64, ms | wall, peak resident). Streams ran beside each other and beside other helpers' runs: seconds are a direction.
+# THE LITERAL PICK, 2 elements a level: kN = LIST_AT (H2), gN = LIST_GET (MariaDb); rust/oracles/mir/pick_inputs.py nest 2 N
+# 2026-12-29 16:56:34 Now drawing from 'AC Power' load 25.70 17.02 11.73 tip 5759cc9842 dylib dce07e36b0669398 streams: suite | 8192m | 4096m+512m beside each other
+main no-Xmx H2 k2d20: R A 51380212 f6a6d6e6cebf323b 19132 | wall 19.4 s rss 1308 MiB | load 29.12 18.37 12.34
+swap no-Xmx H2 k2d20: R A 51380212 f6a6d6e6cebf323b 5811 | wall 6.1 s rss 596 MiB | load 29.25 18.75 12.54
+main no-Xmx H2 k2d21: R A 102760436 92ae77021f616f3b 37069 | wall 37.3 s rss 1241 MiB | load 26.75 19.35 13.01
+swap no-Xmx H2 k2d21: R A 102760436 92ae77021f616f3b 7278 | wall 7.5 s rss 1019 MiB | load 26.71 19.58 13.17
+main no-Xmx H2 k2d22: R A 205520884 a5046c8406190cfb 34015 | wall 34.2 s rss 1112 MiB | load 21.47 19.01 13.19
+swap no-Xmx H2 k2d22: R A 205520884 a5046c8406190cfb 8644 | wall 8.8 s rss 1676 MiB | load 19.40 18.65 13.12
+main no-Xmx H2 k2d23: R A 411041780 74b03eac4ee7cd7b 165183 | wall 165.3 s rss 1937 MiB | load 34.16 25.87 17.05
+swap no-Xmx H2 k2d23: R A 411041780 74b03eac4ee7cd7b 21769 | wall 22.1 s rss 3393 MiB | maxMemory 16384 MiB | load 29.12 25.40 17.14
+main no-Xmx H2 k2d24: R A 822083572 19c540668f04ba7b 219557 | wall 219.7 s rss 3659 MiB | maxMemory 16384 MiB | load 22.60 26.19 19.45
+swap no-Xmx H2 k2d24: R A 822083572 19c540668f04ba7b 93534 | wall 93.8 s rss 7953 MiB | maxMemory 16384 MiB | load 36.29 29.56 21.40
+main no-Xmx H2 k2d25: R A 1644167156 2d3ee0e46857fffb 458534 | wall 458.8 s rss 4653 MiB | maxMemory 16384 MiB | load 26.96 30.04 25.20
+swap no-Xmx H2 k2d25: R A 1644167156 2d3ee0e46857fffb 58543 | wall 58.7 s rss 13574 MiB | maxMemory 16384 MiB | load 14.60 25.92 23.99
+main no-Xmx H2 k2d26: R E java.lang.OutOfMemoryError: Required array length 2147483644 + 7 is too large 511655 | wall 511.8 s rss 4270 MiB | maxMemory 16384 MiB | load 41.12 23.60 22.07
+swap no-Xmx H2 k2d26: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 144933 | wall 145.2 s rss 5204 MiB | maxMemory 16384 MiB | load 24.78 25.39 23.16
+main no-Xmx H2 k2d27: R E java.lang.OutOfMemoryError: Required array length 2147483644 + 4 is too large 1436493 | wall 1436.7 s rss 4922 MiB | maxMemory 16384 MiB | load 7.39 18.73 21.92
+swap no-Xmx H2 k2d27: R E java.lang.OutOfMemoryError: a CASE of 268435454 WHEN arms (a literal array read at a computed position, nested) is longer than the 2147483645 chars a Java StringBuilder holds 8 | wall 0.1 s rss 83 MiB | maxMemory 16384 MiB | load 7.39 18.73 21.92
+main no-Xmx MariaDb g2d20: R A 53477366 20c020033672053b 1216 | wall 1.3 s rss 874 MiB | maxMemory 16384 MiB | load 7.39 18.73 21.92
+swap no-Xmx MariaDb g2d20: R A 53477366 20c020033672053b 572 | wall 0.7 s rss 615 MiB | maxMemory 16384 MiB | load 7.39 18.73 21.92
+main no-Xmx MariaDb g2d21: R A 106954742 0df674d649d5c27b 2353 | wall 2.4 s rss 974 MiB | maxMemory 16384 MiB | load 7.04 18.46 21.81
+swap no-Xmx MariaDb g2d21: R A 106954742 0df674d649d5c27b 1112 | wall 1.2 s rss 956 MiB | maxMemory 16384 MiB | load 7.04 18.46 21.81
+main no-Xmx MariaDb g2d22: R A 213909494 48e88ffbcfc653bb 4641 | wall 4.7 s rss 1006 MiB | maxMemory 16384 MiB | load 6.72 18.21 21.70
+swap no-Xmx MariaDb g2d22: R A 213909494 48e88ffbcfc653bb 2195 | wall 2.3 s rss 1608 MiB | maxMemory 16384 MiB | load 6.72 18.21 21.70
+main no-Xmx MariaDb g2d23: R A 427818998 90ecf25116efdc7b 9168 | wall 9.3 s rss 1305 MiB | maxMemory 16384 MiB | load 6.95 17.89 21.55
+swap no-Xmx MariaDb g2d23: R A 427818998 90ecf25116efdc7b 4381 | wall 4.5 s rss 3455 MiB | maxMemory 16384 MiB | load 6.72 17.65 21.44
+main no-Xmx MariaDb g2d24: R A 855638006 aeb2791cab1d2ebb 18411 | wall 18.5 s rss 3874 MiB | maxMemory 16384 MiB | load 5.79 16.74 21.03
+swap no-Xmx MariaDb g2d24: R A 855638006 aeb2791cab1d2ebb 8729 | wall 8.9 s rss 8588 MiB | maxMemory 16384 MiB | load 5.43 16.30 20.82
+main no-Xmx MariaDb g2d25: R A 1711276022 c4833d13604fd57b 36764 | wall 36.9 s rss 4882 MiB | maxMemory 16384 MiB | load 4.49 14.86 20.11
+swap no-Xmx MariaDb g2d25: R A 1711276022 c4833d13604fd57b 18847 | wall 19.0 s rss 14160 MiB | maxMemory 16384 MiB | load 4.27 14.14 19.73
+main no-Xmx MariaDb g2d26: R E java.lang.OutOfMemoryError: Requested array size exceeds VM limit 66537 | wall 66.6 s rss 5560 MiB | maxMemory 16384 MiB | load 3.94 12.11 18.56
+swap no-Xmx MariaDb g2d26: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 11153 | wall 11.3 s rss 3155 MiB | maxMemory 16384 MiB | load 3.64 11.77 18.36
+main no-Xmx MariaDb g2d27: R E java.lang.OutOfMemoryError: Required length exceeds implementation limit 126495 | wall 126.6 s rss 6865 MiB | maxMemory 16384 MiB | load 2.89 8.62 16.16
+swap no-Xmx MariaDb g2d27: R E java.lang.OutOfMemoryError: a CASE of 268435454 WHEN arms (a literal array read at a computed position, nested) is longer than the 2147483645 chars a Java StringBuilder holds 6 | wall 0.1 s rss 83 MiB | maxMemory 16384 MiB | load 2.89 8.62 16.16
+# end 2026-12-29 17:55:36
+# 2026-12-29 16:56:35 Now drawing from 'AC Power' load 25.70 17.02 11.73 tip 5759cc9842 dylib dce07e36b0669398 streams: suite | 8192m | 4096m+512m beside each other
+main -Xmx8192m H2 k2d24: R A 822083572 19c540668f04ba7b 264285 | wall 264.6 s rss 2828 MiB | load 36.96 25.95 16.93
+swap -Xmx8192m H2 k2d24: R A 822083572 19c540668f04ba7b 46881 | wall 47.2 s rss 8204 MiB | maxMemory 8192 MiB | load 26.18 24.89 17.06
+main -Xmx8192m H2 k2d25: R A 1644167156 2d3ee0e46857fffb 494701 | wall 494.9 s rss 5967 MiB | maxMemory 8192 MiB | load 36.49 31.02 23.60
+swap -Xmx8192m H2 k2d25: R A 1644167156 2d3ee0e46857fffb 98098 | wall 98.4 s rss 9310 MiB | maxMemory 8192 MiB | load 25.29 29.74 23.96
+main -Xmx8192m H2 k2d26: R E java.lang.OutOfMemoryError: Required array length 2147483644 + 7 is too large 547705 | wall 547.8 s rss 5536 MiB | maxMemory 8192 MiB | load 11.99 17.52 20.55
+swap -Xmx8192m H2 k2d26: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 101871 | wall 102.3 s rss 5203 MiB | maxMemory 8192 MiB | load 14.02 15.81 19.50
+main -Xmx8192m H2 k2d27: R E java.lang.OutOfMemoryError: Required array length 2147483644 + 4 is too large 1539279 | wall 1539.6 s rss 4631 MiB | maxMemory 8192 MiB | load 28.37 25.44 24.43
+swap -Xmx8192m H2 k2d27: R E java.lang.OutOfMemoryError: a CASE of 268435454 WHEN arms (a literal array read at a computed position, nested) is longer than the 2147483645 chars a Java StringBuilder holds 22 | wall 0.3 s rss 84 MiB | maxMemory 8192 MiB | load 28.37 25.44 24.43
+main -Xmx8192m MariaDb g2d24: R A 855638006 aeb2791cab1d2ebb 23154 | wall 23.3 s rss 2443 MiB | maxMemory 8192 MiB | load 25.60 25.02 24.30
+swap -Xmx8192m MariaDb g2d24: R A 855638006 aeb2791cab1d2ebb 9546 | wall 9.8 s rss 8593 MiB | maxMemory 8192 MiB | load 23.43 24.57 24.15
+main -Xmx8192m MariaDb g2d25: R A 1711276022 c4833d13604fd57b 38124 | wall 38.2 s rss 5530 MiB | maxMemory 8192 MiB | load 14.60 22.19 23.30
+swap -Xmx8192m MariaDb g2d25: R A 1711276022 c4833d13604fd57b 18890 | wall 19.1 s rss 9829 MiB | maxMemory 8192 MiB | load 11.31 20.94 22.83
+main -Xmx8192m MariaDb g2d26: R E java.lang.OutOfMemoryError: Requested array size exceeds VM limit 68621 | wall 68.7 s rss 5106 MiB | maxMemory 8192 MiB | load 6.72 17.65 21.44
+swap -Xmx8192m MariaDb g2d26: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 11224 | wall 11.3 s rss 3155 MiB | maxMemory 8192 MiB | load 6.03 16.97 21.13
+main -Xmx8192m MariaDb g2d27: R E java.lang.OutOfMemoryError: Required length exceeds implementation limit 129901 | wall 130.0 s rss 7597 MiB | maxMemory 8192 MiB | load 4.02 12.26 18.65
+swap -Xmx8192m MariaDb g2d27: R E java.lang.OutOfMemoryError: a CASE of 268435454 WHEN arms (a literal array read at a computed position, nested) is longer than the 2147483645 chars a Java StringBuilder holds 7 | wall 0.1 s rss 82 MiB | maxMemory 8192 MiB | load 4.02 12.26 18.65
+# end 2026-12-29 17:53:11
+# 2026-12-29 16:56:35 Now drawing from 'AC Power' load 25.70 17.02 11.73 tip 5759cc9842 dylib dce07e36b0669398 streams: suite | 8192m | 4096m+512m beside each other
+main -Xmx4096m H2 k2d22: R A 205520884 a5046c8406190cfb 71429 | wall 71.6 s rss 1620 MiB | load 26.71 19.58 13.17
+swap -Xmx4096m H2 k2d22: R A 205520884 a5046c8406190cfb 9928 | wall 10.2 s rss 1525 MiB | load 25.06 19.46 13.20
+main -Xmx4096m H2 k2d23: R A 411041780 74b03eac4ee7cd7b 95593 | wall 95.8 s rss 1405 MiB | load 27.79 20.83 14.32
+swap -Xmx4096m H2 k2d23: R A 411041780 74b03eac4ee7cd7b 65810 | wall 66.2 s rss 3378 MiB | maxMemory 4096 MiB | load 38.90 25.53 16.57
+main -Xmx4096m H2 k2d24: R A 822083572 19c540668f04ba7b 237345 | wall 237.6 s rss 3062 MiB | maxMemory 4096 MiB | load 31.33 28.02 19.74
+swap -Xmx4096m H2 k2d24: R A 822083572 19c540668f04ba7b 38883 | wall 39.2 s rss 6672 MiB | maxMemory 4096 MiB | load 22.60 26.19 19.45
+main -Xmx4096m H2 k2d25: R A 1644167156 2d3ee0e46857fffb 528230 | wall 528.3 s rss 4285 MiB | maxMemory 4096 MiB | load 32.04 31.16 25.44
+swap -Xmx4096m H2 k2d25: R E java.lang.OutOfMemoryError: Java heap space 61501 | wall 61.7 s rss 7708 MiB | maxMemory 4096 MiB | load 19.06 27.67 24.53
+main -Xmx4096m H2 k2d26: R E java.lang.OutOfMemoryError: Java heap space 472026 | wall 472.1 s rss 4253 MiB | maxMemory 4096 MiB | load 22.44 17.66 20.04
+swap -Xmx4096m H2 k2d26: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 173734 | wall 174.0 s rss 5204 MiB | maxMemory 4096 MiB | load 33.71 26.89 23.59
+main -Xmx4096m MariaDb g2d22: R A 213909494 48e88ffbcfc653bb 5676 | wall 5.8 s rss 1102 MiB | maxMemory 4096 MiB | load 32.13 26.68 23.53
+swap -Xmx4096m MariaDb g2d22: R A 213909494 48e88ffbcfc653bb 2628 | wall 2.8 s rss 1599 MiB | maxMemory 4096 MiB | load 32.13 26.68 23.53
+main -Xmx4096m MariaDb g2d23: R A 427818998 90ecf25116efdc7b 10175 | wall 10.3 s rss 1384 MiB | maxMemory 4096 MiB | load 28.88 26.16 23.39
+swap -Xmx4096m MariaDb g2d23: R A 427818998 90ecf25116efdc7b 4735 | wall 4.9 s rss 3456 MiB | maxMemory 4096 MiB | load 27.37 25.89 23.31
+main -Xmx4096m MariaDb g2d24: R A 855638006 aeb2791cab1d2ebb 20167 | wall 20.3 s rss 2432 MiB | maxMemory 4096 MiB | load 22.82 24.94 23.03
+swap -Xmx4096m MariaDb g2d24: R A 855638006 aeb2791cab1d2ebb 9684 | wall 9.8 s rss 6777 MiB | maxMemory 4096 MiB | load 21.16 24.52 22.90
+main -Xmx4096m MariaDb g2d25: R A 1711276022 c4833d13604fd57b 40167 | wall 40.3 s rss 4252 MiB | maxMemory 4096 MiB | load 17.34 23.14 22.47
+swap -Xmx4096m MariaDb g2d25: R E java.lang.OutOfMemoryError: Java heap space 18326 | wall 18.5 s rss 8222 MiB | maxMemory 4096 MiB | load 15.90 22.44 22.23
+main -Xmx4096m MariaDb g2d26: R E java.lang.OutOfMemoryError: Requested array size exceeds VM limit 100027 | wall 100.2 s rss 4248 MiB | maxMemory 4096 MiB | load 27.52 23.25 22.47
+swap -Xmx4096m MariaDb g2d26: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 25141 | wall 25.4 s rss 3154 MiB | maxMemory 4096 MiB | load 29.06 23.93 22.74
+# end 2026-12-29 17:29:51
+# 2026-12-29 17:29:51 Now drawing from 'AC Power' load 29.06 23.93 22.74 tip 5759cc9842 dylib dce07e36b0669398 streams: suite | 8192m | 4096m+512m beside each other
+main -Xmx512m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 11424 | wall 11.6 s rss 540 MiB | maxMemory 512 MiB | load 29.25 24.24 22.87
+swap -Xmx512m H2 k2d20: R A 51380212 f6a6d6e6cebf323b 3145 | wall 3.4 s rss 541 MiB | maxMemory 512 MiB | load 29.25 24.24 22.87
+main -Xmx512m H2 k2d21: R A 102760436 92ae77021f616f3b 23749 | wall 23.9 s rss 629 MiB | maxMemory 512 MiB | load 29.20 24.62 23.04
+swap -Xmx512m H2 k2d21: R A 102760436 92ae77021f616f3b 7955 | wall 8.2 s rss 818 MiB | maxMemory 512 MiB | load 29.21 24.78 23.12
+main -Xmx512m H2 k2d22: R A 205520884 a5046c8406190cfb 28252 | wall 28.5 s rss 607 MiB | maxMemory 512 MiB | load 24.24 23.99 22.88
+swap -Xmx512m H2 k2d22: R E java.lang.OutOfMemoryError: Java heap space 9991 | wall 10.2 s rss 1315 MiB | maxMemory 512 MiB | load 22.70 23.66 22.78
+main -Xmx512m H2 k2d23: R E java.lang.OutOfMemoryError: Java heap space 110681 | wall 111.0 s rss 631 MiB | maxMemory 512 MiB | load 22.70 24.53 23.31
+swap -Xmx512m H2 k2d23: R E java.lang.OutOfMemoryError: Java heap space 13463 | wall 13.6 s rss 1955 MiB | maxMemory 512 MiB | load 20.59 24.02 23.15
+main -Xmx512m MariaDb g2d20: R A 53477366 20c020033672053b 1269 | wall 1.4 s rss 581 MiB | maxMemory 512 MiB | load 19.51 23.74 23.05
+swap -Xmx512m MariaDb g2d20: R A 53477366 20c020033672053b 575 | wall 0.7 s rss 509 MiB | maxMemory 512 MiB | load 19.51 23.74 23.05
+main -Xmx512m MariaDb g2d21: R A 106954742 0df674d649d5c27b 2427 | wall 2.5 s rss 589 MiB | maxMemory 512 MiB | load 19.51 23.74 23.05
+swap -Xmx512m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1144 | wall 1.3 s rss 858 MiB | maxMemory 512 MiB | load 18.58 23.48 22.96
+main -Xmx512m MariaDb g2d22: R A 213909494 48e88ffbcfc653bb 5296 | wall 5.4 s rss 600 MiB | maxMemory 512 MiB | load 19.18 23.52 22.98
+swap -Xmx512m MariaDb g2d22: R E java.lang.OutOfMemoryError: Java heap space 1817 | wall 1.9 s rss 1354 MiB | maxMemory 512 MiB | load 19.18 23.52 22.98
+main -Xmx512m MariaDb g2d23: R E java.lang.OutOfMemoryError: Java heap space 8822 | wall 8.9 s rss 600 MiB | maxMemory 512 MiB | load 17.63 23.04 22.82
+swap -Xmx512m MariaDb g2d23: R E java.lang.OutOfMemoryError: Java heap space 3260 | wall 3.4 s rss 2018 MiB | maxMemory 512 MiB | load 18.38 23.10 22.84
+# end 2026-12-29 17:33:48
+# 2026-12-29 17:55:36 Now drawing from 'AC Power' load 2.89 8.62 16.16 tip 5759cc9842 dylib dce07e36b0669398 streams: suite | 8192m | 4096m+512m beside each other
+rust native H2 k2d20: PROBE A sql 51380212 utf8-bytes fnv1a64 f6a6d6e6cebf323b (answer 53477414 bytes) 2132.0 ms | wall 2.6 s rss 162 MiB | load 2.89 8.62 16.16
+rust native H2 k2d21: PROBE A sql 102760436 utf8-bytes fnv1a64 92ae77021f616f3b (answer 106954790 bytes) 4207.2 ms | wall 4.7 s rss 311 MiB | load 2.82 8.51 16.08
+rust native H2 k2d22: PROBE A sql 205520884 utf8-bytes fnv1a64 a5046c8406190cfb (answer 213909542 bytes) 8755.0 ms | wall 9.4 s rss 609 MiB | load 2.78 8.31 15.92
+rust native H2 k2d23: PROBE A sql 411041780 utf8-bytes fnv1a64 74b03eac4ee7cd7b (answer 427819046 bytes) 17064.8 ms | wall 17.8 s rss 1207 MiB | load 2.60 8.00 15.67
+rust native H2 k2d24: PROBE A sql 822083572 utf8-bytes fnv1a64 19c540668f04ba7b (answer 855638054 bytes) 34116.1 ms | wall 35.5 s rss 2399 MiB | load 2.33 7.26 15.05
+rust native H2 k2d25: PROBE A sql 1644167156 utf8-bytes fnv1a64 2d3ee0e46857fffb (answer 1711276070 bytes) 69486.7 ms | wall 71.5 s rss 4783 MiB | load 2.54 6.26 14.05
+rust native H2 k2d26: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 122522.1 ms | wall 122.6 s rss 2061 MiB | load 2.36 4.95 12.50
+rust native H2 k2d27: PROBE E java.lang.OutOfMemoryError: a CASE of 268435454 WHEN arms (a literal array read at a computed position, nested) is longer than the 2147483645 chars a Java StringBuilder holds 2.7 ms | wall 0.5 s rss 10 MiB | load 2.36 4.95 12.50
+rust native MariaDb g2d20: PROBE A sql 53477366 utf8-bytes fnv1a64 20c020033672053b (answer 57671722 bytes) 440.9 ms | wall 0.5 s rss 170 MiB | load 2.36 4.95 12.50
+rust native MariaDb g2d21: PROBE A sql 106954742 utf8-bytes fnv1a64 0df674d649d5c27b (answer 115343402 bytes) 858.1 ms | wall 1.0 s rss 327 MiB | load 2.65 4.97 12.46
+rust native MariaDb g2d22: PROBE A sql 213909494 utf8-bytes fnv1a64 48e88ffbcfc653bb (answer 230686762 bytes) 1752.8 ms | wall 2.1 s rss 643 MiB | load 2.65 4.97 12.46
+rust native MariaDb g2d23: PROBE A sql 427818998 utf8-bytes fnv1a64 90ecf25116efdc7b (answer 461373482 bytes) 3502.3 ms | wall 4.2 s rss 1271 MiB | load 2.68 4.94 12.41
+rust native MariaDb g2d24: PROBE A sql 855638006 utf8-bytes fnv1a64 aeb2791cab1d2ebb (answer 922746922 bytes) 6868.4 ms | wall 7.8 s rss 2527 MiB | load 2.62 4.89 12.35
+rust native MariaDb g2d25: PROBE A sql 1711276022 utf8-bytes fnv1a64 c4833d13604fd57b (answer 1845493802 bytes) 15607.7 ms | wall 17.7 s rss 5039 MiB | load 2.58 4.73 12.12
+rust native MariaDb g2d26: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 16032.2 ms | wall 16.2 s rss 2061 MiB | load 3.34 4.79 12.01
+rust native MariaDb g2d27: PROBE E java.lang.OutOfMemoryError: a CASE of 268435454 WHEN arms (a literal array read at a computed position, nested) is longer than the 2147483645 chars a Java StringBuilder holds 2.8 ms | wall 0.5 s rss 10 MiB | load 3.34 4.79 12.01
+# end 2026-12-29 18:00:51
+# ---- summary (tools/table.py)
+== H2 k levels 20..27
+  main  -Xmx512m   answers to 22 (28.5 s, 607 MiB) ; 23: Java heap space (111.0 s)
+  main  -Xmx4096m  answers to 25 (528.3 s, 4285 MiB) ; 26: Java heap space (472.1 s)
+  main  -Xmx8192m  answers to 25 (494.9 s, 5967 MiB) ; 26: StringBuilder/array limit (547.8 s); 27: StringBuilder/array limit (1539.6 s)
+  main  no-Xmx     answers to 25 (458.8 s, 4653 MiB) ; 26: StringBuilder/array limit (511.8 s); 27: StringBuilder/array limit (1436.7 s)
+  swap  -Xmx512m   answers to 21 (8.2 s, 818 MiB) ; 22: Java heap space (10.2 s); 23: Java heap space (13.6 s)
+  swap  -Xmx4096m  answers to 24 (39.2 s, 6672 MiB) ; 25: Java heap space (61.7 s); 26: the writer's cap (174.0 s)
+  swap  -Xmx8192m  answers to 25 (98.4 s, 9310 MiB) ; 26: the writer's cap (102.3 s); 27: the writer's cap (0.3 s)
+  swap  no-Xmx     answers to 25 (58.7 s, 13574 MiB) ; 26: the writer's cap (145.2 s); 27: the writer's cap (0.1 s)
+  rust  native     answers to 25 (71.5 s, 4783 MiB) ; 26: the writer's cap (122.6 s); 27: the writer's cap (0.5 s)
+  answers (chars, fnv1a64) identical on every side at every level answered: YES
+== MariaDb g levels 20..27
+  main  -Xmx512m   answers to 22 (5.4 s, 600 MiB) ; 23: Java heap space (8.9 s)
+  main  -Xmx4096m  answers to 25 (40.3 s, 4252 MiB) ; 26: StringBuilder/array limit (100.2 s)
+  main  -Xmx8192m  answers to 25 (38.2 s, 5530 MiB) ; 26: StringBuilder/array limit (68.7 s); 27: StringBuilder/array limit (130.0 s)
+  main  no-Xmx     answers to 25 (36.9 s, 4882 MiB) ; 26: StringBuilder/array limit (66.6 s); 27: StringBuilder/array limit (126.6 s)
+  swap  -Xmx512m   answers to 21 (1.3 s, 858 MiB) ; 22: Java heap space (1.9 s); 23: Java heap space (3.4 s)
+  swap  -Xmx4096m  answers to 24 (9.8 s, 6777 MiB) ; 25: Java heap space (18.5 s); 26: the writer's cap (25.4 s)
+  swap  -Xmx8192m  answers to 25 (19.1 s, 9829 MiB) ; 26: the writer's cap (11.3 s); 27: the writer's cap (0.1 s)
+  swap  no-Xmx     answers to 25 (19.0 s, 14160 MiB) ; 26: the writer's cap (11.3 s); 27: the writer's cap (0.1 s)
+  rust  native     answers to 25 (17.7 s, 5039 MiB) ; 26: the writer's cap (16.2 s); 27: the writer's cap (0.5 s)
+  answers (chars, fnv1a64) identical on every side at every level answered: YES

@@ -1,0 +1,61 @@
+# S4 helper heap, 2026-12-29, AC through heavy.sh, tip 5759cc9842. main = main's Java (main's jars by cquery, s3/depth/jars: byte-identical to the tip's); swap = the swapped JVM (//core_rust:sql's class path by cquery + the release liblite_ffi of the tip, sha256 dce07e36b066...); DepthMain hash, a fresh JVM a cell, platform thread (2 MB), no-Xmx = no heap flag (maxMemory printed by the JVM). R A <chars> <fnv1a64> <ms> | R E <error> <ms> | wall, the process's peak resident | maxMemory | load at the cell's end. rust native = release probe, one call a process (SQL bytes, fnv1a64, ms | wall, peak resident). Streams ran beside each other and beside other helpers' runs: seconds are a direction.
+# THE CANON PRE-WALK BOUND's cells, column leaf: dkN = the statement's own column; upperN = that column under UPPER; whereN = the filter <nest> IS NULL; readN / unreadN = a subselect's column the outer select reads / never reads (SELECT s.b|s.a FROM (SELECT t0.n AS a, <nest> AS b FROM t AS t0) AS s).
+# 2026-12-29 18:27:25 Now drawing from 'AC Power' load 2.32 4.52 9.80 tip 5759cc9842
+rust native DuckDb dk15: PROBE A sql 1133563604 utf8-bytes fnv1a64 541b9bd641eabe93 (answer 1133563650 bytes) 22279.2 ms | wall 23.9 s rss 3252 MiB | load 3.79 4.68 9.70
+rust native DuckDb dk16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.1 ms | wall 0.5 s rss 3 MiB | load 3.79 4.68 9.70
+rust native DuckDb upper15: PROBE A sql 1133563611 utf8-bytes fnv1a64 04096d3ffd1e9556 (answer 1133563657 bytes) 22635.6 ms | wall 23.9 s rss 3252 MiB | load 4.61 4.81 9.60
+rust native DuckDb upper16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 52684.3 ms | wall 53.0 s rss 2054 MiB | load 5.84 5.11 9.41
+rust native DuckDb where15: PROBE A sql 1133563623 utf8-bytes fnv1a64 a48a59f2ff6a6902 (answer 1133563670 bytes) 22206.7 ms | wall 23.9 s rss 3193 MiB | load 6.03 5.20 9.34
+rust native DuckDb where16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 54401.5 ms | wall 54.8 s rss 2054 MiB | load 8.26 5.91 9.35
+rust native DuckDb read15: PROBE A sql 1133563604 utf8-bytes fnv1a64 286bd5d1379d0307 (answer 1133563650 bytes) 77703.3 ms | wall 79.0 s rss 3252 MiB | load 8.06 6.58 9.30
+rust native DuckDb read16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 225578.2 ms | wall 225.6 s rss 3079 MiB | load 7.34 6.91 8.80
+rust native DuckDb unread15: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 62918.9 ms | wall 63.3 s rss 4 MiB | load 9.37 7.60 8.92
+rust native DuckDb unread16: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 195163.0 ms | wall 195.7 s rss 4 MiB | load 8.29 7.90 8.76
+rust native DuckDb unread17: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 617117.9 ms | wall 617.4 s rss 4 MiB | load 8.77 8.50 8.48
+rust native DuckDb unread23: PROBE E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars a Java StringBuilder holds 0.2 ms | wall 0.5 s rss 3 MiB | load 8.77 8.50 8.48
+rust native DuckDb dk23: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.1 ms | wall 0.5 s rss 3 MiB | load 8.77 8.50 8.48
+rust native DuckDb upper23: PROBE E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars a Java StringBuilder holds 0.2 ms | wall 0.5 s rss 3 MiB | load 8.77 8.50 8.48
+rust native H2 dk14: PROBE A sql 516560580 utf8-bytes fnv1a64 0b5607897dac1178 (answer 526126568 bytes) 22238.0 ms | wall 23.0 s rss 1496 MiB | load 8.04 8.34 8.43
+rust native H2 dk15: PROBE A sql 1549681884 utf8-bytes fnv1a64 9c1abb589095416f (answer 1578379748 bytes) 66659.0 ms | wall 68.6 s rss 4468 MiB | load 7.15 7.99 8.29
+rust native H2 dk16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.1 ms | wall 0.5 s rss 3 MiB | load 7.15 7.99 8.29
+rust native Postgres dk14: PROBE A sql 483079785 utf8-bytes fnv1a64 2fb134ba882d2d4e (answer 526126549 bytes) 10894.9 ms | wall 11.5 s rss 1430 MiB | load 7.27 7.99 8.28
+rust native Postgres dk15: PROBE A sql 1449239523 utf8-bytes fnv1a64 9951575f99ef256d (answer 1578379729 bytes) 33190.8 ms | wall 35.1 s rss 4276 MiB | load 6.95 7.83 8.21
+rust native Postgres dk16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.1 ms | wall 0.5 s rss 3 MiB | load 6.95 7.83 8.21
+rust native MariaDb dk14: PROBE A sql 648092204 utf8-bytes fnv1a64 6d97ed184a310298 (answer 667224132 bytes) 9882.8 ms | wall 11.0 s rss 1881 MiB | load 7.59 7.93 8.24
+rust native MariaDb dk15: PROBE A sql 1944276803 utf8-bytes fnv1a64 fda741afa7b951f1 (answer 2001672483 bytes) 30774.3 ms | wall 33.0 s rss 5626 MiB | load 7.17 7.78 8.17
+rust native MariaDb dk16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.1 ms | wall 0.5 s rss 3 MiB | load 7.17 7.78 8.17
+rust native MySql dk14: PROBE A sql 648092204 utf8-bytes fnv1a64 6d97ed184a310298 (answer 667224132 bytes) 8813.1 ms | wall 10.0 s rss 1879 MiB | load 7.39 7.81 8.18
+rust native MySql dk15: PROBE A sql 1944276803 utf8-bytes fnv1a64 fda741afa7b951f1 (answer 2001672483 bytes) 27379.1 ms | wall 29.9 s rss 5624 MiB | load 6.91 7.65 8.11
+rust native MySql dk16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.1 ms | wall 0.5 s rss 3 MiB | load 6.91 7.65 8.11
+rust native MongoDb dk14: PROBE A sql 1624615155 utf8-bytes fnv1a64 a1d0c160d0da1002 (answer 1921159280 bytes) 6612.0 ms | wall 8.4 s rss 4937 MiB | load 6.92 7.63 8.09
+rust native MongoDb dk15: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 6623.9 ms | wall 6.8 s rss 2054 MiB | load 6.85 7.60 8.08
+rust native MongoDb dk16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.1 ms | wall 0.5 s rss 3 MiB | load 6.85 7.60 8.08
+rust native ClickHouse dk14: PROBE A sql 798756000 utf8-bytes fnv1a64 25ab04b6c731c1e2 (answer 817887929 bytes) 16268.6 ms | wall 17.3 s rss 2310 MiB | load 6.98 7.58 8.06
+rust native ClickHouse dk15: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 44156.8 ms | wall 44.5 s rss 3079 MiB | load 7.16 7.55 8.03
+rust native ClickHouse dk16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.1 ms | wall 0.5 s rss 3 MiB | load 7.16 7.55 8.03
+rust native Snowflake dk14: PROBE A sql 583522113 utf8-bytes fnv1a64 f31069bf819de5bf (answer 626568881 bytes) 13470.4 ms | wall 14.1 s rss 1719 MiB | load 7.40 7.59 8.03
+rust native Snowflake dk15: PROBE A sql 1750566549 utf8-bytes fnv1a64 71162712c7dea3de (answer 1879706759 bytes) 40874.8 ms | wall 42.9 s rss 5170 MiB | load 6.91 7.44 7.95
+rust native Snowflake dk16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.1 ms | wall 0.5 s rss 3 MiB | load 6.91 7.44 7.95
+rust native Trino dk14: PROBE A sql 667224076 utf8-bytes fnv1a64 08e8bdfa30a7904e (answer 686356004 bytes) 5109.0 ms | wall 6.3 s rss 1934 MiB | load 6.76 7.39 7.94
+rust native Trino dk15: PROBE A sql 2001672427 utf8-bytes fnv1a64 b00cc61e8ca66c0e (answer 2059068107 bytes) 16569.5 ms | wall 18.9 s rss 5788 MiB | load 6.83 7.37 7.91
+rust native Trino dk16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.1 ms | wall 0.5 s rss 3 MiB | load 6.83 7.37 7.91
+rust native Databricks dk14: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 18089.4 ms | wall 18.3 s rss 2566 MiB | load 6.80 7.33 7.89
+rust native Databricks dk15: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 18378.5 ms | wall 18.9 s rss 2054 MiB | load 6.29 7.18 7.82
+rust native Databricks dk16: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 0.1 ms | wall 0.5 s rss 3 MiB | load 6.29 7.18 7.82
+swap no-Xmx DuckDb dk15: R A 1133563604 541b9bd641eabe93 18565 | wall 18.7 s rss 7663 MiB | maxMemory 16384 MiB | load 6.57 7.18 7.80
+swap no-Xmx DuckDb dk16: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 3 | wall 0.1 s rss 75 MiB | maxMemory 16384 MiB | load 6.57 7.18 7.80
+swap no-Xmx DuckDb upper15: R A 1133563611 04096d3ffd1e9556 18629 | wall 18.8 s rss 7663 MiB | maxMemory 16384 MiB | load 6.74 7.19 7.79
+swap no-Xmx DuckDb upper16: R E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 34007 | wall 34.1 s rss 3148 MiB | maxMemory 16384 MiB | load 6.52 7.07 7.73
+swap no-Xmx DuckDb where15: R A 1133563623 a48a59f2ff6a6902 20149 | wall 20.3 s rss 8761 MiB | maxMemory 16384 MiB | load 6.36 7.00 7.69
+swap no-Xmx DuckDb read15: R A 1133563604 286bd5d1379d0307 72330 | wall 72.5 s rss 7663 MiB | maxMemory 16384 MiB | load 6.25 6.82 7.56
+swap no-Xmx DuckDb unread15: R A 29 c24921b86356f004 57763 | wall 57.9 s rss 77 MiB | maxMemory 16384 MiB | load 5.98 6.68 7.46
+swap no-Xmx DuckDb unread16: R A 29 c24921b86356f004 183302 | wall 183.4 s rss 77 MiB | maxMemory 16384 MiB | load 6.22 6.31 7.14
+main no-Xmx DuckDb dk15: R A 1133563604 541b9bd641eabe93 160675 | wall 160.8 s rss 3229 MiB | maxMemory 16384 MiB | load 4.57 5.56 6.69
+main no-Xmx DuckDb dk16: R E java.lang.OutOfMemoryError: Requested array size exceeds VM limit 489078 | wall 489.2 s rss 6855 MiB | maxMemory 16384 MiB | load 5.44 5.21 5.96
+main no-Xmx DuckDb upper15: R A 1133563611 04096d3ffd1e9556 154274 | wall 154.3 s rss 2831 MiB | maxMemory 16384 MiB | load 5.34 5.28 5.86
+main no-Xmx DuckDb upper16: R E java.lang.OutOfMemoryError: Requested array size exceeds VM limit 509130 | wall 509.2 s rss 6828 MiB | maxMemory 16384 MiB | load 4.41 5.02 5.47
+main no-Xmx DuckDb where15: R A 1133563623 a48a59f2ff6a6902 23565 | wall 23.6 s rss 3232 MiB | maxMemory 16384 MiB | load 4.01 4.87 5.41
+main no-Xmx DuckDb read15: R A 1133563604 286bd5d1379d0307 515863 | wall 515.9 s rss 3822 MiB | maxMemory 16384 MiB | load 4.35 9.37 8.38
+main no-Xmx DuckDb unread15: R A 29 c24921b86356f004 320555 | wall 320.6 s rss 674 MiB | maxMemory 16384 MiB | load 3.17 5.36 6.78
+main no-Xmx DuckDb unread16: R A 29 c24921b86356f004 1005535 | wall 1005.6 s rss 675 MiB | maxMemory 16384 MiB | load 3.47 3.49 4.47
+# end 2026-12-29 19:56:57
