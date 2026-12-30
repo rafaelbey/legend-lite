@@ -147,3 +147,37 @@ lines asked 16222 (skipped: not a render op or a NUL 0): answers the same both w
   dml.renderStatement: same 53 placed 53 parsed 0 different 0
   query.render: same 501 placed 501 parsed 0 different 0
   query.renderStatement: same 12566 placed 12566 parsed 0 different 0
+# ---- THE OP query.render (the answer a bare JSON string) at heap edges, main / swapped
+# 2026-12-30 01:30:31 Now drawing from 'AC Power' load 4.11 4.70 4.33 tip 62f78777ac sjars 62f78777ac: THE OP query.render (CELL_OP; the answer is a bare JSON string, the reader's other form) instead of query.renderStatement, main / sw
+main -Xmx512m H2 k2d22: R A 205520884 a5046c8406190cfb 23133 | wall 23.2 s rss 608 MiB | maxMemory 512 MiB | load 3.97 4.61 4.30
+swap -Xmx512m H2 k2d22: R A 205520884 a5046c8406190cfb 6688 | wall 6.8 s rss 1214 MiB | maxMemory 512 MiB | load 4.05 4.62 4.31
+main -Xmx512m H2 k2d23: R E java.lang.OutOfMemoryError: Java heap space 46776 | wall 46.9 s rss 607 MiB | maxMemory 512 MiB | load 3.61 4.42 4.25
+swap -Xmx512m H2 k2d23: R E java.lang.OutOfMemoryError: Java heap space 12883 | wall 13.0 s rss 1917 MiB | maxMemory 512 MiB | load 3.48 4.35 4.23
+main -Xmx256m MariaDb g2d21: R A 106954742 0df674d649d5c27b 2436 | wall 2.5 s rss 336 MiB | maxMemory 256 MiB | load 3.48 4.35 4.23
+swap -Xmx256m MariaDb g2d21: R A 106954742 0df674d649d5c27b 1040 | wall 1.1 s rss 676 MiB | maxMemory 256 MiB | load 3.52 4.35 4.23
+main -Xmx256m MariaDb g2d22: R E java.lang.OutOfMemoryError: Java heap space 4177 | wall 4.2 s rss 337 MiB | maxMemory 256 MiB | load 3.96 4.42 4.25
+swap -Xmx256m MariaDb g2d22: R E java.lang.OutOfMemoryError: Java heap space 1843 | wall 1.9 s rss 1056 MiB | maxMemory 256 MiB | load 3.96 4.42 4.25
+main -Xmx512m DuckDb dc13: R A 188130065 0479de4a10ec13b0 14710 | wall 14.8 s rss 603 MiB | maxMemory 512 MiB | load 3.74 4.35 4.23
+swap -Xmx512m DuckDb dc13: R A 188130065 0479de4a10ec13b0 2491 | wall 2.6 s rss 1121 MiB | maxMemory 512 MiB | load 3.74 4.35 4.23
+main -Xmx512m DuckDb dc14: R E java.lang.OutOfMemoryError: Java heap space 48027 | wall 48.1 s rss 601 MiB | maxMemory 512 MiB | load 3.44 4.17 4.17
+swap -Xmx512m DuckDb dc14: R E java.lang.OutOfMemoryError: Java heap space 5977 | wall 6.1 s rss 2176 MiB | maxMemory 512 MiB | load 3.40 4.15 4.16
+main -Xmx1024m SQLite dc16: R A 224959294 d423cfd942cd51bd 509028 | wall 509.1 s rss 1124 MiB | maxMemory 1024 MiB | load 2.10 2.66 3.36
+swap -Xmx1024m SQLite dc16: R A 224959294 d423cfd942cd51bd 64431 | wall 64.5 s rss 1377 MiB | maxMemory 1024 MiB | load 2.22 2.58 3.28
+# ---- //core_rust:all with the flag unset, at 62f78777ac + the docs
+//core_rust:ffi_test                                            (cached) PASSED in 0.9s
+//core_rust:generators_test                                     (cached) PASSED in 1.4s
+//core_rust:seam_tests                                          (cached) PASSED in 3.8s
+//core_rust:shadow_wins_test                                    (cached) PASSED in 10.8s
+//core_rust:sql_reach_guard_test                                (cached) PASSED in 287.5s
+//core_rust:update_front_records_test                           (cached) PASSED in 0.1s
+//core_rust:ffi_missing_test                                             PASSED in 0.8s
+//core_rust:ffi_record_test                                              PASSED in 1.2s
+//core_rust:front_reader_test                                            PASSED in 259.6s
+//core_rust:overlay_wins_test                                            PASSED in 1.9s
+//core_rust:parser_entry_points_test                                     PASSED in 0.7s
+//core_rust:parser_error_tests                                           PASSED in 4.5s
+//core_rust:parser_reach_guard_test                                      PASSED in 13.2s
+//core_rust:sql_entry_points_test                                        PASSED in 0.9s
+//core_rust:typed_editions_line_test                                     PASSED in 1.8s
+//core_rust:typed_editions_line_test_as_legend_engine                    PASSED in 2.3s
+Executed 10 out of 16 tests: 16 tests pass.

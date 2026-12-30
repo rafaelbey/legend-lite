@@ -2030,7 +2030,7 @@ position its end is an answer, given that time.
 5. SQLite 18 and BigQuery 19 were not asked on any side (main's walk: about 1.5 h and 0.7 h a cell, inferred from
    the growth); main's end there is its time, not its heap, up to the levels asked.
 
-## Round 13 (2026-12-29/30; stage S step S4, helper `handoff`, branch `stageS-handoff`): the hand-off's answer is read in the library's memory -- the swapped product answers every level main answers at each of the suite's ten heaps
+## Round 13 (2026-12-29/30; stage S step S4, helper `handoff`, branch `stageS-handoff`): the hand-off's answer is read in the library's memory -- the swapped product answers every level main answers at the suite's heaps, in every cell measured
 
 Round 12 measured the swapped product one nesting level short of main's Java at `-Xmx512m` and `-Xmx4096m`, and its
 cause: the shim made the answer a `String` and `Json.parse` un-escaped its `sql` into a doubling `StringBuilder`
@@ -2059,8 +2059,10 @@ existing `ffi/RustDialect*.java` glob.
 
 A fresh JVM a cell, `DepthMain hash`, `query.renderStatement`, the default 2 MB thread, main's jars against the
 swapped classpath (both by cquery) at 62f78777ac. Every level both sides answer is the same text (chars and FNV-1a
-64). The level after the last ends the side in `Java heap space`, except at 4,096 MB, where the next text is past a
-`StringBuilder` on every side (main's JDK error; Rust's writer's cap).
+64). The level after the last, where it was asked, ends the side in `Java heap space`; at 4,096 MB every side ends
+the next level in an `OutOfMemoryError` (main: its heap at H2 26 and Databricks 13, its `StringBuilder`'s array
+limit at MariaDb 26 and DuckDb 16; the swapped product: Rust's writer's cap). Not asked: SQLite 18 and BigQuery 19
+on any side, the swapped SQLite 18 at 1,024 MB and 2,048 MB.
 
 | `-Xmx` | pick H2 | pick MariaDb | canon DuckDb | canon Databricks | canon SQLite | canon BigQuery |
 |---|---|---|---|---|---|---|
@@ -2127,6 +2129,19 @@ showed the request still live at ac563197e1.
   the text's size for all; **measured** for main at 256 MB on the two smallest -- Trino's selects in FROM 6,848 deep,
   BigQuery's CTEs 8,800 deep -- and by section B's bisects for seven of the 256 MB cells).
 
+### The ops (what was and was not asked at a heap)
+
+Every cell of A to C is `query.renderStatement` (the answer `{"sql":"...",...}`, in a hand-off's tabled form where
+the query carries types). `query.render` -- the answer a bare JSON string, the reader's other form -- was asked at
+six heap edges, main / swapped, with the same levels on both sides (`s4.handoff-checks.txt`): H2's pick 22 answered
+and 23 `Java heap space` at 512 MB; MariaDb's 21 and 22 at 256 MB; DuckDb's canon 13 and 14 at 512 MB (and SQLite's
+16 answered by both at 1,024 MB). The other
+four text ops (`query.renderInline`, `ddl.render`, `dml.render`, `dml.renderStatement`) go through the same reader:
+*inferred*, not measured at a heap. The ops that answer a **tree** (`passed`, `sharedRelationsInPlace`, `deliver`,
+`inlineRows`, `csvLoad`) are read as before (bytes, `String`, `Json.parse`) and were **not** measured against main
+at a heap; main makes no JSON there at all, so a tree answer of hundreds of MB would cost the swapped side more
+(*inferred*). The retired row's measured cause was the SQL text's.
+
 ### The reader reads what `Json.parse` reads (measured)
 
 * `RustDialectAnswerTest` (6 tests, in `//core_rust:seam_tests`): each of the four forms with every escape and UTF-8
@@ -2144,8 +2159,10 @@ showed the request still live at ac563197e1.
 `//core_rust:generators_test`, `//rust/lite-guards:all`: 12 of 12 pass (the Rust targets' results are those of
 ac563197e1: no input of theirs changed); the differential 699,035 identical and 6 listed, 0 unlisted; the crash test
 0 panics; the lane digests unchanged. `//core_rust:all` under `--//core_rust:swap=//core_rust:sql`: 16 of 16.
-`//core:sql_parity_test` and `//core:lean_sql_baseline_test` under the swap: pass. No full suite, no full-size fuzz
-and no benchmark was run here (the lead's).
+`//core_rust:all` with the flag unset: 16 of 16. `//core:sql_parity_test` and `//core:lean_sql_baseline_test` under
+the swap: pass. No full suite, no full-size fuzz and no benchmark was run here (the lead's). The first evidence run
+(at ac563197e1) was stopped by this helper when the MongoDb cell showed the request still live; its files are not
+evidence here -- every table of this round is of 62f78777ac.
 
 ### The list (`rust/oracles/mir/listed-differences.tsv`)
 
@@ -2170,6 +2187,7 @@ and no benchmark was run here (the lead's).
 5. SQLite at 768, 1,280, 1,536, 2,816 and 3,072 MB and BigQuery at 768 MB to 3,072 MB were not asked (main's time);
    SQLite 18 and BigQuery 19 on no side.
 6. Ruling 66's answer-size row (the C boundary's 2^31-9 bytes) is untouched.
+7. The tree-answering ops at a heap (the section on the ops): not measured, not changed.
 
 ## Open
 

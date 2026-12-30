@@ -792,10 +792,12 @@ text of the limit's length is answered, main's byte for byte (`tests/dialect_tex
 array limit, which no heap moves; a JVM with too small a heap ends earlier, with the same class (`Java heap space`),
 where Rust still answers. That is the library natively: under the swap the answer crosses into the JVM's heap, where
 its text is held as main's own is and nothing else of the hand-off beside it (§1, how the JVM reads an answer), so
-THE SWAPPED PRODUCT ANSWERS EVERY LEVEL MAIN ANSWERS AT THE SAME HEAP, with main's bytes -- measured per level at
-each of the suite's ten heaps (every `junit_test` carries `-Xmx<memory_mb>m`, 256 MB to 4,096 MB), and by the
-smallest heap that answers, which is the swapped product's at or under main's in every cell asked
-(`docs/rust-port/SQL_FUZZ.md` round 13). Before stage S step S4's change of the reader it answered one level
+THE SWAPPED PRODUCT ANSWERS EVERY LEVEL MAIN ANSWERS AT THE SAME HEAP, with main's bytes, in every cell measured:
+per level at each of the suite's ten heaps (every `junit_test` carries `-Xmx<memory_mb>m`, 256 MB to 4,096 MB) for
+the literal pick and the canon nests at DuckDb and Databricks, at four and two of them for SQLite and BigQuery, and by
+the smallest heap that answers, which is the swapped product's at or under main's in all 23 cells bisected
+(`docs/rust-port/SQL_FUZZ.md` round 13; `query.renderStatement`, and `query.render` at six heap edges). An op that
+answers a TREE still crosses as a `String` through `Json.parse` and was not measured against main at a heap. Before stage S step S4's change of the reader it answered one level
 fewer at `-Xmx512m` and `-Xmx4096m` (round 12; the listed row `behaviour-through-the-hand-off heap`, now gone).
 Where main's own heap ends, the swapped product sometimes still answers (main's builder doubles as it grows and can
 hold up to 3 times the text; the reader's holds 2): listed as `resource-limit, heap-dependent`.
