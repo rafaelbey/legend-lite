@@ -175,6 +175,17 @@ public final class RustDialect implements SqlDialect {
         return asked(spec, op, args);
     }
 
+    /** The op's answer over args MADE FOR THE CALL ({@link #asked(String, String, java.util.function.Supplier)}):
+     *  the ops that answer SQL text, whose answer is read with nothing of the request left in the heap. */
+    private static Json.Node call(String spec, String op, java.util.function.Supplier<Map<String, Object>> args) {
+        return asked(spec, op, args);
+    }
+
+    /** {@link #asked(String, String, java.util.function.Supplier)} of args already made (they stay their maker's). */
+    static Json.Node asked(String spec, String op, Map<String, Object> args) {
+        return asked(spec, op, () -> args);
+    }
+
     /**
      * One call of the library, its answer parsed; a refusal rethrown as the dialect threw it. Inside a hand-off
      * ({@link #handed}: its type table is open on this thread) the args carry the table's entries as {@code types}
@@ -182,22 +193,21 @@ public final class RustDialect implements SqlDialect {
      * {@code {"types": [...], "answer": ...}}: the answer's entries are read into the table, and what is returned is
      * the answer itself, its type references read by {@link SeamMirJson}'s readers until the hand-off ends. Outside
      * one, the args and the answer are as they always were.
+     *
+     * <p>THE HEAP WHILE THE ANSWER IS READ (stage S, step S4: the swapped product answers wherever main's Java
+     * answers at the suite's own heaps). {@code args} makes the request's maps; they and the request's text are
+     * {@link #written}'s and {@link Lite#dialectAnswer}'s alone -- garbage, with the request's native copy freed,
+     * before the answer is read -- and the answer is read where the library left it ({@link RustDialectAnswer}): its
+     * SQL text enters the heap once, at its own length, as main's own text does, never as a {@code String} of the
+     * whole JSON besides.
      */
-    static Json.Node asked(String spec, String op, Map<String, Object> args) {
+    static Json.Node asked(String spec, String op, java.util.function.Supplier<Map<String, Object>> args) {
         SeamMirJson.TypeTable types = SeamMirJson.typeTableOpen();
-        Map<String, Object> sent = args;
-        if (types != null) {
-            sent = new LinkedHashMap<>(args);
-            sent.put("types", types.written());
-        }
         Json.Node parsed;
-        try {
+        try (Lite.Answer answer = Lite.shared().dialectAnswer(spec, op, written(args, types))) {
             // an answer is as deep as the query it answers (a statement's raise sites carry their operands as MIR, a
-            // wide sum's nesting: //core:iq_parity_test, stage B, 2026-12-01): read at the seam's own depth. Read
-            // where the library left it (RustDialectAnswer, stage S step S4): a large answer's SQL text enters the
-            // heap once, at its own length, as main's own text does -- never as a String of the whole JSON besides
-            parsed = Lite.shared().dialect(spec, op, Json.toCompact(sent),
-                    (answer, from, to) -> RustDialectAnswer.read(answer, from, to, ANSWER_DEPTH));
+            // wide sum's nesting: //core:iq_parity_test, stage B, 2026-12-01): read at the seam's own depth
+            parsed = RustDialectAnswer.read(answer.bytes(), answer.from(), answer.to(), ANSWER_DEPTH);
         } catch (LiteRefusal refusal) {
             throw rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
         }
@@ -208,6 +218,18 @@ public final class RustDialect implements SqlDialect {
         types.read(tabled.getArr("types"));
         Json.Node own = tabled.getOr("answer", Json.Null.INSTANCE);
         return own == null ? Json.Null.INSTANCE : own;
+    }
+
+    /** The request's text: the args made, a hand-off's table entries beside them ({@code types}: read after the
+     *  args are made, which is when {@link SeamMirJson} writes them). The maps are this frame's alone. */
+    private static String written(java.util.function.Supplier<Map<String, Object>> args,
+            SeamMirJson.@Nullable TypeTable types) {
+        Map<String, Object> sent = args.get();
+        if (types != null) {
+            sent = new LinkedHashMap<>(sent);
+            sent.put("types", types.written());
+        }
+        return Json.toCompact(sent);
     }
 
     private Json.Node call(String op) {
@@ -298,14 +320,14 @@ public final class RustDialect implements SqlDialect {
     public String render(SqlQuery query) {
         com.legend.base.RunScope.planning("render a query");
         String spec = spec();
-        return handed(() -> string(call(spec, "query.render", args("query", SeamMirJson.query(query)))));
+        return handed(() -> string(call(spec, "query.render", () -> args("query", SeamMirJson.query(query)))));
     }
 
     @Override
     public String renderInline(SqlQuery query) {
         com.legend.base.RunScope.planning("render a query");
         String spec = spec();
-        return handed(() -> string(call(spec, "query.renderInline", args("query", SeamMirJson.query(query)))));
+        return handed(() -> string(call(spec, "query.renderInline", () -> args("query", SeamMirJson.query(query)))));
     }
 
     /** The seam's {@code passed} (main's {@code AnsiSqlRenderer.passed}): {@code query} after this dialect's render
@@ -321,21 +343,21 @@ public final class RustDialect implements SqlDialect {
         com.legend.base.RunScope.planning("render a query");
         String spec = spec();
         return handed(() -> statement(
-                (Json.Obj) call(spec, "query.renderStatement", args("query", SeamMirJson.query(query)))));
+                (Json.Obj) call(spec, "query.renderStatement", () -> args("query", SeamMirJson.query(query)))));
     }
 
     @Override
     public String render(SqlDdl ddl) {
         com.legend.base.RunScope.planning("render a statement");
         String spec = spec();
-        return handed(() -> string(call(spec, "ddl.render", args("ddl", SeamMirJson.ddl(ddl)))));
+        return handed(() -> string(call(spec, "ddl.render", () -> args("ddl", SeamMirJson.ddl(ddl)))));
     }
 
     @Override
     public String render(SqlDml dml) {
         com.legend.base.RunScope.planning("render a statement");
         String spec = spec();
-        return handed(() -> string(call(spec, "dml.render", args("dml", SeamMirJson.dml(dml)))));
+        return handed(() -> string(call(spec, "dml.render", () -> args("dml", SeamMirJson.dml(dml)))));
     }
 
     @Override
@@ -343,7 +365,7 @@ public final class RustDialect implements SqlDialect {
         com.legend.base.RunScope.planning("render a statement");
         String spec = spec();
         return handed(() -> statement(
-                (Json.Obj) call(spec, "dml.renderStatement", args("dml", SeamMirJson.dml(dml)))));
+                (Json.Obj) call(spec, "dml.renderStatement", () -> args("dml", SeamMirJson.dml(dml)))));
     }
 
     @Override

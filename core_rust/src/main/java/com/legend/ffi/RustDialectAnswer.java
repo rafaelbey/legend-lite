@@ -13,8 +13,7 @@ import java.util.LinkedHashMap;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 
 /**
- * The reader of a dialect op's answer where the library left it ({@link Lite#dialect(String, String, String,
- * Lite.AnswerReader)}; stage S, step S4): the answer's JSON as {@link Json#parse} reads it, node for node, with the
+ * The reader of a dialect op's answer where the library left it ({@link Lite#dialectAnswer}; stage S, step S4): the answer's JSON as {@link Json#parse} reads it, node for node, with the
  * answer's SQL TEXT decoded straight from the library's bytes into a {@code String} of exactly its length.
  *
  * <p>WHY. Main's Java writes a statement's text into one {@code StringBuilder} and takes its {@code String}: at its

@@ -228,27 +228,68 @@ public final class Lite {
         }
     }
 
-    /** A reader of an answer where the library left it: the bytes {@code from} to {@code to} of {@code answer} are
-     *  the answer's UTF-8 text (after its {@code OK\n}, before its NUL), the library's until the reader returns. */
-    @FunctionalInterface
-    public interface AnswerReader<T> {
-        T read(MemorySegment answer, long from, long to);
+    /**
+     * An answer the library still holds ({@link #dialectAnswer}): its UTF-8 text is the bytes {@link #from} to
+     * {@link #to} of {@link #bytes} (after its {@code OK\n}, before its NUL), the library's own allocation until
+     * {@link #close}, which frees it -- once, on the thread that asked.
+     */
+    public final class Answer implements AutoCloseable {
+        private final MemorySegment answer;
+        private final long length;
+        private boolean freed;
+
+        private Answer(MemorySegment answer, long length) {
+            this.answer = answer;
+            this.length = length;
+        }
+
+        /** The answer's bytes, {@code OK\n} first, without its NUL. */
+        public MemorySegment bytes() {
+            return answer.reinterpret(length);
+        }
+
+        /** Where the answer's text starts in {@link #bytes}. */
+        public long from() {
+            return 3;
+        }
+
+        /** Where the answer's text ends in {@link #bytes}. */
+        public long to() {
+            return length;
+        }
+
+        @Override
+        public void close() {
+            if (!freed) {
+                freed = true;
+                guarded(() -> {
+                    free.invokeExact(answer);
+                    return answer;
+                });
+            }
+        }
     }
 
     /**
-     * {@link #dialect(String, String, String)}, the answer READ IN THE LIBRARY'S OWN MEMORY by {@code reader} and
-     * never made a {@code String} whole (stage S, step S4): the answer is the library's allocation until the reader
-     * has returned or thrown, then freed. An answer made a {@code String} first is held by the JVM once more than
-     * what is read from it -- MEASURED (docs/rust-port/SQL_FUZZ.md round 10): the swapped product ended in
-     * {@code Java heap space} one nesting level before main's Java at -Xmx512m and -Xmx4096m. A refusal is thrown as
-     * that method throws it. No downcall of its own: {@code lite_dialect} and {@code lite_free} as before.
+     * {@link #dialect(String, String, String)}, the answer LEFT IN THE LIBRARY'S OWN MEMORY for its caller to read
+     * and never made a {@code String} whole (stage S, step S4): the caller reads {@link Answer#bytes} and closes the
+     * answer, which frees it. An answer made a {@code String} first is held by the JVM once more than what is read
+     * from it -- MEASURED (docs/rust-port/SQL_FUZZ.md round 12): the swapped product ended in {@code Java heap space}
+     * one nesting level before main's Java at -Xmx512m and -Xmx4096m. When this returns, nothing of the request is
+     * held either: {@code args} is this frame's alone, and its native copy is freed with the call's arena. A refusal
+     * is thrown as that method throws it, its answer freed. No downcall of its own: {@code lite_dialect} and
+     * {@code lite_free} as before.
      */
-    public <T> T dialect(String spec, String op, String args, AnswerReader<T> reader) {
-        try (Arena arena = Arena.ofConfined()) {
-            MemorySegment s = utf8(arena, spec);
-            MemorySegment o = utf8(arena, op);
-            MemorySegment a = utf8(arena, args);
-            return read(guarded(() -> (MemorySegment) dialect.invokeExact(s, o, a)), reader);
+    public Answer dialectAnswer(String spec, String op, String args) {
+        try {
+            MemorySegment answer;
+            try (Arena arena = Arena.ofConfined()) {
+                MemorySegment s = utf8(arena, spec);
+                MemorySegment o = utf8(arena, op);
+                MemorySegment a = utf8(arena, args);
+                answer = guarded(() -> (MemorySegment) dialect.invokeExact(s, o, a));
+            }
+            return held(answer);
         } catch (LiteRefusal refusal) {
             if (NUL_ESCAPED.equals(refusal.phase())) {
                 throw new LiteRefusal(refusal.kind(), null, 0, 0, nulUnescaped(String.valueOf(refusal.getMessage())));
@@ -257,26 +298,31 @@ public final class Lite {
         }
     }
 
-    /** An answer read where it is, then freed; one that is not {@code OK\n...} taken as text ({@link #answer}: its
-     *  refusal thrown). */
-    private <T> T read(MemorySegment answer, AnswerReader<T> reader) {
+    /** An {@code OK\n...} answer, held; one that is not is taken as text ({@link #answer}: its refusal thrown) and
+     *  freed. */
+    private Answer held(MemorySegment answer) {
         if (answer.equals(MemorySegment.NULL)) {
             throw new IllegalStateException("the Rust library answered null");
         }
+        boolean held = false;
         try {
             MemorySegment unbounded = answer.reinterpret(Long.MAX_VALUE);
             long length = length(unbounded);
             if (length >= 3 && unbounded.get(JAVA_BYTE, 0) == 'O' && unbounded.get(JAVA_BYTE, 1) == 'K'
                     && unbounded.get(JAVA_BYTE, 2) == '\n') {
-                return reader.read(answer.reinterpret(length), 3, length);
+                Answer ok = new Answer(answer, length);
+                held = true;
+                return ok;
             }
             // a refusal (ERR\n...), short: as text, thrown
             throw new IllegalStateException("not an answer of the Rust library: " + answer(unbounded.getString(0)));
         } finally {
-            guarded(() -> {
-                free.invokeExact(answer);
-                return answer;
-            });
+            if (!held) {
+                guarded(() -> {
+                    free.invokeExact(answer);
+                    return answer;
+                });
+            }
         }
     }
 

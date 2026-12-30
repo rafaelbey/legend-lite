@@ -29,12 +29,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * THE ANSWER READ IN THE LIBRARY'S MEMORY IS THE ANSWER READ AS A STRING (stage S, step S4; {@link RustDialectAnswer}):
+ * THE ANSWER READ IN THE LIBRARY'S MEMORY IS THE ANSWER READ AS A STRING (stage S, step S4; {@link RustDialectAnswer},
+ * {@link Lite#dialectAnswer}):
  * the hand-off decodes a large answer's SQL text straight from the library's bytes, so that the JVM's heap holds it as
  * main's own heap holds main's text and no more. Held here: every form the library answers text in, over every JSON
  * escape and every width of UTF-8, gives the nodes {@code Json.parse} gives of the same bytes as a {@code String};
  * whatever is not strictly such an answer is left to {@code Json.parse}, its errors its own; real answers of the
- * library read both ways are the same; and an answer is freed when its reader throws.
+ * library read both ways are the same; and an answer is the library's until it is closed, a refusal's freed at once.
  */
 class RustDialectAnswerTest {
 
@@ -233,22 +234,28 @@ class RustDialectAnswerTest {
     }
 
     @Test
-    void anAnswerIsFreedWhenItsReaderThrows() {
+    void anAnswerIsTheLibrarysUntilItIsClosed_andARefusalIsFreed() {
         Lite lite = Lite.shared();
         assertEquals(0, lite.unfreed());
-        IllegalStateException thrown = assertThrows(IllegalStateException.class,
-                () -> lite.dialect("{\"dialect\":\"DuckDb\"}", "facts", "{}", (answer, from, to) -> {
-                    assertEquals(1, lite.unfreed());
-                    assertEquals('{', (char) answer.get(JAVA_BYTE, from));
-                    assertEquals('}', (char) answer.get(JAVA_BYTE, to - 1));
-                    assertEquals(to, answer.byteSize());
-                    throw new IllegalStateException("the reader's own");
-                }));
+        String asText = lite.dialect("{\"dialect\":\"DuckDb\"}", "facts", "{}");
+        IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> {
+            try (Lite.Answer answer = lite.dialectAnswer("{\"dialect\":\"DuckDb\"}", "facts", "{}")) {
+                assertEquals(1, lite.unfreed());
+                assertEquals(answer.to(), answer.bytes().byteSize());
+                assertEquals("OK\n" + asText, new String(answer.bytes().toArray(JAVA_BYTE), StandardCharsets.UTF_8));
+                assertEquals(asText, new String(answer.bytes().asSlice(answer.from(), answer.to() - answer.from())
+                        .toArray(JAVA_BYTE), StandardCharsets.UTF_8));
+                // closed twice is freed once
+                answer.close();
+                assertEquals(0, lite.unfreed());
+                throw new IllegalStateException("the reader's own");
+            }
+        });
         assertEquals("the reader's own", thrown.getMessage());
         assertEquals(0, lite.unfreed());
-        // a refusal is thrown as the String-returning call throws it
+        // a refusal is thrown as the String-returning call throws it, its answer freed
         LiteRefusal refused = assertThrows(LiteRefusal.class,
-                () -> lite.dialect("{\"dialect\":\"NoSuch\"}", "facts", "{}", (answer, from, to) -> "read"));
+                () -> lite.dialectAnswer("{\"dialect\":\"NoSuch\"}", "facts", "{}"));
         LiteRefusal refusedAsText = assertThrows(LiteRefusal.class,
                 () -> lite.dialect("{\"dialect\":\"NoSuch\"}", "facts", "{}"));
         assertEquals(refusedAsText.kind(), refused.kind());
