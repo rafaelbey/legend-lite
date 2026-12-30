@@ -82,3 +82,41 @@ Lock stack of current Java thread (top to bottom):
 [75.556s][info][gc] GC(280) Pause Full (G1 Compaction Pause) 290M->290M(512M) 4.377ms
 [75.570s][info][gc] GC(281) Pause Full (G1 Compaction Pause) 290M->290M(512M) 13.190ms
 [75.570s][info][gc] GC(278) Concurrent Mark Cycle 18.380ms
+# 5. the swapped JVM, -Xmx512m, DuckDb, DATETIME_CANON_TEXT nested 13 over a literal (main answers it): the Java frames at the first OutOfMemoryError, then the gc log's last 4 lines
+Java frames: (J=compiled Java code, j=interpreted, Vv=VM code)
+v  ~RuntimeStub::C1 Runtime new_type_array_blob 0x00000001244e53b4
+J 130 c1 java.util.Arrays.copyOfRange([BII)[B java.base@25.0.4 (82 bytes) @ 0x000000011cf91344 [0x000000011cf908c0+0x0000000000000a84]
+J 363 c1 java.lang.String.<init>(Ljava/lang/AbstractStringBuilder;Ljava/lang/Void;)V java.base@25.0.4 (98 bytes) @ 0x000000011cfdb194 [0x000000011cfdac80+0x0000000000000514]
+J 362 c1 java.lang.StringBuilder.toString()Ljava/lang/String; java.base@25.0.4 (20 bytes) @ 0x000000011cfdaa70 [0x000000011cfda840+0x0000000000000230]
+j  com.legend.json.Json$Parser.finishString(I)Ljava/lang/String;+68
+J 955% c2 com.legend.json.Json$Parser.parseString()Ljava/lang/String; (148 bytes) @ 0x0000000124b46260 [0x0000000124b45ac0+0x00000000000007a0]
+J 758 c1 com.legend.json.Json$Parser.parseValue()Lcom/legend/json/Json$Node; (136 bytes) @ 0x000000011d0669f4 [0x000000011d065f00+0x0000000000000af4]
+j  com.legend.json.Json$Parser.parseObject()Lcom/legend/json/Json$Obj;+84
+J 758 c1 com.legend.json.Json$Parser.parseValue()Lcom/legend/json/Json$Node; (136 bytes) @ 0x000000011d066784 [0x000000011d065f00+0x0000000000000884]
+j  com.legend.json.Json$Parser.parseObject()Lcom/legend/json/Json$Obj;+84
+J 758 c1 com.legend.json.Json$Parser.parseValue()Lcom/legend/json/Json$Node; (136 bytes) @ 0x000000011d066784 [0x000000011d065f00+0x0000000000000884]
+j  com.legend.json.Json.parse(Ljava/lang/String;Lcom/legend/json/Json$Config;)Lcom/legend/json/Json$Node;+15
+j  com.legend.ffi.RustDialect.asked(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/legend/json/Json$Node;+83
+[2.496s][info][gc] GC(8) Pause Young (Normal) (G1 Humongous Allocation) 362M->362M(512M) 1.138ms
+[2.499s][info][gc] GC(9) Pause Full (G1 Compaction Pause) 362M->362M(512M) 2.778ms
+[2.502s][info][gc] GC(10) Pause Full (G1 Compaction Pause) 362M->362M(512M) 3.099ms
+[2.502s][info][gc] GC(7) Concurrent Mark Cycle 7.150ms
+# 5. the swapped JVM, -Xmx4096m, MariaDb, the pick nested 25 (main answers it): the Java frames at the first OutOfMemoryError, then the gc log's last 4 lines
+Java frames: (J=compiled Java code, j=interpreted, Vv=VM code)
+v  ~RuntimeStub::C1 Runtime new_type_array_blob 0x00000001214e53b4
+J 376 c1 java.util.Arrays.copyOf([BI)[B java.base@25.0.4 (33 bytes) @ 0x0000000119fdec1c [0x0000000119fde900+0x000000000000031c]
+J 769 c1 java.lang.AbstractStringBuilder.ensureCapacityNewCoder([BBIIB)[B java.base@25.0.4 (125 bytes) @ 0x000000011a0651d8 [0x000000011a065000+0x00000000000001d8]
+J 997% c2 com.legend.json.Json$Parser.finishString(I)Ljava/lang/String; (392 bytes) @ 0x0000000121b45b1c [0x0000000121b45a40+0x00000000000000dc]
+J 741 c1 com.legend.json.Json$Parser.parseString()Ljava/lang/String; (148 bytes) @ 0x000000011a05b2c0 [0x000000011a05aa80+0x0000000000000840]
+J 745 c1 com.legend.json.Json$Parser.parseValue()Lcom/legend/json/Json$Node; (136 bytes) @ 0x000000011a05fbf4 [0x000000011a05f100+0x0000000000000af4]
+J 889 c1 com.legend.json.Json$Parser.parseObject()Lcom/legend/json/Json$Obj; (203 bytes) @ 0x000000011a0887a0 [0x000000011a087c00+0x0000000000000ba0]
+J 745 c1 com.legend.json.Json$Parser.parseValue()Lcom/legend/json/Json$Node; (136 bytes) @ 0x000000011a05f984 [0x000000011a05f100+0x0000000000000884]
+j  com.legend.json.Json$Parser.parseObject()Lcom/legend/json/Json$Obj;+84
+J 745 c1 com.legend.json.Json$Parser.parseValue()Lcom/legend/json/Json$Node; (136 bytes) @ 0x000000011a05f984 [0x000000011a05f100+0x0000000000000884]
+j  com.legend.json.Json.parse(Ljava/lang/String;Lcom/legend/json/Json$Config;)Lcom/legend/json/Json$Node;+15
+j  com.legend.ffi.RustDialect.asked(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/legend/json/Json$Node;+83
+j  com.legend.ffi.RustDialect.call(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/legend/json/Json$Node;+3
+[16.904s][info][gc] GC(19) Pause Young (Normal) (G1 Humongous Allocation) 3418M->3418M(4096M) 0.418ms
+[16.907s][info][gc] GC(20) Pause Full (G1 Compaction Pause) 3418M->2866M(4096M) 2.471ms
+[16.966s][info][gc] GC(21) Pause Full (G1 Compaction Pause) 2866M->2866M(4096M) 59.675ms
+[16.967s][info][gc] GC(18) Concurrent Mark Cycle 62.700ms

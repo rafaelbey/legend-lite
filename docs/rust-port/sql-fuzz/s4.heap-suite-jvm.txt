@@ -19,3 +19,19 @@ Duser.timezone=GMT -Duser.language=en -Duser.country=US -Dfile.encoding=UTF-8 -D
      intx ThreadStackSize                          = 2048                                   {pd product} {default}
 openjdk version "25.0.4" 2026-07-21 LTS
 OpenJDK Runtime Environment Zulu25.36+15-CA (build 25.0.4+7-LTS)
+# AT RUN TIME (the lead worktree's bazel-testlogs, 915 test.log files; each junit run prints its heap line, "[bazel] heap: live peak ... of <N> MB"): the <N> of the 373 logs that hold the line
+   8 256 MB
+ 122 512 MB
+  80 768 MB
+  90 1024 MB
+   3 1280 MB
+   5 1536 MB
+  25 2048 MB
+   2 2816 MB
+   5 3072 MB
+  33 4096 MB
+# //core_rust:seam_tests test.log:
+[bazel] heap: live peak 6 MB (in use after a full collection, 0 asked for to measure it), peak 331 MB before a collection, of 512 MB
+# the gate's command (core_rust/swap/gate.sh line 45; port-scratch/stageS/tools/gate_run.sh's BAZEL_ARGS are the caches and --local_test_jobs=2): no --jvmopt, no --test_arg, no JAVA_TOOL_OPTIONS; the repo's .bazelrc has none; there is no ~/.bazelrc
+45:$BAZEL test //... --keep_going ${BAZEL_ARGS:-} "--//core_rust:swap=//core_rust:$LAYER" \
+50:step unset-suite $BAZEL test //... --keep_going ${BAZEL_ARGS:-} --build_event_json_file="$OUT/unset.bep.json"

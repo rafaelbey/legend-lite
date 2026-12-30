@@ -248,3 +248,8 @@ rust native BigQuery dk18: PROBE A sql 132545635 utf8-bytes fnv1a64 e6d450734361
   swap  no-Xmx     answers to 17 (202.5 s, 3009 MiB) ; no non-answer asked
   rust  native     answers to 17 (302.5 s, 1632 MiB) ; no non-answer asked
   answers (chars, fnv1a64) identical on every side at every level answered: YES
+# ---- main's Java, SQLite dc17 at -Xmx4096m and -Xmx8192m (the two beside each other; round 7's cells were cut off at 1,800 s under load 25-36)
+# 2026-12-29 20:24:00 Now drawing from 'AC Power' load 23.04 14.17 7.76 tip 5759cc9842; the two SQLite cells beside each other
+main -Xmx4096m SQLite dc17: R A 450009614 b019f888e43ba8e5 1614490 | wall 1614.6 s rss 1659 MiB | maxMemory 4096 MiB | load 3.40 3.41 4.13
+main -Xmx8192m SQLite dc17: R A 450009614 b019f888e43ba8e5 1644098 | wall 1644.3 s rss 1467 MiB | maxMemory 8192 MiB | load 3.52 3.45 4.12
+# end 2026-12-29 20:51:24

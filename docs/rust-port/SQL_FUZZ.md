@@ -1590,7 +1590,7 @@ commits; the failing depth at the base (struct literals 7,000, 8,000, 9,000 at M
 ## Round 10 (2026-12-29; stage S step S4, helper `heap`, branch `stageS-heap`): the heap rows measured at the suite's JVM settings -- the suite's JVMs carry `-Xmx`, and at 512 MB and 4,096 MB the hand-off answers one level under main
 
 Docs and the list only: no source changed, nothing was tuned. Every cell below was taken on AC through `heavy.sh`
-(2026-12-29 16:56 to 20:19; no run void), at the tip `5759cc9842`: main's Java on main's jars (by cquery; byte-identical to the jars
+(2026-12-29 16:56 to 20:51; no run void), at the tip `5759cc9842`: main's Java on main's jars (by cquery; byte-identical to the jars
 of rounds 5 and 7), the SWAPPED JVM on `//core_rust:sql`'s class path (by cquery; every dialect measured resolves to
 `core_rust_libsql_doors.jar`) with the release `liblite_ffi` of the tip, and Rust natively (the release probe, one
 call a process); `DepthMain.java` `hash`, a fresh JVM a cell, a platform thread (no `-Xss`: 2 MB). Other helpers'
@@ -1602,7 +1602,10 @@ a direction. Evidence: `sql-fuzz/s4.heap-suite-jvm.txt`, `s4.heap-pick.txt`, `s4
 
 `tools/junit/defs.bzl` appends `-Xmx<memory_mb>m` to every `junit_test` (and fails a `-Xmx` in `jvm_flags`), and
 `junit_test` is the one way a test is declared (one allowlisted `java_test`, `//core:planner_on_java_base_test`, has
-no `-Xmx`; `.bazelrc` has no `--jvmopt`). Read off the built launchers of the lead's output base (376 JUnit
+no `-Xmx`; `.bazelrc` has no `--jvmopt`). The gate's command (`core_rust/swap/gate.sh`: `bazel test //...` with the swap flag) adds
+no JVM option, and at run time each JUnit run prints its heap: the 373 `test.log`s of the lead's `bazel-testlogs`
+that hold the line say 256 MB x8, 512 MB x122, 768 MB x80, 1,024 MB x90, 1,280 MB x3, 1,536 MB x5, 2,048 MB x25,
+2,816 MB x2, 3,072 MB x5, 4,096 MB x33 -- none 16,384. Read off the built launchers of the lead's output base (376 JUnit
 launchers): EVERY one carries `-Xmx` -- 256m x8, 512m x111, 768m x63, 1024m x92, 1280m x3, 1536m x5, 2048m x35,
 2816m x2, 3072m x5, 4096m x52 (one target of 8192 in the BUILD files was not built there) -- and none carries
 `-Xss`. `//core_rust:seam_tests` runs at `-Xmx512m`. The 16 GiB of `port-scratch/stageS/SQL_GATE.md` ("no -Xmx: the
@@ -1645,13 +1648,13 @@ battery voided are re-taken here.
 | | 8192m | 12; 13: StringBuilder | 12; 13: the cap | |
 | | no `-Xmx` | 12 (1,795,162,045 chars); 13: StringBuilder | 12 (14,776 MiB resident); 13: the cap | |
 | SQLite (x2) | 512m | 15; 16: heap | 15; 16: heap | 17 (18 not asked) |
-| | 4096m, 8192m | 16; 17 no answer in 1,800 s under load (round 7: a cut-off) | 17 (206 s) | |
+| | 4096m, 8192m | 17 (1,615 and 1,644 s; round 7's cut-off at 1,800 s was the load) | 17 (206 s) | |
 | | no `-Xmx` | 17 (450,009,614 chars, 1,663 s); 18 not asked | 17 (203 s); 18 not asked | |
 | BigQuery (x2) | 512m, 4096m, 8192m | 18 (132,545,635 chars, 706 to 711 s); 19 not asked | 18 (549 to 554 s) | 18 (762 s) |
 | | no `-Xmx` | 18 (732 s); 19 not asked | 18 (545 s) | |
 
 At no `-Xmx` and at 8,192 MB the swapped product equals main at every level asked. At 512 MB (DuckDb) and at
-4,096 MB (DuckDb, Databricks) it answers one level less, the same hand-off cause as the pick. Nowhere measured does
+4,096 MB (DuckDb, Databricks) it answers one level less, the same hand-off cause as the pick (the same frame at DuckDb 13 levels, below). Nowhere measured does
 the swapped JVM answer a level main's heap ends at (the list's `behaviour-not-ruled heap` row is the NATIVE library's:
 Rust alone answers DuckDb 14 and 15 and Databricks 11 and 12 whatever a JVM's heap is). SQLite and BigQuery do not
 reach main's end: the text passes a StringBuilder at 20 and 23 levels, and main's walk is about three times a level's
@@ -1668,7 +1671,9 @@ exists (213,909,542 bytes, Latin-1), 330 MB at the two full collections before t
 builder's buffer), and the builder's next buffer does not fit 512 MB. Main at the same cell ends with 290 MB live
 and answers. So the hand-off's peak is the answer's String plus the builder's old and new buffers, where main's is its
 StringBuilder's buffers and the `toString` (13,574 MiB resident against main's 4,653 MiB for the 1.64 GB text at
-no `-Xmx`). This replaces round 5's "read, not profiled". Not tuned (the brief: no tuning of levels below
+no `-Xmx`). The same frame ends two more cells (measured): DuckDb's canon nest of 13 levels at `-Xmx512m`
+(`finishString`'s `StringBuilder.toString`, 362 MB live) and MariaDb's pick of 25 levels at `-Xmx4096m` (the
+builder's growth, 2,866 MB live). This replaces round 5's "read, not profiled". Not tuned (the brief: no tuning of levels below
 the suite's settings; the fix is `core_rust`'s Java -- read `sql` out of the answer without a second whole copy).
 
 ### The canon pre-walk bound refuses nothing main answers (measured at DuckDb, the least text a level; no `-Xmx`)
@@ -1691,9 +1696,14 @@ writer's: `java.lang.OutOfMemoryError: the SQL text is longer than the 214748364
 in the writer's cap after the walk (MongoDb, ClickHouse; Databricks from 13), and 16 are refused before the walk.
 The least 15-level text is DuckDb's over a column, 1,133,563,604 chars, so a 16-level text is at least three times
 that at every one of them (inferred from the measured growth; held by the unit test's lemma): no heap lets main
-answer what the count refuses. At a smaller heap main answers fewer levels, never more. The other rule (23 levels
-anywhere) is not measurable on main (its walk at 23 is days): Rust's refusal there is the listed crash-to-error
-row, unchanged.
+answer what the count refuses. At a smaller heap main answers fewer levels, never more.
+
+That is the COUNT (16 direct levels, the statement's own column). The other rule, 23 levels anywhere, is not this
+round's and is not shown to refuse nothing main answers: at the never-read subselect column it refuses (Rust,
+measured: `DATETIME_CANON_TEXT nested 23 deep ...`, `OutOfMemoryError`) a statement main would ANSWER with the same
+29 chars after its walk -- 321 s at 15 levels and 1,006 s at 16 (measured), three times a level's, so about a
+month at 23 (inferred; not measurable). The list's row for the 23 bound says main has "no end" there; at this
+position its end is an answer, given that time.
 
 ### Not done / open
 
@@ -1705,7 +1715,11 @@ row, unchanged.
    file both rows under `resource-limit, heap-dependent`.
 2. Not reached by any saved or suite input (the largest saved answer is 6,242,954 chars; the first lost level is a
    text of 188 million chars at 512 MB).
-3. SQLite 18 and BigQuery 19 were not asked on any side (main's walk: about 1.5 h and 0.7 h a cell, inferred from
+3. Of the suite's settings only 512 MB and 4,096 MB were measured (and 8,192 MB); 256 MB to 3,072 MB were not: the
+   level lost there is inferred (the same peak against a smaller heap).
+4. `port-scratch/stageS/SQL_GATE.md` states the suite's JVMs run with no `-Xmx` (its section on the suite's JVMs
+   and the two decisions that lean on it): the lead's to correct.
+5. SQLite 18 and BigQuery 19 were not asked on any side (main's walk: about 1.5 h and 0.7 h a cell, inferred from
    the growth); main's end there is its time, not its heap, up to the levels asked.
 
 ## Open
