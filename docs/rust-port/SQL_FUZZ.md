@@ -1591,9 +1591,11 @@ commits; the failing depth at the base (struct literals 7,000, 8,000, 9,000 at M
 
 ## Round 10 (2026-12-29; stage S step S4, helper `types2`, branch `stageS-types2`): the type table has no bound of its own, and round 9's evidence on AC
 
-**Every number here was taken ON AC POWER through `heavy.sh`** (no sleep, no battery during any run) unless a line
-says otherwise; the machine's load average is beside each run in the evidence files (2 to 24: other helpers' jobs ran
-in the second slot). Suite JVM settings everywhere: JDK 25.0.4, no `-Xmx` (16 GiB ergonomic heap), no `-Xss`; main's
+**Every number here was taken ON AC POWER**, and every run of main's Java, of the swapped product and of the
+check set **through `heavy.sh`** (no sleep, no battery during any run); the machine's load average is beside each
+run in the evidence files (2 to 24: other helpers' jobs ran in the second slot). Outside `heavy.sh`, direct and
+direction-grade: the native probes of a few milliseconds (H2, Snowflake's chain), the samples, and section 1's
+cause (8 GB in 11 s; 74 microseconds). Suite JVM settings everywhere: JDK 25.0.4, no `-Xmx` (16 GiB ergonomic heap), no `-Xss`; main's
 dialect classes loaded from `core_libsql_dialect.jar` by a loader of their own beside the swapped class path, on a
 thread of 2 GiB; one fresh JVM a cell. Evidence: `sql-fuzz/s4.types2-base.txt`, `-ladder.txt`, `-doubling.txt`,
 `-holders.txt`, `-cells.txt`, `-checks.txt`.
@@ -1729,12 +1731,19 @@ otherwise, 0 different. The 36 alone, natively: 94 s, 3.8 GB peak resident.
    input of this round reaches it with a doubled type (not measured).
 3. A refusal at the name's limit still builds up to the limit: 2 to 3 s and 8 to 12 GB natively, 30 s at BigQuery
    (`bq_type` holds no names). Main's own time to its `OutOfMemoryError` there was not separated from the cell's.
-4. `sql_type_text`'s cut is ended by the seam; a caller of a dialect that does not go through `seam::answered`
-   (unit tests) gets the cut text.
+4. `sql_type_text`'s cut is ended by the seam (MEASURED through it: a cast to the doubled type at MongoDb, whose
+   refusal names the type -- main `OutOfMemoryError`, swapped the cap's refusal). A caller of a dialect that does
+   not go through `seam::answered` (unit tests) gets the cut text, and its thread stays marked -- further type
+   texts on it are empty -- until a seam call on that thread takes the mark. No thread is entered under
+   `seam::answer` (READ: the one hop, `stack::on_deep_stack`, runs `answered` itself on the new thread).
 5. **What "every walk" rests on**: the measured cells (nine holders of the doubled type, 12 dialects,
    `query.renderStatement`, and `passed`) and a READ, by signature, of lite-dialect's functions over `&SqlType`
    (`null_as`, `wide`, `held_as_itself`, `branch_promote` looked at: none recurses). Not read through: Postgres's
-   `decode` and `held`, which build a piece a level of the type. Not measured: two EQUAL types that are different
+   `decode` and `held`, which build a piece a level of the type. READ, not measured, and NOT made linear:
+   `cast_type_name`'s Map arm spells key and value each time, so a map whose key and value are one object, nested,
+   is two to the levels of spelling where the map's name is a constant (Snowflake's `OBJECT`, Postgres's
+   `JSONB[]`) -- the pattern 2b removed for structs; whether main's constructors make such a map was not looked
+   at. Not measured: two EQUAL types that are different
    objects all the way down (`==` then walks both, as Java's `equals` does), a `{:?}` of a type outside
    `TypeMemo::keyed`, the other ops.
 
