@@ -8,80 +8,102 @@ Inputs: port-scratch/stageS/s4/canon23/tools/gen.py -- a nest of DATETIME_CANON_
   onN      ... FROM t AS t0 INNER JOIN t AS t1 ON <nest> IS NULL                   orderN  ... ORDER BY <nest>
 A line `R A chars fnv ms` is an answer; `R E` an error; `NO ANSWER in 300 s` is the runner's cut-off, NOT an end of main's.
 
+== GROWTH (tools/growth.py) ==
+main, a never-read subselect column (unreadN), the cells where the text is gone: seconds by level; ratio a level; level 23 INFERRED = last time x (last ratio)^(23-last)
+-Xmx4096m DuckDb     chars 29 fnv c24921b86356f004 | 10:0.89s 11:2.64s 12:8.23s 13:27.99s | x a level 2.98 3.12 3.40 | 23: 5761911 s = 66.7 days INFERRED
+-Xmx4096m SQLite     chars 29 fnv c24921b86356f004 | 10:0.91s 11:2.74s 12:8.57s 13:27.84s | x a level 3.00 3.13 3.25 | 23: 3642350 s = 42.2 days INFERRED
+-Xmx512m  ClickHouse chars 343 fnv 500f4fdfca2dbb38 | 9:0.30s 11:2.63s 12:8.56s | x a level 2.94 3.26 | 23: 3737562 s = 43.3 days INFERRED
+-Xmx512m  DuckDb     chars 29 fnv c24921b86356f004 | 9:0.30s 10:0.85s 11:2.62s 12:8.32s 13:29.21s | x a level 2.86 3.09 3.17 3.51 | 23: 8307117 s = 96.1 days INFERRED | MEASURED at 23: no answer in 300 s
+-Xmx512m  H2         chars 35 fnv d5a3d51915ffb196 | 9:0.08s 11:0.36s 12:1.04s 13:3.13s 14:10.16s | x a level 2.18 2.89 3.00 3.24 | 23: 404117 s = 4.7 days INFERRED | MEASURED at 23: no answer in 300 s
+-Xmx512m  Postgres   chars 35 fnv d5a3d51915ffb196 | 9:0.31s 11:2.77s 12:8.77s | x a level 2.97 3.17 | 23: 2851195 s = 33.0 days INFERRED
+-Xmx512m  SQLite     chars 29 fnv c24921b86356f004 | 9:0.32s 10:0.89s 11:2.68s 12:8.39s 13:27.05s | x a level 2.82 3.02 3.13 3.22 | 23: 3272141 s = 37.9 days INFERRED | MEASURED at 23: no answer in 300 s
+-Xmx512m  Snowflake  chars 39 fnv 3abd8562c14f7d86 | 9:0.30s 11:2.64s 12:8.47s | x a level 2.97 3.21 | 23: 3188498 s = 36.9 days INFERRED
+
+== RAW: Rust natively at the dropped cells, levels 12 to 14 (runs/rustladder.txt) ==
+rust native DuckDb unread12: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 1777.6 ms | wall 2.1 s rss 4 MiB | load 4.29 4.18 4.04
+rust native DuckDb unread13: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 5748.8 ms | wall 5.8 s rss 4 MiB | load 4.26 4.17 4.04
+rust native DuckDb unread14: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 18493.3 ms | wall 18.9 s rss 4 MiB | load 4.30 4.19 4.05
+rust native H2 unread12: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 1241.7 ms | wall 1.6 s rss 4 MiB | load 4.30 4.19 4.05
+rust native H2 unread13: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 3755.0 ms | wall 4.2 s rss 5 MiB | load 4.20 4.17 4.04
+rust native H2 unread14: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 11122.8 ms | wall 11.6 s rss 5 MiB | load 4.39 4.22 4.06
+rust native SQLite unread12: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 2020.7 ms | wall 2.1 s rss 4 MiB | load 4.44 4.23 4.06
+rust native SQLite unread13: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 6455.4 ms | wall 6.8 s rss 4 MiB | load 4.48 4.24 4.07
+rust native SQLite unread14: PROBE A sql 29 utf8-bytes fnv1a64 c24921b86356f004 (answer 75 bytes) 20325.1 ms | wall 20.5 s rss 5 MiB | load 4.81 4.34 4.11
+
 == SCREEN (tools/screen.py over runs/screen.txt + runs/rust911.txt): main -Xmx512m, levels 9 and 11, six shapes x 12 dialects; Rust natively beside ==
 shape dialect | main chars@9 ms@9 | chars@11 ms@11 | text x | time x | rust same@9,@11 | flag
 unread DuckDb | 29 297 | 29 2621 | 1.0 | 8.8 | same,same |  DROPPED
 unread SQLite | 29 315 | 29 2678 | 1.0 | 8.5 | same,same |  DROPPED
-unread BigQuery | 257548 116 | 1032076 419 | 4.0 | 3.6 | same,same | SLOW-GROWTH
+unread BigQuery | 257548 116 | 1032076 419 | 4.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
 unread H2 | 35 76 | 35 361 | 1.0 | 4.8 | same,same |  DROPPED
 unread Postgres | 35 314 | 35 2766 | 1.0 | 8.8 | same,same |  DROPPED
-unread MariaDb | 2667010 121 | 24003382 423 | 9.0 | 3.5 | same,same | SLOW-GROWTH
-unread MySql | 2667010 123 | 24003382 455 | 9.0 | 3.7 | same,same | SLOW-GROWTH
-unread MongoDb | 6685759 123 | 60171031 411 | 9.0 | 3.3 | same,same | SLOW-GROWTH
+unread MariaDb | 2667010 121 | 24003382 423 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+unread MySql | 2667010 123 | 24003382 455 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+unread MongoDb | 6685759 123 | 60171031 411 | 9.0 | 3.3 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
 unread ClickHouse | 343 305 | 343 2628 | 1.0 | 8.6 | same,same |  DROPPED
 unread Snowflake | 39 299 | 39 2636 | 1.0 | 8.8 | same,same |  DROPPED
-unread Trino | 2745738 109 | 24711966 420 | 9.0 | 3.9 | same,same | SLOW-GROWTH
-unread Databricks | 28049400 223 | ERR 1500.0 | - | - | same,DIFF:(448790520, 'eece8045035837b8') | ERR R E java.lang.OutOfMemoryError: Java heap space 1413 DIFFERENT
+unread Trino | 2745738 109 | 24711966 420 | 9.0 | 3.9 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+unread Databricks | 28049400 223 | ERR 1500.0 | - | - | same,DIFF:(448790520, 'eece8045035837b8') | ERR R E java.lang.OutOfMemoryError: Java heap space 1413 = main ends in its 512 MB heap where Rust NATIVELY (no JVM heap) answers: the heap-dependent row, not the 23 rule
 read DuckDb | 1554908 450 | 13994564 3973 | 9.0 | 8.8 | same,same | 
 read SQLite | 1257548 528 | 5058548 4235 | 4.0 | 8.0 | same,same | 
-read BigQuery | 257548 118 | 1032076 416 | 4.0 | 3.5 | same,same | SLOW-GROWTH
+read BigQuery | 257548 118 | 1032076 416 | 4.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
 read H2 | 2125692 226 | 19131804 1561 | 9.0 | 6.9 | same,same | 
 read Postgres | 1987899 467 | 17891763 4121 | 9.0 | 8.8 | same,same | 
-read MariaDb | 2667010 120 | 24003382 436 | 9.0 | 3.6 | same,same | SLOW-GROWTH
-read MySql | 2667010 122 | 24003382 459 | 9.0 | 3.8 | same,same | SLOW-GROWTH
-read MongoDb | 6685759 125 | 60171031 419 | 9.0 | 3.4 | same,same | SLOW-GROWTH
+read MariaDb | 2667010 120 | 24003382 436 | 9.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+read MySql | 2667010 122 | 24003382 459 | 9.0 | 3.8 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+read MongoDb | 6685759 125 | 60171031 419 | 9.0 | 3.4 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
 read ClickHouse | 3287238 484 | 29583726 4206 | 9.0 | 8.7 | same,same | 
 read Snowflake | 2401221 478 | 21611829 4127 | 9.0 | 8.6 | same,same | 
 read Trino | 2745738 105 | 24711966 422 | 9.0 | 4.0 | same,same | 
-read Databricks | 28049400 223 | ERR 1500.0 | - | - | same,DIFF:(448790520, '8a7300b48653a632') | ERR R E java.lang.OutOfMemoryError: Java heap space 1400 DIFFERENT
+read Databricks | 28049400 223 | ERR 1500.0 | - | - | same,DIFF:(448790520, '8a7300b48653a632') | ERR R E java.lang.OutOfMemoryError: Java heap space 1400 = main ends in its 512 MB heap where Rust NATIVELY (no JVM heap) answers: the heap-dependent row, not the 23 rule
 upper DuckDb | 1554915 212 | 13994571 1512 | 9.0 | 7.1 | same,same | 
 upper SQLite | 1257555 279 | 5058555 1717 | 4.0 | 6.2 | same,same | 
-upper BigQuery | 257496 118 | 1032024 409 | 4.0 | 3.5 | same,same | SLOW-GROWTH
+upper BigQuery | 257496 118 | 1032024 409 | 4.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
 upper H2 | 2125699 230 | 19131811 1565 | 9.0 | 6.8 | same,same | 
 upper Postgres | 1987906 239 | 17891770 1595 | 9.0 | 6.7 | same,same | 
-upper MariaDb | 2666958 119 | 24003330 396 | 9.0 | 3.3 | same,same | SLOW-GROWTH
-upper MySql | 2666958 123 | 24003330 431 | 9.0 | 3.5 | same,same | SLOW-GROWTH
-upper MongoDb | 6685733 126 | 60171005 432 | 9.0 | 3.4 | same,same | SLOW-GROWTH
+upper MariaDb | 2666958 119 | 24003330 396 | 9.0 | 3.3 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+upper MySql | 2666958 123 | 24003330 431 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+upper MongoDb | 6685733 126 | 60171005 432 | 9.0 | 3.4 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
 upper ClickHouse | 3287249 234 | 29583737 1610 | 9.0 | 6.9 | same,same | 
 upper Snowflake | 2401228 239 | 21611836 1620 | 9.0 | 6.8 | same,same | 
-upper Trino | 2745686 105 | 24711914 380 | 9.0 | 3.6 | same,same | SLOW-GROWTH
-upper Databricks | 28049348 243 | ERR 1500.0 | - | - | same,DIFF:(448790468, 'c4421ab0914dd117') | ERR R E java.lang.OutOfMemoryError: Java heap space 1422 DIFFERENT
-where DuckDb | 1554927 90 | 13994583 340 | 9.0 | 3.8 | same,same | SLOW-GROWTH
-where SQLite | 1257567 143 | 5058567 479 | 4.0 | 3.3 | same,same | SLOW-GROWTH
-where BigQuery | 257512 117 | 1032040 416 | 4.0 | 3.6 | same,same | SLOW-GROWTH
-where H2 | 2125713 107 | 19131825 399 | 9.0 | 3.7 | same,same | SLOW-GROWTH
-where Postgres | 1987920 99 | 17891784 338 | 9.0 | 3.4 | same,same | SLOW-GROWTH
-where MariaDb | 2666974 105 | 24003346 348 | 9.0 | 3.3 | same,same | SLOW-GROWTH
-where MySql | 2666974 104 | 24003346 352 | 9.0 | 3.4 | same,same | SLOW-GROWTH
-where MongoDb | 6685752 108 | 60171024 348 | 9.0 | 3.2 | same,same | SLOW-GROWTH
-where ClickHouse | 3287261 115 | 29583749 426 | 9.0 | 3.7 | same,same | SLOW-GROWTH
-where Snowflake | 2401244 112 | 21611852 405 | 9.0 | 3.6 | same,same | SLOW-GROWTH
-where Trino | 2745702 104 | 24711930 385 | 9.0 | 3.7 | same,same | SLOW-GROWTH
-where Databricks | 28049364 227 | ERR 1500.0 | - | - | same,DIFF:(448790484, '0ea86ecb99f10ba7') | ERR R E java.lang.OutOfMemoryError: Java heap space 1431 DIFFERENT
-on DuckDb | 1554937 89 | 13994593 343 | 9.0 | 3.9 | same,same | SLOW-GROWTH
+upper Trino | 2745686 105 | 24711914 380 | 9.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+upper Databricks | 28049348 243 | ERR 1500.0 | - | - | same,DIFF:(448790468, 'c4421ab0914dd117') | ERR R E java.lang.OutOfMemoryError: Java heap space 1422 = main ends in its 512 MB heap where Rust NATIVELY (no JVM heap) answers: the heap-dependent row, not the 23 rule
+where DuckDb | 1554927 90 | 13994583 340 | 9.0 | 3.8 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where SQLite | 1257567 143 | 5058567 479 | 4.0 | 3.3 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where BigQuery | 257512 117 | 1032040 416 | 4.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where H2 | 2125713 107 | 19131825 399 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where Postgres | 1987920 99 | 17891784 338 | 9.0 | 3.4 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where MariaDb | 2666974 105 | 24003346 348 | 9.0 | 3.3 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where MySql | 2666974 104 | 24003346 352 | 9.0 | 3.4 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where MongoDb | 6685752 108 | 60171024 348 | 9.0 | 3.2 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where ClickHouse | 3287261 115 | 29583749 426 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where Snowflake | 2401244 112 | 21611852 405 | 9.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where Trino | 2745702 104 | 24711930 385 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+where Databricks | 28049364 227 | ERR 1500.0 | - | - | same,DIFF:(448790484, '0ea86ecb99f10ba7') | ERR R E java.lang.OutOfMemoryError: Java heap space 1431 = main ends in its 512 MB heap where Rust NATIVELY (no JVM heap) answers: the heap-dependent row, not the 23 rule
+on DuckDb | 1554937 89 | 13994593 343 | 9.0 | 3.9 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
 on SQLite | ERR 1100.0 | ERR 1300.0 | - | - | both-err,both-err | ERR R E java.lang.OutOfMemoryError: Java heap space 1224
-on BigQuery | 3985682 128 | 35872142 408 | 9.0 | 3.2 | same,same | SLOW-GROWTH
-on H2 | 2125725 107 | 19131837 400 | 9.0 | 3.7 | same,same | SLOW-GROWTH
-on Postgres | 1987932 99 | 17891796 338 | 9.0 | 3.4 | same,same | SLOW-GROWTH
-on MariaDb | 2666988 109 | 24003360 352 | 9.0 | 3.2 | same,same | SLOW-GROWTH
-on MySql | 2666988 101 | 24003360 357 | 9.0 | 3.5 | same,same | SLOW-GROWTH
-on MongoDb | 6745200 94 | 60702864 305 | 9.0 | 3.2 | same,same | SLOW-GROWTH
-on ClickHouse | 3287275 124 | 29583763 435 | 9.0 | 3.5 | same,same | SLOW-GROWTH
-on Snowflake | 2401258 113 | 21611866 393 | 9.0 | 3.5 | same,same | SLOW-GROWTH
-on Trino | 2745716 105 | 24711944 394 | 9.0 | 3.8 | same,same | SLOW-GROWTH
-on Databricks | 28049378 241 | ERR 1500.0 | - | - | same,DIFF:(448790498, 'd7e03c496f3fba18') | ERR R E java.lang.OutOfMemoryError: Java heap space 1439 DIFFERENT
-order DuckDb | 1554933 95 | 13994589 347 | 9.0 | 3.7 | same,same | SLOW-GROWTH
+on BigQuery | 3985682 128 | 35872142 408 | 9.0 | 3.2 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on H2 | 2125725 107 | 19131837 400 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on Postgres | 1987932 99 | 17891796 338 | 9.0 | 3.4 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on MariaDb | 2666988 109 | 24003360 352 | 9.0 | 3.2 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on MySql | 2666988 101 | 24003360 357 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on MongoDb | 6745200 94 | 60702864 305 | 9.0 | 3.2 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on ClickHouse | 3287275 124 | 29583763 435 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on Snowflake | 2401258 113 | 21611866 393 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on Trino | 2745716 105 | 24711944 394 | 9.0 | 3.8 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+on Databricks | 28049378 241 | ERR 1500.0 | - | - | same,DIFF:(448790498, 'd7e03c496f3fba18') | ERR R E java.lang.OutOfMemoryError: Java heap space 1439 = main ends in its 512 MB heap where Rust NATIVELY (no JVM heap) answers: the heap-dependent row, not the 23 rule
+order DuckDb | 1554933 95 | 13994589 347 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
 order SQLite | ERR 1100.0 | ERR 1300.0 | - | - | both-err,both-err | ERR R E java.lang.OutOfMemoryError: Java heap space 1230
-order BigQuery | 3985674 126 | 35872134 406 | 9.0 | 3.2 | same,same | SLOW-GROWTH
-order H2 | 2125719 108 | 19131831 398 | 9.0 | 3.7 | same,same | SLOW-GROWTH
-order Postgres | 1987926 99 | 17891790 343 | 9.0 | 3.5 | same,same | SLOW-GROWTH
-order MariaDb | 5333901 123 | 48006645 445 | 9.0 | 3.6 | same,same | SLOW-GROWTH
-order MySql | 5333901 119 | 48006645 447 | 9.0 | 3.8 | same,same | SLOW-GROWTH
-order MongoDb | 13371210 155 | 120341754 566 | 9.0 | 3.7 | same,same | SLOW-GROWTH
-order ClickHouse | 3287267 117 | 29583755 426 | 9.0 | 3.6 | same,same | SLOW-GROWTH
-order Snowflake | 2401250 125 | 21611858 434 | 9.0 | 3.5 | same,same | SLOW-GROWTH
-order Trino | 2745708 109 | 24711936 388 | 9.0 | 3.6 | same,same | SLOW-GROWTH
-order Databricks | 28049370 240 | ERR 1500.0 | - | - | same,DIFF:(448790490, '42aa8cdf9edcff46') | ERR R E java.lang.OutOfMemoryError: Java heap space 1416 DIFFERENT
+order BigQuery | 3985674 126 | 35872134 406 | 9.0 | 3.2 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order H2 | 2125719 108 | 19131831 398 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order Postgres | 1987926 99 | 17891790 343 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order MariaDb | 5333901 123 | 48006645 445 | 9.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order MySql | 5333901 119 | 48006645 447 | 9.0 | 3.8 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order MongoDb | 13371210 155 | 120341754 566 | 9.0 | 3.7 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order ClickHouse | 3287267 117 | 29583755 426 | 9.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order Snowflake | 2401250 125 | 21611858 434 | 9.0 | 3.5 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order Trino | 2745708 109 | 24711936 388 | 9.0 | 3.6 | same,same | time under x4 (JVM floor at ~0.1 s; the text is WRITTEN and grows)
+order Databricks | 28049370 240 | ERR 1500.0 | - | - | same,DIFF:(448790490, '42aa8cdf9edcff46') | ERR R E java.lang.OutOfMemoryError: Java heap space 1416 = main ends in its 512 MB heap where Rust NATIVELY (no JVM heap) answers: the heap-dependent row, not the 23 rule
 
 == RAW: run1 (unread ladders 10..13 at 512m/4096m; level 23 at SQLite, BigQuery) ==
 # 2026-12-30 18:59:00 Now drawing from 'AC Power' load 2.06 2.19 3.21 lead tip cf5e465a72
@@ -135,6 +157,15 @@ main -Xmx4096m SQLite order9: R E java.lang.OutOfMemoryError: Required array len
 swap -Xmx512m SQLite on23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 5 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.18 4.29 4.01
 swap -Xmx512m SQLite order23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 5 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.18 4.29 4.01
 swap -Xmx512m H2 unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 7 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.18 4.29 4.01
+main -Xmx512m Postgres unread12: R A 35 d5a3d51915ffb196 8769 | wall 8.8 s rss 399 MiB | maxMemory 512 MiB | load 4.17 4.28 4.01
+main -Xmx512m ClickHouse unread12: R A 343 500f4fdfca2dbb38 8558 | wall 8.6 s rss 374 MiB | maxMemory 512 MiB | load 4.20 4.29 4.01
+main -Xmx512m Snowflake unread12: R A 39 3abd8562c14f7d86 8469 | wall 8.5 s rss 374 MiB | maxMemory 512 MiB | load 4.33 4.31 4.02
+main -Xmx4096m H2 unread13: R A 35 d5a3d51915ffb196 3164 | wall 3.2 s rss 679 MiB | maxMemory 4096 MiB | load 4.33 4.31 4.02
+swap -Xmx512m H2 unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 5 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 4.33 4.31 4.02
+main -Xmx512m H2 unread23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 3.96 4.12 4.01
+swap -Xmx512m DuckDb unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 4 | wall 0.1 s rss 74 MiB | maxMemory 512 MiB | load 3.96 4.12 4.01
+main -Xmx512m DuckDb unread23: NO ANSWER in 300 s (cut off by the runner: not an end) | load 4.03 4.19 4.08
+swap -Xmx4096m DuckDb unread23: R E java.lang.OutOfMemoryError: DATETIME_CANON_TEXT nested 23 deep writes its innermost operand 94143178827 times (8388608 where its repeated parts are bound): longer than the 2147483645 chars... 3 | wall 0.1 s rss 76 MiB | maxMemory 4096 MiB | load 4.03 4.19 4.08
 
 == RAW: run2 ==
 # 2026-12-30 19:12:32 Now drawing from 'AC Power' load 3.99 4.05 3.81 lead tip cf5e465a72; main = s3/depth/jars; swap = handoff/sjars (62f78777ac)
