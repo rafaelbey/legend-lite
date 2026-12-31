@@ -746,6 +746,11 @@ has 122 cases (the 37 and 85 of the rule's: the median round, each line from bot
 the Java identity equal, differing and not recorded, what a reference refuses, the settle with an injected clock). The tool's `reference` and `check` over the held takes'
 files give the same verdicts, unheld rows, red rows and screen figures as the lead's separate script (22 takes).
 
+**The owner's ruling of 2026-12-31 on the narrowing below** (asked with: 10% on pass, median latency, one-thread
+throughput and bytes a call; 20% on p95, p99 and N-thread throughput, 216 of 540 rows; up to 24 unstable tail rows
+printed and never red): "Accept 20% on tails and N-thread". The lines and the unheld rule are the owner's and move
+only on the owner's word. (Recorded after the re-freeze; not a design change.)
+
 **What this narrows, stated.** Every door keeps three rows at 10% (pass, p50, one-thread calls) and its bytes a call.
 216 of the 540 rows (tails and N-thread) are held at 20%, not 10%: a regression of 10% to 20% that shows ONLY in a
 tail or ONLY at N threads passes. The unheld tail rows (2 to 15 in-sample) are not held at all. Inside the screen's
