@@ -68,8 +68,8 @@
 #                                       the statements (its p50 141K ns and p99 2.0M ns are flat in every round of
 #                                       every take; its p95 is 172083 to 558250 ns in 53 of the 54 rounds of the
 #                                       record and all seventeen takes, N1 to N3 among them at 178042 to 282792,
-#                                       and 1929333 in M3's first; Java's is flat). What moves the edge: not found. The
-#                                       row has NO allowance here (0.0000).
+#                                       and 1929333 in M3's first; Java's is flat). What moves the edge: not found.
+#                                       The row has NO allowance here (0.0000).
 #   M1, M5               the screen     exit 2 (NO VERDICT); no red row in M1, one in M5 (large
 #                                       Trino/query.renderStatement p95_ns 1.206x, line 1.100x)
 # THE ALTERNATIVE, for the coordinator's call: a file that also counts M3, M4 and M6 was measured before N1 to N3
