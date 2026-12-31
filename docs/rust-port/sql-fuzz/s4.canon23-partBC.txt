@@ -1,0 +1,116 @@
+# S4 helper canon23, SECOND CALL (2026-12-30 19:51 to 21:21, AC throughout, one heavy.sh run `canon23`): parts A+, C and B of s4/canon23/NOW2.md.
+# MEASUREMENT ONLY: no src change, no tsv change, no fix. Lead tip f80dd8982b (worktree wtS-canon23 fast-forwarded to it).
+# main    = main's Java: main's jars by cquery (port-scratch/stageS/s3/depth/jars; main's Java unchanged since), JDK 25.0.4, a fresh JVM a cell, DepthMain `hash`
+#           (chars = UTF-8 bytes, FNV-1a 64, ms), the default 2 MB platform thread, -Xmx as named (s4/handoff/tools/cell.py; tools/cellk.py = the same with the load key).
+# native  = Rust natively: s4/handoff/bin/probe.tip (release; built at dccbc23624; `git diff --name-only dccbc23624 f80dd8982b -- rust/lite-dialect/src rust/lite-sql/src
+#           rust/lite-ffi/src` is empty: the tip's code), lite_dialect::dispatch on a 256 MB thread, alone in its process (rcell.py / tools/rcellk.py).
+# swap    = the swapped classpath of 62f78777ac (s4/handoff/sjars: three core_rust classes differ at the tip), used for two cells of part C only.
+# Lanes: J = JVM cells, ONE AT A TIME; N = native Rust cells, no JVM, running beside lane J (so two processes at most; each line carries the load).
+# A number is MEASURED where a raw line below carries it; everything else is marked INFERRED with its basis.
+
+
+== ANYTHING WHERE MAIN ANSWERS AND RUST DOES NOT (first, as asked) ==
+IN PROGRESS (20:06). None found so far: A+ level 17 is the same answer on both sides in the same time; both fuzz cases are refused on both sides.
+
+== A+: main at H2, the never-read subselect column (in/unreadN.json: the nest in a subselect column the outer select never reads), levels 17 and 18, -Xmx512m ==
+MEASURED (lane J / lane N, started together at 19:52:48, load 1.9 rising to 6.7: a Bazel test of this helper, the dump of part C, ran beside for 5 minutes):
+  main -Xmx512m H2 unread17:  answer, 35 chars, fnv d5a3d51915ffb196, 318.2 s, rss 372 MiB
+  Rust natively H2 unread17:  the same 35 bytes and fnv, 316.6 s, rss 5 MiB
+  (the first call's ladder at 512m: 15 = 31.8 s, 16 = 99.5 s: 17 is x3.20 of 16.)
+Level 18: IN PROGRESS (run last).
+
+== C: the full-size mutation test's two heaviest cases, 690536 and 632276 ==
+IN PROGRESS (20:06). Both cases are one mutation of one field: a decimalLit's value set to `1E+2147483647` (690536) / `1.01E+2147483647` (632276).
+MEASURED so far: main's Java does not build the call's tree at either heap: java.lang.ArithmeticException `BigInteger would overflow supported range` in 0.1 s,
+65 to 67 MiB (six cells: DepthMain's `loaded x E ...` lines below; the R lines' NullPointerException is DepthMain hashing a tree that never loaded, a tool artefact).
+Rust natively: OutOfMemoryError-class refusal (the writer's cap's words) after 1.25 to 1.28 s, peak rss 6,147 MiB (three cells).
+The frames of main's exception: queued (tools/java/LitMain).
+
+== B: the row `resource-limit, heap-dependent`: its SQLite and BigQuery cells, each MEASURED (with its file) or INFERRED ==
+IN PROGRESS (20:06): main BigQuery dk18 at -Xmx1024m running; then 2048m; then SQLite dc16 at 768m. Rust natively SQLite dc18 running.
+
+== RAW: lane J (JVM cells, one at a time; runs/run6.J.txt) ==
+# 2026-12-30 19:52:48 lane J start Now drawing from 'AC Power' load 1.94 2.66 3.44 lead tip f80dd8982b; main = s3/depth/jars; native = handoff/bin/probe.tip (built at dccbc23624; no src diff to the tip)
+# 19:52:48 > python3 s4/handoff/tools/cell.py main 512m H2 s4/canon23/in/unread17.json 1200
+main -Xmx512m H2 unread17: R A 35 d5a3d51915ffb196 318181 | wall 318.3 s rss 372 MiB | maxMemory 512 MiB | load 6.72 5.44 4.50
+# 19:58:07 > CELL_KEY=dml CELL_OP=dml.render CELL_ERR=s4/canon23/runs/c.err.txt python3 s4/canon23/tools/cellk.py main 512m H2 s4/canon23/in/c690536.json 600
+main -Xmx512m H2 dml.render c690536: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 4 | wall 0.1 s rss 65 MiB | maxMemory 512 MiB | load 6.72 5.44 4.50
+# 19:58:07 > CELL_KEY=dml CELL_OP=dml.render CELL_ERR=s4/canon23/runs/c.err.txt python3 s4/canon23/tools/cellk.py main 4096m H2 s4/canon23/in/c690536.json 600
+main -Xmx4096m H2 dml.render c690536: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 4 | wall 0.1 s rss 66 MiB | maxMemory 4096 MiB | load 6.72 5.44 4.50
+# 19:58:07 > CELL_ERR=s4/canon23/runs/c.err.txt python3 s4/canon23/tools/cellk.py main 512m DuckDb s4/canon23/in/c632276.json 600
+main -Xmx512m DuckDb query.renderStatement c632276: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 0 | wall 0.1 s rss 65 MiB | maxMemory 512 MiB | load 6.66 5.45 4.51
+# 19:58:07 > CELL_ERR=s4/canon23/runs/c.err.txt python3 s4/canon23/tools/cellk.py main 4096m DuckDb s4/canon23/in/c632276.json 600
+main -Xmx4096m DuckDb query.renderStatement c632276: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 0 | wall 0.1 s rss 67 MiB | maxMemory 4096 MiB | load 6.66 5.45 4.51
+# 19:58:07 > CELL_ERR=s4/canon23/runs/c.err.txt python3 s4/canon23/tools/cellk.py main 512m Databricks s4/canon23/in/c632276.json 600
+main -Xmx512m Databricks query.renderStatement c632276: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 1 | wall 0.1 s rss 66 MiB | maxMemory 512 MiB | load 6.66 5.45 4.51
+# 19:58:07 > CELL_ERR=s4/canon23/runs/c.err.txt python3 s4/canon23/tools/cellk.py main 4096m Databricks s4/canon23/in/c632276.json 600
+main -Xmx4096m Databricks query.renderStatement c632276: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 1 | wall 0.1 s rss 67 MiB | maxMemory 4096 MiB | load 6.66 5.45 4.51
+# 19:59:18 > python3 s4/handoff/tools/cell.py main 1024m BigQuery s4/handoff/in/dk18.json 1200
+
+== RAW: lane N (Rust natively, handoff/bin/probe.tip; runs/run6.N.txt) ==
+# 2026-12-30 19:52:48 lane N start Now drawing from 'AC Power' load 1.94 2.66 3.44 lead tip f80dd8982b; main = s3/depth/jars; native = handoff/bin/probe.tip (built at dccbc23624; no src diff to the tip)
+# 19:52:48 > python3 s4/handoff/tools/rcell.py H2 s4/canon23/in/unread17.json 1200
+rust native H2 unread17: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 316590.7 ms | wall 316.9 s rss 5 MiB | load 6.72 5.44 4.50
+# 19:58:05 > CELL_OP=dml.render python3 s4/canon23/tools/rcellk.py H2 s4/canon23/in/c690536.json 600
+rust native H2 dml.render c690536: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 1279.3 ms | wall 1.6 s rss 6147 MiB | load 6.72 5.44 4.50
+# 19:58:07 > python3 s4/canon23/tools/rcellk.py DuckDb s4/canon23/in/c632276.json 600
+rust native DuckDb query.renderStatement c632276: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 1270.8 ms | wall 1.6 s rss 6148 MiB | load 6.66 5.45 4.51
+# 19:58:09 > python3 s4/canon23/tools/rcellk.py Databricks s4/canon23/in/c632276.json 600
+rust native Databricks query.renderStatement c632276: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 1247.1 ms | wall 1.6 s rss 6148 MiB | load 6.66 5.45 4.51
+# 19:59:15 > python3 s4/handoff/tools/rcell.py SQLite s4/handoff/in/dc18.json 1200
+
+== RAW: DepthMain's own lines of the six main cells of part C whose R line is a tool artefact (runs/c.err.txt: the load line is main's) ==
+### main -Xmx512m H2 dml.render c690536
+jvm java 25.0.4 args [-Xmx512m] maxMemory 512 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	4
+### main -Xmx4096m H2 dml.render c690536
+jvm java 25.0.4 args [-Xmx4096m] maxMemory 4096 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	4
+### main -Xmx512m DuckDb query.renderStatement c632276
+jvm java 25.0.4 args [-Xmx512m] maxMemory 512 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	0
+### main -Xmx4096m DuckDb query.renderStatement c632276
+jvm java 25.0.4 args [-Xmx4096m] maxMemory 4096 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	0
+### main -Xmx512m Databricks query.renderStatement c632276
+jvm java 25.0.4 args [-Xmx512m] maxMemory 512 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	1
+### main -Xmx4096m Databricks query.renderStatement c632276
+jvm java 25.0.4 args [-Xmx4096m] maxMemory 4096 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	1
+
+== RAW: the two cases as the full-size mutation test dumps and asks them alone at the seam, at f80dd8982b (tools/dump2.sh: LITE_FUZZ_SIZE=full LITE_FUZZ_ONLY LITE_FUZZ_DUMP) ==
+-- case-690536.txt
+line 674130 (H2 dml.render), round 0: string \"1E+2147483647\" at decimalLit	value
+0	H2 dml.render	dml.render	{"dialect":"H2","server":null}
+1	H2 csvLoad	csvLoad	{"dialect":"H2","server":null}
+2	Snowflake dml.render	dml.render	{"dialect":"Snowflake","server":null}
+     line 674130 (H2 dml.render), round 0: string \"1E+2147483647\" at decimalLit	value (3534 bytes of args)
+@@d 690536 H2 dml.render
+     H2 dml.render: E 6e36356ecb737fdf in 1.289871583s
+@@d 690536 H2 csvLoad
+     H2 csvLoad: E 22abc4db54e31b27 in 10.959µs
+@@d 690536 Snowflake dml.render
+     Snowflake dml.render: E 6e36356ecb737fdf in 1.163123s
+-- case-632276.txt
+line 615870 (DuckDb query.renderStatement), round 0: string \"1.01E+2147483647\" at decimalLit	value
+0	DuckDb query.renderStatement	query.renderStatement	{"dialect":"DuckDb","server":null}
+1	Databricks query.renderStatement	query.renderStatement	{"dialect":"Databricks","server":null}
+     line 615870 (DuckDb query.renderStatement), round 0: string \"1.01E+2147483647\" at decimalLit	value (34538 bytes of args)
+@@d 632276 DuckDb query.renderStatement
+     DuckDb query.renderStatement: E 6e36356ecb737fdf in 1.334005667s
+@@d 632276 Databricks query.renderStatement
+     Databricks query.renderStatement: E 6e36356ecb737fdf in 1.224259292s
+-- the mutated literal in each args file
+c690536: "_type":"decimalLit","type":{"_type":"typed","sqlType":{"_type":"decimal","precision":2,"scale":1},"nullable":false},"value":"1E+2147483647"
+c632276: "_type":"decimalLit","type":{"_type":"typed","sqlType":{"_type":"decimal","precision":2,"scale":1},"nullable":false},"value":"1.01E+2147483647"
+
+== heavy.sh's own lines (runs/run6.heavy) ==
+slot 1 taken by canon23 (owner 39726)
+start 2026-12-30 19:52:48 local
