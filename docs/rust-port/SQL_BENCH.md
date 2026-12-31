@@ -322,7 +322,7 @@ The median over the nine steps of each step's median run (`calibration_ns`) move
 (10.93M to 11.00M ns) and 1.3% between all eighteen (the record and seventeen takes, N1 to N3 among them: 10.86M to
 11.00M ns; the fastest run of each: 8.69M to 9.65M ns), and a record already holds it. Over it, the 288 pass numbers
 of the first four takes are 0.90x to 1.058x of the record's (the file's ten takes: at most 1.062x); over the fastest
-run they reached 1.137x. Pass rows have no allowance and need none. No record changes: both numbers are in every
+run they reached 1.137x. Pass rows have no allowance and need none. (CORRECTED 2026-12-31: that held in every take taken until then and does NOT hold in general: see "Correction of 2026-12-31: two pass rows hold a round-0 state" at the end of this section.) No record changes: both numbers are in every
 record's `.tsv`.
 
 **2. The screen's lines are this layer's own, and none is on Java's median latency.** The parser's screen calls a
@@ -523,6 +523,37 @@ minute an `ioreg` and two `ps` more).
   rows by up to that much, as in the parser's rule.
 - A clean row that goes red on a quiet machine is a reason to measure again with more takes and restate the file,
   never to edit a number.
+
+### Correction of 2026-12-31: two pass rows hold a round-0 state (the gate's bench step RED at the tip, twice)
+
+MEASURED 2026-12-31, lead tip f1a80aab07, `core_rust/swap/gate.sh sql` with its bench step, the machine alone (AC,
+HID idle 13,119 to 17,266 s, never reset, no call process):
+
+| take | start load | result |
+|---|---:|---|
+| G11sql 06:21-06:54 | 3.93 (eleven minutes after a reach run's tests: not a settled start) | NO VERDICT (screen: `rust calls_per_s_Nt`, medium ClickHouse/query.render rounds 4.63M / 6.47M / 6.49M, 1.40x apart) and 1 red: pass row small DuckDb/query.renderStatement 1.109x |
+| G12sql 06:57-07:30 | 2.49 | a verdict: 539 of 540 green, 1 RED: the same pass row, 1.102x (line 1.100x) |
+
+Nothing was widened and the take was not repeated a third time. The cause, as far as found:
+
+- A pass row holds a door's FASTEST pass over the take's three rounds. For the first two doors a run measures, small
+  DuckDb/query.render and small DuckDb/query.renderStatement, round 0 is a faster state than rounds 1 and 2 in the
+  record (57,247 / 63,703 / 63,419 ns and 61,499 / 67,962 / 68,413 ns: second-fastest over fastest 1.108 and 1.105;
+  the next of the 72 pass rows 1.043) and in each of the 18 other takes read before G11 (A1-A4, G1, G2, G9sql, M1-M6,
+  F1, F2, N1-N3: round 0 56,332-57,876 and 60,825-61,838 ns). In G11 and G12 round 0 is at the other rounds' level
+  (62,956 / 63,292 / 63,875 and 68,416 / 68,292 / 68,376; 63,167 / 62,832 / 63,169 and 67,917 / 68,289 / 67,997): both
+  doors lost about 10%, query.render stayed just under the line, query.renderStatement passed it.
+- Nothing measured differs: the bench binary is the same file in the record, G9sql, G11 and G12
+  (`sql_bench_native-392db321479b477a`, built 2026-12-30 04:20); no Rust source differs from the record's commit.
+- The state is INFERRED to be the one located for the yardstick (point 1 above: a process's first runs after other
+  work, fewer cycles for the same instructions); its mechanism is NOT found, and why G11 and G12 did not draw it is
+  NOT known (G9sql ran the same way and drew it).
+
+So the statement "pass rows need no allowance" was measured over takes that all drew the state. EMULATED, not
+switched (a pass-criterion change is the owner's): a pass row reading the MEDIAN of the three rounds' fastest
+passes on both sides, over the 72 pass rows of all 20 takes held (the 18 above, G11, G12), is 0.908x to 1.023x of
+the record's, 0 over 1.10 (G11 at most 1.017x, G12 1.015x); under the rule as it stands the same takes are at most
+1.062x, except G11 1.109x and G12 1.102x.
 
 ## Duration
 

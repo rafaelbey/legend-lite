@@ -1,7 +1,10 @@
 # The SQL generation benchmark's 10% regression test (bench.py sql regress; docs/rust-port/SQL_BENCH.md, "The 10%
 # regression test"): ITS SCREEN'S LINES (class `screen`: side, metric, line) and ITS ALLOWANCES -- per ratio and peak
 # row: class, door (<Dialect>/<op>, or <Dialect>/all for a peak), metric, allowance: the most an undisturbed take's
-# test number was measured past the record's, added to the 10%. A pass row has none (measured: it needs none).
+# test number was measured past the record's, added to the 10%. A pass row has none (measured over the takes below: it needed none; CORRECTED 2026-12-31: two pass rows,
+# small DuckDb/query.render and query.renderStatement, hold a round-0 fast state of the record, and the gate's two takes of
+# 2026-12-31 at f1a80aab07, which did not draw it, read 1.109x and 1.102x on the second with the same binary and no
+# source change: RED, not widened; docs/rust-port/SQL_BENCH.md, "Correction of 2026-12-31").
 #
 # MEASURED 2026-12-30 and 2026-12-31 against record-20261230-0526 (its raw.tsv:
 # rust/target/sql-bench/record-20261230-042054) by
