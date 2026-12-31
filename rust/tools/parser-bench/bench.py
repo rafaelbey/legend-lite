@@ -39,9 +39,21 @@ processes of its own (the harnesses' `finer` mode; BENCH_FINER_CLASSES, default 
 sample being K back-to-back calls of one statement under one pair of clock reads, beside the single-call
 `p50/p95/p99_k1_ns` of the same process -- reported rows, never gated, and a table of the gated latency rows within
 3% with both figures (docs/rust-port/SQL_BENCH.md, "The clock's tick and the finer figure").
+
+SQL generation's REFERENCE RULE (BENCH_REGRESS_RULE=reference; unset, the rule in force above and every output of it
+unchanged; the parser never reads the variable): `regress` and `check RAW` hold a take's Rust numbers -- each row the
+MEDIAN over the take's rounds of the raw number, no yardstick, no Java -- to a reference built from five or more
+finished takes, with lines in code (REF_LINE) and no allowance file; the screen is the calibration and Java's
+numbers against the reference's (`reference_screen`); a `regress` waits for the machine to settle before its first
+measurement (`settle`).
+  bench.py sql reference RAW...   builds docs/rust-port/sql-bench/reference-<time>.tsv from the takes' raw.tsv (no
+                      measuring; never overwrites; BENCH_REFERENCE_OUT names another file to write)
+BENCH_REFERENCE names the reference a take is held to (default: the newest reference-<time>.tsv; none: a `regress`
+measures and gives NO VERDICT, which is how a reference's takes are taken).
 """
 
 import datetime
+import hashlib
 import os
 import re
 import shlex
@@ -106,6 +118,13 @@ if LAYER == "sql":
 ALLOCATOR = os.environ.get("BENCH_ALLOCATOR", "mimalloc")
 ALLOWANCE = os.environ.get("BENCH_ALLOWANCE") or os.path.join(
     HERE, "sql-regress-allowance.tsv" if LAYER == "sql" else "regress-allowance.tsv")
+# SQL generation's regression rule when BENCH_REGRESS_RULE is unset: `record` (the rule in force: the newest record
+# and the allowance file) or `reference` (the reference rule, below `regress_check`). AFTER ACCEPTANCE THE DEFAULT
+# FLIPS FOR SQL HERE, in this one place. The parser's rule is `record` whatever the variable says.
+SQL_REGRESS_RULE_DEFAULT = "record"
+REGRESS_RULE = (os.environ.get("BENCH_REGRESS_RULE") or SQL_REGRESS_RULE_DEFAULT) if LAYER == "sql" else "record"
+if REGRESS_RULE not in ("record", "reference"):
+    sys.exit(f"BENCH_REGRESS_RULE={REGRESS_RULE}: `record` (the rule in force) or `reference`")
 # the finer figure (SQL generation, opt-in): K calls of one statement a sample; unset, nothing of it runs or is written
 FINER_K = int(os.environ.get("BENCH_FINER_K") or 0) if LAYER == "sql" else 0
 # The regression test's yardstick. The parser's: the run's fastest calibration run (`calibration_min_ns`). SQL
@@ -516,6 +535,9 @@ class SqlRun(Run):
                      if ALLOCATOR == "mimalloc" else " (NOT what the library links)")
                   + f"; calibration {self.rust_sys} (the system allocator); bytes per call {self.rust_alloc} "
                   f"(the counting allocator: the sizes asked for, whichever allocator serves them)")
+        if REGRESS_RULE == "reference":
+            # what a reference's header names: the file the take timed
+            self.note(f"rust binary sha1 {hashlib.sha1(open(self.rust, 'rb').read()).hexdigest()}")
 
     def inputs(self):
         log("the input sets (sql_inputs.py prepare)")
@@ -681,6 +703,15 @@ class SqlRun(Run):
         rename = (f"_{n}t", "_Nt")
         sides = [("java", self.java_cmd), ("rust", [self.rust])]
         files = [(klass, dialect) for klass in CLASSES for dialect in SQL_DIALECTS]
+        if regress and REGRESS_RULE == "reference":
+            # the reference rule: nothing is measured before the machine has settled from the build and the verify
+            settled, load, waited = settle()
+            self.note(f"settle: 1-minute load {load:.2f} after {waited} s (under {SETTLE_LOAD} wanted, at most {SETTLE_S} s)")
+            if not settled:
+                self.note("NO VERDICT: the machine did not settle; nothing was measured")
+                self.raw.close()
+                print(f"NO VERDICT: the machine did not settle: 1-minute load {load:.2f} after {SETTLE_S} s")
+                sys.exit(2)
         for r in range(self.len["rounds"]):
             for klass in CLASSES:
                 self.measure([self.rust_sys, "calibrate"], f"{r}.{klass}")
@@ -1035,6 +1066,284 @@ def regress_check(record_path, rounds, allowance):
     return red, checked
 
 
+# ---- SQL generation's reference rule (BENCH_REGRESS_RULE=reference) ------------------------------------------------
+# A take's Rust numbers against a REFERENCE: the medians of five or more finished takes on this machine. No yardstick
+# and no Java in a row's number (a row moves only when Rust moved); Java and the calibration are the SCREEN, which says
+# whether the machine was the reference's machine. The constants are the rule: no allowance file is read.
+REF_ROUNDS = 3
+# the rows whose number is the median over the take's rounds, and those a take holds once
+REF_ROUND = ("pass_min_ns", "p50_ns", "p95_ns", "p99_ns", "calls_per_s_1t", "calls_per_s_Nt")
+REF_ONCE = ("alloc_bytes_per_call", "peak_rss_bytes")
+REF_TAILS = ("p95_ns", "p99_ns")
+# a row is red when it is worse than the reference's by more than its line
+REF_LINE = {"pass_min_ns": 1.10, "p50_ns": 1.10, "calls_per_s_1t": 1.10, "alloc_bytes_per_call": 1.10,
+            "peak_rss_bytes": 1.10, "p95_ns": 1.20, "p99_ns": 1.20, "calls_per_s_Nt": 1.20}
+REF_KIND = {"pass_min_ns": "pass", "alloc_bytes_per_call": "alloc", "peak_rss_bytes": "peak", "p50_ns": "latency",
+            "p95_ns": "latency", "p99_ns": "latency", "calls_per_s_1t": "throughput", "calls_per_s_Nt": "throughput"}
+# a reference: at least this many takes; a tail row whose rounds (all of the takes') reach over this far past their
+# median is UNHELD (printed, never red); more unheld rows than this and no reference is written
+REF_MIN_TAKES = 5
+REF_TAIL_SPREAD = 0.10
+REF_MAX_UNHELD = 24
+# the screen: the take's calibration, and the median over the doors of Java's number, each over the reference's, must
+# be within the line either way
+REF_CALIBRATION = 1.05
+REF_JAVA = {"calls_per_s_1t": 1.05, "p50_ns": 1.05, "calls_per_s_Nt": 1.10}
+# a `regress` measures nothing until the 1-minute load is under SETTLE_LOAD; it polls every SETTLE_POLL_S seconds and
+# gives up (no verdict) after SETTLE_S
+SETTLE_LOAD, SETTLE_S, SETTLE_POLL_S = 3.0, 600, 10
+
+
+class Refused(Exception):
+    """No reference is written: what the takes lack."""
+
+
+def newest_reference():
+    """The reference a take is held to: the newest dated one (reference-<time>.tsv), or None."""
+    dated = sorted(f for f in (os.listdir(RECORDS) if os.path.isdir(RECORDS) else [])
+                   if re.fullmatch(r"reference-\d{8}-\d{4}\.tsv", f))
+    return os.path.join(RECORDS, dated[-1]) if dated else None
+
+
+def reference_path():
+    return os.environ.get("BENCH_REFERENCE") or newest_reference()
+
+
+def reference_order(key):
+    return (CLASSES.index(key[0]), key[1], key[2])
+
+
+def reference_stat(rounds, klass, door, metric, side="rust"):
+    """THE STATISTIC, of a reference's takes and of a judged take alike: the median over the take's rounds of the raw
+    number (three rounds; fewer is not measured: None); a number a take holds once (REF_ONCE), as it holds it."""
+    by = rounds.get((side, klass, door, metric), {})
+    if metric in REF_ONCE:
+        return statistics.median(by.values()) if by else None
+    return statistics.median(by.values()) if len(by) >= REF_ROUNDS else None
+
+
+def reference_worse(metric, now, ref):
+    """How many times worse than the reference: a throughput is worse when lower."""
+    return ref / now if metric in THROUGHPUTS else now / ref
+
+
+def reference_screen(java, calibration, rounds):
+    """The screen's four figures of a take: [(name, the take's over the reference's or None, the line)]. The
+    calibration: the median of the take's `calibration_ns` steps. Java's: per metric of REF_JAVA, the MEDIAN OVER THE
+    DOORS of Java's median round in the take over the reference's; a door whose Java side the take did not measure
+    leaves the figure None. `java`: (class, door, metric) -> the reference's; `calibration`: the reference's."""
+    steps = rounds.get(("rust", "-", "-", "calibration_ns"), {})
+    out = [("calibration_ns", statistics.median(steps.values()) / calibration if steps and calibration else None,
+            REF_CALIBRATION)]
+    for metric, line in REF_JAVA.items():
+        over = []
+        for (klass, door, m), then in java.items():
+            if m == metric:
+                now = reference_stat(rounds, klass, door, metric, side="java")
+                over.append(now / then if now and then else None)
+        out.append((f"java {metric}", statistics.median(over) if over and None not in over else None, line))
+    return out
+
+
+def reference_tripped(figure):
+    _, over, line = figure
+    return over is None or not 1 / line <= over <= line
+
+
+def reference_of(takes):
+    """The reference of K takes ([(name, rounds)]): (rows, java, calibration), or Refused. rows: (class, door, metric)
+    -> {ref: the median over the takes of the statistic, spread: a tail row's (max over the takes' rounds) / (their
+    median) - 1, held, stats: each take's statistic}; java: the control values, per door Java's median round of
+    REF_JAVA's metrics (the median over the takes); calibration: the median over the takes of each take's median
+    `calibration_ns` step."""
+    if len(takes) < REF_MIN_TAKES:
+        raise Refused(f"a reference is built from {REF_MIN_TAKES} takes or more: {len(takes)} named")
+    keys = sorted({k[1:] for _, rounds in takes for k in rounds
+                   if k[0] == "rust" and k[1] in CLASSES and k[3] in REF_ROUND + REF_ONCE}, key=reference_order)
+    if not keys:
+        raise Refused("the takes hold no gated row")
+
+    def every(side, key):
+        """Each take's statistic of a row; a take that did not measure it refuses the reference."""
+        stats = [reference_stat(rounds, *key, side=side) for _, rounds in takes]
+        lacking = [name for (name, _), stat in zip(takes, stats) if stat is None or stat <= 0]
+        if lacking:
+            raise Refused(f"{side} {' '.join(key)} is not measured ({REF_ROUNDS} rounds) by: {', '.join(lacking)}")
+        return stats
+
+    rows = {}
+    for key in keys:
+        stats = every("rust", key)
+        spread = None
+        if key[2] in REF_TAILS:
+            of_rounds = [v for _, rounds in takes for v in rounds[("rust",) + key].values()]
+            spread = max(of_rounds) / statistics.median(of_rounds) - 1
+        rows[key] = {"ref": statistics.median(stats), "spread": spread, "stats": stats,
+                     "held": spread is None or not spread > REF_TAIL_SPREAD}
+    unheld = [key for key in keys if not rows[key]["held"]]
+    if len(unheld) > REF_MAX_UNHELD:
+        raise Refused(f"{len(unheld)} tail rows are unheld (their rounds over {REF_TAIL_SPREAD} past their median); "
+                      f"at most {REF_MAX_UNHELD}: these takes are no reference")
+    java = {}
+    for klass, door in sorted({key[:2] for key in keys if key[2] == "p50_ns"}, key=lambda d: (CLASSES.index(d[0]), d[1])):
+        for metric in REF_JAVA:
+            stats = every("java", (klass, door, metric))
+            java[(klass, door, metric)] = {"ref": statistics.median(stats), "stats": stats}
+    steps = [rounds.get(("rust", "-", "-", "calibration_ns"), {}) for _, rounds in takes]
+    if not all(steps):
+        raise Refused("calibration_ns is not measured by: " + ", ".join(n for (n, _), c in zip(takes, steps) if not c))
+    calibration = {"stats": [statistics.median(c.values()) for c in steps]}
+    calibration["ref"] = statistics.median(calibration["stats"])
+    # a take of the set that the screen would leave out, against the set's own medians, is no reference take
+    for name, rounds in takes:
+        tripped = [f for f in reference_screen({k: v["ref"] for k, v in java.items()}, calibration["ref"], rounds)
+                   if reference_tripped(f)]
+        if tripped:
+            raise Refused(f"the take {name} trips the screen against the set's own medians: "
+                          + "; ".join(f"{n} {'not measured' if q is None else f'{q:.3f}x'} (the line {line}x)"
+                                      for n, q, line in tripped))
+    return rows, java, calibration
+
+
+def write_reference(raws, out=None):
+    """`bench.py sql reference RAW...`: the reference of the takes, written beside the records (or to
+    BENCH_REFERENCE_OUT, or `out`) and never over a file. Returns (path, a summary line); Refused when the takes are none."""
+    takes = [(raw, load_rounds(raw)) for raw in raws]
+    rows, java, calibration = reference_of(takes)
+    out = out or os.environ.get("BENCH_REFERENCE_OUT") or os.path.join(RECORDS, f"reference-{datetime.datetime.now():%Y%m%d-%H%M}.tsv")
+    unheld = [key for key in rows if not rows[key]["held"]]
+    by_metric = ", ".join(f"{m} {sum(1 for k in rows if k[2] == m)}" for m in REF_ROUND + REF_ONCE)
+    try:
+        head = sh(["git", "-C", ROOT, "rev-parse", "HEAD"]).strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        head = "unknown"
+    lines = [f"# SQL generation: the reference of the 10% test (bench.py sql reference), built "
+             f"{datetime.datetime.now():%F %T} from {len(takes)} takes; git HEAD {head}",
+             f"# the rule's constants: rounds {REF_ROUNDS}; lines {REF_LINE}; a tail row ({', '.join(REF_TAILS)}) is unheld "
+             f"over a spread of {REF_TAIL_SPREAD}, at most {REF_MAX_UNHELD}; the screen: calibration within "
+             f"{REF_CALIBRATION}x, java {REF_JAVA}"]
+    for i, raw in enumerate(raws):
+        start, binary = "no head.txt beside it", "not recorded by the take"
+        try:
+            noted = open(os.path.join(os.path.dirname(os.path.abspath(raw)), "head.txt"), encoding="utf-8").read().splitlines()
+            start = noted[0] if noted else start
+            binary = next((l.split()[3] for l in noted if l.startswith("rust binary sha1 ")), binary)
+        except OSError:
+            pass
+        lines.append(f"# take {i + 1}: {os.path.abspath(raw)}; sha256 {hashlib.sha256(open(raw, 'rb').read()).hexdigest()}; "
+                     f"{start}; rust binary sha1: {binary}")
+    lines += [f"# rows: {len(rows)} ({by_metric}); held {len(rows) - len(unheld)}, unheld {len(unheld)}",
+              "# ref: the median over the takes of each take's statistic (the median over its rounds of the raw number); "
+              "spread: a tail row's (max over the takes' rounds) / (their median) - 1",
+              "# kind\tclass\tdoor\tmetric\tstate\tline\tref\tspread\t" + "\t".join(f"take {i + 1}" for i in range(len(takes)))]
+    for (klass, door, metric), row in rows.items():
+        lines.append("\t".join([REF_KIND[metric], klass, door, metric, "held" if row["held"] else "unheld",
+                                repr(REF_LINE[metric]), repr(row["ref"]), "" if row["spread"] is None else repr(row["spread"])]
+                               + [repr(v) for v in row["stats"]]))
+    lines.append("# the control values: Java's median round per door (the median over the takes), and the calibration")
+    for (klass, door, metric), row in java.items():
+        lines.append("\t".join(["java", klass, door, metric, "control", repr(REF_JAVA[metric]), repr(row["ref"]), ""]
+                               + [repr(v) for v in row["stats"]]))
+    lines.append("\t".join(["calibration", "-", "-", "calibration_ns", "control", repr(REF_CALIBRATION),
+                            repr(calibration["ref"]), ""] + [repr(v) for v in calibration["stats"]]))
+    try:
+        with open(out, "x", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    except FileExistsError:
+        raise Refused(f"{out} exists: a reference is never overwritten") from None
+    return out, (f"reference of {len(takes)} takes: {len(rows)} rows ({by_metric}); held {len(rows) - len(unheld)}, "
+                 f"unheld {len(unheld)}" + "".join(f"\n   unheld\t{' '.join(key)}\tspread {rows[key]['spread']:.3f}" for key in unheld))
+
+
+def read_reference(path):
+    """A reference file: (rows, java, calibration). rows: (class, door, metric) -> (held, ref, spread);
+    java: (class, door, metric) -> the control value; calibration: the control value."""
+    rows, java, calibration = {}, {}, None
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("#") or not line.strip():
+                continue
+            kind, klass, door, metric, state, _, ref, spread = line.rstrip("\n").split("\t")[:8]
+            if kind == "java":
+                java[(klass, door, metric)] = float(ref)
+            elif kind == "calibration":
+                calibration = float(ref)
+            else:
+                rows[(klass, door, metric)] = (state == "held", float(ref), float(spread) if spread else None)
+    return rows, java, calibration
+
+
+def reference_held(path, rounds):
+    """The reference rule over a take: prints every row and the screen, and returns the exit code -- 0 green, 1 red
+    (a held row worse than the reference's by more than its line, or not measured), 2 no verdict (no reference, or
+    the screen: the machine was not the reference's)."""
+    if not path or not os.path.isfile(path):
+        print(f"NO VERDICT: no reference ({path or 'no reference-<time>.tsv in ' + RECORDS}): `bench.py sql reference "
+              f"RAW...` builds one from {REF_MIN_TAKES} or more takes")
+        return 2
+    rows, java, calibration = read_reference(path)
+    red, held_rows, unheld = [], 0, 0
+    for key in sorted(rows, key=reference_order):
+        klass, door, metric = key
+        is_held, ref, spread = rows[key]
+        now = reference_stat(rounds, klass, door, metric)
+        worse = reference_worse(metric, now, ref) if now is not None and now > 0 else None
+        line = f"{REF_KIND[metric]}\t{klass}\t{door}\t{metric}\treference {ref:.10g}\tnow " + ("-" if now is None else f"{now:.10g}")
+        if not is_held:
+            unheld += 1
+            print("unheld " + line + ("\tnot measured" if worse is None else f"\t{worse:.3f}x")
+                  + f"\tnot held, never red: the reference's rounds spread {spread:.3f} (over {REF_TAIL_SPREAD})")
+            continue
+        held_rows += 1
+        if worse is None:
+            verdict, line = "RED   ", line + f"\tNOT MEASURED by this take ({REF_ROUNDS} rounds are needed)"
+        else:
+            verdict = "RED   " if worse > REF_LINE[metric] else "green "
+            line += f"\t{worse:.3f}x (line {REF_LINE[metric]:.3f}x)"
+        print(verdict + line)
+        if verdict.startswith("RED"):
+            red.append(line)
+    # a planted take (the bench's SQL_BENCH_PLANT) says so: reported, never gated
+    for (side, klass, door, metric), by in sorted(rounds.items()):
+        if metric == "plant_fraction":
+            got = {m: statistics.median(rounds[(side, klass, door, m)].values())
+                   for m in ("plant_achieved_latency", "plant_achieved_pass", "plant_achieved_1t", "plant_achieved_Nt")
+                   if (side, klass, door, m) in rounds}
+            print(f"PLANTED\t{side}\t{klass}\t{door}\tfraction {statistics.median(by.values()):g}; achieved "
+                  + ", ".join(f"{m[len('plant_achieved_'):]} {v:.4f}" for m, v in got.items()))
+    upset = []
+    for figure in reference_screen(java, calibration, rounds):
+        name, over, line = figure
+        if reference_tripped(figure):
+            upset.append(name)
+            print(f"DISTURBED\t{name}\t" + ("NOT MEASURED by this take" if over is None else f"{over:.3f}x the reference's")
+                  + f" (the line: within {line}x either way): the machine is not the reference's")
+        else:
+            print(f"screen\t{name}\t{over:.3f}x the reference's (the line: within {line}x either way)")
+    print(f"{held_rows} numbers held to the reference ({os.path.basename(path)}; allocator {ALLOCATOR}), {unheld} unheld, "
+          f"{len(red)} red (worse than the reference's by more than the row's line, or not measured)"
+          + (f"; NO VERDICT: the take was disturbed ({', '.join(upset)}): run it again on a quiet machine" if upset else ""))
+    if not held_rows:
+        print(f"NO VERDICT: {path} holds no row")
+        return 2
+    return 2 if upset else 1 if red else 0
+
+
+def settle(load=lambda: os.getloadavg()[0], sleep=time.sleep, say=log):
+    """Waits until the 1-minute load is under SETTLE_LOAD: a poll every SETTLE_POLL_S seconds, each logged, for at
+    most SETTLE_S. Returns (settled, the last load read, the seconds waited). `load`, `sleep`, `say`: the selftest's."""
+    waited = 0
+    while True:
+        now = load()
+        say(f"settle: 1-minute load {now:.2f} after {waited} s (under {SETTLE_LOAD} wanted; at most {SETTLE_S} s)")
+        if now < SETTLE_LOAD:
+            return True, now, waited
+        if waited >= SETTLE_S:
+            return False, now, waited
+        sleep(SETTLE_POLL_S)
+        waited += SETTLE_POLL_S
+
+
 def selftest():
     """Each kind of row held to a doctored run: just over its line is red, just under it green; on a machine half as
     fast nothing moves; a row with no allowance, or that the run did not measure, is red."""
@@ -1108,6 +1417,8 @@ def selftest():
             fails.append(name)
     os.unlink(f.name)
     extra = sql_selftest(run, allowance, fails) if LAYER == "sql" else 0
+    if REGRESS_RULE == "reference":
+        extra += reference_selftest(fails)
     print(f"selftest: {len(cases) + 4 + extra - len(fails)} of {len(cases) + 4 + extra} cases hold")
     sys.exit(1 if fails else 0)
 
@@ -1184,6 +1495,174 @@ def sql_selftest(run, allowance, fails):
             fails.append(name)
     os.unlink(f.name)
     return len(cases)
+
+
+def reference_selftest(fails):
+    """SQL generation's reference rule held to doctored takes, through the real writer and reader (files in a
+    temporary directory): the statistic (a median over three rounds: one round far off moves nothing), each line
+    (1.10, 1.20) from both sides, an unheld tail, the screen (the calibration; Java's median over the doors), what a
+    reference refuses, and the settle. Returns the case count."""
+    import contextlib
+    import io
+    import shutil
+    import tempfile
+    tmp = tempfile.mkdtemp(prefix="bench-reference-selftest-")
+    rust = {"pass_min_ns": 50000.0, "p50_ns": 1000.0, "p95_ns": 2000.0, "p99_ns": 3000.0,
+            "calls_per_s_1t": 800000.0, "calls_per_s_Nt": 6000000.0}
+    java = {"p50_ns": 3000.0, "calls_per_s_1t": 250000.0, "calls_per_s_Nt": 1500000.0}
+
+    def take(doors=4, slower=1.0, wide=()):
+        """A take as `load_rounds` gives it: `doors` doors of the class small (door i's numbers 1% apart from door
+        i-1's), every Rust time `slower` times the base (a throughput that much lower); `wide`: (door, metric) whose
+        round 0 is 1.3 times the others."""
+        rounds = {("rust", "-", "-", "calibration_ns"): {f"{r}.small": 100.0 for r in range(3)}}
+        for i in range(doors):
+            door = f"D{i}/query.render"
+            for metric, v in rust.items():
+                v = v * (1 + i / 100) / slower if metric in THROUGHPUTS else v * (1 + i / 100) * slower
+                rounds[("rust", "small", door, metric)] = {str(r): v * (1.3 if r == 0 and (i, metric) in wide else 1.0)
+                                                           for r in range(3)}
+            for metric, v in java.items():
+                rounds[("java", "small", door, metric)] = {str(r): v * (1 + i / 100) for r in range(3)}
+            rounds[("rust", "small", door, "alloc_bytes_per_call")] = {"0": 2000.0}
+            rounds[("rust", "small", f"D{i}/all", "peak_rss_bytes")] = {"0": 4000000.0}
+        return rounds
+
+    def with_(rounds, *changes):
+        """`rounds` with each change (side, door index or None for every door, metric, factor: one a round or one for
+        all; None drops the row; a throughput's factor is how many times WORSE, as a time's)."""
+        out = {k: dict(v) for k, v in rounds.items()}
+        for side, i, metric, factor in changes:
+            for key in [k for k in out if k[0] == side and k[3] == metric and (i is None or k[2].startswith(f"D{i}/"))]:
+                if factor is None:
+                    del out[key]
+                    continue
+                for n, r in enumerate(sorted(out[key])):
+                    f = factor[n] if isinstance(factor, tuple) else factor
+                    out[key][r] = out[key][r] / f if metric in THROUGHPUTS else out[key][r] * f
+        return out
+
+    def write(rounds, name):
+        path = os.path.join(tmp, name + ".raw.tsv")
+        with open(path, "w", encoding="utf-8") as f:
+            for (side, klass, door, metric), by in rounds.items():
+                for r, v in by.items():
+                    f.write(f"{side}\t{klass}\t{door}\t{metric}\t{v!r}\t{r}\n")
+        return path
+
+    def reference(name, takes):
+        """The reference file of the takes (each a `rounds`), or the refusal's text."""
+        try:
+            return write_reference([write(t, f"{name}.take{n}") for n, t in enumerate(takes)],
+                                   out=os.path.join(tmp, name + ".reference.tsv"))[0]
+        except Refused as e:
+            return f"REFUSED {e}"
+
+    # five takes, each 0.1% from the next (the middle one is `take()`); door 3's p99 has one round of fifteen at 1.3x
+    five = [take(slower=1 + (t - 2) / 1000, wide=((3, "p99_ns"),) if t == 0 else ()) for t in range(5)]
+    ref = reference("five", five)
+    count = [0]
+
+    def case(name, ok, shown):
+        count[0] += 1
+        print(f"{'ok  ' if ok else 'FAIL'} reference: {name}: {shown}")
+        if not ok:
+            fails.append("reference: " + name)
+
+    def judged(name, rounds, want_exit, want_red, says=None, held_to=None):
+        text = io.StringIO()
+        with contextlib.redirect_stdout(text):
+            code = reference_held(ref if held_to is None else held_to, load_rounds(write(rounds, f"judged{count[0]}")))
+        lines = text.getvalue().splitlines()
+        red = sum(1 for l in lines if l.startswith("RED"))
+        unheld = sum(1 for l in lines if l.startswith("unheld "))
+        ok = (code, red) == (want_exit, want_red) and (says is None or any(says in l for l in lines))
+        case(name, ok, f"exit {code}, {red} red, {unheld} unheld" + (f", says `{says}`" if says and ok else ""))
+
+    case("five takes make a reference: 32 rows, door 3's p99 unheld", not ref.startswith("REFUSED")
+         and sum(1 for held, _, _ in read_reference(ref)[0].values() if not held) == 1
+         and len(read_reference(ref)[0]) == 32, os.path.basename(ref) if not ref.startswith("REFUSED") else ref)
+    judged("the reference's middle take again", take(), 0, 0)
+    # the statistic: a median over three rounds
+    for metric in REF_ROUND:
+        judged(f"{metric}: one round of three 2x worse", with_(take(), ("rust", 0, metric, (2.0, 1.0, 1.0))), 0, 0)
+        judged(f"{metric}: one round of three 2x better", with_(take(), ("rust", 0, metric, (1.0, 0.5, 1.0))), 0, 0)
+    judged("p50_ns: two rounds of three 11% worse", with_(take(), ("rust", 0, "p50_ns", (1.11, 1.0, 1.11))), 1, 1)
+    # the lines
+    for metric in REF_ROUND + REF_ONCE:
+        wide = REF_LINE[metric] == 1.20
+        judged(f"{metric} (line {REF_LINE[metric]:.2f}): every round 9% worse", with_(take(), ("rust", 0, metric, 1.09)), 0, 0)
+        judged(f"{metric} (line {REF_LINE[metric]:.2f}): every round 11% worse", with_(take(), ("rust", 0, metric, 1.11)),
+               0 if wide else 1, 0 if wide else 1)
+        if wide:
+            judged(f"{metric} (line 1.20): every round 19% worse", with_(take(), ("rust", 0, metric, 1.19)), 0, 0)
+            judged(f"{metric} (line 1.20): every round 21% worse", with_(take(), ("rust", 0, metric, 1.21)), 1, 1)
+    judged("every number of every door 11% better", with_(take(), *[("rust", None, m, 1 / 1.11) for m in REF_ROUND + REF_ONCE]), 0, 0)
+    judged("an unheld tail (door 3's p99) 2x in every round: printed, not red", with_(take(), ("rust", 3, "p99_ns", 2.0)),
+           0, 0, says="\t2.000x\tnot held, never red")
+    judged("that tail not measured: printed, not red", with_(take(), ("rust", 3, "p99_ns", None)), 0, 0, says="\tnot measured\tnot held")
+    judged("a held row not measured: red", with_(take(), ("rust", 1, "p50_ns", None)), 1, 1, says="NOT MEASURED by this take")
+    two_rounds = with_(take())
+    del two_rounds[("rust", "small", "D1/query.render", "calls_per_s_Nt")]["2"]
+    judged("a held row with two rounds of three: not measured, red", two_rounds, 1, 1, says="NOT MEASURED by this take")
+    # the screen
+    every_java = ("p50_ns", "calls_per_s_1t", "calls_per_s_Nt")
+    judged("Java alone 2x worse on one door: the doors' median holds, green", with_(take(), *[("java", 0, m, 2.0) for m in every_java]), 0, 0)
+    judged("Java alone 2x better on one door: green", with_(take(), *[("java", 0, m, 0.5) for m in every_java]), 0, 0)
+    judged("Java's calls_per_s_1t 12% down on every door: no verdict", with_(take(), ("java", None, "calls_per_s_1t", 1 / 0.88)), 2, 0,
+           says="DISTURBED\tjava calls_per_s_1t")
+    judged("Java's calls_per_s_1t 4% down on every door: a verdict", with_(take(), ("java", None, "calls_per_s_1t", 1 / 0.96)), 0, 0)
+    judged("Java's p50_ns 6% up on every door: no verdict", with_(take(), ("java", None, "p50_ns", 1.06)), 2, 0, says="DISTURBED\tjava p50_ns")
+    judged("Java's calls_per_s_Nt 12% down on every door (line 1.10): no verdict", with_(take(), ("java", None, "calls_per_s_Nt", 1 / 0.88)),
+           2, 0, says="DISTURBED\tjava calls_per_s_Nt")
+    judged("Java's calls_per_s_Nt 8% down on every door: a verdict", with_(take(), ("java", None, "calls_per_s_Nt", 1 / 0.92)), 0, 0)
+    judged("Java's calls_per_s_Nt 12% UP on every door: no verdict", with_(take(), ("java", None, "calls_per_s_Nt", 0.88)), 2, 0)
+    judged("Java's side of one door not measured: no verdict", with_(take(), ("java", 2, "p50_ns", None)), 2, 0, says="NOT MEASURED")
+    judged("the calibration 6% slower: no verdict", with_(take(), ("rust", None, "calibration_ns", 1.06)), 2, 0, says="DISTURBED\tcalibration_ns")
+    judged("the calibration 6% faster: no verdict", with_(take(), ("rust", None, "calibration_ns", 1 / 1.06)), 2, 0)
+    judged("the calibration 4% slower: a verdict", with_(take(), ("rust", None, "calibration_ns", 1.04)), 0, 0)
+    judged("the calibration not measured: no verdict", with_(take(), ("rust", None, "calibration_ns", None)), 2, 0)
+    judged("a red row in a disturbed take: no verdict, the row still printed red",
+           with_(take(), ("rust", 0, "p50_ns", 1.11), ("rust", None, "calibration_ns", 1.06)), 2, 1)
+    judged("no reference: no verdict", take(), 2, 0, says="NO VERDICT: no reference", held_to=os.path.join(tmp, "none.tsv"))
+    # what a reference refuses
+    for name, takes, want in (
+            ("four takes", five[:4], f"REFUSED a reference is built from {REF_MIN_TAKES} takes or more"),
+            ("13 doors, every tail wide (26 unheld)",
+             [take(13, wide=[(i, m) for i in range(13) for m in REF_TAILS] if t == 0 else ()) for t in range(5)], "REFUSED 26 tail rows are unheld"),
+            ("a take whose Java calls_per_s_1t is 12% down on every door (the set's medians hold)",
+             five[:4] + [with_(take(), ("java", None, "calls_per_s_1t", 1 / 0.88))], "trips the screen against the set's own medians: java calls_per_s_1t"),
+            ("a take whose calibration is 6% slower", five[:4] + [with_(take(), ("rust", None, "calibration_ns", 1.06))],
+             "trips the screen against the set's own medians: calibration_ns"),
+            ("a take that did not measure a row", five[:4] + [with_(take(), ("rust", 1, "pass_min_ns", None))],
+             "REFUSED rust small D1/query.render pass_min_ns is not measured"),
+            ("a take with two rounds of a row", five[:4] + [two_rounds], "REFUSED rust small D1/query.render calls_per_s_Nt is not measured"),
+            ("a take with no Java side of a door", five[:4] + [with_(take(), ("java", 2, "calls_per_s_Nt", None))],
+             "REFUSED java small D2/query.render calls_per_s_Nt is not measured")):
+        got = reference("refused" + str(count[0]), takes)
+        case(f"a reference of {name}: refused", got.startswith("REFUSED") and want in got, got.replace(tmp + os.sep, "")[:110])
+    got = reference("twelve", [take(12, wide=[(i, m) for i in range(12) for m in REF_TAILS] if t == 0 else ()) for t in range(5)])
+    case("12 doors, every tail wide (24 unheld, the most): written", not got.startswith("REFUSED"), os.path.basename(got))
+    got = reference("five", five)
+    case("a reference is never written over a file", got.startswith("REFUSED") and "never overwritten" in got,
+         got.replace(tmp + os.sep, ""))
+    # the settle, with a load reader and a sleep of the test's own (nothing waits)
+
+    def settled(loads):
+        """`settle` over the loads read in turn (the last one for ever): (settled, seconds waited, polls, slept)."""
+        polls, slept = [], []
+        ok, _, waited = settle(load=lambda: polls.append(1) or loads[min(len(polls), len(loads)) - 1],
+                               sleep=slept.append, say=lambda text: None)
+        return ok, waited, len(polls), sum(slept)
+
+    for name, loads, want in (
+            ("under the load at once: proceeds, nothing waited", [2.9], (True, 0, 1, 0)),
+            ("under the load at the third poll: proceeds after two polls' wait", [5.0, 3.0, 2.99], (True, 2 * SETTLE_POLL_S, 3, 2 * SETTLE_POLL_S)),
+            ("never under the load: gives up after SETTLE_S", [3.0], (False, SETTLE_S, SETTLE_S // SETTLE_POLL_S + 1, SETTLE_S))):
+        got = settled(loads)
+        case(f"settle: {name}", got == want, f"settled {got[0]}, {got[1]} s waited, {got[2]} polls")
+    shutil.rmtree(tmp)
+    return count[0]
 
 
 def gated_rows(got, side="rust"):
@@ -1346,6 +1825,19 @@ def main():
     if mode == "spread":
         spread(sys.argv[2], sys.argv[3:])
         sys.exit(0)
+    if mode == "reference":
+        if LAYER != "sql":
+            sys.exit("`reference` is SQL generation's (bench.py sql reference RAW...)")
+        try:
+            path, summary = write_reference(sys.argv[2:])
+        except Refused as e:
+            print(f"REFUSED: no reference written: {e}")
+            sys.exit(1)
+        print(f"{summary}\nwritten: {path}")
+        sys.exit(0)
+    if mode == "check" and REGRESS_RULE == "reference":
+        # the reference rule again over a finished take's raw.tsv (no measuring)
+        sys.exit(reference_held(reference_path(), load_rounds(sys.argv[2])))
     if mode == "check":
         # the regression rule again over a finished run's raw.tsv (no measuring)
         if not os.path.isfile(RECORD):
@@ -1353,7 +1845,7 @@ def main():
         sys.exit(held(RECORD, load_rounds(sys.argv[2]), read_allowance(ALLOWANCE)))
     if mode not in LENGTH:
         sys.exit(__doc__)
-    if mode == "regress" and not os.path.isfile(RECORD):
+    if mode == "regress" and REGRESS_RULE != "reference" and not os.path.isfile(RECORD):
         sys.exit(f"no record to hold a fresh run to: {RECORD} is written by `bench.py record`")
     if LAYER == "sql" and mode == "compare":
         sys.exit("`compare` is the parser benchmark's (the allocators' history); SQL generation has record, trial, "
@@ -1362,6 +1854,10 @@ def main():
     raw = run.run()
     if mode == "verify":
         sys.exit(0)
+    if mode == "regress" and REGRESS_RULE == "reference":
+        # with no reference the take is measured all the same and gives no verdict: a reference's own takes
+        run.note(f"held to the reference {reference_path() or '(none: no verdict)'}; lines {REF_LINE}")
+        sys.exit(reference_held(reference_path(), load_rounds(raw)))
     if mode == "regress":
         run.note(f"held to the record {RECORD}; allowances {ALLOWANCE}")
         sys.exit(held(RECORD, load_rounds(raw), read_allowance(ALLOWANCE)))
