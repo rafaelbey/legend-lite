@@ -1372,6 +1372,84 @@ Each with my recommendation first.
     -- the owner signed the parser layer and ruled that the SQL generation gate starts. Carried: the cause of the
     `lex` p95 bands, due before the SQL gate's sign-off; `declarationExtents`' unplaced error; the Linux lane with no
     C toolchain, not run. The seven items are re-run at every weekly merge by `core_rust/swap/parser_gate.sh`.
+68. **The SQL generation gate (stage S, steps S2 to S4): the owner's rulings before its sign-off, the coordinator's
+    calls, and what was measured** (2026-12-24 to 2026-12-31). Not a sign-off: at the lead's tip `1c8135f6b3` the gate
+    command with its bench step is red, and five rows wait for the owner (last bullet).
+    - **The owner, on when to merge main (2026-12-30).** Main is 369 first-parent pull requests past the pin
+      (`5947f98e7b` to `677faed55a`, #322 to #760); a survey by diff, nothing built, is `port-scratch/MAIN_IMPACT.md`:
+      it reopens the signed parser layer and changes all 13 shadowed dialect classes. Ruled: the SQL gate is finished
+      and signed at the current pin first; the merge is then its own stage (oracles frozen again, the parser's and
+      SQL's twins extended, both gates re-run) before any compiler work.
+    - **The owner, on what the resync leaves in Java (2026-12-30, 2026-12-31).** The Deephaven dialect and the
+      `###Lakehouse` and `###DataProduct` grammars: main's Java is merged unchanged and keeps running as Java under
+      the swap, no Rust twin, each listed out of scope (item 5). Main's new landing and deployed-views family
+      (`batchLanding`, `icebergLanding`, `landingInACatalog`, `deployedViews`, about 4,800 lines): stays Java at the
+      resync, listed out of scope, and its Rust port is a later step of the SQL layer. The linking this needs was read
+      from source, not built (`port-scratch/RESYNC_OVERLAY_LINKS.md`): 73 class-to-member pairs under the SQL
+      selection and 4 under the parser's would not link against today's shadows; a class compiled against main's
+      `AnsiSqlRenderer` fails at `new` under the swap (`NoSuchMethodError AnsiSqlRenderer.<init>(Lexicon)`, measured
+      by a call). The mechanism (a generated Java twin of main's base; a hand-back of the two sections) is proposed,
+      not ruled. Not covered by these exclusions and open: the `#P{}` and `#I{}` accessors.
+    - **The owner, on the 23-level `DATETIME_CANON_TEXT` rule (2026-12-30): "List now, memoise after resync".** Each
+      level of that call uses its operand three times, and main's rewriter walks the shared composition as a tree with
+      no memo, so time is 3x a level in main and in Rust alike: H2 at 17 and 18 levels, main 318.2 s and 963.4 s, Rust
+      natively 316.6 s and 919.6 s, the same bytes. At 23 levels Rust refuses in under a millisecond (288 of 288 cells
+      natively); main neither answered nor failed in the time given at the 8 cells run (7 at 300 s, 1 at 120 s). Where
+      the nest's text is written (66 of 72 position-by-dialect cells) it is past a Java `StringBuilder` at 23 levels,
+      inferred from the growth at 9 and 11. At six cells (a never-read subselect column that `SelectMerge` drops:
+      DuckDb, SQLite, H2, Postgres, ClickHouse, Snowflake) main's statement is 29 to 343 characters at every level and
+      main is inferred to answer after 2.8 to 96 days: these are not both-fail. Ruled: the row is listed under its own
+      class `behaviour-owner-ruled`, no fix before sign-off; after the resync the walk is memoised in Rust over
+      `Args::Shared`, and the same fix is prepared as a Java patch for the offer-to-main collection, not sent. Scope
+      of the evidence the owner ruled on: direct nests over a column leaf, six positions, twelve dialects. Not
+      screened, and outside the ruling if main answers quickly there: a nest through other expressions, a literal
+      leaf, GROUP BY, window, CTE and set-operation positions, main at 24 levels and above, level 23 at heaps other
+      than 512 MB and one 4,096 MB cell. Main emits the node at one site (`LiteralSpelling.java:481`); whether the
+      compiler can nest it was not traced.
+    - **The owner, on two further targets and on the agents (2026-12-30).** A WebAssembly build of the Rust code
+      replaces the TeaVM build (the owner's reason: strings there cost memory and time past expectation), and a Python
+      build replaces the GraalVM build; their place in the gate order is not decided. The coordinator chooses each
+      subagent's effort and model.
+    - **The coordinator's calls, S2 and S3 (2026-12-24 to 2026-12-29).** Tuning was authorised with no behaviour
+      change and the differentials at 0 unlisted per commit. A depth limit sits at or above main's own failing depth
+      (65,536 against main's deepest answer 52,807). The benchmark's timed region is the in-memory tree to text on
+      both sides, the MirJson decode outside it, and the gated rows are the query-path render ops of all 12 dialects;
+      the decode-included and through-the-hand-off views are reported, not gated. `CatalogModel`, `CatalogType` and
+      `Lexicon` are listed shared; `CatalogModel.database` was dialect SQL text in main (1,006 of 1,678 multi-config
+      inputs differ by dialect), so it is shadowed with a Rust twin and five seam ops, 15,843 oracle lines identical.
+      A fuzz helper's rule that asked a failing case again alone was reverted; the cases pass by fixes.
+    - **The coordinator's calls, S4 (2026-12-29 to 2026-12-31).** Typed-literal nests through the hand-off are fixed,
+      not listed: a type crosses once, and the ladder gives main's bytes to 17,600 struct and 20,544 array levels. A
+      bound that refused a type table entry standing for more than 2^26 type objects, where main answers 40 doubling
+      levels, was not allowed and is deleted. The bar is measured at the suite's own heaps: the lead's "no `-Xmx`, 16
+      GiB" was wrong, the suite's JVMs carry `-Xmx` from `tools/junit/defs.bzl`, 256 to 4,096 MB; there the swapped
+      product was one level short (the shim un-escaped the answer into a second builder), and that is removed: swapped
+      is at or above main at every measured cell. A foreign `SqlDialect` given to the shadowed `CatalogModel` is
+      answered as main's class does (1,884 and 3,768 calls against main's class live, 0 different). Only cells where
+      both sides fail may be listed without the owner. The reach guard's row kind for the two defaults that mirror
+      runs is kept, listed. A bound for the native-only decimal-literal row goes in at the next source change.
+    - **What was measured.** Product source frozen at `cf5e465a72`. Item 1: 699,041 distinct statements, 699,035
+      identical and 6 listed, 0 unlisted. Item 3: 39 failing cases under the swap, equal to the list. Item 4: 757,566
+      fuzz inputs, 0 panics, aborts or hangs; all 44 seam ops asked. Item 5: 106 classes and 785 members, 0 open. Item
+      7's record, taken alone at `f70655507e`: native Rust wins 612 of 612 gated rows (427 lost on 2026-12-24, 3 on
+      2026-12-29), also against Java's best round; on setup ops that are reported and not gated Rust does not win 157
+      of 336 figures. The gate command with its bench step exits 0 at `cf5e465a72` and is RED twice at the tip on one
+      pass row of the 10% test (small DuckDb `query.renderStatement`, 1.109x and 1.102x against 1.100x): the record's
+      value for that row is a first-round fast state the two takes did not draw, the same binary, mechanism not found.
+      The sql 10% test differs from the parser's in four places and its allowance file went from four to seven to ten
+      takes (largest 16.4%, then 26.6%), each change after a red or a no-verdict.
+    - **The coordinator's verify, and what it did not run.** `verify_at` at `07b64fb573` and at `1c8135f6b3`: build 0,
+      test 0, baseline 718, now 776, moved 0, new 58, gone 0, ledger 38 ok; both pushed to the fork's `rust-port`.
+      Both were served from the shared disk cache (5 and 2 of 776 tests executed). Run uncached on 2026-12-31, main's
+      own `//core:iq_parity_test` and `//core:iq_parity_postgres_test` fail at the pin and at the tip alike, the 40
+      FAIL lines identical: `lite/iq_reals/two_clock_readings_under_iqs_engine` counts rows on or before today's date,
+      and main's `iq_reals.yaml` says its answer becomes 6 from 2026-12-31 and that `iq-answers.jsonl` is then changed
+      by hand; main's tip has not done it. So an uncached run from that day shows 2 of main's targets failing unset
+      and 41 cases swapped against the list's 39. Only those two targets were run uncached by the coordinator.
+    - **Open for the owner at sign-off.** The `resource-limit, heap-dependent` row (Rust answers where main's own heap
+      ends); the sql 10% test's rule, with its pass rows; the allowance file; the `lex` p95 statistic (carried from
+      ruling 66: over 30 takes the Rust-to-Java ratio spreads 1.491 in the current form and 1.062 as the p95 of
+      per-item medians, nothing switched); main's own date-dependent IQ case.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
