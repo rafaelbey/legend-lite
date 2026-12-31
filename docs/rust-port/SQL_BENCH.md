@@ -708,7 +708,16 @@ when ONE 12-thread one-second step of one door is low, which the best-round stat
   did not settle (next item); (b) the take's `calibration_ns` (the median of its nine steps) is outside 1/1.05 to
   1.05 of the reference's; (c) JAVA AS THE MACHINE'S CONTROL: the median over the 72 doors of Java's median round in
   the take over the reference's is outside 1/1.05 to 1.05 for `calls_per_s_1t` or `p50_ns`, or outside 1/1.10 to 1.10
-  for `calls_per_s_Nt`; (d) there is no reference. The rounds-apart lines, `java-round` and `java-share` are not
+  for `calls_per_s_Nt`; (d) there is no reference. (c) IS TIED TO THE JAVA SIDE'S IDENTITY (the coordinator's change
+  of 2026-12-31, before any take): every take notes in its `head.txt` a `java identity`, the sha256 of these lines:
+  for every jar on the Java side's class path (main's runtime jars by cquery of `//core:database` and
+  `//core:execution_plan`, the third parties' with them), sorted by file name, the sha256 of its bytes and its file
+  name; the sha256 of the JDK's `release` file; the sha256 and name of the two harness sources compiled into the Java
+  side (`SqlBench.java` and the generated `SeamMirJson.java`); the JVM's flags. No path is hashed. A reference records
+  the one identity of its takes (takes of two identities: refused). A take whose identity EQUALS the reference's: (c)
+  as above. A take whose identity DIFFERS (main's Java changed, as at a resync): (c) is NOT applied, the output says
+  `Java control not applicable: main's Java differs from the reference's`, and the verdict rests on (a), (b) and the
+  rows. Where either side did not record an identity (takes older than this rule), (c) is applied. The rounds-apart lines, `java-round` and `java-share` are not
   applied: what they guarded (a best round flattered by a held-up Java round) is no longer read.
 - *Java's own movement is not read as a Rust regression:* no row holds a Java number. Java, which is main's and does
   not change between merges, is read only as the median over 72 doors, where one door's movement cannot show, and
@@ -733,14 +742,24 @@ variable). `bench.py sql reference RAW...` builds a reference (`BENCH_REFERENCE_
 exits 2, which is how a reference's takes are taken; a planted take is refused as a reference take. The constants:
 `REF_LINE`, `REF_TAIL_SPREAD`, `REF_MAX_UNHELD`, `REF_MIN_TAKES`, `REF_CALIBRATION`, `REF_JAVA`, `SETTLE_LOAD`,
 `SETTLE_S`, `SETTLE_POLL_S`. The default flips in one place, `SQL_REGRESS_RULE_DEFAULT`. Under the switch the selftest
-has 109 cases (the 37 and 72 of the rule's: the median round, each line from both sides, an unheld tail, the screen,
-what a reference refuses, the settle with an injected clock). The tool's `reference` and `check` over the held takes'
+has 122 cases (the 37 and 85 of the rule's: the median round, each line from both sides, an unheld tail, the screen,
+the Java identity equal, differing and not recorded, what a reference refuses, the settle with an injected clock). The tool's `reference` and `check` over the held takes'
 files give the same verdicts, unheld rows, red rows and screen figures as the lead's separate script (22 takes).
 
 **What this narrows, stated.** Every door keeps three rows at 10% (pass, p50, one-thread calls) and its bytes a call.
 216 of the 540 rows (tails and N-thread) are held at 20%, not 10%: a regression of 10% to 20% that shows ONLY in a
 tail or ONLY at N threads passes. The unheld tail rows (2 to 15 in-sample) are not held at all. Inside the screen's
-band a machine drift of up to 5% is read as Rust's.
+band a machine drift of up to 5% is read as Rust's. AFTER MAIN'S JAVA CHANGES (the first takes after a resync, until
+the reference is re-taken with the new record) the Java control is off and the calibration is the only measured
+screen, and it is the weaker one: in the disturbed take D1 the calibration moved 3.4% (inside its 5% line) while
+Rust's one-thread rows moved 7% to 11% and 116 rows read red; Java's control is what gave D1 no verdict. Without (c)
+a disturbed machine can therefore read as a Rust regression: the error is a FALSE RED, not a false green (no row is
+loosened, and a take cannot pass by it); the procedural quiet rule is then the only guard against it.
+
+*An alternative NOT taken, not built:* keep the reference's own Java (its jar directory, which `BENCH_JARS` can
+already name) and run THAT as the control after main's Java changes, so the identities stay equal and (c) stays on.
+It needs the old jars to answer the new input sets (the tool's verify step holds both sides to Java's frozen SQL
+text, which a resync changes), and it was not tried.
 
 **Grounding (IN-SAMPLE: the 21 held takes taken alone, 12-30 05:37 to 12-31 10:51; no new take).** A1-A4, G1, G2,
 G9sql, M1, M2, M5, F1, F2, N1-N3, G11sql, G12sql, T1-T4, read offline (`port-scratch/stageS/s5/`). Rust's own median
@@ -795,12 +814,14 @@ out-of-sample evidence is the acceptance below.
    binary that is not the reference's: anything that is not a verdict of the rule) is fixed WITHOUT touching the statistic, the
    constants or this section's criteria, reported with its diff and commit, and the take retaken; if the fix changes
    the bench binary, the reference is re-taken on the new one before any judged take. The `regress` path under the
-   switch has run only against stubs: R1 is its first real run, and must show the settle lines, the binary's sha1 in
-   `head.txt`, 3 rounds of every row and "NO VERDICT: no reference" with exit 2.
+   switch has run only against stubs: R1 is its first real run, and must show the settle lines, the binary's sha1
+   and the java identity in `head.txt`, 3 rounds of every row and "NO VERDICT: no reference" with exit 2.
 5. *Afterwards:* the switch becomes the default for the sql layer, and `core_rust/swap/gate.sh sql` WITH bench and
    `core_rust/swap/gate.sh parser` WITH bench both exit 0 at that tip; the sql one is one more fresh take under
    criterion 2.
-6. Every take is also judged offline by the rule in force, reported beside.
+6. Every take is also judged offline by the rule in force, reported beside; and, for the owner and NOT a criterion,
+   by a strict variant (line 1.10 on every row class, no unheld row), its red rows per take in a table of their own.
+   The list of the rows the reference leaves unheld is committed with it.
 7. Any criterion failed: STOP, reported as failed.
 
 **The takes, in order** (about 31 minutes a take; one heavy run at a time): R1-R5 (155 min), the reference built and

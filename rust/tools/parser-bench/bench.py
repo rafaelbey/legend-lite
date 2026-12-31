@@ -583,6 +583,12 @@ class SqlRun(Run):
                   "core_rust's SeamMirJsonGen, compiled into the harness's classes")
         self.java_cmd = [self.java] + JVM + ["-cp", classes + ":" + self.cp, "SqlBench", "java"]
         self.handoff_cmd = None
+        if REGRESS_RULE == "reference":
+            # what the Java control of the reference rule is tied to: the Java side this take runs
+            self.note(JAVA_IDENTITY_NOTE + java_identity(self.cp.split(":"), self.java, [
+                os.path.join(HERE, "SqlBench.java"), os.path.join(gen, "SeamMirJson.java")])
+                + f" ({len(self.cp.split(':'))} class path jars, the JDK's release file, SqlBench.java, SeamMirJson.java, "
+                  "the JVM's flags)")
 
     def handoff(self):
         """Java calling Rust through lite-ffi under the SQL swap: the overlay's jars ahead of main's. Not gating."""
@@ -1098,6 +1104,34 @@ class Refused(Exception):
     """No reference is written: what the takes lack."""
 
 
+JAVA_IDENTITY_NOTE = "java identity sha256 "
+
+
+def java_identity(jars, java, sources):
+    """THE JAVA SIDE'S IDENTITY of a take: the sha256 of these lines -- for every jar on the Java side's class path
+    (main's runtime jars, the third parties' with them), sorted by file name, `<sha256 of its bytes>  <file name>`;
+    `jdk <sha256 of the JDK's release file>` (the file beside its bin/, or the `java` path's text where there is
+    none); for each harness source compiled into the Java side (`sources`), `<sha256>  <file name>`; `jvm <the JVM's
+    flags>`. Paths are not hashed: two worktrees with the same Java give the same identity."""
+    def sha(path):
+        return hashlib.sha256(open(path, "rb").read()).hexdigest()
+    lines = [f"{sha(jar)}  {os.path.basename(jar)}" for jar in sorted(jars, key=os.path.basename)]
+    release = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(java))), "release")
+    lines.append("jdk " + (sha(release) if os.path.isfile(release) else java))
+    lines += [f"{sha(source)}  {os.path.basename(source)}" for source in sources]
+    lines.append("jvm " + " ".join(JVM))
+    return hashlib.sha256(("\n".join(lines) + "\n").encode()).hexdigest()
+
+
+def take_java_identity(raw):
+    """The Java identity a take noted in the head.txt beside its raw.tsv, or None (not recorded)."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(raw)), "head.txt"), encoding="utf-8") as f:
+            return next((l[len(JAVA_IDENTITY_NOTE):].split()[0] for l in f if l.startswith(JAVA_IDENTITY_NOTE)), None)
+    except OSError:
+        return None
+
+
 def newest_reference():
     """The reference a take is held to: the newest dated one (reference-<time>.tsv), or None."""
     dated = sorted(f for f in (os.listdir(RECORDS) if os.path.isdir(RECORDS) else [])
@@ -1131,11 +1165,12 @@ def reference_screen(java, calibration, rounds):
     """The screen's four figures of a take: [(name, the take's over the reference's or None, the line)]. The
     calibration: the median of the take's `calibration_ns` steps. Java's: per metric of REF_JAVA, the MEDIAN OVER THE
     DOORS of Java's median round in the take over the reference's; a door whose Java side the take did not measure
-    leaves the figure None. `java`: (class, door, metric) -> the reference's; `calibration`: the reference's."""
+    leaves the figure None. `java`: (class, door, metric) -> the reference's, or None: the calibration alone (main's
+    Java is not the reference's); `calibration`: the reference's."""
     steps = rounds.get(("rust", "-", "-", "calibration_ns"), {})
     out = [("calibration_ns", statistics.median(steps.values()) / calibration if steps and calibration else None,
             REF_CALIBRATION)]
-    for metric, line in REF_JAVA.items():
+    for metric, line in (REF_JAVA.items() if java is not None else ()):
         over = []
         for (klass, door, m), then in java.items():
             if m == metric:
@@ -1212,6 +1247,10 @@ def write_reference(raws, out=None):
     """`bench.py sql reference RAW...`: the reference of the takes, written beside the records (or to
     BENCH_REFERENCE_OUT, or `out`) and never over a file. Returns (path, a summary line); Refused when the takes are none."""
     takes = [(raw, load_rounds(raw)) for raw in raws]
+    identities = [take_java_identity(raw) for raw in raws]
+    if len(set(identities)) > 1:
+        raise Refused("the takes' Java sides differ (java identity): "
+                      + "; ".join(f"{raw} {i[:12] if i else 'not recorded'}" for raw, i in zip(raws, identities)))
     rows, java, calibration = reference_of(takes)
     out = out or os.environ.get("BENCH_REFERENCE_OUT") or os.path.join(RECORDS, f"reference-{datetime.datetime.now():%Y%m%d-%H%M}.tsv")
     unheld = [key for key in rows if not rows[key]["held"]]
@@ -1224,7 +1263,8 @@ def write_reference(raws, out=None):
              f"{datetime.datetime.now():%F %T} from {len(takes)} takes; git HEAD {head}",
              f"# the rule's constants: rounds {REF_ROUNDS}; lines {REF_LINE}; a tail row ({', '.join(REF_TAILS)}) is unheld "
              f"over a spread of {REF_TAIL_SPREAD}, at most {REF_MAX_UNHELD}; the screen: calibration within "
-             f"{REF_CALIBRATION}x, java {REF_JAVA}"]
+             f"{REF_CALIBRATION}x, java {REF_JAVA}",
+             f"# java identity: {identities[0] if identities and identities[0] else 'not recorded'}"]
     for i, raw in enumerate(raws):
         start, binary = "no head.txt beside it", "not recorded by the take"
         try:
@@ -1259,11 +1299,15 @@ def write_reference(raws, out=None):
 
 
 def read_reference(path):
-    """A reference file: (rows, java, calibration). rows: (class, door, metric) -> (held, ref, spread);
-    java: (class, door, metric) -> the control value; calibration: the control value."""
-    rows, java, calibration = {}, {}, None
+    """A reference file: (rows, java, calibration, identity). rows: (class, door, metric) -> (held, ref, spread);
+    java: (class, door, metric) -> the control value; calibration: the control value; identity: the Java identity
+    of its takes, or None (not recorded)."""
+    rows, java, calibration, identity = {}, {}, None, None
     with open(path, encoding="utf-8") as f:
         for line in f:
+            if line.startswith("# java identity: "):
+                identity = line[len("# java identity: "):].strip()
+                identity = None if identity == "not recorded" else identity
             if line.startswith("#") or not line.strip():
                 continue
             kind, klass, door, metric, state, _, ref, spread = line.rstrip("\n").split("\t")[:8]
@@ -1273,18 +1317,21 @@ def read_reference(path):
                 calibration = float(ref)
             else:
                 rows[(klass, door, metric)] = (state == "held", float(ref), float(spread) if spread else None)
-    return rows, java, calibration
+    return rows, java, calibration, identity
 
 
-def reference_held(path, rounds):
+def reference_held(path, rounds, identity=None):
     """The reference rule over a take: prints every row and the screen, and returns the exit code -- 0 green, 1 red
     (a held row worse than the reference's by more than its line, or not measured), 2 no verdict (no reference, or
-    the screen: the machine was not the reference's)."""
+    the screen: the machine was not the reference's). `identity`: the take's Java identity (`take_java_identity`);
+    where it and the reference's are both recorded and DIFFER, main's Java is not the reference's and Java's figures
+    are no control: the screen is the calibration alone. Where either is not recorded the Java control is applied."""
     if not path or not os.path.isfile(path):
         print(f"NO VERDICT: no reference ({path or 'no reference-<time>.tsv in ' + RECORDS}): `bench.py sql reference "
               f"RAW...` builds one from {REF_MIN_TAKES} or more takes")
         return 2
-    rows, java, calibration = read_reference(path)
+    rows, java, calibration, reference_identity = read_reference(path)
+    java_differs = bool(identity and reference_identity and identity != reference_identity)
     red, held_rows, unheld = [], 0, 0
     for key in sorted(rows, key=reference_order):
         klass, door, metric = key
@@ -1315,7 +1362,13 @@ def reference_held(path, rounds):
             print(f"PLANTED\t{side}\t{klass}\t{door}\tfraction {statistics.median(by.values()):g}; achieved "
                   + ", ".join(f"{m[len('plant_achieved_'):]} {v:.4f}" for m, v in got.items()))
     upset = []
-    for figure in reference_screen(java, calibration, rounds):
+    if java_differs:
+        print(f"Java control not applicable: main's Java differs from the reference's (java identity {identity[:12]}, "
+              f"the reference's {reference_identity[:12]}): the verdict rests on the calibration and the rows")
+    elif not (identity and reference_identity):
+        print("Java control applied: the java identity is not recorded by "
+              + " and ".join(n for n, i in (("the take", identity), ("the reference", reference_identity)) if not i))
+    for figure in reference_screen(None if java_differs else java, calibration, rounds):
         name, over, line = figure
         if reference_tripped(figure):
             upset.append(name)
@@ -1545,19 +1598,26 @@ def reference_selftest(fails):
                     out[key][r] = out[key][r] / f if metric in THROUGHPUTS else out[key][r] * f
         return out
 
-    def write(rounds, name):
+    def write(rounds, name, identity=None):
+        """A take's raw.tsv; with `identity`, in a directory of its own beside a head.txt noting that Java identity."""
         path = os.path.join(tmp, name + ".raw.tsv")
+        if identity is not None:
+            os.makedirs(os.path.join(tmp, name))
+            path = os.path.join(tmp, name, "raw.tsv")
+            with open(os.path.join(tmp, name, "head.txt"), "w", encoding="utf-8") as f:
+                f.write(f"a take\n{JAVA_IDENTITY_NOTE}{identity} (2 class path jars)\n")
         with open(path, "w", encoding="utf-8") as f:
             for (side, klass, door, metric), by in rounds.items():
                 for r, v in by.items():
                     f.write(f"{side}\t{klass}\t{door}\t{metric}\t{v!r}\t{r}\n")
         return path
 
-    def reference(name, takes):
-        """The reference file of the takes (each a `rounds`), or the refusal's text."""
+    def reference(name, takes, identities=None):
+        """The reference file of the takes (each a `rounds`), or the refusal's text. `identities`: each take's noted
+        Java identity."""
         try:
-            return write_reference([write(t, f"{name}.take{n}") for n, t in enumerate(takes)],
-                                   out=os.path.join(tmp, name + ".reference.tsv"))[0]
+            return write_reference([write(t, f"{name}.take{n}", identities[n] if identities else None)
+                                    for n, t in enumerate(takes)], out=os.path.join(tmp, name + ".reference.tsv"))[0]
         except Refused as e:
             return f"REFUSED {e}"
 
@@ -1572,10 +1632,10 @@ def reference_selftest(fails):
         if not ok:
             fails.append("reference: " + name)
 
-    def judged(name, rounds, want_exit, want_red, says=None, held_to=None):
+    def judged(name, rounds, want_exit, want_red, says=None, held_to=None, identity=None):
         text = io.StringIO()
         with contextlib.redirect_stdout(text):
-            code = reference_held(ref if held_to is None else held_to, load_rounds(write(rounds, f"judged{count[0]}")))
+            code = reference_held(ref if held_to is None else held_to, load_rounds(write(rounds, f"judged{count[0]}")), identity)
         lines = text.getvalue().splitlines()
         red = sum(1 for l in lines if l.startswith("RED"))
         unheld = sum(1 for l in lines if l.startswith("unheld "))
@@ -1628,6 +1688,50 @@ def reference_selftest(fails):
     judged("a red row in a disturbed take: no verdict, the row still printed red",
            with_(take(), ("rust", 0, "p50_ns", 1.11), ("rust", None, "calibration_ns", 1.06)), 2, 1)
     judged("no reference: no verdict", take(), 2, 0, says="NO VERDICT: no reference", held_to=os.path.join(tmp, "none.tsv"))
+    # THE JAVA IDENTITY: the Java control is applied when the take's Java is the reference's (or either is not
+    # recorded), and not applied when both are recorded and differ: then the calibration and the rows alone
+    same, other = "a" * 64, "b" * 64
+    ref_id = reference("five-id", five, identities=[same] * 5)
+    case("a reference of takes with one java identity records it", not ref_id.startswith("REFUSED")
+         and read_reference(ref_id)[3] == same and read_reference(ref)[3] is None, "recorded; none where the takes note none")
+    down = with_(take(), ("java", None, "calls_per_s_1t", 1 / 0.88))
+    judged("java identity equal, Java's calls_per_s_1t 12% down on every door: no verdict", down, 2, 0,
+           says="DISTURBED\tjava calls_per_s_1t", held_to=ref_id, identity=same)
+    judged("java identity equal, nothing moved: green", take(), 0, 0, held_to=ref_id, identity=same)
+    judged("java identity DIFFERS, Java 12% down on every door: the control is not applied, green", down, 0, 0,
+           says="Java control not applicable: main's Java differs from the reference's", held_to=ref_id, identity=other)
+    judged("java identity DIFFERS, Java 2x on every door and every metric: green",
+           with_(take(), *[("java", None, m, 2.0) for m in every_java]), 0, 0, held_to=ref_id, identity=other)
+    judged("java identity DIFFERS, Java's side of one door not measured: green", with_(take(), ("java", 2, "p50_ns", None)), 0, 0,
+           held_to=ref_id, identity=other)
+    judged("java identity DIFFERS, the calibration 6% slower: no verdict all the same",
+           with_(take(), ("rust", None, "calibration_ns", 1.06)), 2, 0, says="DISTURBED\tcalibration_ns", held_to=ref_id, identity=other)
+    judged("java identity DIFFERS, a Rust row 11% worse: red", with_(down, ("rust", 0, "p50_ns", 1.11)), 1, 1,
+           held_to=ref_id, identity=other)
+    judged("the take's java identity not recorded, Java 12% down: the control is applied, no verdict", down, 2, 0,
+           says="Java control applied: the java identity is not recorded by the take", held_to=ref_id)
+    judged("the reference's java identity not recorded, Java 12% down: the control is applied, no verdict", down, 2, 0,
+           says="Java control applied: the java identity is not recorded by the reference", identity=other)
+    got = reference("two-javas", five, identities=[same] * 4 + [other])
+    case("a reference of takes with two java identities: refused", got.startswith("REFUSED the takes' Java sides differ"),
+         got.replace(tmp + os.sep, "")[:90])
+    noted = write(take(), "noted", identity=same)
+    case("a take's java identity is read from the head.txt beside its raw.tsv", take_java_identity(noted) == same
+         and take_java_identity(os.path.join(tmp, "none", "raw.tsv")) is None, "read; None where there is no head.txt")
+
+    def java_side(name, jar_bytes):
+        """The identity of a Java side laid out under tmp/<name>: two jars, a JDK with its release file, a source."""
+        d = os.path.join(tmp, name)
+        os.makedirs(os.path.join(d, "jdk", "bin"))
+        for file, data in (("a.jar", jar_bytes), ("b.jar", b"two"), ("jdk/release", b"JAVA_VERSION=25"), ("jdk/bin/java", b""),
+                           ("H.java", b"class H {}")):
+            with open(os.path.join(d, file), "wb") as f:
+                f.write(data)
+        return java_identity([os.path.join(d, "b.jar"), os.path.join(d, "a.jar")], os.path.join(d, "jdk", "bin", "java"),
+                             [os.path.join(d, "H.java")])
+    one, two, three = java_side("java1", b"one"), java_side("java2", b"one"), java_side("java3", b"ONE")
+    case("java_identity: the same bytes under another path, the same identity; one jar's bytes changed, another",
+         one == two and one != three and len(one) == 64, f"{one[:12]} = {two[:12]} != {three[:12]}")
     # a planted take (the bench's SQL_BENCH_PLANT rows, as the driver writes them) says so; the rows gate nothing
     plant = {("rust", "small", "D0/query.render", m): {str(r): v for r in range(3)} for m, v in (
         ("plant_fraction", 0.12), ("plant_achieved_latency", 0.1212), ("plant_achieved_pass", 0.1212),
@@ -1849,7 +1953,7 @@ def main():
         sys.exit(0)
     if mode == "check" and REGRESS_RULE == "reference":
         # the reference rule again over a finished take's raw.tsv (no measuring)
-        sys.exit(reference_held(reference_path(), load_rounds(sys.argv[2])))
+        sys.exit(reference_held(reference_path(), load_rounds(sys.argv[2]), take_java_identity(sys.argv[2])))
     if mode == "check":
         # the regression rule again over a finished run's raw.tsv (no measuring)
         if not os.path.isfile(RECORD):
@@ -1869,7 +1973,7 @@ def main():
     if mode == "regress" and REGRESS_RULE == "reference":
         # with no reference the take is measured all the same and gives no verdict: a reference's own takes
         run.note(f"held to the reference {reference_path() or '(none: no verdict)'}; lines {REF_LINE}")
-        sys.exit(reference_held(reference_path(), load_rounds(raw)))
+        sys.exit(reference_held(reference_path(), load_rounds(raw), take_java_identity(raw)))
     if mode == "regress":
         run.note(f"held to the record {RECORD}; allowances {ALLOWANCE}")
         sys.exit(held(RECORD, load_rounds(raw), read_allowance(ALLOWANCE)))
