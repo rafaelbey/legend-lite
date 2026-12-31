@@ -10,18 +10,18 @@
 
 
 == ANYTHING WHERE MAIN ANSWERS AND RUST DOES NOT (first, as asked) ==
-IN PROGRESS (20:25). NONE MEASURED so far in this call: H2's never-read column at 17 levels is the same answer on both sides in the same time; both fuzz cases are
-refused on both sides (main earlier and cheaper); every part B cell measured now is a level main answers and Rust answers too.
-Standing from part A, still INFERRED: the never-read subselect column at 23 levels and more (six dialects), where Rust refuses by the 23-level rule and main's walk,
-x3 a level, would end after days.
+NONE MEASURED in this call: H2's never-read column at 17 and 18 levels is the same answer on both sides; both fuzz cases are refused on both sides (main earlier and
+cheaper); every part B cell measured now is a level main answers and Rust (natively) answers too.
+STANDING from part A, still INFERRED, not removed by this call: the never-read subselect column at 23 levels and more (H2, DuckDb, SQLite, Postgres, ClickHouse,
+Snowflake), where Rust refuses by the 23-level rule and main's walk, x3 a level, would end after days (H2: see A+).
 
 == A+: main at H2, the never-read subselect column (in/unreadN.json: the nest in a subselect column the outer select never reads), levels 17 and 18, -Xmx512m ==
 MEASURED (lane J main, lane N Rust natively; raw lines below). Each answer is the same 35 chars `fnv d5a3d51915ffb196` (the nest's text is gone: SelectMerge drops the column).
   level 17  main -Xmx512m: 318.2 s, rss 372 MiB (x3.20 of 16's 99.5 s)      Rust natively: 316.6 s, rss 5 MiB     (both started 19:52:48; a Bazel test ran beside for
             5 minutes, load 1.9 to 6.7)
-  level 18  main -Xmx512m: @@M18@@      Rust natively: 919.6 s, rss 5 MiB (x2.90 of 17; started 20:13:59, load about 5)
+  level 18  main -Xmx512m: 35 chars, fnv d5a3d51915ffb196, 963.5 s, rss 374 MiB (x3.03 of 17; started 20:35:50, no native cell beside)      Rust natively: 919.6 s, rss 5 MiB (x2.90 of 17; started 20:13:59, load about 5)
   (the first call's main ladder at 512m, MEASURED: 13 = 3.13 s, 14 = 10.16 s, 15 = 31.8 s, 16 = 99.5 s.)
-So part A's "x3 a level" at H2 is MEASURED through 18; level 23 stays INFERRED: @@X23@@
+So part A's "x3 a level" at H2 is MEASURED through 18; level 23 stays INFERRED: 18's 964 s x 3.03^5 = 2.8 days (x3.0^5 = 2.7 days): no end measured at 23 (part A: no answer in 300 s).
 Rust beside main: the same answer, in main's time within 0.5 % at 17 (the first call's "Rust slower at H2" was 9 % at 14 levels, 11 s: not a law).
 Rust at 23 and more refuses by the 23-level rule (part A, MEASURED): the standing difference is unchanged by this call.
 
@@ -29,7 +29,7 @@ Rust at 23 and more refuses by the 23-level rule (part A, MEASURED): the standin
 WHAT THE CASES ARE (the test's own dump at f80dd8982b, below): ONE mutation each, of one field -- a decimalLit's `value` string:
   690536  oracle line 674130, an insertValues of 2 columns: value `1E+2147483647`; asked at H2 dml.render (the heaviest call), Snowflake dml.render, H2 csvLoad.
   632276  oracle line 615870, a list element: value `1.01E+2147483647`; asked at DuckDb and Databricks query.renderStatement.
-MAIN'S JAVA (MEASURED, -Xmx512m and -Xmx4096m alike, 16 cells below): NO TREE OF MAIN'S CAN HOLD EITHER LITERAL, so the dialect call does not exist in main.
+MAIN'S JAVA (MEASURED, -Xmx512m and -Xmx4096m alike, 14 cells below): NO TREE OF MAIN'S CAN HOLD EITHER LITERAL, so the dialect call does not exist in main.
   new BigDecimal(string) succeeds (unscaled 101 / 1, scale -2147483645 / -2147483647); the record's constructor then ends in
   java.lang.ArithmeticException `BigInteger would overflow supported range`:
     SqlExpr$DecimalLit.<init> (SqlExpr.java:753) -> SqlTyping.decimalLitType (SqlTyping.java:1630: `if (v.scale() < 0) v = v.setScale(0)`) -> BigDecimal.setScale ->
@@ -50,15 +50,14 @@ KIND OF ROW, both cases alike:
   - natively (the JSON door alone: the fuzz, or a caller that writes MIR JSON itself): ERROR-ONLY with a DIFFERENT CLASS AND COST -- main ArithmeticException in 8 ms and
     60 MiB; Rust the OutOfMemoryError kind after 1.3 s and 6.1 GiB resident. NOT LISTED: rust/oracles/mir/listed-differences.tsv has no row for it (no line holds
     `ArithmeticException`, `decimalLit` or `setScale`), and its row `the writer's cap` cites case 632276 with main's class java.lang.OutOfMemoryError -- for this input
-    main's class is ArithmeticException (measured here). No oracle line can hold it (main cannot build the tree), so no differential test sees it.
+    main's class is ArithmeticException (measured here). No oracle line can hold it (INFERRED: the oracles are dumps of trees main built), so no differential test sees it.
   - this is the brief's "main errors cheaply where Rust needs gigabytes". Not fixed here (no src change in this call).
 SIDE PAIR, not one of the two cases (the same args as 632276 with the literal's exponent lowered: in/c632276.e6e8.json, e7e8.json; main's constructor by LitMain):
   `1E+600000000`  Rust natively DuckDb: ANSWERS, 1,800,001,106 bytes (the literal three times), 3.9 s, rss 6,301 MiB. Main -Xmx512m: the constructor gave NO RESULT in
-                  180 s (cut off by lit.sh's alarm: not an end; rss 608 MiB at the cut -- BigInteger.pow at work, INFERRED from the frames of the larger literal).
-  `1E+700000000`  Rust natively DuckDb: ANSWERS, 2,100,001,106 bytes, 4.6 s, rss 7,707 MiB. Main -Xmx512m: PENDING (queued after the last main cell).
-  => between an exponent main's constructor still carries and the writer's cap, Rust natively ANSWERS gigabytes where main has no tree: the reverse direction
-     (Rust answers, main does not), at the JSON door alone; through the product the tree is never built. Where main's constructor first fails or stops ending was not
-     bisected. This is where the fuzz children's 6 to 7.7 GiB come from.
+                  180 s (cut off by lit.sh's alarm: NOT AN END; rss 608 MiB at the cut): main may yet build that tree.
+  `1E+700000000`  Rust natively DuckDb: ANSWERS, 2,100,001,106 bytes, 4.6 s, rss 7,707 MiB. Main's constructor: -Xmx512m: NO RESULT in 180 s (cut off by lit.sh's alarm: not an end; rss 597 MiB at the cut)
+  => OPEN: at neither exponent did main's constructor end in the time given, so whether Rust natively answers where main refuses (the reverse direction, at the
+     JSON door alone) is NOT established. Not bisected.
 
 == B: the row `resource-limit, heap-dependent`: its SQLite and BigQuery cells, each MEASURED (with its file) or INFERRED ==
 MEASURED IN THIS CALL (raw lines under RAW; AC, heavy.sh, one JVM at a time, a native Rust cell beside):
@@ -304,6 +303,14 @@ BigDecimal ok: unscaled 1 scale -600000000 precision 1
 # 20:27:26 > python3 s4/handoff/tools/cell.py main 768m SQLite s4/handoff/in/dc16.json 1200
 main -Xmx768m SQLite dc16: R A 224959294 d423cfd942cd51bd 504088 | wall 504.2 s rss 877 MiB | maxMemory 768 MiB | load 4.24 4.59 4.77
 # 20:35:50 > python3 s4/handoff/tools/cell.py main 512m H2 s4/canon23/in/unread18.json 1200
+main -Xmx512m H2 unread18: R A 35 d5a3d51915ffb196 963382 | wall 963.5 s rss 374 MiB | maxMemory 512 MiB | load 4.57 4.35 4.38
+# 20:51:53 > zsh s4/canon23/tools/lit.sh 512m ctor 1E+700000000
+== main -Xmx512m LitMain ctor 1E+700000000 (load 4.57 4.35 4.38)
+jvm java 25.0.4 maxMemory 512 MiB; SqlExpr from core_libsql.jar; MirJson from core_libexecution_plan.jar
+BigDecimal ok: unscaled 1 scale -700000000 precision 1
+   wall 180.02 s
+   peak rss 597 MiB
+# 2026-12-30 20:54:53 lane J end Now drawing from 'AC Power'
 
 == RAW: lane N (Rust natively, handoff/bin/probe.tip; runs/run6.N.txt) ==
 # 2026-12-30 19:52:48 lane N start Now drawing from 'AC Power' load 1.94 2.66 3.44 lead tip f80dd8982b; main = s3/depth/jars; native = handoff/bin/probe.tip (built at dccbc23624; no src diff to the tip)
@@ -323,6 +330,7 @@ rust native H2 unread18: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (ans
 rust native DuckDb query.renderStatement c632276.e6e8: PROBE A sql 1800001106 utf8-bytes fnv1a64 ce0389ceb357bb51 (answer 1800002541 bytes) 3906.7 ms | wall 6.3 s rss 6301 MiB | load 5.65 5.11 4.99
 # 20:29:26 > python3 s4/canon23/tools/rcellk.py DuckDb s4/canon23/in/c632276.e7e8.json 300
 rust native DuckDb query.renderStatement c632276.e7e8: PROBE A sql 2100001106 utf8-bytes fnv1a64 294841e4c2600b51 (answer 2100002541 bytes) 4627.8 ms | wall 7.3 s rss 7707 MiB | load 5.60 5.11 4.99
+# 2026-12-30 20:39:35 lane N end Now drawing from 'AC Power'
 
 == RAW: DepthMain's own lines of the six main cells of part C whose R line is a tool artefact (runs/c.err.txt: the load line is main's) ==
 ### main -Xmx512m H2 dml.render c690536
@@ -391,3 +399,6 @@ c632276: "_type":"decimalLit","type":{"_type":"typed","sqlType":{"_type":"decima
 == heavy.sh's own lines (runs/run6.heavy) ==
 slot 1 taken by canon23 (owner 39726)
 start 2026-12-30 19:52:48 local
+end 2026-12-30 20:54:53 local rc=0
+# pmset at end: Now drawing from 'AC Power'
+slot 1 given back by canon23
