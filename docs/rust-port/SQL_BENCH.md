@@ -566,15 +566,15 @@ owner's ruling. Every figure is MEASURED unless marked.
 `core_rust/swap/gate.sh sql` with its bench step, which starts the moment the two suites end; "direct" is
 `bench.py sql regress`. "The candidate" is the pass-row rule below; it reads pass rows only.
 
-| take | start | load at the first door | round 0 drew the record's fast state | the rule in force | the candidate |
+| take | start | 1-minute load when the bench step starts; at its first door | round 0 drew the record's fast state | the rule in force | the candidate |
 |---|---|---|---|---|---|
-| G11sql (gate) | 06:21 | 9.2 | no | NO VERDICT (screen: Rust `calls_per_s_Nt`, medium ClickHouse/query.render, 1.40x) and pass row small DuckDb/query.renderStatement 1.109x | NO VERDICT (IN-SAMPLE) |
-| G12sql (gate) | 06:57 | 8.7 | no | RED: the same pass row 1.102x | green (IN-SAMPLE) |
-| T1 (gate) | 07:57 | 5.9 | no | green (that pass row 1.093x, 0.7 points under the line) | green |
-| T2 (gate) | 08:33 | 5.7 | no | RED: the same pass row 1.110x | green (1.005x) |
-| T3 (direct) | 09:09 | 3.2 | yes | NO VERDICT (screen: Java `calls_per_s_Nt`, medium BigQuery/query.renderStatement, 1.63x) | NO VERDICT |
-| T4 (direct) | 10:20 | 5.3 | yes | RED: two ratio rows, medium MySql/query.renderStatement `p99_ns` 1.101x (line 1.100x), small SQLite/query.renderStatement `p99_ns` 1.214x (line 1.132x) | RED, the same two |
-| P1 (direct, the PLANTED build) | 09:46 | 3.4 | yes | RED: the two planted rows (below) and one unplanted ratio row, large Trino/query.renderStatement `p95_ns` 1.157x | RED, the same three |
+| G11sql (gate) | 06:21 | 8.6; 9.2 | no | NO VERDICT (screen: Rust `calls_per_s_Nt`, medium ClickHouse/query.render, 1.40x) and pass row small DuckDb/query.renderStatement 1.109x | NO VERDICT (IN-SAMPLE) |
+| G12sql (gate) | 06:57 | 6.5; 8.7 | no | RED: the same pass row 1.102x | green (IN-SAMPLE) |
+| T1 (gate) | 07:57 | 5.8; 5.9 | no | green (that pass row 1.093x, 0.7 points under the line) | green |
+| T2 (gate) | 08:33 | 5.7; 5.7 | no | RED: the same pass row 1.110x | green (1.005x) |
+| T3 (direct) | 09:09 | 2.3; 3.2 | yes | NO VERDICT (screen: Java `calls_per_s_Nt`, medium BigQuery/query.renderStatement, 1.63x) | NO VERDICT |
+| T4 (direct) | 10:20 | 2.6; 5.3 | yes | RED: two ratio rows, medium MySql/query.renderStatement `p99_ns` 1.101x (line 1.100x), small SQLite/query.renderStatement `p99_ns` 1.214x (line 1.132x) | RED, the same two |
+| P1 (direct, the PLANTED build) | 09:46 | 2.1; 3.4 | yes | RED: the two planted rows (below) and one unplanted ratio row, large Trino/query.renderStatement `p95_ns` 1.157x | RED, the same three |
 
 By the rule in force the six unplanted takes of an unchanged tree gave 1 green, 3 red, 2 no verdict; by the
 candidate 2 green (plus G12sql, in-sample), 1 red, 2 no verdict. **Item 7's 10% test is NOT met at the tip, with or
@@ -583,10 +583,11 @@ causes:
 
 1. **The record's round-0 state on the run's first two doors (pass rows).** 4 of the 5 gate starts held (G11sql,
    G12sql, T1, T2; G9sql of 12-30 kept it) did not draw it; all 20 direct starts held drew it (A1-A4, G1, G2, M1-M6,
-   F1, F2, N1-N3, T3, T4, P1). The load at the first door does NOT separate them: G9sql drew it at 7.6, T4 at 5.3;
-   T2 lost it at 5.7. What in a gate start loses it is not established. The gate's bench step starts straight after
-   Bazel's two suites (load 5.7 to 9.2 at the first door), outside the start condition every allowance take was held
-   to (load under 2.5). The candidate removes this cause.
+   F1, F2, N1-N3, T3, T4, P1). The load does NOT separate them: G9sql drew it starting at 8.1 (7.6 at its first
+   door), T4 drew it at 5.3 at its first door; T2 lost it at 5.7. What in a gate start loses it is not established.
+   The gate's bench step starts straight after Bazel's two suites, at load 5.7 to 8.6 in the five gate starts, where
+   today's direct starts began at 2.1 to 2.6: outside the start condition every allowance take was held to (load
+   under 2.5). The candidate removes this cause.
 2. **Ratio rows of p95 / p99: the ten-take allowance fails on a fresh take.** T4's two rows: Rust's own p99 is the
    record's (14,458 against 14,500 ns; 4,000 against 4,000), Java's p99 is lower than in the record, and the row's
    allowance (the widest margin of ten takes) does not cover it. P1's Trino row: a high state of Rust's large p95
@@ -636,19 +637,20 @@ copy of this file.
 | when (commit) | what changed | what preceded it | evidence given for the change | state |
 |---|---|---|---|---|
 | 12-23 15:01 (ba751f3a56) | the test exists: the PARSER's rule applied to the sql record; no measured allowance | - | - | superseded |
-| 12-30 09:56 (bd0514a1bb, merged 3a81095aa5) | **yardstick**: pass rows divide by `calibration_ns` (the median of the steps' medians), not by the fastest calibration run | A1-A4 under the parser's rule: pass rows red 1, 6, 0, 1 with nothing changed | the fastest calibration run moved 8.86M to 10.69M ns between undisturbed runs, `calibration_ns` 0.6%; over it 288 pass numbers were 0.90x to 1.058x | in force |
-| same | **screen**: the parser's Java-p50 line removed; lines `rust calls_per_s_Nt` 1.35, `java calls_per_s_Nt` 1.45, `java-share` 1.25 (new), `java-round` 1.2 | A1-A4 under the parser's rule: 3 of 4 NO VERDICT (Java p50 rounds 1.53x to 1.80x apart) | lines set between the widest undisturbed figure and a deliberately disturbed take | in force |
-| same | **allowance file from FOUR takes** (A1-A4): 396 rows, max 16.4%; the statement "pass rows need no allowance" | (the first file) | fresh G1, G2 exit 0 | superseded |
-| 12-30 19:00 (c7ee6f670c, merged f80dd8982b) | **allowance file from SEVEN alone takes** (+ G1, G2, M2): max 16.4%, 72 rows moved, widest 0 to 10.7% | under the four-take file: M2 RED (one row), M1 and M5 NO VERDICT (screen); M3 and M4 RED with the owner at the machine | fresh F1, F2 exit 0 (nearest 1.9 and 0.5 points). A file that also used the owner-present takes (one row 46.3%) was derived at 17:38 and replaced before the merge | superseded |
+| 12-30 09:05 (a1eaf4d526, merged 3a81095aa5) | **yardstick**: pass rows divide by `calibration_ns` (the median of the steps' medians), not by the fastest calibration run | A1-A4 under the parser's rule: pass rows red 1, 6, 0, 1 with nothing changed | the fastest calibration run moved 8.86M to 10.69M ns between undisturbed runs, `calibration_ns` 0.6%; over it 288 pass numbers were 0.90x to 1.058x | in force |
+| 12-30 09:05, lines measured 09:56 (a1eaf4d526, bd0514a1bb) | **screen**: the parser's Java-p50 line removed; lines `rust calls_per_s_Nt` 1.35, `java calls_per_s_Nt` 1.45, `java-share` 1.25 (new), `java-round` 1.2 | A1-A4 under the parser's rule: 3 of 4 NO VERDICT (Java p50 rounds 1.53x to 1.80x apart) | lines set between the widest undisturbed figure and a deliberately disturbed take | in force |
+| 12-30 09:56 (bd0514a1bb) | **allowance file from FOUR takes** (A1-A4): 396 rows, max 16.4%; the statement "pass rows need no allowance" | (the first file with rows; the file of 12-23 held none) | fresh G1, G2 exit 0 | superseded |
+| 12-30 11:24 (83ffe1f32a) | `spread` (the tool that derives the allowances) leaves a take out when ANY line of the regress screen trips | no red: `spread` screened by the rounds-apart lines alone, so a take held up throughout would have been measured into the allowances | with a disturbed take added the allowance rows are the committed file's, byte for byte | in force |
+| 12-30 19:00 (c7ee6f670c, merged 5920573600) | **allowance file from SEVEN alone takes** (+ G1, G2, M2): max 16.4%, 72 rows moved, widest 0 to 10.7% | under the four-take file: M2 RED (one row), M1 and M5 NO VERDICT (screen); M3 and M4 RED with the owner at the machine | fresh F1, F2 exit 0 (nearest 1.9 and 0.5 points). A file that also used the owner-present takes (one row 46.3%) was derived at 17:38 and replaced before the merge | superseded |
 | 12-31 04:42 (186f55d43a, merged d53e563456) | **allowance file from TEN alone takes** (+ N1, N2, N3): max 26.6%, 58 rows moved, widest 9.4% to 26.6% | under the seven-take file: N3 RED (one row, 1.265x against 1.194x); N1, N2 exit 0 | F1, F2 still exit 0; leave-one-out M2 and N3 red | in force |
 | 12-31 07:35 (1c8135f6b3) | "pass rows need no allowance" WITHDRAWN (docs and the file's header; no rule change) | the gate at the tip: G11sql NO VERDICT and 1 red, G12sql 1 RED, the pass row above | the row's record value is a round-0 state the two takes did not draw | in force |
 | 12-31 07:50 (28d55b2a5e, branch `stageS-median`, NOT merged) | the CANDIDATE: pass rows by the median round on both sides, behind a switch | the two reds above | frozen before the fresh takes; planted and synthetic sensitivity; out of sample it differs from the rule in force on one take (T2) | the owner's; does not make the test green by itself |
 
-Read as a whole: three times a red or a no-verdict on an unchanged tree was followed by a change of the test that
-went in (12-30 09:56: yardstick, screen and the first file; 12-30 19:00; 12-31 04:42), and the widest allowance went
-16.4%, 16.4%, 26.6%; a fourth time by a candidate that has not gone in. Each change was measured; none was put to
-the owner before it went in. The takes after the newest file are red again (3 of 4 verdicts), on rows the changes
-did not reach.
+Read as a whole: three times a red or a no-verdict on an unchanged tree was followed by a change of the test that went
+in (12-30 09:05 to 09:56: yardstick, screen and the first file; 12-30 19:00; 12-31 04:42), and the widest allowance
+went 16.4%, 16.4%, 26.6%; a fourth time by a candidate that has not gone in. Each change was measured; none was put to
+the owner before it went in. The takes after the newest file are red again (3 of 4 verdicts), on rows the changes did
+not reach.
 
 ## Duration
 
