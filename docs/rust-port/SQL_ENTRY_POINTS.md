@@ -334,10 +334,32 @@ its message being the JVM's -- `NullPointerException`). The same test holds WHIC
 that tells (a null name is refused with the message `name` before the seam on the library's way, with the JVM's own
 on the other): each of the twelve shadows, a subclass answering neither method and the library's dialect object go to
 the library; the three dialects above do not. The expectations are main's class run live at every build, not a frozen
-oracle file: nothing to regenerate at a merge, and a change of main's answers is red there first. NOT RUN: a class that extends the shadows' base directly (the shape
-main's Deephaven dialect would have against the overlay; READ: the overlay's `AnsiSqlRenderer` declares neither
-`catalogType` nor `bareNameReaches` (LayerMembers over the overlay's jars), so such a class's are main's `SqlDialect`'s
-or its own, neither the overlay's jar: it takes the Java path and `delegate()` is never asked).
+oracle file: nothing to regenerate at a merge, and a change of main's answers is red there first.
+**A dialect that extends the shadows' base and is none of the twelve (RUN, 2026-12-30, the follow-up; test code only).**
+The same test, three more dialects, each a class compiled AT RUN TIME against the class path as the JVM resolves it
+(the overlay's `AnsiSqlRenderer` first) and defined in the test's loader, package and jar's protection domain -- the
+test's own sources compile against //core, where the name is main's renderer, so no source of the file can extend the
+shadows' base in both configurations: a direct subclass of the base answering neither method (`SqlDialect`'s defaults
+refuse), `catalogType` alone, and both. MEASURED, swapped and unset: 628 calls each against main's class run live, 0
+different (7 / 11 / 122 answers); `delegate()` asked by no call of `CatalogModel`'s. Six dialects, 3,768 calls in all.
+*Its other doors under the swap, each measured by a call (the test prints them; nothing outside `CatalogModel` was
+changed -- for the lead):* `render` / `renderInline` / `renderStatement` are ABSTRACT in the shadows' base, so such a
+class answers them in its own Java or not at all; the base's `inlineRows` and `passed` ask its `delegate()` (whatever
+it gives: here it throws); `sessionSetup`, `script`, `hostOperations`, `catalogColumnsQuery` are main's `SqlDialect`
+DEFAULTS, Java (`[]`, `a;\nb;`, `HostOperations$Refused`, `UnsupportedOperationException: the platform asks no catalog
+question of DirectOfBase`); the provider's own hand-off of such an object (`RustDialects.passed(it, query)`) goes to the
+library under the spec of the class's SIMPLE NAME and is refused: `IllegalArgumentException: unknown dialect
+'DirectOfBase': Rust answers DuckDb, H2, ...`.
+**A dialect compiled against MAIN'S base cannot be constructed beside the overlay (MEASURED; OPEN, the lead's).**
+main's Deephaven dialect at main's tip `677faed55a` is `public final class Deephaven extends AnsiSqlRenderer` in
+`com.legend.sql.dialect`, its constructor `super(LEXICON)` (READ: `git show origin/main:core/src/main/java/com/legend/
+sql/dialect/Deephaven.java`), and it inherits `render` from main's base. A class of that shape -- compiled at run time
+with main's jar first, main's base's twelve abstract members stubbed -- linked where the name is the shadows' base:
+`new` -> `java.lang.NoSuchMethodError: 'void com.legend.sql.dialect.AnsiSqlRenderer.<init>(com.legend.sql.dialect.
+Lexicon)'`. It never reaches `CatalogModel`. So "Deephaven stays Java under the swap" needs more than this shim: the
+name `AnsiSqlRenderer` is the shadow's under the swap, which has neither main's constructor nor main's renderer, and
+main's renderer Java is not reachable under that name. Not fixed here.
+
 **How the tables class it**: the three rows of `CatalogModel`'s statics that take a dialect stay `twin`, and each row's
 door now says both paths -- the seam's op, then "a dialect that is not the layer's own: the overlay's Java mirror of
 main's logic (`asMains...`: N instructions), asking the given object (...), no call of the Rust library" (79, 329 and

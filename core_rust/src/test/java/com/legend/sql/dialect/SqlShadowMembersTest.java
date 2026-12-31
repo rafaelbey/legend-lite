@@ -182,6 +182,22 @@ class SqlShadowMembersTest {
         dialects.put("another implementation", foreign);
         dialects.put("a shadow's subclass answering catalogType", answersCatalogType);
         dialects.put("a shadow's subclass answering bareNameReaches", answersBareNames);
+        // the shape a dialect kept in Java under the swap has (the owner's ruling for Deephaven's at the resync): a class
+        // that extends the shadows' BASE and is none of the twelve -- answering neither method (SqlDialect's defaults
+        // refuse), catalogType alone, and both
+        Class<?>[] direct = directOfBase();
+        DIRECT_TYPES.set(null, (java.util.function.Function<CatalogModel.Column, CatalogType>)
+                SqlShadowMembersTest::testCatalogType);
+        dialects.put("the shadows' base's direct subclass, answering neither",
+                made(direct[0]));
+        dialects.put("the shadows' base's direct subclass, answering catalogType",
+                made(direct[1]));
+        dialects.put("the shadows' base's direct subclass, answering both",
+                made(direct[2]));
+        for (SqlDialect d : dialects.values()) {
+            assertEquals(d.getClass().getName().contains("DirectOfBase"), d instanceof AnsiSqlRenderer
+                    && !(d instanceof DuckDb) && !(d instanceof Postgres), d.getClass().getName());
+        }
 
         List<CatalogModel.Column> mixed = List.of(col("id", "Integer", true), col("Items", "CONV", false),
                 col("ts z", "COPY", true), col("blob", "OUT", false), col("q\"uote", "CONV2", false),
@@ -283,10 +299,16 @@ class SqlShadowMembersTest {
             }
             System.out.println("SqlShadowMembersTest: CatalogModel, " + d.getKey() + ": " + calls.size()
                     + " calls equal to main's class's, " + (answers - before) + " of them answers");
-            assertTrue(answers - before > 50, d.getKey() + " answers: " + (answers - before));
+            // (a direct subclass that leaves bareNameReaches, or both, to SqlDialect's defaults is refused wherever a
+            // plain name or a column is asked: main's refusal, and few answers)
+            assertTrue(answers - before > (d.getKey().endsWith("answering neither")
+                    || d.getKey().endsWith("subclass, answering catalogType") ? 5 : 50),
+                    d.getKey() + " answers: " + (answers - before));
         }
         // per dialect: 8 column lists x (2 x 6 schemas x 6 tables + 1) + 8 table lists x 3 paths + 11 names + 9 nulls
-        assertEquals(3 * (8 * 73 + 24 + 11 + 9), compared);
+        assertEquals(6 * (8 * 73 + 24 + 11 + 9), compared);
+        // no call of CatalogModel's asked a direct subclass of the base for a library dialect: it has none
+        assertEquals(List.of(), DIRECT_ASKED.get(null), "delegate() was asked");
         assertEquals(new TreeSet<>(List.of("com.legend.sql.DialectCapability", "java.lang.IllegalArgumentException",
                 "java.lang.NullPointerException")), refusals, "the refusals' classes");
         assertTrue(asked.contains("catalogType") && asked.contains("bareNameReaches"), "the given object was asked");
@@ -330,6 +352,197 @@ class SqlShadowMembersTest {
                     () -> CatalogModel.ident(null, d.getValue())).getMessage()), d.getKey() + " is asked as main asks");
         }
     }
+
+    // ---- a dialect that extends the shadows' base and is none of the twelve (the follow-up of the coordinator's S4
+    // call 2, 2026-12-30): what a dialect kept in Java under the swap would be
+
+    /** The source of the three classes, compiled at run time against the class path AS THE JVM RESOLVES IT (the
+     *  overlay's {@code AnsiSqlRenderer} first: the shadows' base, whose constructor takes nothing and whose
+     *  {@code delegate()} is abstract) -- this test's own sources are compiled against //core, where the name is
+     *  main's renderer (a constructor over a Lexicon, thirteen abstract members of its own), so no source of this
+     *  file can extend the shadows' base in both configurations. */
+    private static final String DIRECT_OF_BASE = """
+            package com.legend.sql.dialect;
+            public class DirectOfBase extends AnsiSqlRenderer {
+                public static final java.util.List<String> ASKED = new java.util.concurrent.CopyOnWriteArrayList<>();
+                public static java.util.function.Function<CatalogModel.Column, CatalogType> TYPES;
+                @Override SqlDialect delegate() {
+                    ASKED.add("delegate");
+                    throw new IllegalStateException("DirectOfBase has no dialect of the library's");
+                }
+                private static UnsupportedOperationException none(String what) {
+                    return new UnsupportedOperationException("DirectOfBase." + what);
+                }
+                @Override public com.legend.sql.SqlExpr.FloatLit.Kind floatLiteralKind() { throw none("floatLiteralKind"); }
+                @Override public String render(com.legend.sql.SqlQuery q) { return "DirectOfBase's own Java: render"; }
+                @Override public String renderInline(com.legend.sql.SqlQuery q) { return "DirectOfBase's own Java: renderInline"; }
+                @Override public RenderedStatement renderStatement(com.legend.sql.SqlQuery q) { throw none("renderStatement"); }
+                @Override public int timestampColumnDigits() { throw none("timestampColumnDigits"); }
+                @Override public int finestTimestampDigits() { throw none("finestTimestampDigits"); }
+                @Override public SqlDialect.RaiseReadBack raiseReadBack() { throw none("raiseReadBack"); }
+                @Override public SqlDialect.DatabaseSettings databaseSettings() { throw none("databaseSettings"); }
+                @Override public com.legend.sql.SqlSource deliver(SqlDialect.DataPayload p) { throw none("deliver"); }
+                @Override public String physicalName(String n) { throw none("physicalName"); }
+                @Override public String storedName(String n, boolean q) { throw none("storedName"); }
+                @Override public SqlDialect.CsvLoad csvLoad(com.legend.sql.SqlDml.LoadCsv l) { throw none("csvLoad"); }
+                @Override public String render(com.legend.sql.SqlDdl d) { throw none("render(ddl)"); }
+                @Override public String render(com.legend.sql.SqlDml d) { throw none("render(dml)"); }
+                @Override public RenderedStatement renderStatement(com.legend.sql.SqlDml d) { throw none("renderStatement(dml)"); }
+                @Override public String insertColumnName(String n, boolean q) { throw none("insertColumnName"); }
+            }
+            class DirectOfBaseTypes extends DirectOfBase {
+                @Override public CatalogType catalogType(CatalogModel.Column c) { return TYPES.apply(c); }
+            }
+            class DirectOfBaseBoth extends DirectOfBaseTypes {
+                @Override public boolean bareNameReaches(String n) { return !n.isEmpty() && n.charAt(0) != 'o'; }
+            }
+            """;
+
+    /** {@code source} compiled by the JDK's own compiler against {@code classPath}: the directory of its classes. */
+    private static java.nio.file.Path compiled(String name, String source, String classPath) throws Exception {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("compiled-" + name);
+        java.nio.file.Path file = dir.resolve(name + ".java");
+        java.nio.file.Files.writeString(file, source);
+        javax.tools.JavaCompiler javac = javax.tools.ToolProvider.getSystemJavaCompiler();
+        assertTrue(javac != null, "the test's JVM has no compiler");
+        java.io.ByteArrayOutputStream said = new java.io.ByteArrayOutputStream();
+        int rc = javac.run(null, said, said, "-proc:none", "-nowarn", "-cp", classPath, "-d", dir.toString(),
+                file.toString());
+        assertEquals(0, rc, said.toString(java.nio.charset.StandardCharsets.UTF_8));
+        return dir;
+    }
+
+    /** A new object of a class defined here (its constructor may be the package's). */
+    private static SqlDialect made(Class<?> type) throws Exception {
+        java.lang.reflect.Constructor<?> c = type.getDeclaredConstructor();
+        c.setAccessible(true);
+        return (SqlDialect) c.newInstance();
+    }
+
+    private static Class<?>[] directOfBase;
+    private static java.lang.reflect.Field DIRECT_TYPES;
+    private static java.lang.reflect.Field DIRECT_ASKED;
+
+    /** The three classes, compiled once by the JDK's own compiler and defined in THIS test's loader, package and
+     *  protection domain (the test's jar): the same run-time package as the shadows' base, as a class of
+     *  {@code com.legend.sql.dialect} in a jar that is not the overlay's is. */
+    private static synchronized Class<?>[] directOfBase() throws Exception {
+        if (directOfBase == null) {
+            ClassLoader here = SqlShadowMembersTest.class.getClassLoader();
+            String base = String.valueOf(here.getResource("com/legend/sql/dialect/AnsiSqlRenderer.class"));
+            assertTrue(base.contains("libsql_doors.jar"), "the base on the class path is the overlay's: " + base);
+            java.nio.file.Path dir = compiled("DirectOfBase", DIRECT_OF_BASE, System.getProperty("java.class.path"));
+            java.lang.invoke.MethodHandles.Lookup lookup = java.lang.invoke.MethodHandles.lookup();
+            Class<?>[] out = new Class<?>[3];
+            String[] names = {"DirectOfBase", "DirectOfBaseTypes", "DirectOfBaseBoth"};
+            for (int i = 0; i < 3; i++) {
+                out[i] = lookup.defineClass(java.nio.file.Files.readAllBytes(
+                        dir.resolve("com/legend/sql/dialect/" + names[i] + ".class")));
+                assertSame(here, out[i].getClassLoader());
+            }
+            assertSame(AnsiSqlRenderer.class, out[0].getSuperclass());
+            assertTrue(AnsiSqlRenderer.class.getProtectionDomain().getCodeSource().getLocation().getPath()
+                    .endsWith("libsql_doors.jar"));
+            assertTrue(!out[0].getProtectionDomain().getCodeSource().getLocation().getPath()
+                    .endsWith("libsql_doors.jar"), "the direct subclass is not of the overlay's jar");
+            DIRECT_TYPES = out[0].getField("TYPES");
+            DIRECT_ASKED = out[0].getField("ASKED");
+            directOfBase = out;
+        }
+        return directOfBase;
+    }
+
+    /** WHAT SUCH A CLASS'S OTHER DOORS DO UNDER THE SWAP, each measured by a call and printed (the state as it is, for
+     *  the lead: nothing outside {@code CatalogModel} is changed here, and only what cannot be otherwise is held):
+     *  (1) a direct subclass of the shadows' base compiled against it; (2) a dialect class compiled against MAIN'S
+     *  base -- main's own {@code DuckDb} from main's jar's bytes, defined beside the overlay as a dialect module
+     *  outside the layer would be linked -- which is what main's Deephaven dialect is. */
+    @Test
+    void aDialectThatExtendsTheBaseAndIsNoneOfTheTwelve_itsOtherDoorsUnderTheSwap() throws Exception {
+        SqlDialect direct = made(directOfBase()[0]);
+        SqlSelect t = idOf(new SqlSource.Table("T", "t0", List.of(ID), false, Map.of(), NameQuoting.BARE), "t0");
+        Map<String, Object> doors = new LinkedHashMap<>();
+        doors.put("render(query), its own method (abstract in the base)", outcome(() -> direct.render(t)));
+        doors.put("inlineRows(payload), the base's", outcome(() -> direct.inlineRows(null)));
+        doors.put("passed(query), the base's", outcome(() -> ((AnsiSqlRenderer) direct).passed(t)));
+        doors.put("sessionSetup(), SqlDialect's default", outcome(direct::sessionSetup));
+        doors.put("script(statements), SqlDialect's default", outcome(() -> direct.script(List.of("a", "b;"))));
+        doors.put("hostOperations(), SqlDialect's default",
+                outcome(() -> direct.hostOperations().getClass().getName()));
+        doors.put("catalogColumnsQuery, SqlDialect's default", outcome(() -> direct.catalogColumnsQuery("s", "t")));
+        doors.put("RustDialects.passed(it, query): the provider's own hand-off",
+                outcome(() -> RustDialects.provider().passed(direct, t)));
+        doors.put("RustDialects.dialect(its simple name).render(query)",
+                outcome(() -> RustDialects.provider().dialect(direct.getClass().getSimpleName()).render(t)));
+        for (Map.Entry<String, Object> d : doors.entrySet()) {
+            System.out.println("SqlShadowMembersTest: a direct subclass of the shadows' base, " + d.getKey() + " -> "
+                    + d.getValue());
+        }
+        // what cannot be otherwise: its own method is its own Java; the base's doors ask its delegate()
+        assertEquals("DirectOfBase's own Java: render", doors.get("render(query), its own method (abstract in the base)"));
+        assertEquals("threw java.lang.IllegalStateException: DirectOfBase has no dialect of the library's",
+                doors.get("inlineRows(payload), the base's"));
+        ((List<?>) DIRECT_ASKED.get(null)).clear();
+
+        // (2) compiled against MAIN'S base (main's jar first on the compiler's class path), defined in this test's
+        // loader and package, where the name AnsiSqlRenderer links to the shadows' base
+        ClassLoader here = SqlShadowMembersTest.class.getClassLoader();
+        List<java.net.URL> bases = java.util.Collections.list(
+                here.getResources("com/legend/sql/dialect/AnsiSqlRenderer.class"));
+        assertEquals(2, bases.size(), bases.toString());
+        assertTrue(bases.get(1).toString().contains("libsql_dialect.jar"), bases.toString());
+        String mainsJar = java.nio.file.Path.of(new java.net.URI(bases.get(1).toString()
+                .replaceFirst("^jar:", "").replaceFirst("!/.*$", ""))).toString();
+        java.nio.file.Path dir = compiled("CompiledAgainstMainsBase", COMPILED_AGAINST_MAINS_BASE,
+                mainsJar + java.io.File.pathSeparator + System.getProperty("java.class.path"));
+        Class<?> againstMains = java.lang.invoke.MethodHandles.lookup().defineClass(java.nio.file.Files.readAllBytes(
+                dir.resolve("com/legend/sql/dialect/CompiledAgainstMainsBase.class")));
+        assertSame(AnsiSqlRenderer.class, againstMains.getSuperclass());
+        Object linked = outcome(() -> made(againstMains));
+        System.out.println("SqlShadowMembersTest: a dialect compiled against main's base, linked against the shadows'"
+                + " base, new -> " + linked);
+        if (linked instanceof SqlDialect dialect) {
+            for (String name : List.of("render", "renderInline", "renderStatement")) {
+                java.lang.reflect.Method m = SqlDialect.class.getMethod(name, SqlQuery.class);
+                System.out.println("SqlShadowMembersTest: a dialect compiled against main's base, " + name + " -> "
+                        + outcome(() -> m.invoke(dialect, t)));
+            }
+            System.out.println("SqlShadowMembersTest: a dialect compiled against main's base, CatalogModel.ident -> "
+                    + outcome(() -> CatalogModel.ident("Orders", dialect)) + " / "
+                    + outcome(() -> CatalogModel.ident("orders", dialect)));
+        }
+    }
+
+    /** A dialect as a module outside the layer writes one against main: main's base's constructor over a Lexicon,
+     *  main's base's abstract members, and the render doors INHERITED from main's base. */
+    private static final String COMPILED_AGAINST_MAINS_BASE = """
+            package com.legend.sql.dialect;
+            public class CompiledAgainstMainsBase extends AnsiSqlRenderer {
+                public CompiledAgainstMainsBase() { super(DuckDb.LEXICON); }
+                private static UnsupportedOperationException none(String what) {
+                    return new UnsupportedOperationException("CompiledAgainstMainsBase." + what);
+                }
+                @Override protected String product() { return "CompiledAgainstMainsBase"; }
+                @Override protected java.util.List<com.legend.sql.SqlRewriter> passes() { return java.util.List.of(); }
+                @Override protected SqlWriter call(SqlWriter w, com.legend.sql.SqlExpr.Call c, int p) { throw none("call"); }
+                @Override protected String jsonKindName(com.legend.sql.JsonKind k) { throw none("jsonKindName"); }
+                @Override protected String typeofName(com.legend.sql.SqlType.Scalar t) { throw none("typeofName"); }
+                @Override protected SqlWriter floatToText(SqlWriter w, com.legend.sql.SqlExpr x) { throw none("floatToText"); }
+                @Override protected SqlWriter reducer(SqlWriter w, com.legend.sql.SqlAgg.Reducer r) { throw none("reducer"); }
+                @Override protected int literalFractionDigits() { return 9; }
+                @Override protected String scalarTypeName(com.legend.sql.SqlType.Scalar s) { throw none("scalarTypeName"); }
+                @Override protected String structTypeName(com.legend.sql.SqlType.Struct s) { throw none("structTypeName"); }
+                @Override protected String formatText(com.legend.sql.SqlExpr.FormatLit f) { throw none("formatText"); }
+                @Override protected String ddlType(com.legend.sql.SqlDdl.ColumnType t) { throw none("ddlType"); }
+                @Override public int timestampColumnDigits() { return 6; }
+                @Override public int finestTimestampDigits() { return 6; }
+                @Override public SqlDialect.RaiseReadBack raiseReadBack() { throw none("raiseReadBack"); }
+                @Override public SqlDialect.DatabaseSettings databaseSettings() { throw none("databaseSettings"); }
+                @Override public com.legend.sql.SqlSource deliver(SqlDialect.DataPayload p) { throw none("deliver"); }
+                @Override public CatalogType catalogType(CatalogModel.Column c) { return CatalogType.asStored(c.dataType()); }
+                @Override public boolean bareNameReaches(String n) { return !n.isEmpty() && n.charAt(0) != 'O'; }
+            }
+            """;
 
     // ---- main's own class beside its shadow
 
