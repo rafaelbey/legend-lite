@@ -2320,3 +2320,28 @@ ladder of deep or wide shapes is built for them.
    so "passes under the swap" is inferred.
 9. Method: probes of single cases while developing the engine (one case alone, timing of old against new sources,
    profiles) ran outside `heavy.sh` before the first lane run; every run in this record went through it.
+
+## Round 15 (stage S step S4, 2026-12-30): main measured where the 23-level rule refuses; the two heaviest cases on main
+
+No source change. Tables: `sql-fuzz/s4.canon23-partA.txt`, `sql-fuzz/s4.canon23-partBC.txt` (AC, one JVM at a time,
+main's jars, a fresh JVM a cell). Rows: `rust/oracles/mir/listed-differences.tsv`.
+
+- **The 23-level `DATETIME_CANON_TEXT` rule.** MEASURED: at 23 levels main neither answers nor fails in the time
+  given (8 cells: 7 at 300 s, 1 at 120 s). Where the text is written (66 of 72 position-by-dialect cells) it is past
+  a Java StringBuilder at 23 (INFERRED from the exact growth measured at 9 and 11 levels). Where SelectMerge drops
+  the column (a subselect column the outer select never reads: DuckDb, SQLite, H2, Postgres, ClickHouse, Snowflake)
+  main's statement is a short text and its time is three times a level's, as Rust's: H2 at -Xmx512m 17 levels
+  318.2 s, 18 levels 963.4 s; Rust natively 316.6 s and 919.6 s, the same bytes. INFERRED: main answers 23 levels
+  after about 2.8 days at H2 and 33 to 96 days at the other five. Those six cells are NOT both-fail. The owner ruled
+  on 2026-12-30 (to be numbered 68): **list now, memoise after the resync** — the row of class
+  `behaviour-owner-ruled`. The cause is the passes' walk of the one shared operand as a tree (3^levels, no memo),
+  main's and, copied, this side's.
+- **Cases 690536 and 632276** (a decimal literal `1E+2147483647`, `1.01E+2147483647`). MEASURED: main refuses in
+  `SqlExpr.DecimalLit`'s constructor (ArithmeticException, 8 ms, about 60 MiB), and so does the swapped product (the
+  same Java, before the hand-off). The library asked by MIR JSON alone refuses at the writer's cap after 1.3 s at
+  6,147 MiB. Now listed: `error-only`, `bound`, NATIVE-ONLY. Open: at exponents 6e8 and 7e8 Rust natively answers
+  while main's constructor gave no result in 180 s (not an end).
+- **Heap table cells measured now** (were inferred): main BigQuery 18 levels at -Xmx1024m (750.0 s) and 2048m
+  (756.7 s); main SQLite 16 at 768m (504.2 s); Rust natively SQLite 18 (900,110,558 chars). Still inferred: the
+  swapped product at those three cells; main and the swapped product at SQLite 18 and BigQuery 19 and more (over
+  1,200 s a cell).
