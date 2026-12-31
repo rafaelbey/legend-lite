@@ -1,0 +1,404 @@
+# S4 helper canon23, SECOND CALL (2026-12-30 19:51 to 21:21, AC throughout, one heavy.sh run `canon23`): parts A+, C and B of s4/canon23/NOW2.md.
+# MEASUREMENT ONLY: no src change, no tsv change, no fix. Lead tip f80dd8982b (worktree wtS-canon23 fast-forwarded to it).
+# main    = main's Java: main's jars by cquery (port-scratch/stageS/s3/depth/jars; main's Java unchanged since), JDK 25.0.4, a fresh JVM a cell, DepthMain `hash`
+#           (chars = UTF-8 bytes, FNV-1a 64, ms), the default 2 MB platform thread, -Xmx as named (s4/handoff/tools/cell.py; tools/cellk.py = the same with the load key).
+# native  = Rust natively: s4/handoff/bin/probe.tip (release; built at dccbc23624; `git diff --name-only dccbc23624 f80dd8982b -- rust/lite-dialect/src rust/lite-sql/src
+#           rust/lite-ffi/src` is empty: the tip's code), lite_dialect::dispatch on a 256 MB thread, alone in its process (rcell.py / tools/rcellk.py).
+# swap    = the swapped classpath of 62f78777ac (s4/handoff/sjars: three core_rust classes differ at the tip), used for two cells of part C only.
+# Lanes: J = JVM cells, ONE AT A TIME; N = native Rust cells, no JVM, running beside lane J (so two processes at most; each line carries the load).
+# A number is MEASURED where a raw line below carries it; everything else is marked INFERRED with its basis.
+
+
+== ANYTHING WHERE MAIN ANSWERS AND RUST DOES NOT (first, as asked) ==
+NONE MEASURED in this call: H2's never-read column at 17 and 18 levels is the same answer on both sides; both fuzz cases are refused on both sides (main earlier and
+cheaper); every part B cell measured now is a level main answers and Rust (natively) answers too.
+STANDING from part A, still INFERRED, not removed by this call: the never-read subselect column at 23 levels and more (H2, DuckDb, SQLite, Postgres, ClickHouse,
+Snowflake), where Rust refuses by the 23-level rule and main's walk, x3 a level, would end after days (H2: see A+).
+
+== A+: main at H2, the never-read subselect column (in/unreadN.json: the nest in a subselect column the outer select never reads), levels 17 and 18, -Xmx512m ==
+MEASURED (lane J main, lane N Rust natively; raw lines below). Each answer is the same 35 chars `fnv d5a3d51915ffb196` (the nest's text is gone: SelectMerge drops the column).
+  level 17  main -Xmx512m: 318.2 s, rss 372 MiB (x3.20 of 16's 99.5 s)      Rust natively: 316.6 s, rss 5 MiB     (both started 19:52:48; a Bazel test ran beside for
+            5 minutes, load 1.9 to 6.7)
+  level 18  main -Xmx512m: 35 chars, fnv d5a3d51915ffb196, 963.5 s, rss 374 MiB (x3.03 of 17; started 20:35:50, no native cell beside)      Rust natively: 919.6 s, rss 5 MiB (x2.90 of 17; started 20:13:59, load about 5)
+  (the first call's main ladder at 512m, MEASURED: 13 = 3.13 s, 14 = 10.16 s, 15 = 31.8 s, 16 = 99.5 s.)
+So part A's "x3 a level" at H2 is MEASURED through 18; level 23 stays INFERRED: 18's 964 s x 3.03^5 = 2.8 days (x3.0^5 = 2.7 days): no end measured at 23 (part A: no answer in 300 s).
+Rust beside main: the same answer, in main's time within 0.5 % at 17 (the first call's "Rust slower at H2" was 9 % at 14 levels, 11 s: not a law).
+Rust at 23 and more refuses by the 23-level rule (part A, MEASURED): the standing difference is unchanged by this call.
+
+== C: the full-size mutation test's two heaviest cases, 690536 and 632276 ==
+WHAT THE CASES ARE (the test's own dump at f80dd8982b, below): ONE mutation each, of one field -- a decimalLit's `value` string:
+  690536  oracle line 674130, an insertValues of 2 columns: value `1E+2147483647`; asked at H2 dml.render (the heaviest call), Snowflake dml.render, H2 csvLoad.
+  632276  oracle line 615870, a list element: value `1.01E+2147483647`; asked at DuckDb and Databricks query.renderStatement.
+MAIN'S JAVA (MEASURED, -Xmx512m and -Xmx4096m alike, 14 cells below): NO TREE OF MAIN'S CAN HOLD EITHER LITERAL, so the dialect call does not exist in main.
+  new BigDecimal(string) succeeds (unscaled 101 / 1, scale -2147483645 / -2147483647); the record's constructor then ends in
+  java.lang.ArithmeticException `BigInteger would overflow supported range`:
+    SqlExpr$DecimalLit.<init> (SqlExpr.java:753) -> SqlTyping.decimalLitType (SqlTyping.java:1630: `if (v.scale() < 0) v = v.setScale(0)`) -> BigDecimal.setScale ->
+    bigMultiplyPowerTen -> bigTenToThe -> BigInteger.pow -> reportOverflow.
+  8 ms in the constructor; 21 to 29 ms reading the call's args (MirJson.readExpr:968 for the query; the overlay's generated SeamMirJson.readExpr:972 for the dml --
+  main has no dml reader -- both through main's constructor); JVM wall 0.04 to 0.1 s, peak rss 58 to 67 MiB; no heap dependence (512m = 4096m).
+  No SQL text, no OutOfMemoryError, no dialect code runs. (The first six main cells' R lines read `NullPointerException`: DepthMain hashing a tree its `load` never
+  built -- a tool artefact; main's line is DepthMain's `loaded x E java.lang.ArithmeticException ...`, printed under RAW.)
+UNDER THE SWAPPED CLASSPATH (MEASURED, 2 cells, classpath of 62f78777ac): the same ArithmeticException at the same place, in Java, before any hand-off (SqlExpr is main's
+  class on both classpaths): the library is never asked.
+RUST NATIVELY (MEASURED, 3 cells; and the test's own trace at the seam): reads the literal, writes its plain digits, and refuses at the writer's cap:
+  java.lang.OutOfMemoryError kind, `the SQL text is longer than the 2147483645 chars a Java StringBuilder holds`, after 1.25 to 1.28 s (1.16 to 1.33 s in the test's four dialect calls),
+  peak rss 6,147 to 6,148 MiB. (H2 csvLoad: a refusal in 11 us.) Mechanism READ, not profiled: lite_dialect::java::plain builds "0".repeat(-scale) (2 GiB) and a
+  format! copy of it (2 GiB) before the writer's append meets JAVA_TEXT_MAX_LATIN1.
+KIND OF ROW, both cases alike:
+  - not "main answers where Rust refuses", not the reverse: BOTH REFUSE.
+  - through the product (main, or the swap): THE SAME REFUSAL, main's own ArithmeticException in Java, before the layer -- no row.
+  - natively (the JSON door alone: the fuzz, or a caller that writes MIR JSON itself): ERROR-ONLY with a DIFFERENT CLASS AND COST -- main ArithmeticException in 8 ms and
+    60 MiB; Rust the OutOfMemoryError kind after 1.3 s and 6.1 GiB resident. NOT LISTED: rust/oracles/mir/listed-differences.tsv has no row for it (no line holds
+    `ArithmeticException`, `decimalLit` or `setScale`), and its row `the writer's cap` cites case 632276 with main's class java.lang.OutOfMemoryError -- for this input
+    main's class is ArithmeticException (measured here). No oracle line can hold it (INFERRED: the oracles are dumps of trees main built), so no differential test sees it.
+  - this is the brief's "main errors cheaply where Rust needs gigabytes". Not fixed here (no src change in this call).
+SIDE PAIR, not one of the two cases (the same args as 632276 with the literal's exponent lowered: in/c632276.e6e8.json, e7e8.json; main's constructor by LitMain):
+  `1E+600000000`  Rust natively DuckDb: ANSWERS, 1,800,001,106 bytes (the literal three times), 3.9 s, rss 6,301 MiB. Main -Xmx512m: the constructor gave NO RESULT in
+                  180 s (cut off by lit.sh's alarm: NOT AN END; rss 608 MiB at the cut): main may yet build that tree.
+  `1E+700000000`  Rust natively DuckDb: ANSWERS, 2,100,001,106 bytes, 4.6 s, rss 7,707 MiB. Main's constructor: -Xmx512m: NO RESULT in 180 s (cut off by lit.sh's alarm: not an end; rss 597 MiB at the cut)
+  => OPEN: at neither exponent did main's constructor end in the time given, so whether Rust natively answers where main refuses (the reverse direction, at the
+     JSON door alone) is NOT established. Not bisected.
+
+== B: the row `resource-limit, heap-dependent`: its SQLite and BigQuery cells, each MEASURED (with its file) or INFERRED ==
+MEASURED IN THIS CALL (raw lines under RAW; AC, heavy.sh, one JVM at a time, a native Rust cell beside):
+  main -Xmx1024m BigQuery 18: ANSWERED, 132,545,635 chars, fnv e6d450734361ddef, 750.0 s, rss 1,098 MiB -- MEASURED NOW
+  main -Xmx2048m BigQuery 18: ANSWERED, 132,545,635 chars, fnv e6d450734361ddef, 756.7 s, rss 1,102 MiB -- MEASURED NOW
+  main -Xmx768m BigQuery 18: NOT RUN in this call (the box ended first)
+  main -Xmx768m SQLite 16: ANSWERED, 224,959,294 chars, fnv d423cfd942cd51bd, 504.2 s, rss 877 MiB -- MEASURED NOW
+  Rust natively SQLite 18: ANSWERED, 900,110,558 chars, fnv b130c34553dcba18, 884.0 s, rss 2,996 MiB -- MEASURED NOW
+
+Sources of the cells of record (all AC, heavy.sh, the same main jars): [L] s4.handoff-levels.txt, [H] s4.heap-canon.txt, [N] s4.handoff-native.txt, [S] s3r5.share-canon.txt
+(docs/rust-port/sql-fuzz/). [NOW] = a raw line of this file. Every cell is query.renderStatement, DATETIME_CANON_TEXT nested N deep (dcN over a literal at SQLite, dkN over a
+column at BigQuery; the inputs s4/handoff/in/, byte-equal to s4/heap/in/). "last answered / the level after".
+
+SQLite    main                                                              swapped                                                   
+  256m    14 MEASURED (134.4 s) / 15 Java heap space MEASURED (303.8 s) [L]   15 MEASURED (32.7 s) / 16 Java heap space MEASURED [L]
+  512m    15 MEASURED (222.0 s [L], 165.3 s [S]) / 16 heap space MEASURED     16 MEASURED (68.5 s) / 17 Java heap space MEASURED [L]
+          (584.9 s [L], 540.8 s [S])
+  768m    16 MEASURED NOW (504.2 s, rss 877 MiB) / 17 not run: INFERRED heap space  not asked: INFERRED 16 (512m answers 16); 17 open
+          (main's 17 at 768m: 1024m ends in heap space at 17 after 1,634 s)
+  1024m   16 MEASURED (530.7 s) / 17 Java heap space MEASURED (1,634.3 s) [L] 17 MEASURED (204.7 s) [L] / 18 not asked
+  1280m, 1536m   not asked: INFERRED 16 (1024m answers it); 17 open           not asked: INFERRED 17 (1024m answers it)
+  2048m   17 MEASURED (1,676.8 s) [L] / 18 NOT MEASURED (over the cell cap)   17 MEASURED (195.0 s) [L] / 18 not asked
+  2816m, 3072m   not asked: INFERRED 17 (2048m answers it)                    not asked: INFERRED 17
+  4096m   17 MEASURED (1,614.6 s) [H, its line 253] / 18 NOT MEASURED         17 MEASURED (195.0 s [L], 206.4 s [H]) / 18 not asked
+          (the cell of [S], cut off at 1,800 s under load 33, is superseded)
+  native (no JVM heap): 15, 16, 17 MEASURED (33.0, 98.4, 290.9 s; 384, 755, 1,504 MiB) [N]; 18 MEASURED NOW: 900,110,558 chars, fnv b130c34553dcba18, 884.0 s, rss 2,996 MiB.
+          19 (about 1.8e9 chars, under the cap of 2,147,483,645) not asked: INFERRED answered after about 2,650 s and 6 GiB.
+  => the row's "2048m 17 / 17 / 17" and "4096m 17 / 17 / 17" are the last level ASKED, not an end: no side's end is measured at 2048m or above. The row's audit:
+     its two "round 12's" main cells ARE measured at -Xmx4096m ([H] lines 253 and 145); no inferred cell found written as measured.
+  LEVEL 18 ON MAIN, every heap: NOT MEASURED and not measurable in a 1,200 s (or the brief's 1,800 s) cell: INFERRED about 4,900 s (3 x 17's 1,614 to 1,677 s). The text is
+     900,110,558 chars (MEASURED natively now), under the StringBuilder limit. With main's MEASURED band of 2.10 to 3.12 times the text (the row), its heap need is 1,803
+     to 2,679 MiB: INFERRED main answers 18 at 2816m, 3072m and 4096m; 2048m is OPEN. The swapped product at its MEASURED 1.87 to 2.16 times: 1,605 to 1,854 MiB:
+     INFERRED it answers 18 from 2048m up. So "the swapped product answers every level main answers at the same heap" is MEASURED to level 17 and INFERRED at 18.
+
+BigQuery  main                                                              swapped
+  256m    17 MEASURED (376.8 s) / 18 Java heap space MEASURED (837.9 s) [L]   17 MEASURED (173.7 s) / 18 Java heap space MEASURED [L]
+  512m    18 MEASURED (708.2 s [L], 979.6 s [S]) / 19: no answer in 1,800 s   18 MEASURED (540.5 s) [L] / 19 not asked
+          [S] (cut off by the runner: not an end)
+  768m    not asked: INFERRED 18 (512m answers it)                              not asked: INFERRED 18 (512m answers it)
+  1024m   18 MEASURED NOW (750.0 s, rss 1,098 MiB) / 19 not run                 not asked: INFERRED 18
+  2048m   18 MEASURED NOW (756.7 s, rss 1,102 MiB) / 19 not run                 not asked: INFERRED 18
+  4096m   18 MEASURED (706.2 s [H, its line 145]; 989.5 s [S]) / 19: no       18 MEASURED (540.3 s) [L] / 19 not asked
+          answer in 1,800 s [S] (cut off: not an end)
+  native: 16, 17, 18 MEASURED (82.7, 245.4, 740.6 s; 206, 404, 800 MiB) [N]; 19 not asked: INFERRED answered after about 2,200 s.
+  => "512m 18 / 18 / 18" and "4096m 18 / 18 / 18" are the last level asked that answered; no side's end is measured at 512m or above.
+  LEVEL 19 ON MAIN: NOT MEASURED (two cells of [S] cut off at 1,800 s; INFERRED about 2,100 to 2,250 s, x3 of 18's 706 to 750 s): over the cell cap, not run. The text is
+     265,124,963 chars (INFERRED, exact: each level is 2 x the last + 33,693 from 16 to 17 and from 17 to 18). Heap need at 2.10 to 3.12 times: 531 to 789 MiB: INFERRED Java heap space at
+     512m, OPEN at 768m, answered from 1024m. Levels 20, 21, 22 (530,283,619 / 1,060,600,931 / 2,121,235,555 chars, all under the cap): INFERRED main answers 20 from
+     2048m (about 1.8 h), 21 at 4096m (about 5.5 h), 22 at no suite heap; Rust natively to 22 (about 17 h); 23 is refused natively by the 23-level rule (part A, MEASURED).
+
+THE TSV ROW IS NOT EDITED (rust/oracles/mir/listed-differences.tsv line 160): no cell measured now contradicts what the row says (its class, its mechanism, "the swapped
+product answers every level main answers"). What the lead may fold into its table: SQLite native 18 (the row's native 17 was the last level asked; "18 not asked on any
+side" is now true of main and the swap only); the main cells marked MEASURED NOW above.
+STILL INFERRED OR OPEN after this call: main's and the swap's level 18 at SQLite and 19 and up at BigQuery at every heap (each over the cell cap); main at 1280m, 1536m,
+2816m, 3072m (both dialects) and BigQuery at 768m; the swapped product at 768m, 1280m, 1536m, 2816m, 3072m (SQLite) and at 768m, 1024m, 2048m (BigQuery); the tree-answering ops at a heap.
+
+== RAW: lane J (JVM cells, one at a time; runs/run6.J.txt) ==
+# 2026-12-30 19:52:48 lane J start Now drawing from 'AC Power' load 1.94 2.66 3.44 lead tip f80dd8982b; main = s3/depth/jars; native = handoff/bin/probe.tip (built at dccbc23624; no src diff to the tip)
+# 19:52:48 > python3 s4/handoff/tools/cell.py main 512m H2 s4/canon23/in/unread17.json 1200
+main -Xmx512m H2 unread17: R A 35 d5a3d51915ffb196 318181 | wall 318.3 s rss 372 MiB | maxMemory 512 MiB | load 6.72 5.44 4.50
+# 19:58:07 > CELL_KEY=dml CELL_OP=dml.render CELL_ERR=s4/canon23/runs/c.err.txt python3 s4/canon23/tools/cellk.py main 512m H2 s4/canon23/in/c690536.json 600
+main -Xmx512m H2 dml.render c690536: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 4 | wall 0.1 s rss 65 MiB | maxMemory 512 MiB | load 6.72 5.44 4.50
+# 19:58:07 > CELL_KEY=dml CELL_OP=dml.render CELL_ERR=s4/canon23/runs/c.err.txt python3 s4/canon23/tools/cellk.py main 4096m H2 s4/canon23/in/c690536.json 600
+main -Xmx4096m H2 dml.render c690536: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 4 | wall 0.1 s rss 66 MiB | maxMemory 4096 MiB | load 6.72 5.44 4.50
+# 19:58:07 > CELL_ERR=s4/canon23/runs/c.err.txt python3 s4/canon23/tools/cellk.py main 512m DuckDb s4/canon23/in/c632276.json 600
+main -Xmx512m DuckDb query.renderStatement c632276: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 0 | wall 0.1 s rss 65 MiB | maxMemory 512 MiB | load 6.66 5.45 4.51
+# 19:58:07 > CELL_ERR=s4/canon23/runs/c.err.txt python3 s4/canon23/tools/cellk.py main 4096m DuckDb s4/canon23/in/c632276.json 600
+main -Xmx4096m DuckDb query.renderStatement c632276: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 0 | wall 0.1 s rss 67 MiB | maxMemory 4096 MiB | load 6.66 5.45 4.51
+# 19:58:07 > CELL_ERR=s4/canon23/runs/c.err.txt python3 s4/canon23/tools/cellk.py main 512m Databricks s4/canon23/in/c632276.json 600
+main -Xmx512m Databricks query.renderStatement c632276: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 1 | wall 0.1 s rss 66 MiB | maxMemory 512 MiB | load 6.66 5.45 4.51
+# 19:58:07 > CELL_ERR=s4/canon23/runs/c.err.txt python3 s4/canon23/tools/cellk.py main 4096m Databricks s4/canon23/in/c632276.json 600
+main -Xmx4096m Databricks query.renderStatement c632276: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 1 | wall 0.1 s rss 67 MiB | maxMemory 4096 MiB | load 6.66 5.45 4.51
+# 19:59:18 > python3 s4/handoff/tools/cell.py main 1024m BigQuery s4/handoff/in/dk18.json 1200
+main -Xmx1024m BigQuery dk18: R A 132545635 e6d450734361ddef 749909 | wall 750.0 s rss 1098 MiB | maxMemory 1024 MiB | load 5.24 5.09 4.79
+# 20:11:48 > zsh s4/canon23/tools/lit.sh 512m ctor 1.01E+2147483647
+== main -Xmx512m LitMain ctor 1.01E+2147483647 (load 5.24 5.09 4.79)
+jvm java 25.0.4 maxMemory 512 MiB; SqlExpr from core_libsql.jar; MirJson from core_libexecution_plan.jar
+BigDecimal ok: unscaled 101 scale -2147483645 precision 3
+RESULT E java.lang.ArithmeticException: BigInteger would overflow supported range in 8 ms
+    at java.base/java.math.BigInteger.reportOverflow(BigInteger.java:1220)
+    at java.base/java.math.BigInteger.pow(BigInteger.java:2643)
+    at java.base/java.math.BigDecimal.bigTenToThe(BigDecimal.java:4253)
+    at java.base/java.math.BigDecimal.bigMultiplyPowerTen(BigDecimal.java:4388)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2893)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2960)
+    at com.legend.sql.SqlTyping.decimalLitType(SqlTyping.java:1630)
+    at com.legend.sql.SqlExpr$DecimalLit.<init>(SqlExpr.java:753)
+    at com.legend.sql.SqlExpr$DecimalLit.<init>(SqlExpr.java:757)
+    at LitMain.main(LitMain.java:18)
+    (10 frames)
+   wall 0.05 s
+   peak rss 60 MiB
+# 20:11:48 > zsh s4/canon23/tools/lit.sh 4096m ctor 1.01E+2147483647
+== main -Xmx4096m LitMain ctor 1.01E+2147483647 (load 5.24 5.09 4.79)
+jvm java 25.0.4 maxMemory 4096 MiB; SqlExpr from core_libsql.jar; MirJson from core_libexecution_plan.jar
+BigDecimal ok: unscaled 101 scale -2147483645 precision 3
+RESULT E java.lang.ArithmeticException: BigInteger would overflow supported range in 8 ms
+    at java.base/java.math.BigInteger.reportOverflow(BigInteger.java:1220)
+    at java.base/java.math.BigInteger.pow(BigInteger.java:2643)
+    at java.base/java.math.BigDecimal.bigTenToThe(BigDecimal.java:4253)
+    at java.base/java.math.BigDecimal.bigMultiplyPowerTen(BigDecimal.java:4388)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2893)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2960)
+    at com.legend.sql.SqlTyping.decimalLitType(SqlTyping.java:1630)
+    at com.legend.sql.SqlExpr$DecimalLit.<init>(SqlExpr.java:753)
+    at com.legend.sql.SqlExpr$DecimalLit.<init>(SqlExpr.java:757)
+    at LitMain.main(LitMain.java:18)
+    (10 frames)
+   wall 0.04 s
+   peak rss 59 MiB
+# 20:11:48 > zsh s4/canon23/tools/lit.sh 512m ctor 1E+2147483647
+== main -Xmx512m LitMain ctor 1E+2147483647 (load 5.24 5.09 4.79)
+jvm java 25.0.4 maxMemory 512 MiB; SqlExpr from core_libsql.jar; MirJson from core_libexecution_plan.jar
+BigDecimal ok: unscaled 1 scale -2147483647 precision 1
+RESULT E java.lang.ArithmeticException: BigInteger would overflow supported range in 8 ms
+    at java.base/java.math.BigInteger.reportOverflow(BigInteger.java:1220)
+    at java.base/java.math.BigInteger.pow(BigInteger.java:2643)
+    at java.base/java.math.BigDecimal.bigTenToThe(BigDecimal.java:4253)
+    at java.base/java.math.BigDecimal.bigMultiplyPowerTen(BigDecimal.java:4388)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2893)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2960)
+    at com.legend.sql.SqlTyping.decimalLitType(SqlTyping.java:1630)
+    at com.legend.sql.SqlExpr$DecimalLit.<init>(SqlExpr.java:753)
+    at com.legend.sql.SqlExpr$DecimalLit.<init>(SqlExpr.java:757)
+    at LitMain.main(LitMain.java:18)
+    (10 frames)
+   wall 0.04 s
+   peak rss 58 MiB
+# 20:11:48 > zsh s4/canon23/tools/lit.sh 4096m ctor 1E+2147483647
+== main -Xmx4096m LitMain ctor 1E+2147483647 (load 5.24 5.09 4.79)
+jvm java 25.0.4 maxMemory 4096 MiB; SqlExpr from core_libsql.jar; MirJson from core_libexecution_plan.jar
+BigDecimal ok: unscaled 1 scale -2147483647 precision 1
+RESULT E java.lang.ArithmeticException: BigInteger would overflow supported range in 8 ms
+    at java.base/java.math.BigInteger.reportOverflow(BigInteger.java:1220)
+    at java.base/java.math.BigInteger.pow(BigInteger.java:2643)
+    at java.base/java.math.BigDecimal.bigTenToThe(BigDecimal.java:4253)
+    at java.base/java.math.BigDecimal.bigMultiplyPowerTen(BigDecimal.java:4388)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2893)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2960)
+    at com.legend.sql.SqlTyping.decimalLitType(SqlTyping.java:1630)
+    at com.legend.sql.SqlExpr$DecimalLit.<init>(SqlExpr.java:753)
+    at com.legend.sql.SqlExpr$DecimalLit.<init>(SqlExpr.java:757)
+    at LitMain.main(LitMain.java:18)
+    (10 frames)
+   wall 0.04 s
+   peak rss 59 MiB
+# 20:11:48 > zsh s4/canon23/tools/lit.sh 512m read s4/canon23/in/c632276.json query
+== main -Xmx512m LitMain read s4/canon23/in/c632276.json query (load 5.24 5.09 4.79)
+jvm java 25.0.4 maxMemory 512 MiB; SqlExpr from core_libsql.jar; MirJson from core_libexecution_plan.jar
+RESULT E java.lang.ArithmeticException: BigInteger would overflow supported range in 29 ms
+    at java.base/java.math.BigInteger.reportOverflow(BigInteger.java:1220)
+    at java.base/java.math.BigInteger.pow(BigInteger.java:2643)
+    at java.base/java.math.BigDecimal.bigTenToThe(BigDecimal.java:4253)
+    at java.base/java.math.BigDecimal.bigMultiplyPowerTen(BigDecimal.java:4388)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2893)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2960)
+    at com.legend.sql.SqlTyping.decimalLitType(SqlTyping.java:1630)
+    at com.legend.sql.SqlExpr$DecimalLit.<init>(SqlExpr.java:753)
+    at com.legend.executionplan.MirJson.readExpr(MirJson.java:968)
+    at com.legend.executionplan.MirJson.readExprs(MirJson.java:940)
+    at com.legend.executionplan.MirJson.readExpr(MirJson.java:996)
+    at com.legend.executionplan.MirJson.readExprs(MirJson.java:940)
+    at com.legend.executionplan.MirJson.readExpr(MirJson.java:1011)
+    at com.legend.executionplan.MirJson.readExpr(MirJson.java:1044)
+    (21 frames)
+   wall 0.06 s
+   peak rss 61 MiB
+# 20:11:48 > zsh s4/canon23/tools/lit.sh 4096m read s4/canon23/in/c632276.json query
+== main -Xmx4096m LitMain read s4/canon23/in/c632276.json query (load 5.24 5.09 4.79)
+jvm java 25.0.4 maxMemory 4096 MiB; SqlExpr from core_libsql.jar; MirJson from core_libexecution_plan.jar
+RESULT E java.lang.ArithmeticException: BigInteger would overflow supported range in 28 ms
+    at java.base/java.math.BigInteger.reportOverflow(BigInteger.java:1220)
+    at java.base/java.math.BigInteger.pow(BigInteger.java:2643)
+    at java.base/java.math.BigDecimal.bigTenToThe(BigDecimal.java:4253)
+    at java.base/java.math.BigDecimal.bigMultiplyPowerTen(BigDecimal.java:4388)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2893)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2960)
+    at com.legend.sql.SqlTyping.decimalLitType(SqlTyping.java:1630)
+    at com.legend.sql.SqlExpr$DecimalLit.<init>(SqlExpr.java:753)
+    at com.legend.executionplan.MirJson.readExpr(MirJson.java:968)
+    at com.legend.executionplan.MirJson.readExprs(MirJson.java:940)
+    at com.legend.executionplan.MirJson.readExpr(MirJson.java:996)
+    at com.legend.executionplan.MirJson.readExprs(MirJson.java:940)
+    at com.legend.executionplan.MirJson.readExpr(MirJson.java:1011)
+    at com.legend.executionplan.MirJson.readExpr(MirJson.java:1044)
+    (21 frames)
+   wall 0.06 s
+   peak rss 62 MiB
+# 20:11:48 > zsh s4/canon23/tools/lit.sh 512m read s4/canon23/in/c690536.json dml
+== main -Xmx512m LitMain read s4/canon23/in/c690536.json dml (load 5.24 5.09 4.79)
+jvm java 25.0.4 maxMemory 512 MiB; SqlExpr from core_libsql.jar; MirJson from core_libexecution_plan.jar
+RESULT E java.lang.ArithmeticException: BigInteger would overflow supported range in 22 ms
+    at java.base/java.math.BigInteger.reportOverflow(BigInteger.java:1220)
+    at java.base/java.math.BigInteger.pow(BigInteger.java:2643)
+    at java.base/java.math.BigDecimal.bigTenToThe(BigDecimal.java:4253)
+    at java.base/java.math.BigDecimal.bigMultiplyPowerTen(BigDecimal.java:4388)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2893)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2960)
+    at com.legend.sql.SqlTyping.decimalLitType(SqlTyping.java:1630)
+    at com.legend.sql.SqlExpr$DecimalLit.<init>(SqlExpr.java:753)
+    at com.legend.executionplan.SeamMirJson.readExpr(SeamMirJson.java:972)
+    at com.legend.executionplan.SeamMirJson.readExprs(SeamMirJson.java:940)
+    at com.legend.executionplan.SeamMirJson.readDml(SeamMirJson.java:1437)
+    at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
+    at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+    at LitMain.main(LitMain.java:24)
+    (14 frames)
+   wall 0.05 s
+   peak rss 61 MiB
+# 20:11:48 > zsh s4/canon23/tools/lit.sh 4096m read s4/canon23/in/c690536.json dml
+== main -Xmx4096m LitMain read s4/canon23/in/c690536.json dml (load 5.24 5.09 4.79)
+jvm java 25.0.4 maxMemory 4096 MiB; SqlExpr from core_libsql.jar; MirJson from core_libexecution_plan.jar
+RESULT E java.lang.ArithmeticException: BigInteger would overflow supported range in 21 ms
+    at java.base/java.math.BigInteger.reportOverflow(BigInteger.java:1220)
+    at java.base/java.math.BigInteger.pow(BigInteger.java:2643)
+    at java.base/java.math.BigDecimal.bigTenToThe(BigDecimal.java:4253)
+    at java.base/java.math.BigDecimal.bigMultiplyPowerTen(BigDecimal.java:4388)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2893)
+    at java.base/java.math.BigDecimal.setScale(BigDecimal.java:2960)
+    at com.legend.sql.SqlTyping.decimalLitType(SqlTyping.java:1630)
+    at com.legend.sql.SqlExpr$DecimalLit.<init>(SqlExpr.java:753)
+    at com.legend.executionplan.SeamMirJson.readExpr(SeamMirJson.java:972)
+    at com.legend.executionplan.SeamMirJson.readExprs(SeamMirJson.java:940)
+    at com.legend.executionplan.SeamMirJson.readDml(SeamMirJson.java:1437)
+    at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104)
+    at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+    at LitMain.main(LitMain.java:24)
+    (14 frames)
+   wall 0.05 s
+   peak rss 62 MiB
+# 20:11:48 > CELL_ERR=s4/canon23/runs/c.err.swap.txt python3 s4/canon23/tools/cellk.py swap 512m DuckDb s4/canon23/in/c632276.json 600
+swap -Xmx512m DuckDb query.renderStatement c632276: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 0 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 5.24 5.09 4.79
+# 20:11:49 > CELL_KEY=dml CELL_OP=dml.render CELL_ERR=s4/canon23/runs/c.err.swap.txt python3 s4/canon23/tools/cellk.py swap 512m H2 s4/canon23/in/c690536.json 600
+swap -Xmx512m H2 dml.render c690536: R E java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null 2 | wall 0.1 s rss 75 MiB | maxMemory 512 MiB | load 5.24 5.09 4.79
+# 20:11:49 > python3 s4/handoff/tools/cell.py main 2048m BigQuery s4/handoff/in/dk18.json 1200
+main -Xmx2048m BigQuery dk18: R A 132545635 e6d450734361ddef 756655 | wall 756.7 s rss 1102 MiB | maxMemory 2048 MiB | load 4.63 5.05 4.98
+# 20:24:26 > zsh s4/canon23/tools/lit.sh 512m ctor 1E+600000000
+== main -Xmx512m LitMain ctor 1E+600000000 (load 4.63 5.05 4.98)
+jvm java 25.0.4 maxMemory 512 MiB; SqlExpr from core_libsql.jar; MirJson from core_libexecution_plan.jar
+BigDecimal ok: unscaled 1 scale -600000000 precision 1
+   wall 180.01 s
+   peak rss 608 MiB
+# 20:27:26 > python3 s4/handoff/tools/cell.py main 768m SQLite s4/handoff/in/dc16.json 1200
+main -Xmx768m SQLite dc16: R A 224959294 d423cfd942cd51bd 504088 | wall 504.2 s rss 877 MiB | maxMemory 768 MiB | load 4.24 4.59 4.77
+# 20:35:50 > python3 s4/handoff/tools/cell.py main 512m H2 s4/canon23/in/unread18.json 1200
+main -Xmx512m H2 unread18: R A 35 d5a3d51915ffb196 963382 | wall 963.5 s rss 374 MiB | maxMemory 512 MiB | load 4.57 4.35 4.38
+# 20:51:53 > zsh s4/canon23/tools/lit.sh 512m ctor 1E+700000000
+== main -Xmx512m LitMain ctor 1E+700000000 (load 4.57 4.35 4.38)
+jvm java 25.0.4 maxMemory 512 MiB; SqlExpr from core_libsql.jar; MirJson from core_libexecution_plan.jar
+BigDecimal ok: unscaled 1 scale -700000000 precision 1
+   wall 180.02 s
+   peak rss 597 MiB
+# 2026-12-30 20:54:53 lane J end Now drawing from 'AC Power'
+
+== RAW: lane N (Rust natively, handoff/bin/probe.tip; runs/run6.N.txt) ==
+# 2026-12-30 19:52:48 lane N start Now drawing from 'AC Power' load 1.94 2.66 3.44 lead tip f80dd8982b; main = s3/depth/jars; native = handoff/bin/probe.tip (built at dccbc23624; no src diff to the tip)
+# 19:52:48 > python3 s4/handoff/tools/rcell.py H2 s4/canon23/in/unread17.json 1200
+rust native H2 unread17: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 316590.7 ms | wall 316.9 s rss 5 MiB | load 6.72 5.44 4.50
+# 19:58:05 > CELL_OP=dml.render python3 s4/canon23/tools/rcellk.py H2 s4/canon23/in/c690536.json 600
+rust native H2 dml.render c690536: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 1279.3 ms | wall 1.6 s rss 6147 MiB | load 6.72 5.44 4.50
+# 19:58:07 > python3 s4/canon23/tools/rcellk.py DuckDb s4/canon23/in/c632276.json 600
+rust native DuckDb query.renderStatement c632276: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 1270.8 ms | wall 1.6 s rss 6148 MiB | load 6.66 5.45 4.51
+# 19:58:09 > python3 s4/canon23/tools/rcellk.py Databricks s4/canon23/in/c632276.json 600
+rust native Databricks query.renderStatement c632276: PROBE E java.lang.OutOfMemoryError: the SQL text is longer than the 2147483645 chars a Java StringBuilder holds (a text of Latin-1 alone: a byte a char) 1247.1 ms | wall 1.6 s rss 6148 MiB | load 6.66 5.45 4.51
+# 19:59:15 > python3 s4/handoff/tools/rcell.py SQLite s4/handoff/in/dc18.json 1200
+rust native SQLite dc18: PROBE A sql 900110558 utf8-bytes fnv1a64 b130c34553dcba18 (answer 900110604 bytes) 882866.4 ms | wall 884.0 s rss 2996 MiB | load 5.01 5.04 4.81
+# 20:13:59 > python3 s4/handoff/tools/rcell.py H2 s4/canon23/in/unread18.json 1200
+rust native H2 unread18: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 919557.4 ms | wall 920.1 s rss 5 MiB | load 5.71 5.12 4.99
+# 20:29:20 > python3 s4/canon23/tools/rcellk.py DuckDb s4/canon23/in/c632276.e6e8.json 300
+rust native DuckDb query.renderStatement c632276.e6e8: PROBE A sql 1800001106 utf8-bytes fnv1a64 ce0389ceb357bb51 (answer 1800002541 bytes) 3906.7 ms | wall 6.3 s rss 6301 MiB | load 5.65 5.11 4.99
+# 20:29:26 > python3 s4/canon23/tools/rcellk.py DuckDb s4/canon23/in/c632276.e7e8.json 300
+rust native DuckDb query.renderStatement c632276.e7e8: PROBE A sql 2100001106 utf8-bytes fnv1a64 294841e4c2600b51 (answer 2100002541 bytes) 4627.8 ms | wall 7.3 s rss 7707 MiB | load 5.60 5.11 4.99
+# 2026-12-30 20:39:35 lane N end Now drawing from 'AC Power'
+
+== RAW: DepthMain's own lines of the six main cells of part C whose R line is a tool artefact (runs/c.err.txt: the load line is main's) ==
+### main -Xmx512m H2 dml.render c690536
+jvm java 25.0.4 args [-Xmx512m] maxMemory 512 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	4
+### main -Xmx4096m H2 dml.render c690536
+jvm java 25.0.4 args [-Xmx4096m] maxMemory 4096 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	4
+### main -Xmx512m DuckDb query.renderStatement c632276
+jvm java 25.0.4 args [-Xmx512m] maxMemory 512 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	0
+### main -Xmx4096m DuckDb query.renderStatement c632276
+jvm java 25.0.4 args [-Xmx4096m] maxMemory 4096 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	0
+### main -Xmx512m Databricks query.renderStatement c632276
+jvm java 25.0.4 args [-Xmx512m] maxMemory 512 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	1
+### main -Xmx4096m Databricks query.renderStatement c632276
+jvm java 25.0.4 args [-Xmx4096m] maxMemory 4096 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	1
+
+== RAW: the same for the swapped classpath (runs/c.err.swap.txt) ==
+### swap -Xmx512m DuckDb query.renderStatement c632276
+codesource com.legend.sql.dialect.SqlDialect from core_libsql_dialect.jar; com.legend.sql.dialect.DuckDb from core_rust_libsql_doors.jar; com.legend.sql.dialect.AnsiSqlRenderer from core_rust_libsql_doors.jar; com.legend.executionplan.MirJson from core_libexecution_plan.jar; com.legend.json.Json from json_libjson.jar; com.legend.executionplan.SeamMirJson from core_rust_librust_dialect.jar; com.legend.ffi.RustDialect from core_rust_librust_dialect.jar
+jvm java 25.0.4 args [-Xmx512m, -Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/port-scratch/stageS/s4/handoff/bin/liblite_ffi.dylib, --enable-native-access=ALL-UNNAMED] maxMemory 512 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	0
+### swap -Xmx512m H2 dml.render c690536
+codesource com.legend.sql.dialect.SqlDialect from core_libsql_dialect.jar; com.legend.sql.dialect.DuckDb from core_rust_libsql_doors.jar; com.legend.sql.dialect.AnsiSqlRenderer from core_rust_libsql_doors.jar; com.legend.executionplan.MirJson from core_libexecution_plan.jar; com.legend.json.Json from json_libjson.jar; com.legend.executionplan.SeamMirJson from core_rust_librust_dialect.jar; com.legend.ffi.RustDialect from core_rust_librust_dialect.jar
+jvm java 25.0.4 args [-Xmx512m, -Dlegend.lite.library=/Users/cocobey73/.local/legend-lite/port-scratch/stageS/s4/handoff/bin/liblite_ffi.dylib, --enable-native-access=ALL-UNNAMED] maxMemory 512 MiB main-thread main
+loaded	x	E java.lang.ArithmeticException: BigInteger would overflow supported range
+R	E	java.lang.NullPointerException: Cannot invoke "DepthMain$Loaded.tree()" because "<parameter3>" is null	2
+
+== RAW: the two cases as the full-size mutation test dumps and asks them alone at the seam, at f80dd8982b (tools/dump2.sh: LITE_FUZZ_SIZE=full LITE_FUZZ_ONLY LITE_FUZZ_DUMP) ==
+-- case-690536.txt
+line 674130 (H2 dml.render), round 0: string \"1E+2147483647\" at decimalLit	value
+0	H2 dml.render	dml.render	{"dialect":"H2","server":null}
+1	H2 csvLoad	csvLoad	{"dialect":"H2","server":null}
+2	Snowflake dml.render	dml.render	{"dialect":"Snowflake","server":null}
+     line 674130 (H2 dml.render), round 0: string \"1E+2147483647\" at decimalLit	value (3534 bytes of args)
+@@d 690536 H2 dml.render
+     H2 dml.render: E 6e36356ecb737fdf in 1.289871583s
+@@d 690536 H2 csvLoad
+     H2 csvLoad: E 22abc4db54e31b27 in 10.959µs
+@@d 690536 Snowflake dml.render
+     Snowflake dml.render: E 6e36356ecb737fdf in 1.163123s
+-- case-632276.txt
+line 615870 (DuckDb query.renderStatement), round 0: string \"1.01E+2147483647\" at decimalLit	value
+0	DuckDb query.renderStatement	query.renderStatement	{"dialect":"DuckDb","server":null}
+1	Databricks query.renderStatement	query.renderStatement	{"dialect":"Databricks","server":null}
+     line 615870 (DuckDb query.renderStatement), round 0: string \"1.01E+2147483647\" at decimalLit	value (34538 bytes of args)
+@@d 632276 DuckDb query.renderStatement
+     DuckDb query.renderStatement: E 6e36356ecb737fdf in 1.334005667s
+@@d 632276 Databricks query.renderStatement
+     Databricks query.renderStatement: E 6e36356ecb737fdf in 1.224259292s
+-- the mutated literal in each args file
+c690536: "_type":"decimalLit","type":{"_type":"typed","sqlType":{"_type":"decimal","precision":2,"scale":1},"nullable":false},"value":"1E+2147483647"
+c632276: "_type":"decimalLit","type":{"_type":"typed","sqlType":{"_type":"decimal","precision":2,"scale":1},"nullable":false},"value":"1.01E+2147483647"
+
+== heavy.sh's own lines (runs/run6.heavy) ==
+slot 1 taken by canon23 (owner 39726)
+start 2026-12-30 19:52:48 local
+end 2026-12-30 20:54:53 local rc=0
+# pmset at end: Now drawing from 'AC Power'
+slot 1 given back by canon23
