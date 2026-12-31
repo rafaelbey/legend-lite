@@ -699,7 +699,7 @@ when ONE 12-thread one-second step of one door is low, which the best-round stat
   103,667 ns in the three rounds of one take, T4). A tail row whose reference rounds (fifteen) have a largest over
   median
   above 1.10 is UNHELD: printed with its ratio in every take, never red. More than 24 unheld rows and the reference is
-  refused. In-sample: 2 to 15 rows a reference set (median 9), 21 different rows over all sets (17 large, 4 small;
+  refused (24 is a sixth of the 144 tail rows, chosen over the in-sample most, 15; it is not derived). In-sample: 2 to 15 rows a reference set (median 9), 21 different rows over all sets (17 large, 4 small;
   11 p99, 10 p95).
 - *What stops a line growing.* There is no allowance to re-derive: the lines and the unheld rule are constants in
   code, and they move only on the owner's word. The reference is re-taken only together with a new record (an
@@ -715,8 +715,11 @@ when ONE 12-thread one-second step of one door is low, which the best-round stat
   only to say that the machine is in another state than the reference's (no verdict, not red).
 - *Settle.* Inside `bench.py`, after its own cargo, Bazel and verify steps and immediately before the first
   calibrate, so that a start from the gate and a direct start are one procedure: wait until the 1-minute load is
-  under 3.0, polled every 10 s, at most 600 s; never settled = NO VERDICT. (The held direct takes began at 1.7 to 2.6
-  and the gate's bench step at 5.7 to 8.6; a 2.5 line would sit inside the machine's own idle range.)
+  under 3.0, polled every 10 s, at most 600 s; never settled = NO VERDICT. The first poll under the line ends the
+  wait. (The held direct takes began at 1.7 to 2.6, a range the quiet rule SELECTED: it lets no take start at 2.5 or
+  over. The gate's bench step began at 5.7 to 8.6, and the tool's own verify step leaves 4.9 in T4's log. Sampled on
+  2026-12-31 13:43 to 13:49 with only this session at the machine, every 10 s: 1.15 to 2.83, median 1.73; a 2.5 line
+  would sit inside that range, 3.0 is 0.17 over its largest reading.)
 - *No retake.* A red is red at once. (A reproduce-on-retake rule was considered and left out: in-sample the rule
   gives a red in 17 of 32,000 judged takes, so it would buy little and cost sensitivity at the line.)
 - *The parser layer:* nothing changes. The rule is a separate path taken only for the sql layer and only under the
@@ -741,8 +744,9 @@ band a machine drift of up to 5% is read as Rust's.
 
 **Grounding (IN-SAMPLE: the 21 held takes taken alone, 12-30 05:37 to 12-31 10:51; no new take).** A1-A4, G1, G2,
 G9sql, M1, M2, M5, F1, F2, N1-N3, G11sql, G12sql, T1-T4, read offline (`port-scratch/stageS/s5/`). Rust's own median
-round against a five-take reference, the worst row of each class: the table above; Java's the same way: p50 1.48x,
-p95 1.71x, p99 2.04x. With the constants frozen, 2,000 random five-take reference sets each judging the other sixteen
+round against a five-take reference, the worst row of each class: the table above. Java against Rust in ONE
+reference set (A1-A4, G1 judging the other sixteen; both sides' median round over the take's calibration, an earlier
+form of the statistic), the worst row: Java p50 1.48x, p95 1.71x, p99 2.04x; Rust 1.07x, 1.53x, 1.16x. With the constants frozen, 2,000 random five-take reference sets each judging the other sixteen
 takes: 17 of 32,000 judged takes have a red row (0.05%), every one a large renderStatement p95 the set's fifteen
 rounds had not shown as bimodal (H2 9, BigQuery 6, Trino 2). Takes not used for the design, against the reference
 A1-A4, G1: the two deliberately disturbed takes D1, D2 give NO VERDICT (Java's control: one-thread 0.900, N-thread
@@ -765,9 +769,16 @@ out-of-sample evidence is the acceptance below.
    the start), on the acceptance binary (the planting knob compiled in, its variable unset). Built and committed
    before the first judged take; not counted among the judged takes; never re-derived. A reference take the builder
    refuses (screen) is retaken once; a second refusal, or more than 24 unheld rows, FAILS.
+   *Where:* R1-R5, F1-F6, P1, P2 run in the helper worktree of the branch `stageS-redesign`, on its one bench binary
+   (cargo's build of that tree; its sha1 is noted in every take's `head.txt` and in the reference's header; a take
+   whose binary differs from the reference's is a tool fault, below). The take of criterion 5 runs at the merged lead
+   tip on the lead tree's own build of the same source, another file, judged against the same reference: in-sample,
+   takes of the lead's builds (A1-A4) judge takes of the helper's (T1-T4) green.
 2. *Fresh takes:* six, in this order: F1 gate, F2 direct, F3 gate, F4 direct, F5 gate, F6 direct ("gate" =
    `core_rust/swap/gate.sh sql` with its bench step, the switch exported). **0 red; at most 1 NO VERDICT**; a
-   no-verdict take is retaken once at once, the retake standing in its place; a second no verdict anywhere FAILS.
+   no-verdict take is retaken once at once, the retake standing in its place; a second no verdict FAILS. ONE budget
+   covers every judged take: F1-F6, P1, P2 and the take of criterion 5 (stricter than "at most 1 among the six").
+   A no-verdict plant take proves nothing for criterion 3 and is retaken the same way, on that budget.
 3. *Plants* (bench-only knob `SQL_BENCH_PLANT`: every timed call of a named door followed by a busy-wait of the
    fraction times that call's own time, in the latency samples, the passes and both throughput loops): two takes,
    direct. Doors, named now from the held takes (the large doors whose three 10% rows stayed within 0.990 to 1.011 of
@@ -780,7 +791,12 @@ out-of-sample evidence is the acceptance below.
    the fraction it achieved; a take whose achieved fraction is under the configured one, or over it by more than
    half a point, is a knob fault: void, reported, the knob fixed and the take retaken (the rule is not touched).
 4. *A void take* (HID idle reset, a call process, AC lost, the owner at the machine) is not counted, is reported with
-   its cause, and is retaken.
+   its cause, and is retaken. *A tool fault* (a crash, a wiring error, a missing `head.txt` note, in the helper worktree a
+   binary that is not the reference's: anything that is not a verdict of the rule) is fixed WITHOUT touching the statistic, the
+   constants or this section's criteria, reported with its diff and commit, and the take retaken; if the fix changes
+   the bench binary, the reference is re-taken on the new one before any judged take. The `regress` path under the
+   switch has run only against stubs: R1 is its first real run, and must show the settle lines, the binary's sha1 in
+   `head.txt`, 3 rounds of every row and "NO VERDICT: no reference" with exit 2.
 5. *Afterwards:* the switch becomes the default for the sql layer, and `core_rust/swap/gate.sh sql` WITH bench and
    `core_rust/swap/gate.sh parser` WITH bench both exit 0 at that tip; the sql one is one more fresh take under
    criterion 2.
