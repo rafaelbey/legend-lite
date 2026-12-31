@@ -36,6 +36,14 @@
 //! time only: a throughput is calls over the sum of the regions' time (per thread, the threads' rates added), and
 //! bytes a call are counted between a region's start and its end. Java's side uses the same definitions.
 //! Every call runs on a thread of 512 MiB of stack (the hand-off worker's).
+//!
+//! THE PLANTING KNOB (bench-only: it shows the 10% regression test red on a known slowdown; unset in every gate,
+//! record and reference take). `SQL_BENCH_PLANT="<class>:<Dialect>/<op>=<fraction>;..."`: in `run` mode, every timed
+//! call of a named door is followed by a busy-wait on this bench's own clock of `fraction` times THAT call's measured
+//! time, counted in the call's region -- in the latency samples (so in the passes, which are their sums) and in the
+//! throughput loops of every thread count; the warm-up is not planted. Such a door also prints `plant_fraction` and
+//! `plant_achieved_latency`, `_pass`, `_<threads>t`: the waits' time over the calls' own time. A door not named runs
+//! the loops as they were: the planted loops are functions of their own, chosen once a door outside the loops.
 
 use lite_dialect::SqlDialect;
 use lite_dialect::seam::open;
@@ -339,7 +347,73 @@ fn warm_up(
     }
 }
 
-fn latency(out: &Out, mode: &Mode, op: &str, of: &[&Item], args: &[String], pass_ns: f64) {
+/// THE PLANTING KNOB (the module's head): the fraction `SQL_BENCH_PLANT` names for this class and door, if any.
+fn planted(out: &Out, op: &str) -> Option<f64> {
+    let spec = std::env::var("SQL_BENCH_PLANT").ok()?;
+    let door = format!("{}:{}/{op}", out.class, out.dialect);
+    let fraction: f64 = spec
+        .split(';')
+        .filter_map(|part| part.split_once('='))
+        .find(|(name, _)| *name == door)
+        .map(|(_, fraction)| fraction.parse().expect("SQL_BENCH_PLANT: a fraction"))?;
+    assert!(
+        fraction.is_finite() && fraction > 0.0,
+        "SQL_BENCH_PLANT: a fraction over 0"
+    );
+    Some(fraction)
+}
+
+/// A busy-wait on the bench's own clock: it spins until the clock reads `ns` nanoseconds or more past its start, so
+/// it is never short. Answers the nanoseconds it took.
+fn spin(ns: u64) -> u64 {
+    let t0 = Instant::now();
+    loop {
+        let spent = t0.elapsed().as_nanos() as u64;
+        if spent >= ns {
+            return spent;
+        }
+        std::hint::spin_loop();
+    }
+}
+
+/// One timed call of a PLANTED door: the call as [`timed`] takes it, then a busy-wait of `fraction` times that call's
+/// own measured time. Answers (the call's own nanoseconds, the wait's, whether it answered); the region a planted
+/// loop counts is their sum.
+fn timed_planted(mode: &Mode, held: Option<&dyn SqlDialect>, item: &Item, fraction: f64) -> (u64, u64, bool) {
+    let (own, answered) = timed(mode, held, item);
+    (own, spin((own as f64 * fraction).ceil() as u64), answered)
+}
+
+/// The latency passes of a PLANTED door, as [`latency`]'s own loop with every call followed by its wait: a sample is
+/// the call and its wait, a pass the sum of its samples. Answers (how many answered, the calls' own nanoseconds, the
+/// waits').
+#[inline(never)]
+fn planted_passes(
+    mode: &Mode,
+    held: Option<&dyn SqlDialect>,
+    of: &[&Item],
+    passes: usize,
+    fraction: f64,
+    samples: &mut Vec<u64>,
+    pass_times: &mut Vec<u64>,
+) -> (usize, u64, u64) {
+    let (mut answered, mut own_ns, mut wait_ns) = (0usize, 0u64, 0u64);
+    for _ in 0..passes {
+        let mut p = 0u64;
+        for item in of {
+            let (own, wait, ok) = timed_planted(mode, held, item, fraction);
+            answered += usize::from(ok);
+            samples.push(own + wait);
+            p += own + wait;
+            own_ns += own;
+            wait_ns += wait;
+        }
+        pass_times.push(p);
+    }
+    (answered, own_ns, wait_ns)
+}
+
+fn latency(out: &Out, mode: &Mode, op: &str, of: &[&Item], args: &[String], pass_ns: f64, plant: Option<f64>) {
     let (measure_s, min_passes) = (option(args, "measure_s", 2.0), option(args, "min_passes", 5.0) as usize);
     let min_samples = option(args, "min_samples", 20000.0) as usize;
     let held = held_dialect(mode);
@@ -354,15 +428,25 @@ fn latency(out: &Out, mode: &Mode, op: &str, of: &[&Item], args: &[String], pass
     let mut samples: Vec<u64> = Vec::with_capacity(passes * of.len());
     let mut pass_times: Vec<u64> = Vec::with_capacity(passes);
     let mut answered = 0usize;
-    for _ in 0..passes {
-        let mut p = 0u64;
-        for item in of {
-            let (ns, ok) = timed(mode, held, item);
-            answered += usize::from(ok);
-            samples.push(ns);
-            p += ns;
+    if let Some(fraction) = plant {
+        // a planted door: the loop of its own; the samples and the passes hold the waits, so both achieved fractions
+        // are the one figure
+        let (ok, own_ns, wait_ns) = planted_passes(mode, held, of, passes, fraction, &mut samples, &mut pass_times);
+        answered = ok;
+        let achieved = format!("{:.4}", wait_ns as f64 / own_ns as f64);
+        out.line(op, "plant_achieved_latency", &achieved);
+        out.line(op, "plant_achieved_pass", &achieved);
+    } else {
+        for _ in 0..passes {
+            let mut p = 0u64;
+            for item in of {
+                let (ns, ok) = timed(mode, held, item);
+                answered += usize::from(ok);
+                samples.push(ns);
+                p += ns;
+            }
+            pass_times.push(p);
         }
-        pass_times.push(p);
     }
     let total: u64 = pass_times.iter().sum();
     samples.sort_unstable();
@@ -483,7 +567,15 @@ fn finer_mode(out: &Out, mode: &Mode, items: &[Item], args: &[String], gating: b
 
 /// `threads` threads, each walking the op's items from its own start with its own dialect(s) for `seconds` after a
 /// lead: calls a second of IN-REGION time, each thread's rate, added.
-fn throughput(out: &Out, mode: &Arc<Mode>, op: &'static str, items: &Arc<Vec<Item>>, threads: usize, args: &[String]) {
+fn throughput(
+    out: &Out,
+    mode: &Arc<Mode>,
+    op: &'static str,
+    items: &Arc<Vec<Item>>,
+    threads: usize,
+    args: &[String],
+    plant: Option<f64>,
+) {
     let (seconds, lead) = (option(args, "seconds", 2.0), option(args, "lead_s", 0.5));
     let (counting, stop) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
     let mut handles = Vec::new();
@@ -496,15 +588,30 @@ fn throughput(out: &Out, mode: &Arc<Mode>, op: &'static str, items: &Arc<Vec<Ite
             let held = held.as_deref();
             let mut at = t * of.len() / threads;
             let (mut calls, mut ns) = (0u64, 0u64);
-            while !stop.load(Ordering::Relaxed) {
-                let (region, _) = timed(&mode, held, of[at]);
-                if counting.load(Ordering::Relaxed) {
-                    calls += 1;
-                    ns += region;
+            let (mut own_ns, mut wait_ns) = (0u64, 0u64);
+            if let Some(fraction) = plant {
+                // a planted door: each call followed by its wait, the region their sum
+                while !stop.load(Ordering::Relaxed) {
+                    let (own, wait, _) = timed_planted(&mode, held, of[at], fraction);
+                    if counting.load(Ordering::Relaxed) {
+                        calls += 1;
+                        ns += own + wait;
+                        own_ns += own;
+                        wait_ns += wait;
+                    }
+                    at = (at + 1) % of.len();
                 }
-                at = (at + 1) % of.len();
+            } else {
+                while !stop.load(Ordering::Relaxed) {
+                    let (region, _) = timed(&mode, held, of[at]);
+                    if counting.load(Ordering::Relaxed) {
+                        calls += 1;
+                        ns += region;
+                    }
+                    at = (at + 1) % of.len();
+                }
             }
-            (calls, ns)
+            (calls, ns, own_ns, wait_ns)
         };
         handles.push(
             std::thread::Builder::new()
@@ -519,15 +626,22 @@ fn throughput(out: &Out, mode: &Arc<Mode>, op: &'static str, items: &Arc<Vec<Ite
     counting.store(false, Ordering::Relaxed);
     stop.store(true, Ordering::Relaxed);
     let (mut rate, mut calls) = (0.0f64, 0u64);
+    let (mut own_ns, mut wait_ns) = (0u64, 0u64);
     for h in handles {
-        let (c, ns) = h.join().expect("a worker");
+        let (c, ns, own, wait) = h.join().expect("a worker");
         calls += c;
+        own_ns += own;
+        wait_ns += wait;
         if ns > 0 {
             rate += c as f64 / (ns as f64 / 1e9);
         }
     }
     out.line(op, &format!("calls_per_s_{threads}t"), format!("{rate:.1}"));
     out.line(op, &format!("counted_calls_{threads}t"), calls);
+    if plant.is_some() {
+        let achieved = format!("{:.4}", wait_ns as f64 / (own_ns as f64).max(1.0));
+        out.line(op, &format!("plant_achieved_{threads}t"), achieved);
+    }
 }
 
 fn run_mode(out: &Out, mode: Mode, items: Vec<Item>, args: &[String], gating: bool) {
@@ -554,9 +668,18 @@ fn run_mode(out: &Out, mode: Mode, items: Vec<Item>, args: &[String], gating: bo
         out.line(op, "warmup_passes", batches * per_batch + 1);
         out.line(op, "warmup_s", format!("{spent:.3}"));
         out.line(op, "warmup_stable", u8::from(stable));
-        latency(out, &mode, op, &of, args, pass_ns);
+        // the planting knob: the door's path is chosen here, once, outside every loop
+        let plant = planted(out, op);
+        if let Some(fraction) = plant {
+            println!(
+                "# planted: {fraction} of each timed call of {} {}/{op} (SQL_BENCH_PLANT)",
+                out.class, out.dialect
+            );
+            out.line(op, "plant_fraction", fraction);
+        }
+        latency(out, &mode, op, &of, args, pass_ns, plant);
         for t in &threads {
-            throughput(out, &mode, op, &items, *t, args);
+            throughput(out, &mode, op, &items, *t, args, plant);
         }
     }
 }

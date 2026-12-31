@@ -1625,6 +1625,14 @@ def reference_selftest(fails):
     judged("a red row in a disturbed take: no verdict, the row still printed red",
            with_(take(), ("rust", 0, "p50_ns", 1.11), ("rust", None, "calibration_ns", 1.06)), 2, 1)
     judged("no reference: no verdict", take(), 2, 0, says="NO VERDICT: no reference", held_to=os.path.join(tmp, "none.tsv"))
+    # a planted take (the bench's SQL_BENCH_PLANT rows, as the driver writes them) says so; the rows gate nothing
+    plant = {("rust", "small", "D0/query.render", m): {str(r): v for r in range(3)} for m, v in (
+        ("plant_fraction", 0.12), ("plant_achieved_latency", 0.1212), ("plant_achieved_pass", 0.1212),
+        ("plant_achieved_1t", 0.1211), ("plant_achieved_12t", 0.121), ("plant_achieved_Nt", 0.121))}
+    judged("a planted door's rows: reported, no row of the test", {**take(), **plant}, 0, 0,
+           says="PLANTED\trust\tsmall\tD0/query.render\tfraction 0.12; achieved latency 0.1212, pass 0.1212, 1t 0.1211, Nt 0.1210")
+    judged("the planted door 12% worse in every round: its 1.10 rows red, its 1.20 rows green",
+           {**with_(take(), *[("rust", 0, m, 1.12) for m in REF_ROUND]), **plant}, 1, 3, says="PLANTED")
     # what a reference refuses
     for name, takes, want in (
             ("four takes", five[:4], f"REFUSED a reference is built from {REF_MIN_TAKES} takes or more"),
