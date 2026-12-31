@@ -26,8 +26,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * layer working for whoever started the pass, not a caller of the layer). An entry is {@code direct} when the origin is the method's immediate caller (the
  * boundary into the layer) and {@code via} when frames of the layer lie between (the layer working for that origin).
  *
- * <p>One row per (event, class, member, direct/via, origin class): a count, the origin's jar, and the first stack
- * seen, as its frames outside the JDK from the origin outwards.
+ * <p>One row per (event, class, member, direct/via, origin class): a count, the origin's jar (or, for an origin with
+ * no code source, its defining loader: {@link #sourceOf}), and the first stack seen, as its frames outside the JDK
+ * from the origin outwards.
  */
 public final class ReachLog {
 
@@ -132,6 +133,29 @@ public final class ReachLog {
         int last = path.lastIndexOf('/');
         int before = last <= 0 ? -1 : path.lastIndexOf('/', last - 1);
         return path.substring(before + 1);
+    }
+
+    /** The mark of an origin that has no code source: {@code ?loader:<the defining loader's class>@<that class's jar>}. */
+    static final String LOADER = "?loader:";
+
+    /**
+     * Where a class comes from, for a row's origin: its code source's jar ({@link #jarOf}); and for a class with NO
+     * code source -- one a loader defined from bytes ({@code ClassLoader.defineClass} given no protection domain: a
+     * test running main's class file beside the overlay's shadow of the same name) -- what the JVM can still say of
+     * it: its DEFINING LOADER's class and that class's own code source, as
+     * {@code ?loader:<loader class>@<the loader class's jar>} (core_rust/swap/reach_report.py classes the origin by
+     * the loader's jar). {@code ?} alone when the bootstrap loader defined it.
+     */
+    static String sourceOf(Class<?> type) {
+        String jar = jarOf(type.getProtectionDomain());
+        if (!jar.equals("?")) {
+            return jar;
+        }
+        ClassLoader loader = type.getClassLoader();
+        if (loader == null) {
+            return "?";
+        }
+        return LOADER + loader.getClass().getName() + "@" + jarOf(loader.getClass().getProtectionDomain());
     }
 
     /** True when this JVM records the layer ({@link #start}). */
@@ -249,7 +273,7 @@ public final class ReachLog {
                 return;
             }
             Event e = new Event(key.kind(), key.member().substring(0, hash), key.member().substring(hash + 1),
-                    key.direct(), key.origin().getName(), jarOf(key.origin().getProtectionDomain()),
+                    key.direct(), key.origin().getName(), sourceOf(key.origin()),
                     cell.count.get(), cell.stack);
             sorted.put(e.kind() + "\t" + e.className() + "\t" + e.member() + "\t" + e.direct() + "\t" + e.origin(), e);
         });

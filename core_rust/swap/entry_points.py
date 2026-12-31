@@ -289,9 +289,13 @@ for r in read(os.path.join(reach_dir, 'REACH_ORIGINS.tsv')):
     if r[0].startswith('#'): continue
     cls, event, kind, origin, jar, jvms, count, members = r[:8]
     if kind == 'product': product_origins[cls].add(origin)
+    short = origin.split('.')[-1]
+    # an origin with no code source (reach_report.py's LOADER: bytes a loader defined) is named with the class that
+    # defined it -- the loader's top-level class: a nested or anonymous loader's number is not the table's to carry
+    if jar.startswith('?loader:'): short += '(defined-by:%s)' % jar[len('?loader:'):].rpartition('@')[0].split('.')[-1].split('$')[0]
     if event == 'enter' and members != '-':
         for m in members.split(' '):
-            entered[(cls, m)][kind].add(origin.split('.')[-1])
+            entered[(cls, m)][kind].add(short)
             if kind == 'product':
                 product_full[(cls, m)].add(origin)
                 if origin.startswith(IDE): ide_enters.add((origin, cls, m))
