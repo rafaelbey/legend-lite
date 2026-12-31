@@ -173,4 +173,6 @@ error-only	null-argument	every dialect	CatalogModel.database (both forms), copyC
 # main's jar's bytes, run beside the shadow in //core_rust:seam_tests (SqlShadowMembersTest.
 # catalogModelAnswersADialectThatIsNotTheLayersOwn_asMainsClassDoes): 1,884 calls over three such dialects, 0 different in answer,
 # refusal class or message (a NullPointerException by its class: 27 of the calls hold a null); and each of the twelve shadows, a
-# subclass answering neither method and the library's dialect object are held to the library's way by the same test.)
+# subclass answering neither method and the library's dialect object are held to the library's way by the same test. Since the
+# follow-up of the same day also three direct subclasses of the shadows' base that are none of the twelve: 628 calls each, 0
+# different; 3,768 in all.)
