@@ -724,11 +724,21 @@ when ONE 12-thread one-second step of one door is low, which the best-round stat
   only to say that the machine is in another state than the reference's (no verdict, not red).
 - *Settle.* Inside `bench.py`, after its own cargo, Bazel and verify steps and immediately before the first
   calibrate, so that a start from the gate and a direct start are one procedure: wait until the 1-minute load is
-  under 3.0, polled every 10 s, at most 600 s; never settled = NO VERDICT. The first poll under the line ends the
-  wait. (The held direct takes began at 1.7 to 2.6, a range the quiet rule SELECTED: it lets no take start at 2.5 or
-  over. The gate's bench step began at 5.7 to 8.6, and the tool's own verify step leaves 4.9 in T4's log. Sampled on
-  2026-12-31 13:43 to 13:49 with only this session at the machine, every 10 s: 1.15 to 2.83, median 1.73; a 2.5 line
-  would sit inside that range, 3.0 is 0.17 over its largest reading.)
+  under 5.0, polled every 10 s, at most 600 s; never settled = NO VERDICT. The first poll under the line ends the
+  wait. Grounding, CORRECTED 2026-12-31: a take runs under `caffeinate -dimsu` (the heavy-run wrapper), which holds
+  the display awake, and the lock screen then renders (WindowServer about 50% and loginwindow about 36% of a core,
+  with locationd and airportd): with the tool only waiting, the 1-minute load INSIDE a run read 3.3 to 4.5 over the
+  61 polls of ten minutes (the take R2 of 14:35, which ended "did not settle" with nothing measured), and fell to
+  1.6 to 2.3 within two minutes of the run's end. The sample this item first cited (13:43 to 13:49, 1.15 to 2.83) was
+  taken OUTSIDE a run, with the display free to sleep: it described another state, and the first line, 3.0, sat under
+  the floor of the state takes run in (the take R1 of 13:59 got under it only by a dip, 2.90 after 120 s). What the
+  line must clear: that floor, 3.3 to 4.5. What it waits out: the tool's own verify step (4.9 in T4's log) and the
+  gate's suites (the bench step began at 5.7 to 8.6). The held direct takes began at 1.7 to 2.6, a range the quiet
+  rule selected (it lets no take start at 2.5 or over, and reads the load before the wrapper starts).
+  **The owner's ruling of 2026-12-31: "Raise the line to 5.0, retake reference".** `SETTLE_LOAD` 3.0 -> 5.0, nothing
+  else of the rule; changed after one reference take ended "did not settle" and before any judged take. The
+  reference's five takes are all taken anew under the 5.0 line; the take R1 of 13:59 and R2's log are kept as
+  records and not used. No further constant moves without the owner.
 - *No retake.* A red is red at once. (A reproduce-on-retake rule was considered and left out: in-sample the rule
   gives a red in 17 of 32,000 judged takes, so it would buy little and cost sensitivity at the line.)
 - *The parser layer:* nothing changes. The rule is a separate path taken only for the sql layer and only under the

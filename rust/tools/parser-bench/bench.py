@@ -1097,7 +1097,7 @@ REF_CALIBRATION = 1.05
 REF_JAVA = {"calls_per_s_1t": 1.05, "p50_ns": 1.05, "calls_per_s_Nt": 1.10}
 # a `regress` measures nothing until the 1-minute load is under SETTLE_LOAD; it polls every SETTLE_POLL_S seconds and
 # gives up (no verdict) after SETTLE_S
-SETTLE_LOAD, SETTLE_S, SETTLE_POLL_S = 3.0, 600, 10
+SETTLE_LOAD, SETTLE_S, SETTLE_POLL_S = 5.0, 600, 10
 
 
 class Refused(Exception):
@@ -1772,9 +1772,11 @@ def reference_selftest(fails):
         return ok, waited, len(polls), sum(slept)
 
     for name, loads, want in (
-            ("under the load at once: proceeds, nothing waited", [2.9], (True, 0, 1, 0)),
-            ("under the load at the third poll: proceeds after two polls' wait", [5.0, 3.0, 2.99], (True, 2 * SETTLE_POLL_S, 3, 2 * SETTLE_POLL_S)),
-            ("never under the load: gives up after SETTLE_S", [3.0], (False, SETTLE_S, SETTLE_S // SETTLE_POLL_S + 1, SETTLE_S))):
+            ("under the load at once: proceeds, nothing waited", [SETTLE_LOAD - 0.1], (True, 0, 1, 0)),
+            ("under the load at the third poll: proceeds after two polls' wait", [SETTLE_LOAD + 2, SETTLE_LOAD, SETTLE_LOAD - 0.01],
+             (True, 2 * SETTLE_POLL_S, 3, 2 * SETTLE_POLL_S)),
+            ("never under the load (at it for ever): gives up after SETTLE_S", [SETTLE_LOAD],
+             (False, SETTLE_S, SETTLE_S // SETTLE_POLL_S + 1, SETTLE_S))):
         got = settled(loads)
         case(f"settle: {name}", got == want, f"settled {got[0]}, {got[1]} s waited, {got[2]} polls")
     shutil.rmtree(tmp)
