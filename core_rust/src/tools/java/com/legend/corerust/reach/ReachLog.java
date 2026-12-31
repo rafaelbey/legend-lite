@@ -264,7 +264,13 @@ public final class ReachLog {
     }
 
     /** The record so far of one layer (of every layer when null), sorted. A row whose origin is
-     *  {@code java.lang.Thread} had no frame outside the JDK and the layer under it (a thread's own start). */
+     *  {@code java.lang.Thread} had no frame outside the JDK and the layer under it (a thread's own start).
+     *
+     *  <p>A row is an origin CLASS's, told by its name AND where it comes from ({@link #sourceOf}: its jar, or its
+     *  defining loader): two classes of one name in one JVM -- the overlay's shadow and main's class file a test
+     *  defined beside it -- are two rows. (Keyed on the name alone, one of the two replaced the other and its count
+     *  was lost: the full reach run at 07b64fb573 held one of each such pair.) Classes equal in both -- the same
+     *  bytes defined twice by two loaders of one class -- are one row, their counts summed. */
     public static List<Event> events(ReachLayer layer) {
         Map<String, Event> sorted = new TreeMap<>();
         CELLS.forEach((key, cell) -> {
@@ -275,9 +281,16 @@ public final class ReachLog {
             Event e = new Event(key.kind(), key.member().substring(0, hash), key.member().substring(hash + 1),
                     key.direct(), key.origin().getName(), sourceOf(key.origin()),
                     cell.count.get(), cell.stack);
-            sorted.put(e.kind() + "\t" + e.className() + "\t" + e.member() + "\t" + e.direct() + "\t" + e.origin(), e);
+            sorted.merge(e.kind() + "\t" + e.className() + "\t" + e.member() + "\t" + e.direct() + "\t" + e.origin()
+                    + "\t" + e.originJar(), e, ReachLog::summed);
         });
         return List.copyOf(sorted.values());
+    }
+
+    /** Two rows of one key as one: the counts summed, the stack that sorts first (whichever cell came first). */
+    private static Event summed(Event a, Event b) {
+        return new Event(a.kind(), a.className(), a.member(), a.direct(), a.origin(), a.originJar(),
+                a.count() + b.count(), a.stack().compareTo(b.stack()) <= 0 ? a.stack() : b.stack());
     }
 
     /** The classes the agent could not instrument (none, or the record is not to be trusted). */
