@@ -66,9 +66,9 @@
 #   M3                   not alone      exit 1, ONE RED: large H2/query.renderStatement p95_ns 1.463x (line 1.100x).
 #                                       OPEN: Rust's p95 of that door sits on the edge of a slow mode of about 5% of
 #                                       the statements (its p50 141K ns and p99 2.0M ns are flat in every round of
-#                                       every take; its p95 is 172083 to 558250 ns in 47 of the 48 rounds of the
-#                                       record and fifteen takes, N1 to N3 among them at 178042 to 282792, and
-#                                       1929333 in M3's first; Java's is flat). What moves the edge: not found. The
+#                                       every take; its p95 is 172083 to 558250 ns in 53 of the 54 rounds of the
+#                                       record and all seventeen takes, N1 to N3 among them at 178042 to 282792,
+#                                       and 1929333 in M3's first; Java's is flat). What moves the edge: not found. The
 #                                       row has NO allowance here (0.0000).
 #   M1, M5               the screen     exit 2 (NO VERDICT); no red row in M1, one in M5 (large
 #                                       Trino/query.renderStatement p95_ns 1.206x, line 1.100x)
@@ -84,11 +84,12 @@
 # WiFiAgent 15%, mdworker_shared 14%; in its second minute the measuring helper read M1's files (python and grep,
 # about a second each). N1, N2, N3: the lock screen's two again, WindowServer 9% to 36%, 35% and 49% and loginwindow
 # up to 23%, 23% and 30% throughout; at single samples launchd 20% (N1), 12% (N2), 19% (N3), mediaanalysisd 40% (N2's
-# first), Google Chrome 9% (N1, 03:11:29: a background process, no HID event). Their sampler is heavier than the
-# earlier takes': a `sleep 1` a second, and each minute an ioreg and two ps more; the measuring helper's polls during
-# them were sleep, ls and tail only. The 1-minute load read 3.0 to 3.9 at the start of 12-30's morning six (they
-# waited ten minutes for 2.5 and did not get it), 2.3 at M2's (a 90-second wait), 1.7 to 2.4 at N1 to N3's (N2 and N3
-# three minutes after the take before), and 5.0 to 8.7 at each end (the take's own 12-thread steps).
+# first), a process named Google 9% (N1, 03:11:29; the sampler cuts a name at its first space: Google Chrome's,
+# inferred; no HID event). Their sampler is heavier than the earlier takes': a `sleep 1` a second, and each minute an
+# ioreg and two ps more; the measuring helper's polls during them were sleep, ls and tail only. The 1-minute load read
+# 3.0 to 3.9 at the start of 12-30's morning six (they waited ten minutes for 2.5 and did not get it), 2.3 at M2's (a
+# 90-second wait), 1.7 to 2.4 at N1 to N3's (N2 and N3 three minutes after the take before), and 5.0 to 8.7 at each
+# end (the take's own 12-thread steps).
 #
 # THE SCREEN (a take any line calls disturbed gives NO VERDICT, exit 2). Its lines are this layer's own, set between
 # the widest figure of the undisturbed runs (the record and the first four takes when the lines were set; the ten

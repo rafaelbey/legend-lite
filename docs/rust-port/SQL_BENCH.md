@@ -319,11 +319,11 @@ and every pass row inherited it. The cause, as far as it was found:
   record.
 
 The median over the nine steps of each step's median run (`calibration_ns`) moves 0.6% between the first five runs
-(10.93M to 11.00M ns) and 1.3% between all fifteen (the record and fourteen takes: 10.86M to 11.00M ns; the
-fastest run of each: 8.69M to 9.65M ns), and a record already holds it. Over it, the 288 pass numbers of the first
-four takes are 0.90x to 1.058x of the record's (the file's ten takes: at most 1.062x); over the fastest run they
-reached 1.137x. Pass rows have no allowance and need none. No record changes: both numbers are in every record's
-`.tsv`.
+(10.93M to 11.00M ns) and 1.3% between all eighteen (the record and seventeen takes, N1 to N3 among them: 10.86M to
+11.00M ns; the fastest run of each: 8.69M to 9.65M ns), and a record already holds it. Over it, the 288 pass numbers
+of the first four takes are 0.90x to 1.058x of the record's (the file's ten takes: at most 1.062x); over the fastest
+run they reached 1.137x. Pass rows have no allowance and need none. No record changes: both numbers are in every
+record's `.tsv`.
 
 **2. The screen's lines are this layer's own, and none is on Java's median latency.** The parser's screen calls a
 take disturbed when a side's `p50_ns` rounds are over 1.5 times apart. Here Java's were 1.53 to 1.80 times apart on
@@ -404,18 +404,19 @@ six:
 | large `MySql/query.render` `p99_ns` | 10.9% (10.9%) | G2 | JAVA'S p99, 15334 to 20750 ns between rounds, the record's median its high end; cause not found |
 | large `ClickHouse/query.render` `p99_ns` | 10.7% (10.7%) | M2 | RUST'S. 6958 to 7208 ns in all 30 rounds of the record and the nine other takes, 7709 to 7792 in M2's three; cause not found (next paragraph) |
 
-**Rust's `p99_ns` of the large class has two levels, and only 12-30's afternoon drew the higher one.** On four doors
-(large `ClickHouse/query.render`, `MySql/query.render`, `Trino/query.render`, `Snowflake/query.render`) Rust's p99 is
-5% to 12% higher in most rounds of every take from 12-30 14:17 to 18:43 (F1 and F2 too, but for Snowflake's) than in
-the record's and the morning's six takes' rounds (83 of those 84 rounds sit at the lower level). N1 to N3, the next
-night, are back at the lower level in 35 of their 36 rounds on these doors. It is not somebody's use of the machine
-(the samples of M1, M2, F1 and F2 show no browser and little window-server load) and not the build: the afternoon's
-and the night's takes ran one binary file (sha1 `b86b5476...`), and the three builds' machine code is byte-identical
-(they differ in the 16 bytes of the Mach-O UUID and 68 or 69 bytes past the `__text` section). What is the same in
-the takes at the lower level and absent in the others is the lock screen's pair (the window server with loginwindow
-in the samples of the morning's six and of N1 to N3; loginwindow in no sample of M1, M2, F1 or F2): one difference
-seen across three sessions, not a cause. Cause NOT FOUND. Of the ten takes only M2 holds the higher level,
-and it set 31 rows' maximum; a record taken in the afternoon's state would hold these rows about 10% higher.
+**Rust's `p99_ns` of the large class has two levels; the higher one is 12-30's afternoon's, but for one round of the
+morning's 84 and one of the night's 36.** On four doors (large `ClickHouse/query.render`, `MySql/query.render`,
+`Trino/query.render`, `Snowflake/query.render`) Rust's p99 is 5% to 12% higher in most rounds of every take from 12-30
+14:17 to 18:43 (F1 and F2 too, but for Snowflake's) than in the record's and the morning's six takes' rounds (83 of
+those 84 rounds sit at the lower level). N1 to N3, the next night, are back at the lower level in 35 of their 36
+rounds on these doors. It is not somebody's use of the machine (the samples of M1, M2, F1 and F2 show no browser and
+little window-server load) and not the build: the afternoon's and the night's takes ran one binary file (sha1
+`b86b5476...`), and the three builds' machine code is byte-identical (they differ in the 16 bytes of the Mach-O UUID
+and 68 or 69 bytes past the `__text` section). What is the same in the takes at the lower level and absent in the
+others is the lock screen's pair (the window server with loginwindow in the samples of the morning's six and of N1 to
+N3; loginwindow in no sample of M1, M2, F1 or F2): one difference seen across three sessions, not a cause. Cause NOT
+FOUND. Of the ten takes only M2 holds the higher level, and it set 31 rows' maximum; a record taken in the afternoon's
+state would hold these rows about 10% higher.
 
 **The takes left out, and why.** Five further takes of 12-30's afternoon are not in the file
 (`port-scratch/stageS/s4/allow2/runs/`).
@@ -455,14 +456,14 @@ absorbed them: no row was red and no number was widened. N1 to N3 moved neither 
 half a point from red and F1's two points, so a further fresh take could be red on one row with no change. N3 was
 (above: one row, Java's tail), and that row is now the file's widest.
 
-**OPEN: large `H2/query.renderStatement` `p95_ns` has no allowance and M3 is red on it.** Rust's `p95_ns` of that
-door sits on the edge of a slow mode of about 5% of the statements: its `p50_ns` (141K ns) and `p99_ns` (2.0M ns)
-are flat in every round of every take, and its `p95_ns` is 172K to 558K ns in 47 of the 48 rounds of the record and
-fifteen takes (N1 to N3: 178K to 283K) and 1929K in one (M3's first; M3's others 345K and 558K; the record's 239K /
-306K / 194K). Java's is flat (2.24M to 2.35M ns). What moves the edge in a round was NOT FOUND, and whether
-somebody's use of the machine did it in M3 is not known (under twelve threads of load the row reads 2.10x and 2.22x
-in D1 and D2). A file that also counts M3, M4 and M6 was measured before N1 to N3 existed and gives the row 46.3%; it
-is `sql-regress-allowance.tsv` at commit d53f7e5500, the alternative for the coordinator's call.
+**OPEN: large `H2/query.renderStatement` `p95_ns` has no allowance and M3 is red on it.** Rust's `p95_ns` of that door
+sits on the edge of a slow mode of about 5% of the statements: its `p50_ns` (141K ns) and `p99_ns` (2.0M ns) are flat
+in every round of every take, and its `p95_ns` is 172K to 558K ns in 53 of the 54 rounds of the record and all
+seventeen takes (N1 to N3: 178K to 283K) and 1929K in one (M3's first; M3's others 345K and 558K; the record's 239K /
+306K / 194K). Java's is flat (2.24M to 2.35M ns). What moves the edge in a round was NOT FOUND, and whether somebody's
+use of the machine did it in M3 is not known (under twelve threads of load the row reads 2.10x and 2.22x in D1 and
+D2). A file that also counts M3, M4 and M6 was measured before N1 to N3 existed and gives the row 46.3%; it is
+`sql-regress-allowance.tsv` at commit d53f7e5500, the alternative for the coordinator's call.
 
 The `java-share` line was placed from D1; D2 is the take that was not used to place it. In both disturbed takes the
 rounds are NOT apart (Rust's 12-thread rounds at most 1.108 and 1.075). Two more checks on doctored takes, by
