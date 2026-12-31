@@ -10,6 +10,9 @@
 # LOGIC ENTERED FROM PRODUCT CODE (the last column's `logic-from-product`): a method of more than 8 instructions entered directly from main's product code: 28 (HostOperation 26, SqlDialect 2). Columns four and five are of the method's own body and its own nest: its calls of other shared types (SqlDialect's methods, which the shadows answer) are not listed
 # class	member	descriptor	instructions	calls of the layer outside its own class (main's unshadowed | the shadowed)	entered from	logic entered from product code
 com.legend.sql.dialect.CatalogType	<init>	(Lcom/legend/sql/dialect/CatalogType$Read;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V	84	- | -	overlay: RustDialect RustDialectProvider	-
+com.legend.sql.dialect.CatalogType	conversion	()Ljava/lang/String;	3	- | -	overlay: CatalogModel	-
+com.legend.sql.dialect.CatalogType	declared	()Ljava/lang/String;	3	- | -	overlay: CatalogModel	-
+com.legend.sql.dialect.CatalogType	read	()Lcom/legend/sql/dialect/CatalogType$Read;	3	- | -	overlay: CatalogModel	-
 com.legend.sql.dialect.CatalogType$Read	valueOf	(Ljava/lang/String;)Lcom/legend/sql/dialect/CatalogType$Read;	5	- | -	overlay: RustDialect RustDialectProvider	-
 com.legend.sql.dialect.HostOperation$Column	<init>	(Ljava/lang/String;Ljava/lang/String;)V	9	- | -	product: LoadPlanner	logic-from-product
 com.legend.sql.dialect.HostOperation$Column	from	()Ljava/lang/String;	3	- | -	overlay: RustDialectJson	-
@@ -165,6 +168,8 @@ com.legend.sql.dialect.RenderedStatement$Region	firstBind	()I	3	- | -	product: P
 com.legend.sql.dialect.RenderedStatement$Region	lead	()Ljava/lang/String;	3	- | -	product: PlanMaker; generator: PlanMaker	-
 com.legend.sql.dialect.RenderedStatement$Region	separator	()Ljava/lang/String;	3	- | -	product: PlanMaker; generator: PlanMaker	-
 com.legend.sql.dialect.RenderedStatement$Region	start	()I	3	- | -	product: PlanMaker; generator: PlanMaker	-
+com.legend.sql.dialect.SqlDialect	bareNameReaches	(Ljava/lang/String;)Z	8	- | -	overlay: CatalogModel	-
+com.legend.sql.dialect.SqlDialect	catalogType	(Lcom/legend/sql/dialect/CatalogModel$Column;)Lcom/legend/sql/dialect/CatalogType;	10	- | CatalogModel$Column.dataType	overlay: CatalogModel	-
 com.legend.sql.dialect.SqlDialect$CsvLoad	<init>	(Ljava/util/List;Ljava/util/List;Ljava/util/List;)V	29	- | -	overlay: RustDialect	-
 com.legend.sql.dialect.SqlDialect$CsvLoad	after	()Ljava/util/List;	3	- | -	product: LoadSteps; generator: LoadSteps	-
 com.legend.sql.dialect.SqlDialect$CsvLoad	sites	()Ljava/util/List;	3	- | -	product: LoadSteps; generator: LoadSteps	-

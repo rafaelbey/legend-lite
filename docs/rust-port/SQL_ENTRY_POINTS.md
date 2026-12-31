@@ -7,8 +7,9 @@ measured (2026-12-23, on AC, at 991b219f45 plus this work) unless marked inferre
 `PARSER_ENTRY_POINTS.md`; the agent, the member reader, the census, the reach report and the tables' writer are the
 same programs, taking the layer (`com.legend.corerust.reach.ReachLayer`, `core_rust/swap/layers.py`).
 
-**The current numbers are the last dated section's** ("the full reach run at eeea4fb8ed", 2026-12-30); what follows
-first is the state at S2/S3, kept as written.
+**The current numbers are the last dated section's** ("the full reach run at 07b64fb573", 2026-12-31, which
+supersedes "the full reach run at eeea4fb8ed" of 2026-12-30); what follows first is the state at S2/S3, kept as
+written.
 
 **Item 5: met with list.** No row of table A is `OPEN`; no class of main's layer that is neither a shadow nor a
 shared type is reached from main's product code, a build action or the overlay. The list is the SHARED TYPES: the
@@ -368,7 +369,8 @@ that has the mirror and no seam op). No other row of the three tables moved (MEA
 class files and overlay census, with the product census and the reach run of `s4/reach` (taken before this change:
 main's jars are unchanged, the test jars' census and a reach run with the new test are owed at the lead's next full
 reach run; INFERRED harmless -- main's class as the test defines it, from bytes with no code source, is what
-`DdlSpelling`'s differential already does, and the reach report of `s4/reach` has no row of main's `DdlSpelling`); over
+`DdlSpelling`'s differential already does, and the reach report of `s4/reach` has no row of main's `DdlSpelling`
+-- **REFUTED by the full reach run of 2026-12-31**, the section of that date below: the generator exited 1 on it); over
 the base's class files the generator writes the committed tables byte for byte). This is Java logic of the layer in the overlay, on a path the twelve dialects never take: it is entered only by
 a dialect that is itself Java.
 
@@ -479,6 +481,110 @@ neither a shadow nor a shared type is entered or loaded from main's product code
 (`PRODUCT` 0, `generator` 0), measured over the whole suite and held in the `core` lane by the two tests. The list
 is the seven shared types (`SqlDialect`, `HostOperation`, `HostOperations`, `RenderedStatement`, `RaiseSite`,
 `CatalogType`, `Lexicon`) and, of their Java that runs on the swapped path, the 28 methods above.
+
+## Stage S step S4 (2026-12-31): the full reach run at 07b64fb573 -- the test of call 2, and three corrections of the probe
+
+**This section supersedes the 2026-12-30 section's numbers wherever they differ.** Every statement is MEASURED on AC
+(`heavy.sh`; runs `R2A` and `R2B`, `port-scratch/stageS/s4/reach2/`) unless marked. The product is the lead tip
+07b64fb573's in both runs; `R2B`'s tree is that tip plus three commits of the port's own tooling (the agent, the
+report, the generator).
+
+**Why a second run.** Since `RA` the product changed in three overlay files (the `CatalogModel` mirror of call 2,
+`RustDialects.librarys`, `RustDialectProvider`) and `SqlShadowMembersTest` gained the differential of call 2
+(b83682330b) and its follow-up (d0b1546054): main's `CatalogModel` class file defined beside the shadow by the test's
+own loader, and dialects that extend the shadows' base and leave `catalogType` / `bareNameReaches` to the interface.
+No reach run had seen either.
+
+**`R2A`, at 07b64fb573 with the probe as it was: the generator exited 1.** `SqlDialect's default bareNameReaches ran
+under the swap, entered from product: CatalogModel`, and the same for `catalogType`; `OPEN` 0, `PRODUCT` 0, and the
+"logic entered from product code" 29. Three things, each measured (the run's reports, and a diagnostic run of
+`//core_rust:seam_tests` under an agent keyed on the origin's jar too, `D1`):
+
+1. *Attribution.* The test's copy of main's `CatalogModel` has NO CODE SOURCE (`ClassLoader.defineClass` with no
+   protection domain); the agent wrote its jar as `?`, and the report's last rule called a jar that is neither the
+   overlay's, a test's nor Maven's `product`. 3 rows of the run, all one test JVM (`seam_tests`): `SqlDialect` 515
+   entries, `CatalogType.declared` 1,991, `CatalogType$Read.values` 1 -- test code read as main's product code.
+   **Corrected (6609344048):** the agent records, for a class with no code source, what the JVM can still say of it --
+   its DEFINING LOADER's class and that class's code source (`?loader:<loader class>@<jar>`), and the report classes
+   the origin `test` when that jar is a testonly target's, `product` otherwise as before
+   (`reach_report.py sql --self-test`: 17 fixed rows; python only, not a Bazel target). A table cell names such an
+   origin `CatalogModel(defined-by:SqlShadowMembersTest)`.
+2. *A dropped row.* The agent sorted its rows in a map keyed on the origin's NAME: of the two classes named
+   `com.legend.sql.dialect.CatalogModel` that were origins in that JVM (the test's copy, the overlay's shadow) one row
+   per member replaced the other, its count lost -- `D1`: `bareNameReaches` 207 + 207, `catalogType` 308 + 308, where
+   the run's report held one of each. **Corrected (c35e434c5b):** the key is the name and where the class comes from;
+   rows equal in both are summed.
+3. *The rule.* With 1 and 2 right the generator still exits 1, and rightly by its rule as written: the OVERLAY'S
+   shadow `CatalogModel`, on its `asMains*` path, asks the object it is given (call 2), and for a Java dialect that
+   leaves `catalogType` or `bareNameReaches` to the interface main's DEFAULT body runs -- as it does under main's own
+   `CatalogModel`. **Listed (54e3c0cc5c; a separate commit, so that it can be dropped alone -- the tables below then
+   fault again):** the row kind `a default, run under the swap by THE MIRROR only`, for these two members only, when
+   the mirror's bytecode calls the member, its only origin that is not a test is the overlay's class `CatalogModel`,
+   and every receiver is a class that is none of the twelve dialect shadows and of no jar of the overlay's. The agent
+   now records the RECEIVER'S CLASS of an interface's default method (`ReachLog.enterOn`), which the stack does not
+   say; a report without receivers gets no exception. Any other default of `SqlDialect` under the swap, either of the
+   two from another origin, or on one of the twelve, is the fault it was (each measured as exit 1 by the generator
+   over `R2A`'s reports with the seam JVM's rows in the new form and one of them changed: no receivers; a receiver
+   `DuckDb`; a receiver of the overlay's jar; `sessionSetup` from the overlay's `CatalogModel`; `catalogType` from
+   another overlay class).
+
+**`R2B`, at 54e3c0cc5c: the generator exits 0, no fault.** Main's whole suite under
+`--//core_rust:swap=//core_rust:sql`, the agent in every test JVM and every `java_run` action (the probe line applied
+and reverted: `git status` empty, the file's blob HEAD's): **776 targets -- 764 pass, 7 fail, 5 skipped; 41 failing
+cases = the list's 39 exactly, and 2 of MAIN'S OWN**: `//core:iq_parity_test` and `//core:iq_parity_postgres_test`
+fail one case, `lite/iq_reals/two_clock_readings_under_iqs_engine@iq17-default` (`b` expected 5, got 6), which main's
+Java fails the same way with the flag unset and no agent (measured the same night) -- main's `iq_reals.yaml` says the
+case turns on 2026-12-31 and names the answers row to change; not a difference of the port, and every UNCACHED full
+run shows it from that date (`swap_check.py sql` exits 1 on those 4 lines; 0 faults of the list's form). 267 test
+JVMs and 134 `java_run` actions reported (131 + 42 swapped held a class of the layer; the same 3 not swapped by
+construction); 0 classes the agent failed to instrument. The census: 438 first-party jars, 6,400 classes, 6,442
+members and classes of the layer referenced.
+
+**Table A** (106 public classes, 785 public members): `twin` 21 classes / 242 members; `shared` 71 / 463 (`no logic`
+22, `a constant` 24, `no logic beyond the carrier` 339, `logic, answered by main's Java itself` 53, `a default, never
+run on the swapped path` **23**, `a default, run under the swap by THE MIRROR only` **2**: `SqlDialect.catalogType` on
+receivers `DirectOfBase`, `SqlDialect.bareNameReaches` on `DirectOfBase` and `DirectOfBaseTypes`, both classes of the
+test's jar); out of scope 14 / 80 (`no-outside-caller` 8 / 75, `test-direct` 6 / 5); **`OPEN` 0**.
+
+**Table B** (244 classes): `shadow` 21, `shared` 71 (56 entered from main's product code, **62** from the overlay --
+`SqlDialect` itself now among them, by the two listed defaults -- 14 from build actions), `test-direct` 14,
+`loaded-only` 138, **`PRODUCT` 0**, `generator` 0. Main's product code enters the same 17 product classes' 86 methods
+of 56 shared classes: no row of product origin moved against `RA`.
+
+**Table C**: 187 methods (`HostOperation`'s family 114, `RenderedStatement`'s 30, `SqlDialect`'s 28, `HostOperations`
+5, `CatalogType` 5, `RaiseSite` 4, `Lexicon` 1), 86 entered from product code, 107 from the overlay, 36 from build
+actions. **The logic entered from product code is the same 28 methods** (`HostOperation` 26, `SqlDialect`'s records 2).
+
+**What moved against the committed tables** (`rowdiff.py`; no disposition cell of A or B moved):
+
+- *The new test code, as census and test-origin cells*: table A, 3 rows in the census column alone
+  (`CatalogModel$Column.dataType`, the class `HostOperations`, `SqlDialect.render`: `SqlShadowMembersTest` links them),
+  7 in the census and the reach column (`CatalogType.converted`, `copyConverted`, `leftOut`, the factories the
+  test's dialects answer with; `SqlDialect.catalogColumnsQuery`, `hostOperations`, `script`, `sessionSetup`, defaults
+  a `DirectOfBase` leaves to the interface, called by the test itself), 2 in the reach column (`CatalogType.asStored`
+  from the test, `CatalogType$Read.values` from the test's copy of main's `CatalogModel$1`). Table B: `HostOperations`
+  (census), `HostOperations$Refused` (loaded in 3 JVMs, was 2; entered from a test in 1, was 0), the test-origin
+  counts of `CatalogType` (86 -> 18,553 entries, 2 JVMs), `CatalogType$Read` (1 -> 2) and `SqlDialect` (12 -> 531),
+  and one of `CatalogType`'s loads (overlay 109 -> 108, third-party 0 -> 1: in the seam JVM ArchUnit's test engine
+  reflects over the test class first).
+- *The mirror reading a shared type*: `CatalogType.conversion`, `declared`, `read` are entered from the overlay's
+  `CatalogModel` (3 rows of A's reach column; B: `CatalogType`'s overlay entries 3,644 -> 11,816, `CatalogType$Read`'s
+  3,754 -> 4,360; 3 new rows of C, none of them logic from product code).
+- *The two listed defaults*: 2 rows of A (the reason, and the reach column `overlay: CatalogModel; test:
+  CatalogModel(defined-by:SqlShadowMembersTest)`), `SqlDialect`'s overlay entries in B 0 -> 515 (1 JVM), 2 new rows
+  of C.
+
+Totals: A 17 rows, B 5, C 182 -> 187.
+
+**The guards at the tables' commit**, uncached: `//core_rust:sql_entry_points_test` and
+`//core_rust:sql_reach_guard_test` pass under the swap and with the flag unset; `//core_rust:seam_tests` likewise;
+`//rust/lite-guards:all`. No lane test holds the receiver column: the rule fails closed without it.
+
+**Item 5, for the gate: met with list.** As the 2026-12-30 statement, with two additions to the list: of the 25
+defaults of `SqlDialect`, 23 never run on the swapped path and 2 -- `catalogType`, `bareNameReaches` -- run from the
+overlay's `CatalogModel` mirror alone, for a dialect that is itself Java and is none of the twelve (in the suite: a
+test's classes only). `OPEN` 0, `PRODUCT` 0, `generator` 0; the 28 methods of logic entered from product code are
+unchanged.
 
 ## The guards
 - (S4) `//core_rust:sql_reach_guard_test` also asks `CatalogModel.database` (both forms) and `copyConversions` of
