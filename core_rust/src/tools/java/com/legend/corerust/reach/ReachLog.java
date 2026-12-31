@@ -28,21 +28,24 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p>One row per (event, class, member, direct/via, origin class): a count, the origin's jar (or, for an origin with
  * no code source, its defining loader: {@link #sourceOf}), and the first stack seen, as its frames outside the JDK
- * from the origin outwards.
+ * from the origin outwards. An entry into an interface's DEFAULT method is also the receiver's: one row per class of
+ * object the method was entered on (the class that left the method to the interface).
  */
 public final class ReachLog {
 
-    /** One row of the record. */
+    /** One row of the record. {@code receiver}: for an entry into an interface's default method, the class of the
+     *  object it was entered on, as {@code <class>@<where it comes from>} ({@link #sourceOf}); {@code -} for any
+     *  other row (a load; a class's own method or constructor, where the class entered says it; a static method). */
     public record Event(String kind, String className, String member, boolean direct, String origin, String originJar,
-            long count, String stack) {
+            long count, String stack, String receiver) {
 
         String line() {
             return String.join("\t", kind, className, member, direct ? "direct" : "via", origin, originJar,
-                    Long.toString(count), stack);
+                    Long.toString(count), stack, receiver);
         }
     }
 
-    private record Key(String kind, String member, boolean direct, Class<?> origin) {
+    private record Key(String kind, String member, boolean direct, Class<?> origin, Class<?> receiver) {
     }
 
     private static final class Cell {
@@ -166,7 +169,7 @@ public final class ReachLog {
     static void loaded(ReachLayer layer, String className, String jar) {
         LAYER.put(className, layer);
         LAYER_JAR.put(className, jar);
-        record("load", className, "-");
+        record("load", className, "-", null);
     }
 
     /** A class outside the layer that a class of the layer extends (by its binary name). */
@@ -198,13 +201,20 @@ public final class ReachLog {
 
     /** The call the agent puts at the head of every method of the layer. */
     public static void enter(String member) {
+        enterOn(null, member);
+    }
+
+    /** The call the agent puts at the head of an interface's default method: {@link #enter}, with the object the
+     *  method was entered on (its class is the row's receiver; the object is not kept). */
+    public static void enterOn(Object receiver, String member) {
         boolean[] busy = BUSY.get();
         if (busy[0]) {
             return;
         }
         busy[0] = true;
         try {
-            record("enter", member.substring(0, member.indexOf('#')), member.substring(member.indexOf('#') + 1));
+            record("enter", member.substring(0, member.indexOf('#')), member.substring(member.indexOf('#') + 1),
+                    receiver == null ? null : receiver.getClass());
         } finally {
             busy[0] = false;
         }
@@ -215,7 +225,7 @@ public final class ReachLog {
                 || name.equals(SELF) || name.startsWith(AGENT);
     }
 
-    private static void record(String kind, String className, String member) {
+    private static void record(String kind, String className, String member, Class<?> receiver) {
         // the layer of the class loaded or entered: its own classes are "the layer" here, another layer's are callers
         ReachLayer layer = LAYER.get(className);
         // [0] the origin, [1] true when a frame of the layer other than the entered method's own lies before it
@@ -242,7 +252,7 @@ public final class ReachLog {
         });
         Class<?> origin = (Class<?>) found[0];
         boolean direct = found[1] == Boolean.FALSE;
-        Key key = new Key(kind, className + "#" + member, direct, origin == null ? Thread.class : origin);
+        Key key = new Key(kind, className + "#" + member, direct, origin == null ? Thread.class : origin, receiver);
         Cell cell = CELLS.get(key);
         if (cell == null) {
             cell = CELLS.computeIfAbsent(key, k -> new Cell(stack(layer)));
@@ -270,7 +280,8 @@ public final class ReachLog {
      *  defining loader): two classes of one name in one JVM -- the overlay's shadow and main's class file a test
      *  defined beside it -- are two rows. (Keyed on the name alone, one of the two replaced the other and its count
      *  was lost: the full reach run at 07b64fb573 held one of each such pair.) Classes equal in both -- the same
-     *  bytes defined twice by two loaders of one class -- are one row, their counts summed. */
+     *  bytes defined twice by two loaders of one class -- are one row, their counts summed. A default method's
+     *  entries are apart by receiver class as well, told the same way. */
     public static List<Event> events(ReachLayer layer) {
         Map<String, Event> sorted = new TreeMap<>();
         CELLS.forEach((key, cell) -> {
@@ -280,9 +291,10 @@ public final class ReachLog {
             }
             Event e = new Event(key.kind(), key.member().substring(0, hash), key.member().substring(hash + 1),
                     key.direct(), key.origin().getName(), sourceOf(key.origin()),
-                    cell.count.get(), cell.stack);
+                    cell.count.get(), cell.stack,
+                    key.receiver() == null ? "-" : key.receiver().getName() + "@" + sourceOf(key.receiver()));
             sorted.merge(e.kind() + "\t" + e.className() + "\t" + e.member() + "\t" + e.direct() + "\t" + e.origin()
-                    + "\t" + e.originJar(), e, ReachLog::summed);
+                    + "\t" + e.originJar() + "\t" + e.receiver(), e, ReachLog::summed);
         });
         return List.copyOf(sorted.values());
     }
@@ -290,7 +302,7 @@ public final class ReachLog {
     /** Two rows of one key as one: the counts summed, the stack that sorts first (whichever cell came first). */
     private static Event summed(Event a, Event b) {
         return new Event(a.kind(), a.className(), a.member(), a.direct(), a.origin(), a.originJar(),
-                a.count() + b.count(), a.stack().compareTo(b.stack()) <= 0 ? a.stack() : b.stack());
+                a.count() + b.count(), a.stack().compareTo(b.stack()) <= 0 ? a.stack() : b.stack(), a.receiver());
     }
 
     /** The classes the agent could not instrument (none, or the record is not to be trusted). */
@@ -311,7 +323,8 @@ public final class ReachLog {
 
     /** Writes {@code reach-<pid>-<nanos>.tsv}: {@code #} head lines (the JVM's command, where each layer's shadowed
      *  names come from on its class path, the classes defined), then every layer's {@link Event}s as tab-separated
-     *  lines (core_rust/swap/reach_report.py takes a layer's by the classes' packages). */
+     *  lines of nine columns, the receiver last (core_rust/swap/reach_report.py takes a layer's by the classes'
+     *  packages, and reads an older report's eight). */
     public static Path dump(Path directory) {
         StringBuilder out = new StringBuilder();
         out.append("# command\t").append(System.getProperty("sun.java.command", "?").replace('\t', ' ')).append('\n');

@@ -120,6 +120,16 @@ RUST = ' -> com.legend.ffi.RustDialect* -> lite-ffi `lite_dialect` -> rust/lite-
 # itself), which main's class answers by asking the object it is given. They are not a door to Rust and what they call
 # of SqlDialect is the GIVEN object, never a delegate: a door's row says so apart, with their instructions.
 MIRROR = 'asMains'
+# THE MIRROR'S LISTED EXCEPTION to "no default of SqlDialect runs under the swap" (S4, 2026-12-31): the mirror asks the
+# object it is given, so for a dialect that is Java and leaves one of THESE TWO methods to the interface, main's default
+# body runs, entered from the overlay's CatalogModel -- as it does under main's own CatalogModel. Listed, as its own row
+# kind (MIRROR_DEFAULT), only when ALL hold: the member is one of the two AND the mirror's bytecode calls it; the only
+# origin that is not a test is the overlay's class CatalogModel itself; and every object the default was entered on is
+# of a class that is NONE of the twelve dialect shadows and of no jar of the overlay's (the agent records a default's
+# receiver class and where it comes from; a run whose report has no receivers -- an older agent's -- gets no exception). Any other default under the swap, these two from
+# any other origin, or on one of the twelve, is the FAULT it was.
+MIRROR_ASKS = ('bareNameReaches', 'catalogType')
+MIRROR_DEFAULT = 'a default, run under the swap by THE MIRROR only'
 sql_faults = []; sql_warnings = []
 if SQL:
     main_keys = {tuple(r) for r in main}
@@ -206,6 +216,24 @@ if SQL:
         return n, out
     def is_default(cls, kind, name, desc, static):
         return cls == P + 'SqlDialect' and kind == 'method' and static == '-' and (cls, name, desc) in mb
+    # what the mirror's own bytecode calls of SqlDialect (the given object): the overlay's CatalogModel's asMains* bodies
+    mirror_calls = {c[len(P + 'SqlDialect.'):] for (c0, m0, _), (_, calls) in ob.items()
+                    if c0 == P + 'CatalogModel' and (m0.startswith(MIRROR) or m0.startswith('lambda$' + MIRROR))
+                    for c in calls if c.startswith(P + 'SqlDialect.')}
+    for m in MIRROR_ASKS:
+        if m not in mirror_calls: sql_faults.append("the mirror's listed exception names SqlDialect.%s, which the overlay's CatalogModel.%s* does not call (it calls: %s)" % (m, MIRROR, ' '.join(sorted(mirror_calls)) or 'nothing'))
+    mirror_defaults = []
+    def mirror_receivers(cls, name, desc, ran):
+        """THE MIRROR'S LISTED EXCEPTION (MIRROR_ASKS): the receiver classes (simple names) of a default of SqlDialect
+        that ran under the swap from the overlay's CatalogModel alone, each none of the twelve; None when it does not hold"""
+        if name not in MIRROR_ASKS or name not in mirror_calls or ran != ['overlay']: return None
+        if entered_full[(cls, name + desc)]['overlay'] != {P + 'CatalogModel'}: return None
+        on = receivers[(cls, name + desc)]['overlay']
+        # a receiver is `<class>@<its jar>`: none may be one of the twelve by name, nor ANY class of the overlay's jars
+        # (the library's own dialect object, a shadow's nested class): the exception is for a dialect that is not the layer's
+        ours = lambda r: r.partition('@')[0] in dialects or (r.partition('@')[2].startswith('core_rust/') and r.partition('@')[2].split('/')[1] in OVERLAY_JARS)
+        if not on or any(ours(r) for r in on): return None
+        return sorted({r.partition('@')[0].split('.')[-1] for r in on})
     def sql_shared(cls, kind, name, desc, static, l, e):
         if kind == 'class': return 'shared', SHARED[cls]
         if kind == 'field': return 'shared', "a constant of the shared type (no code)"
@@ -224,6 +252,12 @@ if SQL:
             if len(declaring) != len(dialects):
                 sql_faults.append("SqlDialect's default %s%s is not overridden by the dialect shadows %s" % (name, desc, ' '.join(sorted(set(dialects) - set(declaring)))))
             ran = [k for k in ('product', 'generator', 'overlay') if e.get(k)]
+            on = mirror_receivers(cls, name, desc, ran)
+            if on is not None:
+                mirror_defaults.append(name)
+                return 'shared', (MIRROR_DEFAULT + ": entered from the overlay's CatalogModel alone (its %s* methods, main's logic carried as Java for a dialect that is not the layer's own, asking the object it is given as main's class does), on objects of %d class%s that %s none of the %d dialect shadows and of no jar of the overlay's (%s); "
+                                  % (MIRROR, len(on), '' if len(on) == 1 else 'es', 'is' if len(on) == 1 else 'are', len(dialects), ' '.join(on[:4]) + (' +%d' % (len(on) - 4) if len(on) > 4 else ''))
+                                  + answered + "; main's body (%s) is entered from that and from tests" % why[len("main's Java, "):])
             if ran: sql_faults.append("SqlDialect's default %s%s ran under the swap, entered from %s" % (name, desc, summary(e)))
             return 'shared', 'a default, never run on the swapped path: ' + answered + "; main's body (%s) is entered from tests only or not at all" % why[len("main's Java, "):]
         if calls['mains']:
@@ -282,6 +316,8 @@ for key, users in census['refs'].items():
 
 # who enters, under the swap (reach_report.py)
 entered = collections.defaultdict(lambda: collections.defaultdict(set))      # (class, member) -> kind -> origins
+entered_full = collections.defaultdict(lambda: collections.defaultdict(set))  # ... -> kind -> origins' full names
+receivers = collections.defaultdict(lambda: collections.defaultdict(set))    # ... -> kind -> receiver classes (class@jar) of a default
 cls_reach = {}
 ide_enters = set()                            # (ide class, layer class, member+descriptor): direct entries, the reach run
 product_origins = collections.defaultdict(set)   # class -> main's product classes it was loaded or entered from
@@ -296,6 +332,11 @@ for r in read(os.path.join(reach_dir, 'REACH_ORIGINS.tsv')):
     if event == 'enter' and members != '-':
         for m in members.split(' '):
             entered[(cls, m)][kind].add(short)
+            entered_full[(cls, m)][kind].add(origin)
+        # the receivers of the default methods among them (reach_report.py's last column; absent in an older report)
+        for mr in (r[10].split(' ') if len(r) > 10 and r[10] != '-' else ()):
+            m, _, on = mr.partition('=')
+            receivers[(cls, m)][kind].add(on)
             if kind == 'product':
                 product_full[(cls, m)].add(origin)
                 if origin.startswith(IDE): ide_enters.add((origin, cls, m))
@@ -444,6 +485,7 @@ with open(os.path.join(out_dir, 'SQL_SHARED_REACH.tsv' if SQL else 'PARSER_IDE_R
 if SQL:
     print("methods of shared types entered under the swap from an origin that is not a test:", len(ide_rows))
     print("of them logic entered from product code (more than %d instructions):" % CARRIER_INSTRUCTIONS, sum(logic.values()), dict(logic))
+    print("defaults of SqlDialect run under the swap by the mirror alone (the listed exception, %s):" % ' '.join(MIRROR_ASKS), len(mirror_defaults), ' '.join(sorted(mirror_defaults)))
     for w in sql_warnings: print('NOTE', w)
 else:
     print('the ide list:', collections.Counter(r[1] for r in ide_rows), 'callers', sorted({r[0] for r in ide_rows}))

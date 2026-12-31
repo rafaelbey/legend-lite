@@ -523,4 +523,11 @@ no longer has.
    <main bodies> <overlay bodies> <overlay census> core_rust/swap/sql/SWAP_DIFFERENCES.tsv` writes the three tables; it
    exits 1 on an `OPEN` / `PRODUCT` row, on a class entered from the overlay that is not a shared type, on a default
    of `SqlDialect` a dialect shadow does not declare or that ran under the swap, and on a shared type's method that
-   runs an unshadowed class of the layer from an origin that is not a test.
+   runs an unshadowed class of the layer from an origin that is not a test. ONE LISTED EXCEPTION to "a default that
+   ran under the swap" (`MIRROR_ASKS`, 2026-12-31): `catalogType` and `bareNameReaches`, entered from the overlay's
+   `CatalogModel` alone (its `asMains*` mirror asking a dialect that is not the layer's own), on receivers that are
+   none of the twelve dialect shadows and no class of the overlay's jars -- the agent records the receiver's class
+   of an interface's default method, and where that class comes from.
+   Such a row's reason is `a default, run under the swap by THE MIRROR only`; the writer counts and prints them. Any
+   other default, either of the two from another origin or on one of the twelve, or a report with no receivers,
+   exits 1 as before.

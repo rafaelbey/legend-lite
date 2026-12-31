@@ -43,6 +43,7 @@ public final class ReachAgent {
 
     private static final ClassDesc LOG = ClassDesc.of("com.legend.corerust.reach.ReachLog");
     private static final MethodTypeDesc ENTER = MethodTypeDesc.ofDescriptor("(Ljava/lang/String;)V");
+    private static final MethodTypeDesc ENTER_ON = MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/String;)V");
 
     private ReachAgent() {
     }
@@ -97,24 +98,35 @@ public final class ReachAgent {
     }
 
     /** The class with {@code ReachLog.enter("<class>#<method><descriptor>")} first in every method that has code and
-     *  is not private (a static initialiser excepted: the class's load says it). */
+     *  is not private (a static initialiser excepted: the class's load says it). An INTERFACE's instance method with
+     *  code -- a default -- gets {@code ReachLog.enterOn(this, "...")} instead: the record then says WHOSE object left
+     *  the method to the interface (the receiver's class), which the stack does not. */
     static byte[] instrument(ClassLoader loader, String className, byte[] bytes) {
         ClassLoader resources = loader == null ? ClassLoader.getSystemClassLoader() : loader;
         // the frames are computed again; a type's ancestors are read from class FILES, never by loading a class
         ClassFile file = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
                 ClassHierarchyResolver.ofResourceParsing(resources).cached()));
         ClassModel model = file.parse(bytes);
+        boolean isInterface = model.flags().has(java.lang.reflect.AccessFlag.INTERFACE);
         ClassTransform transform = (builder, element) -> {
             // a private method is only ever entered from its own class (or nest): the layer itself
             if (element instanceof MethodModel method && method.code().isPresent()
                     && !method.flags().has(java.lang.reflect.AccessFlag.PRIVATE)
                     && !method.methodName().equalsString("<clinit>")) {
                 String tag = className + "#" + method.methodName().stringValue() + method.methodType().stringValue();
+                // a default: slot 0 is the receiver, initialised (an interface has no constructor)
+                boolean onReceiver = isInterface && !method.flags().has(java.lang.reflect.AccessFlag.STATIC);
                 builder.transformMethod(method, MethodTransform.transformingCode(new CodeTransform() {
                     @Override
                     public void atStart(CodeBuilder code) {
-                        code.ldc(tag);
-                        code.invokestatic(LOG, "enter", ENTER);
+                        if (onReceiver) {
+                            code.aload(0);
+                            code.ldc(tag);
+                            code.invokestatic(LOG, "enterOn", ENTER_ON);
+                        } else {
+                            code.ldc(tag);
+                            code.invokestatic(LOG, "enter", ENTER);
+                        }
                     }
 
                     @Override

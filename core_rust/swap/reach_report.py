@@ -23,7 +23,9 @@ An event's KIND, by its ORIGIN (the nearest caller that is neither the layer nor
 An entry is a METHOD's (a static field read -- an enum's constant, TokenStreamCursor.IDENTIFIER_TOKENS -- is not seen;
 the class's load is).
 Writes OUT_DIR/REACH_ORIGINS.tsv (swapped JVMs: class, event, kind, origin, its jar, JVMs, count, members entered
-directly, a first stack; a loader-defined origin's jar column names its loader), OUT_DIR/REACH_CLASSES.tsv (per class: JVMs that loaded it, entered or only loaded, counts
+directly, a first stack; a loader-defined origin's jar column names its loader; last, for the default methods of an
+interface among those members, the classes of the objects they were entered on: `member=class@its jar ...`, which the
+agent records for a default alone -- `-` for a row with none, and for an older agent's report), OUT_DIR/REACH_CLASSES.tsv (per class: JVMs that loaded it, entered or only loaded, counts
 per kind), OUT_DIR/REACH_NOT_SWAPPED.tsv (the JVMs kept apart, by command) and prints the totals.
 `reach_report.py [LAYER] --self-test` reads no report: it holds kind_of to its rules over fixed rows and exits 0 or 1."""
 import sys, os, glob, collections, re
@@ -106,7 +108,7 @@ if SELF_TEST:
     print('reach_report self-test: %d kind_of cases, %d wrong' % (len(cases), len(bad)))
     sys.exit(1 if bad else 0)
 
-origins = collections.defaultdict(lambda: {'jvms': set(), 'count': 0, 'members': set(), 'stack': '', 'tags': set()})
+origins = collections.defaultdict(lambda: {'jvms': set(), 'count': 0, 'members': set(), 'stack': '', 'tags': set(), 'receivers': set()})
 classes = collections.defaultdict(lambda: {'load': set(), 'enter': set(), 'kinds': collections.Counter(), 'kjvms': collections.defaultdict(set)})
 not_swapped = collections.Counter(); ns_classes = collections.defaultdict(set)
 n = collections.Counter(); failures = []
@@ -135,18 +137,23 @@ for d in dirs:
             for f in rows: ns_classes[(where, main)].add(f[1])
             continue
         n['JVMs %s swapped with layer classes' % where] += 1
-        for event, cls, member, direct, origin, jar, count, stack in rows:
+        for f in rows:
+            event, cls, member, direct, origin, jar, count, stack = f[:8]
+            receiver = f[8] if len(f) > 8 else '-'   # a default method's receiver class (the agent since 2026-12-31)
             k = kind_of(origin, jar, java_run)
             o = origins[(cls, event, k, origin, jar)]
             o['jvms'].add(p); o['count'] += int(count); o['tags'].add(tag)
-            if event == 'enter' and direct == 'direct': o['members'].add(member)
+            if event == 'enter' and direct == 'direct':
+                o['members'].add(member)
+                # a hidden class's name ends in an address of the run (a lambda's /0x...): not a name to carry
+                if receiver != '-': o['receivers'].add(member + '=' + re.sub(r'/0x[0-9a-f]+', '', receiver))
             if not o['stack']: o['stack'] = stack
             c = classes[cls]; c[event].add(p); c['kinds'][(event, k)] += int(count); c['kjvms'][(event, k)].add(p)
 os.makedirs(out_dir, exist_ok=True)
 with open(os.path.join(out_dir, 'REACH_ORIGINS.tsv'), 'w') as o:
-    o.write('# class\tevent\tkind\torigin\torigin jar\tJVMs\tcount\tmethods entered directly from the origin\tfirst stack (origin first)\tthe JVMs: a test JVM by its first --select-class, an action by its main class (up to 6)\n')
+    o.write('# class\tevent\tkind\torigin\torigin jar\tJVMs\tcount\tmethods entered directly from the origin\tfirst stack (origin first)\tthe JVMs: a test JVM by its first --select-class, an action by its main class (up to 6)\treceivers of the default methods among them (member=class@its jar)\n')
     for (cls, event, k, origin, jar), v in sorted(origins.items()):
-        o.write('\t'.join([cls, event, k, origin, jar, str(len(v['jvms'])), str(v['count']), ' '.join(sorted(v['members'])) or '-', v['stack'], ' '.join(sorted(v['tags'])[:6])]) + '\n')
+        o.write('\t'.join([cls, event, k, origin, jar, str(len(v['jvms'])), str(v['count']), ' '.join(sorted(v['members'])) or '-', v['stack'], ' '.join(sorted(v['tags'])[:6]), ' '.join(sorted(v['receivers'])) or '-']) + '\n')
 KINDS = ['test', 'product', 'generator', 'overlay', 'third-party']
 with open(os.path.join(out_dir, 'REACH_CLASSES.tsv'), 'w') as o:
     o.write('# class\tJVMs that loaded it\tJVMs that entered it\t' + '\t'.join('%s: entries (JVMs)' % k for k in KINDS) + '\t' + '\t'.join('%s: loads' % k for k in KINDS) + '\n')
