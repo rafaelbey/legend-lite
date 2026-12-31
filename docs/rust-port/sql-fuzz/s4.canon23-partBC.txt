@@ -16,11 +16,14 @@ Standing from part A, still INFERRED: the never-read subselect column at 23 leve
 x3 a level, would end after days.
 
 == A+: main at H2, the never-read subselect column (in/unreadN.json: the nest in a subselect column the outer select never reads), levels 17 and 18, -Xmx512m ==
-MEASURED (lane J / lane N, started together at 19:52:48, load 1.9 rising to 6.7: a Bazel test of this helper, the dump of part C, ran beside for 5 minutes):
-  main -Xmx512m H2 unread17:  answer, 35 chars, fnv d5a3d51915ffb196, 318.2 s, rss 372 MiB
-  Rust natively H2 unread17:  the same 35 bytes and fnv, 316.6 s, rss 5 MiB
-  (the first call's ladder at 512m: 15 = 31.8 s, 16 = 99.5 s: 17 is x3.20 of 16.)
-Level 18: IN PROGRESS (run last).
+MEASURED (lane J main, lane N Rust natively; raw lines below). Each answer is the same 35 chars `fnv d5a3d51915ffb196` (the nest's text is gone: SelectMerge drops the column).
+  level 17  main -Xmx512m: 318.2 s, rss 372 MiB (x3.20 of 16's 99.5 s)      Rust natively: 316.6 s, rss 5 MiB     (both started 19:52:48; a Bazel test ran beside for
+            5 minutes, load 1.9 to 6.7)
+  level 18  main -Xmx512m: @@M18@@      Rust natively: 919.6 s, rss 5 MiB (x2.90 of 17; started 20:13:59, load about 5)
+  (the first call's main ladder at 512m, MEASURED: 13 = 3.13 s, 14 = 10.16 s, 15 = 31.8 s, 16 = 99.5 s.)
+So part A's "x3 a level" at H2 is MEASURED through 18; level 23 stays INFERRED: @@X23@@
+Rust beside main: the same answer, in main's time within 0.5 % at 17 (the first call's "Rust slower at H2" was 9 % at 14 levels, 11 s: not a law).
+Rust at 23 and more refuses by the 23-level rule (part A, MEASURED): the standing difference is unchanged by this call.
 
 == C: the full-size mutation test's two heaviest cases, 690536 and 632276 ==
 WHAT THE CASES ARE (the test's own dump at f80dd8982b, below): ONE mutation each, of one field -- a decimalLit's `value` string:
@@ -49,13 +52,20 @@ KIND OF ROW, both cases alike:
     `ArithmeticException`, `decimalLit` or `setScale`), and its row `the writer's cap` cites case 632276 with main's class java.lang.OutOfMemoryError -- for this input
     main's class is ArithmeticException (measured here). No oracle line can hold it (main cannot build the tree), so no differential test sees it.
   - this is the brief's "main errors cheaply where Rust needs gigabytes". Not fixed here (no src change in this call).
+SIDE PAIR, not one of the two cases (the same args as 632276 with the literal's exponent lowered: in/c632276.e6e8.json, e7e8.json; main's constructor by LitMain):
+  `1E+600000000`  Rust natively DuckDb: ANSWERS, 1,800,001,106 bytes (the literal three times), 3.9 s, rss 6,301 MiB. Main -Xmx512m: the constructor gave NO RESULT in
+                  180 s (cut off by lit.sh's alarm: not an end; rss 608 MiB at the cut -- BigInteger.pow at work, INFERRED from the frames of the larger literal).
+  `1E+700000000`  Rust natively DuckDb: ANSWERS, 2,100,001,106 bytes, 4.6 s, rss 7,707 MiB. Main -Xmx512m: PENDING (queued after the last main cell).
+  => between an exponent main's constructor still carries and the writer's cap, Rust natively ANSWERS gigabytes where main has no tree: the reverse direction
+     (Rust answers, main does not), at the JSON door alone; through the product the tree is never built. Where main's constructor first fails or stops ending was not
+     bisected. This is where the fuzz children's 6 to 7.7 GiB come from.
 
 == B: the row `resource-limit, heap-dependent`: its SQLite and BigQuery cells, each MEASURED (with its file) or INFERRED ==
 MEASURED IN THIS CALL (raw lines under RAW; AC, heavy.sh, one JVM at a time, a native Rust cell beside):
   main -Xmx1024m BigQuery 18: ANSWERED, 132,545,635 chars, fnv e6d450734361ddef, 750.0 s, rss 1,098 MiB -- MEASURED NOW
   main -Xmx2048m BigQuery 18: ANSWERED, 132,545,635 chars, fnv e6d450734361ddef, 756.7 s, rss 1,102 MiB -- MEASURED NOW
   main -Xmx768m BigQuery 18: NOT RUN in this call (the box ended first)
-  main -Xmx768m SQLite 16: NOT RUN in this call (the box ended first)
+  main -Xmx768m SQLite 16: ANSWERED, 224,959,294 chars, fnv d423cfd942cd51bd, 504.2 s, rss 877 MiB -- MEASURED NOW
   Rust natively SQLite 18: ANSWERED, 900,110,558 chars, fnv b130c34553dcba18, 884.0 s, rss 2,996 MiB -- MEASURED NOW
 
 Sources of the cells of record (all AC, heavy.sh, the same main jars): [L] s4.handoff-levels.txt, [H] s4.heap-canon.txt, [N] s4.handoff-native.txt, [S] s3r5.share-canon.txt
@@ -66,7 +76,8 @@ SQLite    main                                                              swap
   256m    14 MEASURED (134.4 s) / 15 Java heap space MEASURED (303.8 s) [L]   15 MEASURED (32.7 s) / 16 Java heap space MEASURED [L]
   512m    15 MEASURED (222.0 s [L], 165.3 s [S]) / 16 heap space MEASURED     16 MEASURED (68.5 s) / 17 Java heap space MEASURED [L]
           (584.9 s [L], 540.8 s [S])
-  768m    not asked: INFERRED 15 (512m answers it); 16 open                     not asked: INFERRED 16 (512m answers 16); 17 open
+  768m    16 MEASURED NOW (504.2 s, rss 877 MiB) / 17 not run: INFERRED heap space  not asked: INFERRED 16 (512m answers 16); 17 open
+          (main's 17 at 768m: 1024m ends in heap space at 17 after 1,634 s)
   1024m   16 MEASURED (530.7 s) / 17 Java heap space MEASURED (1,634.3 s) [L] 17 MEASURED (204.7 s) [L] / 18 not asked
   1280m, 1536m   not asked: INFERRED 16 (1024m answers it); 17 open           not asked: INFERRED 17 (1024m answers it)
   2048m   17 MEASURED (1,676.8 s) [L] / 18 NOT MEASURED (over the cell cap)   17 MEASURED (195.0 s) [L] / 18 not asked
@@ -102,7 +113,7 @@ THE TSV ROW IS NOT EDITED (rust/oracles/mir/listed-differences.tsv line 160): no
 product answers every level main answers"). What the lead may fold into its table: SQLite native 18 (the row's native 17 was the last level asked; "18 not asked on any
 side" is now true of main and the swap only); the main cells marked MEASURED NOW above.
 STILL INFERRED OR OPEN after this call: main's and the swap's level 18 at SQLite and 19 and up at BigQuery at every heap (each over the cell cap); main at 1280m, 1536m,
-2816m, 3072m (both dialects); the swapped product at 768m, 1280m, 1536m, 2816m, 3072m (SQLite) and at 768m, 1024m, 2048m (BigQuery); the tree-answering ops at a heap.
+2816m, 3072m (both dialects) and BigQuery at 768m; the swapped product at 768m, 1280m, 1536m, 2816m, 3072m (SQLite) and at 768m, 1024m, 2048m (BigQuery); the tree-answering ops at a heap.
 
 == RAW: lane J (JVM cells, one at a time; runs/run6.J.txt) ==
 # 2026-12-30 19:52:48 lane J start Now drawing from 'AC Power' load 1.94 2.66 3.44 lead tip f80dd8982b; main = s3/depth/jars; native = handoff/bin/probe.tip (built at dccbc23624; no src diff to the tip)
@@ -286,6 +297,13 @@ swap -Xmx512m H2 dml.render c690536: R E java.lang.NullPointerException: Cannot 
 main -Xmx2048m BigQuery dk18: R A 132545635 e6d450734361ddef 756655 | wall 756.7 s rss 1102 MiB | maxMemory 2048 MiB | load 4.63 5.05 4.98
 # 20:24:26 > zsh s4/canon23/tools/lit.sh 512m ctor 1E+600000000
 == main -Xmx512m LitMain ctor 1E+600000000 (load 4.63 5.05 4.98)
+jvm java 25.0.4 maxMemory 512 MiB; SqlExpr from core_libsql.jar; MirJson from core_libexecution_plan.jar
+BigDecimal ok: unscaled 1 scale -600000000 precision 1
+   wall 180.01 s
+   peak rss 608 MiB
+# 20:27:26 > python3 s4/handoff/tools/cell.py main 768m SQLite s4/handoff/in/dc16.json 1200
+main -Xmx768m SQLite dc16: R A 224959294 d423cfd942cd51bd 504088 | wall 504.2 s rss 877 MiB | maxMemory 768 MiB | load 4.24 4.59 4.77
+# 20:35:50 > python3 s4/handoff/tools/cell.py main 512m H2 s4/canon23/in/unread18.json 1200
 
 == RAW: lane N (Rust natively, handoff/bin/probe.tip; runs/run6.N.txt) ==
 # 2026-12-30 19:52:48 lane N start Now drawing from 'AC Power' load 1.94 2.66 3.44 lead tip f80dd8982b; main = s3/depth/jars; native = handoff/bin/probe.tip (built at dccbc23624; no src diff to the tip)
@@ -300,6 +318,11 @@ rust native Databricks query.renderStatement c632276: PROBE E java.lang.OutOfMem
 # 19:59:15 > python3 s4/handoff/tools/rcell.py SQLite s4/handoff/in/dc18.json 1200
 rust native SQLite dc18: PROBE A sql 900110558 utf8-bytes fnv1a64 b130c34553dcba18 (answer 900110604 bytes) 882866.4 ms | wall 884.0 s rss 2996 MiB | load 5.01 5.04 4.81
 # 20:13:59 > python3 s4/handoff/tools/rcell.py H2 s4/canon23/in/unread18.json 1200
+rust native H2 unread18: PROBE A sql 35 utf8-bytes fnv1a64 d5a3d51915ffb196 (answer 87 bytes) 919557.4 ms | wall 920.1 s rss 5 MiB | load 5.71 5.12 4.99
+# 20:29:20 > python3 s4/canon23/tools/rcellk.py DuckDb s4/canon23/in/c632276.e6e8.json 300
+rust native DuckDb query.renderStatement c632276.e6e8: PROBE A sql 1800001106 utf8-bytes fnv1a64 ce0389ceb357bb51 (answer 1800002541 bytes) 3906.7 ms | wall 6.3 s rss 6301 MiB | load 5.65 5.11 4.99
+# 20:29:26 > python3 s4/canon23/tools/rcellk.py DuckDb s4/canon23/in/c632276.e7e8.json 300
+rust native DuckDb query.renderStatement c632276.e7e8: PROBE A sql 2100001106 utf8-bytes fnv1a64 294841e4c2600b51 (answer 2100002541 bytes) 4627.8 ms | wall 7.3 s rss 7707 MiB | load 5.60 5.11 4.99
 
 == RAW: DepthMain's own lines of the six main cells of part C whose R line is a tool artefact (runs/c.err.txt: the load line is main's) ==
 ### main -Xmx512m H2 dml.render c690536
