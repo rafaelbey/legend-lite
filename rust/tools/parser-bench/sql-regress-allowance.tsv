@@ -33,6 +33,9 @@
 #     N1     02:58:19 (1.67,  944 s)   1855 s (03:13:30)               2810 s       32; none; 0.0% in all
 #     N2     03:32:26 (2.42, 2991 s)   3902 s (03:47:37)               4862 s       32; none; 0.0% in all
 #     N3     04:06:38 (2.21, 5043 s)   5954 s (04:21:50)               6911 s       32; none; 0.0% in all
+#     BESIDE N1's first 100 seconds (the lead's note, 2026-12-31): another helper of the stage (reach2) ran about 25 offline Python
+#     runs of about 1 s each, single-threaded, between 02:52 and 03:00 (its own log: s4/reach2/RESUME.md); N1 started 02:58:19. N1 is
+#     COUNTED with that stated; N2 and N3 had nothing of the stage beside them.
 #     No take was VOID and none was left out by the screen: three were taken and three count. The HID idle time rose
 #     without a break from 944 s at 02:58:19 to 6911 s at 04:37:47: the last key or pointer event was at 02:42:35. The
 #     rule was NOT applied to the seven earlier takes (their samplers did not read the HID idle time).
