@@ -652,6 +652,161 @@ went 16.4%, 16.4%, 26.6%; a fourth time by a candidate that has not gone in. Eac
 the owner before it went in. The takes after the newest file are red again (3 of 4 verdicts), on rows the changes did
 not reach.
 
+### The redesign of the 10% test (PRE-REGISTERED 2026-12-31; NOT switched: behind `BENCH_REGRESS_RULE=reference`)
+
+The owner's ruling of 2026-12-31: "Redesign once, then sign". This section is the design, what it was grounded on,
+and the acceptance it is held to. It was committed BEFORE any take under it; nothing in it changes after that commit,
+whatever the takes show; a failed criterion ends the redesign (no second one, no tuning without the owner). Until the
+owner has seen the result the gate's verdict is the rule in force, above. The earlier median-round candidate
+(branch `stageS-median`) is superseded by this and goes nowhere.
+
+**What was wrong, by mechanism** (the rule in force, read from `bench.py`): (1) a take and the record are read by
+DIFFERENT statistics from DIFFERENT procedures: a ratio row compares a take's BEST round against the record's ratio
+of MEDIANS, a throughput the record's best of three, a pass row the fastest round on both sides of ONE record draw;
+the record runs 1.5 s steps, a take 1 s steps; so one round-0 state of the record set two pass rows 10.5% low. (2)
+every latency and throughput row is a ratio to JAVA in the same round, and Java is the noisy side: over the held
+takes Java's own median-round p99 moves up to 2.04x, Rust's 1.15x (below); the allowance, "the most one take was past
+one record", grows with every take that draws a new Java state. (3) the screen's rounds-apart lines give no verdict
+when ONE 12-thread one-second step of one door is low, which the best-round statistic could not absorb.
+
+**The rule.** One statistic, one procedure, both sides.
+
+- *Statistic.* For every Rust row: the MEDIAN over the take's three rounds of the raw number (`pass_min_ns`, `p50_ns`,
+  `p95_ns`, `p99_ns`, `calls_per_s_1t`, `calls_per_s_Nt`); `alloc_bytes_per_call` and `peak_rss_bytes` as the take
+  holds them. No yardstick and no Java in any row. The median round absorbs one round that is off in either
+  direction (the round-0 state; one low 12-thread step).
+- *Reference.* Not the record: a REFERENCE SET of five takes, each made by the very command the gate's bench step
+  runs (`bench.py sql regress`: same binary, same lengths, same start, below), read by the same function. A row's
+  reference is the median over the five takes of the statistic. `bench.py sql reference RAW...` builds the file
+  (`docs/rust-port/sql-bench/reference-YYYYMMDD-HHMM.tsv`, never overwritten; fewer than five takes refused; a take
+  that trips the screen against the set refused). The committed record stays what it is, the evidence that native
+  Rust beats warm Java (612 of 612); it is not re-taken and the 10% test no longer reads it.
+- *Lines: constants in the tool, no allowance file.*
+
+  | row class | rows | line | the worst a held row read, in-sample (below) |
+  |---|---:|---:|---:|
+  | pass (`pass_min_ns`) | 72 | 1.10 | 1.059 |
+  | median latency (`p50_ns`) | 72 | 1.10 | 1.066 |
+  | one-thread calls a second (`calls_per_s_1t`) | 72 | 1.10 | 1.034 |
+  | bytes a call (`alloc_bytes_per_call`) | 72 | 1.10 | 1.000 |
+  | Rust's peak (`peak_rss_bytes`) | 36 | 1.10 | 1.012 |
+  | tail latency (`p95_ns`, `p99_ns`) | 144 | 1.20 | p99 1.150; p95 1.196, and 17 readings over the line (to 1.475) |
+  | N-thread calls a second (`calls_per_s_Nt`) | 72 | 1.20 | 1.074 |
+
+  A row is red when it is worse than its reference by more than its line, or when the take did not measure it.
+- *Unheld tails.* A p95 or p99 over calls of 100 inputs of different sizes sits on one or two inputs, and for some
+  doors it flips between two of them from round to round (large Trino/query.renderStatement p95: 78,584 / 48,708 /
+  103,667 ns in the three rounds of one take, T4). A tail row whose reference rounds (fifteen) have a largest over
+  median
+  above 1.10 is UNHELD: printed with its ratio in every take, never red. More than 24 unheld rows and the reference is
+  refused. In-sample: 2 to 15 rows a reference set (median 9), 21 different rows over all sets (17 large, 4 small;
+  11 p99, 10 p95).
+- *What stops a line growing.* There is no allowance to re-derive: the lines and the unheld rule are constants in
+  code, and they move only on the owner's word. The reference is re-taken only together with a new record (an
+  accepted change of the product or of main's Java), by the same five-take procedure, never in answer to a red.
+- *Screen: NO VERDICT (exit 2), which the gate treats as red (its step fails on any non-zero exit).* (a) the machine
+  did not settle (next item); (b) the take's `calibration_ns` (the median of its nine steps) is outside 1/1.05 to
+  1.05 of the reference's; (c) JAVA AS THE MACHINE'S CONTROL: the median over the 72 doors of Java's median round in
+  the take over the reference's is outside 1/1.05 to 1.05 for `calls_per_s_1t` or `p50_ns`, or outside 1/1.10 to 1.10
+  for `calls_per_s_Nt`; (d) there is no reference. The rounds-apart lines, `java-round` and `java-share` are not
+  applied: what they guarded (a best round flattered by a held-up Java round) is no longer read.
+- *Java's own movement is not read as a Rust regression:* no row holds a Java number. Java, which is main's and does
+  not change between merges, is read only as the median over 72 doors, where one door's movement cannot show, and
+  only to say that the machine is in another state than the reference's (no verdict, not red).
+- *Settle.* Inside `bench.py`, after its own cargo, Bazel and verify steps and immediately before the first
+  calibrate, so that a start from the gate and a direct start are one procedure: wait until the 1-minute load is
+  under 3.0, polled every 10 s, at most 600 s; never settled = NO VERDICT. (The held direct takes began at 1.7 to 2.6
+  and the gate's bench step at 5.7 to 8.6; a 2.5 line would sit inside the machine's own idle range.)
+- *No retake.* A red is red at once. (A reproduce-on-retake rule was considered and left out: in-sample the rule
+  gives a red in 17 of 32,000 judged takes, so it would buy little and cost sensitivity at the line.)
+- *The parser layer:* nothing changes. The rule is a separate path taken only for the sql layer and only under the
+  switch; the parser's `regress`, `check`, `spread` and selftest outputs are byte-identical.
+
+**In the tool** (`rust/tools/parser-bench/bench.py`; the sql layer only). `BENCH_REGRESS_RULE=reference` selects the
+rule for `sql regress`, `sql check RAW` and `sql selftest`; unset, the rule in force, every output byte-identical (sql
+selftest 37 of 37 and parser selftest 22 of 22, the same text as before the change; the parser never reads the
+variable). `bench.py sql reference RAW...` builds a reference (`BENCH_REFERENCE_OUT` names another file to write,
+`BENCH_REFERENCE` the one to read; default the newest `reference-*.tsv`); a `regress` with no reference measures and
+exits 2, which is how a reference's takes are taken; a planted take is refused as a reference take. The constants:
+`REF_LINE`, `REF_TAIL_SPREAD`, `REF_MAX_UNHELD`, `REF_MIN_TAKES`, `REF_CALIBRATION`, `REF_JAVA`, `SETTLE_LOAD`,
+`SETTLE_S`, `SETTLE_POLL_S`. The default flips in one place, `SQL_REGRESS_RULE_DEFAULT`. Under the switch the selftest
+has 109 cases (the 37 and 72 of the rule's: the median round, each line from both sides, an unheld tail, the screen,
+what a reference refuses, the settle with an injected clock). The tool's `reference` and `check` over the held takes'
+files give the same verdicts, unheld rows, red rows and screen figures as the lead's separate script (22 takes).
+
+**What this narrows, stated.** Every door keeps three rows at 10% (pass, p50, one-thread calls) and its bytes a call.
+216 of the 540 rows (tails and N-thread) are held at 20%, not 10%: a regression of 10% to 20% that shows ONLY in a
+tail or ONLY at N threads passes. The unheld tail rows (2 to 15 in-sample) are not held at all. Inside the screen's
+band a machine drift of up to 5% is read as Rust's.
+
+**Grounding (IN-SAMPLE: the 21 held takes taken alone, 12-30 05:37 to 12-31 10:51; no new take).** A1-A4, G1, G2,
+G9sql, M1, M2, M5, F1, F2, N1-N3, G11sql, G12sql, T1-T4, read offline (`port-scratch/stageS/s5/`). Rust's own median
+round against a five-take reference, the worst row of each class: the table above; Java's the same way: p50 1.48x,
+p95 1.71x, p99 2.04x. With the constants frozen, 2,000 random five-take reference sets each judging the other sixteen
+takes: 17 of 32,000 judged takes have a red row (0.05%), every one a large renderStatement p95 the set's fifteen
+rounds had not shown as bimodal (H2 9, BigQuery 6, Trino 2). Takes not used for the design, against the reference
+A1-A4, G1: the two deliberately disturbed takes D1, D2 give NO VERDICT (Java's control: one-thread 0.900, N-thread
+0.52, p50 1.07 to 1.09; calibration 1.034, 1.036); the three takes with the owner at the machine (M3, M4, M6) are
+green; the planted take P1 (pass rows only) is red on exactly its +12% and +20% rows (1.118x, 1.200x), its +5% row
+green (1.052x). The four gate starts that lost the round-0 state (G11sql, G12sql, T1, T2) and today's T4 are green.
+ALL OF THIS
+IS IN-SAMPLE for the constants: the lines (1.10 / 1.20), the unheld threshold (0.05 and 0.10 were both tried), five
+takes (three and five were both tried: with three, one set of nine left large H2/query.renderStatement p95 held and
+two takes read it red), and raw numbers over the calibration yardstick (both tried: the yardstick's own movement,
+0.991 to 1.003, is larger than the rows'; it moved 3.4% in D1 while Rust's one-thread rows moved 7% to 11%). The only
+out-of-sample evidence is the acceptance below.
+
+**Acceptance, registered before any take** (the coordinator's criteria; the mappings to this design are the lead's):
+
+1. *The reference:* five takes R1-R5, direct (`bench.py sql regress` under the switch with no reference: each
+   measures and exits 2 by design, which is not a no-verdict of criterion 2), each alone under the quiet rule (AC,
+   lid open, HID idle 900 s or more
+   at the start and never reset, no call process, both heavy slots free, no Bazel working, 1-minute load under 2.5 at
+   the start), on the acceptance binary (the planting knob compiled in, its variable unset). Built and committed
+   before the first judged take; not counted among the judged takes; never re-derived. A reference take the builder
+   refuses (screen) is retaken once; a second refusal, or more than 24 unheld rows, FAILS.
+2. *Fresh takes:* six, in this order: F1 gate, F2 direct, F3 gate, F4 direct, F5 gate, F6 direct ("gate" =
+   `core_rust/swap/gate.sh sql` with its bench step, the switch exported). **0 red; at most 1 NO VERDICT**; a
+   no-verdict take is retaken once at once, the retake standing in its place; a second no verdict anywhere FAILS.
+3. *Plants* (bench-only knob `SQL_BENCH_PLANT`: every timed call of a named door followed by a busy-wait of the
+   fraction times that call's own time, in the latency samples, the passes and both throughput loops): two takes,
+   direct. Doors, named now from the held takes (the large doors whose three 10% rows stayed within 0.990 to 1.011 of
+   the reference over every reference set): X = large SQLite/query.renderStatement, Y = large H2/query.render, Z =
+   large MySql/query.renderStatement. P1: X +5%, Y +12%, Z +20%. P2: X +12%, Y +20%, Z +5%. Judged for the plant
+   criteria: each planted door's PASS row, P50 row ("a latency row") and ONE-THREAD CALLS row ("a calls/s row"), the
+   three classes held at 10%: **at +12% and at +20% all three RED in every plant take; at +5% all three green in
+   every plant take.** A planted door's p95, p99 and N-thread rows (line 1.20) are reported and not judged: at +20%
+   they read about the line. **A red on any unplanted row of a plant take is a red of criterion 2.** The knob reports
+   the fraction it achieved; a take whose achieved fraction is under the configured one, or over it by more than
+   half a point, is a knob fault: void, reported, the knob fixed and the take retaken (the rule is not touched).
+4. *A void take* (HID idle reset, a call process, AC lost, the owner at the machine) is not counted, is reported with
+   its cause, and is retaken.
+5. *Afterwards:* the switch becomes the default for the sql layer, and `core_rust/swap/gate.sh sql` WITH bench and
+   `core_rust/swap/gate.sh parser` WITH bench both exit 0 at that tip; the sql one is one more fresh take under
+   criterion 2.
+6. Every take is also judged offline by the rule in force, reported beside.
+7. Any criterion failed: STOP, reported as failed.
+
+**The takes, in order** (about 31 minutes a take; one heavy run at a time): R1-R5 (155 min), the reference built and
+committed, F1-F6 (about 200 min: a gate take adds its cached suites and the settle), P1, P2 (62 min), the switch
+flipped and merged, the two gate commands with bench (sql about 36 min, parser about 20). About 8 hours of an idle
+machine; each retake adds 31 minutes.
+
+**Not grounded in the held data** (stated before the takes): the settle line and limit (no measurement that the load
+at the start moves a number: the redesign's statistic reads the gate starts at 5.7 to 8.6 green); that settling
+restores the round-0 state (G9sql drew it starting at 8.1: the median round is what handles that state); the 1.20
+lines, the unheld threshold and five takes beyond these 21 takes of two days; the stability of the unheld set from
+one reference to the next (2 to 15 rows in-sample); the cause of the N-thread figures' shift between days (both
+sides about 3% lower on 12-31) and of the tails' states; the control's lines beyond the quiet range and D1, D2; the
+per-call knob (new code: checked by its achieved fraction, and by one functional run of seconds before the freeze,
+not by a take: large H2/query.render at 0.12 against the same process unset, ONE pair of one round, read p50 1.146x,
+pass 1.137x, one-thread calls 1.131x, N-thread 1.119x, achieved 0.1210 to 0.1212, the calls' own time 1.4% to 2.2%
+slower in the planted process, and the file's unplanted door p50 1.016x, one-thread 1.028x: one pair does not
+separate the knob from two processes' difference); the acceptance binary (the knob's build, in which the unplanted
+loops sit in an `else` arm; machine code not compared) against the binaries the held takes ran; the plants' margins:
+at +12% a planted 10% row is expected at 1.110 to 1.133 (in-sample band 0.991 to 1.011), one point above the line,
+and at +5%, if the planted process's own 2% is real, up to 1.085, one and a half points under it.
+
 ## Duration
 
 INFERRED, not measured: scaled from the step times of one trial (14.5 minutes end to end on a machine at load 6 to

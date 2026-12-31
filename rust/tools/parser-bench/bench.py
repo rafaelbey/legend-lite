@@ -1158,6 +1158,9 @@ def reference_of(takes):
     `calibration_ns` step."""
     if len(takes) < REF_MIN_TAKES:
         raise Refused(f"a reference is built from {REF_MIN_TAKES} takes or more: {len(takes)} named")
+    planted = [name for name, rounds in takes if any(k[3] == "plant_fraction" for k in rounds)]
+    if planted:
+        raise Refused("a planted take (SQL_BENCH_PLANT) is no reference take: " + ", ".join(planted))
     keys = sorted({k[1:] for _, rounds in takes for k in rounds
                    if k[0] == "rust" and k[1] in CLASSES and k[3] in REF_ROUND + REF_ONCE}, key=reference_order)
     if not keys:
@@ -1636,6 +1639,7 @@ def reference_selftest(fails):
     # what a reference refuses
     for name, takes, want in (
             ("four takes", five[:4], f"REFUSED a reference is built from {REF_MIN_TAKES} takes or more"),
+            ("five takes, one of them planted", five[:4] + [{**take(), **plant}], "REFUSED a planted take (SQL_BENCH_PLANT) is no reference take"),
             ("13 doors, every tail wide (26 unheld)",
              [take(13, wide=[(i, m) for i in range(13) for m in REF_TAILS] if t == 0 else ()) for t in range(5)], "REFUSED 26 tail rows are unheld"),
             ("a take whose Java calls_per_s_1t is 12% down on every door (the set's medians hold)",
