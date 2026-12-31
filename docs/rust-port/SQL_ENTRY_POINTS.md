@@ -568,8 +568,13 @@ actions. **The logic entered from product code is the same 28 methods** (`HostOp
   and one of `CatalogType`'s loads (overlay 109 -> 108, third-party 0 -> 1: in the seam JVM ArchUnit's test engine
   reflects over the test class first).
 - *The mirror reading a shared type*: `CatalogType.conversion`, `declared`, `read` are entered from the overlay's
-  `CatalogModel` (3 rows of A's reach column; B: `CatalogType`'s overlay entries 3,644 -> 11,816, `CatalogType$Read`'s
-  3,754 -> 4,360; 3 new rows of C, none of them logic from product code).
+  `CatalogModel` (3 rows of A's reach column; 7,566 of `CatalogType`'s overlay entries in B, 3,644 -> 11,816; 3 new
+  rows of C, none of them logic from product code). Each kept stack of these rows and of the two defaults' starts in
+  `CatalogModel.asMainsPart` or `asMainsIdent` (one stack is kept per row).
+- *The twelve's own answer, asked by the same test*: the other 606 of `CatalogType`'s overlay entries and all of
+  `CatalogType$Read`'s (3,754 -> 4,360) are `RustDialect.catalogType` building its answer (`CatalogType.<init>`,
+  `CatalogType$Read.valueOf`) under `Postgres.catalogType` < `CatalogModel.part`, in the seam JVM (`RustDialect` is
+  an origin of them in 2 JVMs, was 1); no row of A or C moves by it.
 - *The two listed defaults*: 2 rows of A (the reason, and the reach column `overlay: CatalogModel; test:
   CatalogModel(defined-by:SqlShadowMembersTest)`), `SqlDialect`'s overlay entries in B 0 -> 515 (1 JVM), 2 new rows
   of C.
