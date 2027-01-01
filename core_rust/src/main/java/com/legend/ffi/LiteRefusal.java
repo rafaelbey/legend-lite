@@ -24,6 +24,7 @@ public final class LiteRefusal extends RuntimeException {
         this.phase = phase;
         this.line = line;
         this.column = column;
+        LiteSwapTrace.seen("kind " + kind, message);
     }
 
     public String kind() {

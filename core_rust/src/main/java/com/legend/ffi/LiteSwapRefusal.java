@@ -70,7 +70,9 @@ public final class LiteSwapRefusal {
 
     /** The placed refusal, to throw: {@code throw LiteSwapRefusal.of(...)}. */
     public static NotImplementedException of(String what, Area area) {
-        return new NotImplementedException(message(what, area));
+        String message = message(what, area);
+        LiteSwapTrace.seen("com.legend.error.NotImplementedException", message);
+        return new NotImplementedException(message);
     }
 
     /** A LOUD TEMPORARY (stage R, step R2): what main's callers may hand the seam since e1ec68ff6f that the Rust
