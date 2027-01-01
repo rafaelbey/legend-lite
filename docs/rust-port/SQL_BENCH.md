@@ -259,6 +259,11 @@ As the parser's: a gated row is `rust wins` when Rust's number is strictly bette
 
 ## The 10% regression test
 
+**Since 2027-01-01 the sql layer's default is the REFERENCE RULE** ("The redesign of the 10% test" and "The redesign's
+acceptance", at the end of this chapter): Rust's own median round against a five-take reference, lines in code, no
+allowance file. What follows describes the record rule it replaced, still there under `BENCH_REGRESS_RULE=record`,
+and that rule's history.
+
 `bench.py sql regress` holds a fresh run to the newest record under `docs/rust-port/sql-bench/`: Rust beside Java in
 one run of three rounds (31 minutes), 540 numbers. Exit 0 green, 1 red, 2 no verdict (the take was disturbed).
 Everything below is MEASURED on 2026-12-30 against `record-20261230-0526` unless it says inferred; the takes'
@@ -652,7 +657,7 @@ went 16.4%, 16.4%, 26.6%; a fourth time by a candidate that has not gone in. Eac
 the owner before it went in. The takes after the newest file are red again (3 of 4 verdicts), on rows the changes did
 not reach.
 
-### The redesign of the 10% test (PRE-REGISTERED 2026-12-31; NOT switched: behind `BENCH_REGRESS_RULE=reference`)
+### The redesign of the 10% test (PRE-REGISTERED 2026-12-31; the sql layer's default since 2027-01-01: the takes are in the next section)
 
 The owner's ruling of 2026-12-31: "Redesign once, then sign". This section is the design, what it was grounded on,
 and the acceptance it is held to. It was committed BEFORE any take under it; nothing in it changes after that commit,
@@ -858,6 +863,76 @@ separate the knob from two processes' difference); the acceptance binary (the kn
 loops sit in an `else` arm; machine code not compared) against the binaries the held takes ran; the plants' margins:
 at +12% a planted 10% row is expected at 1.110 to 1.133 (in-sample band 0.991 to 1.011), one point above the line,
 and at +5%, if the planted process's own 2% is real, up to 1.085, one and a half points under it.
+
+### The redesign's acceptance: the takes of 2026-12-31 and 2027-01-01
+
+Every take below ran alone under the quiet rule, on AC, in the helper worktree, on the one bench binary (sha1
+be606259...) and one java identity (9720a4a0...), each noted in the take's `head.txt`. The raw files are in the
+stage's scratch (`port-scratch/stageS/s5/takes/`). "Rule before" is the record rule, judged offline on the same raw
+file; "strict" is the report asked for the owner (line 1.10 on all 540 rows, none unheld), no criterion.
+
+**Before the reference.** Under the first settle line (3.0): R1 taken 13:59 to 14:32, R2 "did not settle" (14:35 to
+14:46, nothing measured), then the owner's ruling (5.0). Ra1 (15:07) VOID by power: AC lost at 15:11:59. One battery
+interval with no take in it, 19:28:57 to 20:12:32. None of these is used.
+
+**Criterion 1, the reference: met.** `reference-20261231-2223.tsv`, committed at 39af678f97 before any judged take:
+
+| take | start to end | load at the settle, seconds waited |
+|---|---|---|
+| Rb1 | 12-31 18:21:34 to 18:52:42 | 2.81, 0 |
+| Rb2 | 18:56:43 to 19:27:51 | 3.04, 0 |
+| Rb3 | 20:43:30 to 21:14:35 | 2.65, 0 |
+| Rb4 | 21:17:36 to 21:48:43 | 2.87, 0 |
+| Rb5 | 21:51:44 to 22:22:52 | 2.77, 0 |
+
+540 rows, 530 held, 10 tail rows unheld (the cap is 24; `reference-20261231-2223.unheld.tsv`): nine of the large
+class, one small (DuckDb/query.render p95, spread 0.105). No take was refused.
+
+**Criterion 2, six fresh takes: met. 0 red, 0 no verdict.**
+
+| take | how | start to end | load at the settle, waited | the redesign | worst held row | rule before | strict reds |
+|---|---|---|---|---|---|---|---|
+| F1 | `gate.sh sql` with bench (exit 0) | 12-31 22:36:53 to 23:11:18 | 4.95, 80 s | green | 1.058x | green | 0 |
+| F2 | direct | 23:14:19 to 23:45:26 | 3.70, 0 | green | 1.055x | green | 1 |
+| F3 | `gate.sh sql` with bench (exit 0) | 23:48:28 to 01-01 00:22:21 | 4.95, 60 s | green | 1.058x | green | 1 |
+| F4 | direct | 00:25:22 to 00:56:25 | 4.32, 0 | green | 1.058x | green | 0 |
+| F5 | `gate.sh sql` with bench (exit 0) | 00:59:27 to 01:34:05 | 4.65, 110 s | green | 1.058x | green | 1 |
+| F6 | direct | 01:37:06 to 02:08:14 | 2.58, 0 | green | 1.055x | green | 0 |
+
+The worst held row is small Snowflake/query.render p50 (line 1.10) or small MongoDb/query.render p95 (line 1.20).
+The strict reds are unheld tails: large H2/query.renderStatement p95 1.236x (F2) and 1.278x (F3), large
+Trino/query.renderStatement p95 1.103x (F5). The screen's figures stayed within 0.7% (calibration 0.996 to 1.007;
+Java's one-thread 0.997 to 1.002, p50 1.000 to 1.005, N-thread 0.994 to 1.000).
+
+**Criterion 3, the plants: met.** The three judged rows of each planted door (pass, p50, one-thread calls):
+
+| take | start to end | door (large) | planted, achieved | pass | p50 | calls 1t | |
+|---|---|---|---|---|---|---|---|
+| P1 | 01-01 02:12:03 to 02:43:14 | SQLite/query.renderStatement | +5%, 0.0501 | 1.050x | 1.052x | 1.051x | green |
+| | | H2/query.render | +12%, 0.1208 | 1.123x | 1.120x | 1.123x | RED |
+| | | MySql/query.renderStatement | +20%, 0.2008 | 1.201x | 1.198x | 1.202x | RED |
+| P2v2 | 02:58:27 to 03:29:32 | SQLite/query.renderStatement | +12%, 0.1201 | 1.120x | 1.121x | 1.121x | RED |
+| | | H2/query.render | +20%, 0.2008 | 1.202x | 1.199x | 1.200x | RED |
+| | | MySql/query.renderStatement | +5%, 0.0507 | 1.055x | 1.048x | 1.048x | green |
+
+Each take has 7 red rows, every one on a planted door: the six judged ones and one planted door's p99 at the 1.20
+line (P1 MySql 1.203x, P2v2 H2 1.200x), which the registration reports and does not judge. No unplanted row is red
+in either. The achieved fractions are within the registered band. Rule before: red in both (10 and 11 rows). P2
+(02:47:15 to 02:54:25) was VOID by the quiet rule, a call process (`cameracaptured`, 19.4% of a core at 02:54:20,
+nobody at the machine: HID idle 24,099 s), and was retaken as P2v2.
+
+**Criterion 4:** two voids (Ra1 by power, P2 by a call process), one battery interval, no tool fault in a take.
+**Criterion 6:** the columns above. **Criterion 5** (the default flipped at this commit; `gate.sh sql` with bench and
+`gate.sh parser` with bench at the merged tip) is run on this commit's tree and recorded by the commit after it.
+
+**What the takes say about the items left ungrounded.** The settle at 5.0 waited only in the gate takes (60 to 110 s,
+starting at 4.65 to 4.95); a direct take starts at once, at 2.58 to 4.94: the two kinds start at different loads, and
+both read green with the same worst rows. A +12% plant read 1.120x to 1.123x, two points over the line, and a +5%
+plant at most 1.055x: the slowdown of the planted process's own calls that the one functional pair suggested did not
+appear. The unheld set was 10 rows; two of them moved past 1.10, in three of the six fresh takes. The rule before read the same
+six fresh takes green: this night does not separate the two rules on fresh takes. What separates them is the
+earlier day's takes, which the rule before read 1 green, 3 red, 2 no verdict: judged against this reference (another
+build of the bench binary, so information only) T1, T2, T3, T4, G11sql and G12sql read green with 0 red rows.
 
 ## Duration
 

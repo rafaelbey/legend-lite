@@ -19,12 +19,14 @@
 #              //rust/lite-dialect:dialect_fuzz_test, //rust/lite-ffi:ffi_dialect_fuzz_test;
 #              //core_rust:sql_entry_points_test, :sql_reach_guard_test
 # 2. the full suite with the flag unset (main's own behaviour: nothing moved).
-# 3. the layer's benchmark's 10% regression test against its newest committed record (item 7; needs a quiet machine
-#    on AC: GATE_BENCH=0 -- or, for the parser, the older PARSER_GATE_BENCH=0 -- skips it; `python3
-#    rust/tools/parser-bench/bench.py [sql] record` takes a new record). It times Rust beside main's Java in the one
-#    run (its rows are ratios to Java's): main's jars come from this Bazel (flag unset, by cquery), or from BENCH_JARS
-#    when that names a snapshot. A take the machine disturbed gives no verdict (exit 2, NO VERDICT in its log) and is
-#    red here: run the step again.
+# 3. the layer's benchmark's 10% regression test (item 7; needs a quiet machine on AC: GATE_BENCH=0 -- or, for the
+#    parser, the older PARSER_GATE_BENCH=0 -- skips it). The parser's: against its newest committed record (`python3
+#    rust/tools/parser-bench/bench.py record` takes a new one), its rows ratios to Java's of the same run. SQL
+#    generation's, since 2027-01-01: Rust's own numbers against its newest committed reference (`bench.py sql
+#    reference`, docs/rust-port/SQL_BENCH.md, "The redesign of the 10% test"), Java timed beside as the machine's
+#    control. Main's jars come from this Bazel (flag unset, by cquery), or from BENCH_JARS when that names a snapshot.
+#    A take the machine disturbed gives no verdict (exit 2, NO VERDICT in its log) and is red here: run the step
+#    again.
 # The mutation tests' full size is LITE_FUZZ_SIZE=full on the layer's two targets (docs/rust-port/PARSER_FUZZ.md,
 # SQL_FUZZ.md).
 # Exit code: 0 when every step is green; else the number of red steps (98: no such layer; 99: no OUT_DIR).

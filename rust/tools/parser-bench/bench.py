@@ -40,8 +40,9 @@ sample being K back-to-back calls of one statement under one pair of clock reads
 `p50/p95/p99_k1_ns` of the same process -- reported rows, never gated, and a table of the gated latency rows within
 3% with both figures (docs/rust-port/SQL_BENCH.md, "The clock's tick and the finer figure").
 
-SQL generation's REFERENCE RULE (BENCH_REGRESS_RULE=reference; unset, the rule in force above and every output of it
-unchanged; the parser never reads the variable): `regress` and `check RAW` hold a take's Rust numbers -- each row the
+SQL generation's REFERENCE RULE (the sql layer's default since 2027-01-01; BENCH_REGRESS_RULE=record selects the
+record rule above, every output of it unchanged; the parser never reads the variable and keeps the record rule):
+`regress` and `check RAW` hold a take's Rust numbers -- each row the
 MEDIAN over the take's rounds of the raw number, no yardstick, no Java -- to a reference built from five or more
 finished takes, with lines in code (REF_LINE) and no allowance file; the screen is the calibration and Java's
 numbers against the reference's (`reference_screen`); a `regress` waits for the machine to settle before its first
@@ -118,10 +119,10 @@ if LAYER == "sql":
 ALLOCATOR = os.environ.get("BENCH_ALLOCATOR", "mimalloc")
 ALLOWANCE = os.environ.get("BENCH_ALLOWANCE") or os.path.join(
     HERE, "sql-regress-allowance.tsv" if LAYER == "sql" else "regress-allowance.tsv")
-# SQL generation's regression rule when BENCH_REGRESS_RULE is unset: `record` (the rule in force: the newest record
-# and the allowance file) or `reference` (the reference rule, below `regress_check`). AFTER ACCEPTANCE THE DEFAULT
-# FLIPS FOR SQL HERE, in this one place. The parser's rule is `record` whatever the variable says.
-SQL_REGRESS_RULE_DEFAULT = "record"
+# SQL generation's regression rule when BENCH_REGRESS_RULE is unset: `reference` (the reference rule, below
+# `regress_check`; the default since its acceptance, 2027-01-01: docs/rust-port/SQL_BENCH.md) or `record` (the rule
+# before it: the newest record and the allowance file). The parser's rule is `record` whatever the variable says.
+SQL_REGRESS_RULE_DEFAULT = "reference"
 REGRESS_RULE = (os.environ.get("BENCH_REGRESS_RULE") or SQL_REGRESS_RULE_DEFAULT) if LAYER == "sql" else "record"
 if REGRESS_RULE not in ("record", "reference"):
     sys.exit(f"BENCH_REGRESS_RULE={REGRESS_RULE}: `record` (the rule in force) or `reference`")
