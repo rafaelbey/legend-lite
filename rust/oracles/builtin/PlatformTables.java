@@ -172,8 +172,10 @@ final class PlatformTables {
 
     // ---------------------------------------------------------------- the platform's own Pure
 
+    // main at e1ec68ff6f (stage R): a function's body is a com.legend.model.FunctionBody (the statements it was
+    // written as, or what writes it), no longer the statement list
     private static FunctionDefinition withBody(FunctionDefinition f, List<FunctionDefinition.ParameterDefinition> ps,
-            List<com.legend.protocol.spec.ValueSpecification> body) {
+            com.legend.model.FunctionBody body) {
         return new FunctionDefinition(f.qualifiedName(), f.typeParameters(), f.multiplicityParameters(), ps,
                 f.returnType(), f.returnMultiplicity(), body, f.stereotypes(), f.taggedValues(), f.synthesizedFrom(),
                 f.preConstraints(), f.postConstraints());
@@ -211,7 +213,7 @@ final class PlatformTables {
         List<FunctionDefinition> sys = new ArrayList<>(SystemMetamodel.functionsById().values());
         for (int k = 0; k < sys.size(); k++) {
             FunctionDefinition f = sys.get(k);
-            adopt(out, "bodiless", k, withBody(f, f.parameters(), List.of()), f);
+            adopt(out, "bodiless", k, withBody(f, f.parameters(), com.legend.model.FunctionBody.of(List.of())), f);
             if (!f.parameters().isEmpty()) {
                 List<FunctionDefinition.ParameterDefinition> ps = new ArrayList<>(f.parameters());
                 FunctionDefinition.ParameterDefinition last = ps.get(ps.size() - 1);
