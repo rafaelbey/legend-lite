@@ -942,6 +942,12 @@ no-verdict budget was not used: no judged take gave no verdict.
 Every registered criterion is met, as measured above. The sign-off of the layer is the owner's. The commit that adds
 this paragraph and criterion 5's differs from 22eaeade0e, where both commands ran, by this documentation only.
 
+**The suite re-executed after the calendar rolled (2027-01-01 04:41:25 to 06:08:02, at 16ec408d3b, AC):**
+`core_rust/swap/gate.sh sql` without bench and with `--cache_test_results=no`: exit 0. Swapped: 771 of 776 executed
+(5 skipped), 5 failing targets (the same five as on 2026-12-31), 39 failing cases = the list's 39, 0 differences, no
+TIMEOUT. Flag unset: 771 of 776 executed, 771 pass; against `rust/BASELINE.tsv`: 718, now 776, moved 0, new 58, gone
+0. `//core:iq_parity_test` and `//core:iq_parity_postgres_test` pass in both halves.
+
 **What the takes say about the items left ungrounded.** The settle at 5.0 waited only in the gate takes (60 to 110 s,
 starting at 4.65 to 4.95); a direct take starts at once, at 2.58 to 4.94: the two kinds start at different loads, and
 both read green with the same worst rows. A +12% plant read 1.120x to 1.123x, two points over the line, and a +5%
