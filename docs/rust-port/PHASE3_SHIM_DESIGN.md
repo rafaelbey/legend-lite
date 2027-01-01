@@ -1596,6 +1596,48 @@ Each with my recommendation first.
       requests past `5947f98e7b`, 17 past the tip the two surveys read (`677faed55a`). Inside the stage, by ruling 70:
       the parser's `lex` row switches to the p95 of per-item medians; after it, by ruling 68: the rewriter's walk
       memoised over `Args::Shared`.
+72. **The resync (stage R): the plan's decisions, and three corrections to ruling 71's text** (the owner, 2027-01-01,
+    four answers on the measured plan of step R1; the coordinator's calls beside them). Nothing is merged yet: R1 made
+    a trial merge and one build, no test ran.
+    - **The crates outside the two signed layers: "Replay now".** The normalizer, model, element, names, builtin,
+      platform, types and error crates are replayed to main's behaviour at the new pin inside this stage, their oracle
+      stores frozen again, every port target kept live; they are not parked. Measured size on those paths: 132 files,
+      +20,407 / -8,372 lines of main's Java, the normalizer re-made. Known cost, stated to the owner: 6 to 10 working
+      days more (inferred), and the same crates are replayed again when the compiler and plan stage takes its own pin.
+    - **Snowflake's lone statement (`renderAlone`): "Port to Rust".** It is the render of every planned Snowflake
+      statement, on the ordinary path of a twinned dialect: a replay item, not a refused area (472 lines of main's
+      Java and the `alone` field on the output seam).
+    - **The `AccountRights` family, DuckDb's read of `SqlSource.Deployed`, named rendering (`renderNamed`): "Refuse
+      all three".** Placed refusals, listed. The first two sit behind refusals already ruled (their callers reach the
+      landing code or `deployedViews()` first), so no case is expected to be listed beyond the landing family's; two
+      nameless paths of the deployed read are not yet traced. Named rendering is reached from host plans only; if the
+      first swapped run lists more than 50 cases for it, the question returns to the owner.
+    - **Main's additions to the `###Connection` grammar (database types Deephaven, Kafka, Files; specs Deephaven,
+      Kafka, Files, Simulated, Iceberg; auth PreSharedKey): "Refuse under the parser swap".** A placed refusal for the
+      new kinds in Rust's connection parser; the classes that declare one are listed under the parser selection.
+    - **The coordinator's calls.** `signsIn` and `ofAFunction` are refused with the landing and deployed-views family
+      (all their callers are in it; unrefused, an unplaced `NullPointerException` would come before the ruled
+      refusal); `landingSessionSetup` is followed by Rust (it is read for every Postgres host plan). The Deephaven
+      refusal is thrown as main's own `com.legend.error.NotImplementedException`, which main's loops over every
+      database type and the build action `//core:capability_matrix` already handle. A build action that meets a
+      refusal under the swap is fixed by the exception's class or listed in a section of its own; it is not a listed
+      case. Rust's MIR reader refuses an unknown key (today it drops `raiseText.among` and `quoting.in` without an
+      error). Landing-origin inputs in the native SQL store are held by class and count, not rendered, unless their
+      count says otherwise.
+    - **Corrections to ruling 71's text, read from source in R1.** (1) The section refusal replaces a placed "not a
+      known section parser" error at the lite and engine dialects and a SILENT unclaimed record at the platform
+      dialect, not an `IllegalStateException`. (2) The accessor refusal fires only where main builds an accessor: a
+      legacy `#P{name}#` at the platform door keeps its answer. (3) The landing refusal sits on the 10 (dialect,
+      member) pairs main overrides, not on the shadows' base: on the other dialects the default `null` is main's own
+      answer, "this database does not land".
+    - **What R1 measured (`port-scratch/stageR/PLAN.md`).** The trial merge: 9 conflicts, none in Java. The first
+      build: 2,627 of 2,660 actions, 7 failed, all in `//core_rust`. Main's suite: 717 to 790 targets of its own (775
+      to 848 with the port's 58). Link rows: 87 class-to-member pairs, 78 of them gone with the ruled refusals; the
+      parser's 4 are public members and are fixed. On the SQL path: +19,558 lines of main's Java, 12,386 behind
+      refusals, 5,103 on the path Rust must follow, 9 passes and 10 helpers with no Rust twin. Estimate, inferred, a
+      lower bound: 8 to 11 working days for the two gated layers, plus the replay above, and 12 to 16 hours of an
+      untouched machine on AC for the records and the gates with bench. Every count of listed cases is an upper bound
+      by annotation until the first swapped run.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
