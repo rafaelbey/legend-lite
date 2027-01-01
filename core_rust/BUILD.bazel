@@ -604,6 +604,7 @@ _OWN_TARGET = [_TEST + f for f in [
     "ffi/LiteRecordTest.java",
     "ffi/LiteTest.java",
     "ffi/ParserResyncShadowTest.java",
+    "ffi/SwapRefusalReadPathsTest.java",
     "frontoracle/FrontCodegen.java",
     "frontoracle/FrontReaderRoundTripTest.java",
     "frontoracle/RecordCodec.java",
@@ -831,6 +832,33 @@ junit_test(
         ":rust_dialect",
         ":sql_doors",
         "//core",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+# THE READ PATHS ON WHICH MAIN'S JAVA TAKES A REFUSAL AND DROPS IT (stage R, step R3; ruling 73), driven through main's
+# public doors (the query door on a deployment, the test door): a function whose body reads an access point
+# (UserCallInliner.java:1049), the column-lineage scan (PlanAllocations.java:363), a class-typed graph leaf
+# (GraphEmission.java:1511), a subclass's mapping (ClassSources.java:1786), on a history target whose read meets the
+# area deployed-views (Postgres, DuckDB) or deephaven. Thrown as main's NotImplementedException each ended without its
+# census token (measured 2027-01-01); thrown as LiteSwapRefused it reaches the caller with it. The SQL selection always:
+# the layer first, the shadows ahead of core, whatever the flag.
+junit_test(
+    name = "sql_refusal_read_paths_test",
+    size = "small",
+    srcs = [_TEST + "ffi/SwapRefusalReadPathsTest.java"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    memory_mb = 1024,
+    select = ["--select-class=com.legend.ffi.SwapRefusalReadPathsTest"],
+    runtime_deps = [
+        ":sql",
+        "//core:drivers",
+    ],
+    deps = [
+        ":ffi",
+        "//core",
+        "//test-runner:test_execution",
+        "//test-runner:testplan",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],
 )
