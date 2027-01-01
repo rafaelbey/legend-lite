@@ -34,7 +34,11 @@ const NULL_STRICT_LISTS: &[SqlFn] = &[
 
 /// A raise of `kind` over `operands` (Java's `new SqlExpr.RaiseText(kind, operands)`, the message of an `ERROR` call).
 pub(super) fn raise_text(kind: lite_sql::RaiseKind, operands: Vec<SqlExpr>) -> SqlExpr {
-    SqlExpr::RaiseText { kind, operands }
+    SqlExpr::RaiseText {
+        kind,
+        operands,
+        among: Default::default(),
+    }
 }
 
 /// Java's `computed`: whether a raise's operand is a value the database computes (no literal), which `error` reads.

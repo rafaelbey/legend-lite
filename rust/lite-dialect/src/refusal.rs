@@ -165,6 +165,24 @@ pub fn tail(a: &[SqlExpr], from: usize) -> Result<&[SqlExpr], Refusal> {
     Ok(&a[from..])
 }
 
+/// LEFT FOR THE PASSES (stage R, step R3): `what` of main's at `e1ec68ff6f` that the MIR carries to the renderer and
+/// no dialect writes yet -- refused BY NAME, loudly, in the resync's wording for what is not replayed (the census
+/// reads it as a temporary), where the reader refused it before. Each use is one arm the dialects' replay removes.
+pub fn not_replayed(what: &str) -> Refusal {
+    Refusal::illegal_argument(lite_sql::swap_refusal::not_replayed(what).0)
+}
+
+/// A raise whose operands are among texts (main's `SqlExpr.RaiseText.among` at `e1ec68ff6f`): what the statement
+/// then sends is main's `sent(site)` -- behind the site's token, the place of each such operand -- and the site
+/// holds `among`; the base renderer does not write it yet ([`not_replayed`]: `raiseText.among`).
+pub fn among_not_written(among: &std::collections::BTreeMap<i32, Vec<String>>) -> Result<(), Refusal> {
+    if among.is_empty() {
+        Ok(())
+    } else {
+        Err(not_replayed("raiseText.among"))
+    }
+}
+
 /// The refusal of a function main added at `8d6bc27c5` (merged 2026-11-30) that the Rust dialects do not write yet:
 /// each dialect's replay of main's own arm removes the refusal (helper sql's markers, `STAGE-B-REPLAY`).
 pub fn not_yet_replayed(f: SqlFn) -> Refusal {

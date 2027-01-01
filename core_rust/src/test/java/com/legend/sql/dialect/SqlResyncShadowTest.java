@@ -351,20 +351,30 @@ class SqlResyncShadowTest {
         assertEquals(1, host.statements(new HostOperation.Count(from)).size());
     }
 
+    /** The four keys main's MirJson (and the seam's DDL codec) write since e1ec68ff6f (stage R, step R3; they were
+     *  loud temporaries of step R2): a table made only where there is none is the library's statement; a catalog beside
+     *  the connection's own database -- a name's quoting {@code in}, a schema's {@code in} -- is built by the landing of
+     *  a batch in a catalog alone and refused with it ({@code landing}, ruling 71); a raise's {@code among} reaches
+     *  the library's renderer, which does not write it yet (a refusal that names it, the base renderer's to close). */
     @Test
-    void theKeysTheLibraryDoesNotReadYetAreErrorsThatNameThem() {
+    void theKeysOfMainsTipAreTheLibrarysOrRefusedWithTheLanding() {
         SqlDialect duck = new DuckDb();
         NameQuoting inACatalog = new NameQuoting(false, false, new NameQuoting.Catalog("lake", "main"));
         List<SqlDdl.Column> columns = List.of(new SqlDdl.Column("a", false,
                 new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.BIGINT), false, false));
 
-        // the two components the seam's DDL codec dropped until now: written when set, named by the library
+        // a table made only where there is none: written when set, and the statement says it (main's
+        // `ct.ifNotExists() ? "if not exists " : ""`; BigQuery's in capitals)
         SqlDdl.CreateTable ifNotExists = new SqlDdl.CreateTable(null, "t", NameQuoting.BARE, columns, false, true);
-        notReplayed(IllegalArgumentException.class, "createTable.ifNotExists", () -> duck.render(ifNotExists));
-        SqlDdl.CreateSchema in = new SqlDdl.CreateSchema("s", false, true, new NameQuoting.Catalog("lake", "main"));
-        notReplayed(IllegalArgumentException.class, "createSchema.in", () -> duck.render(in));
-        // ... and unset they are written as they always were: the same statements as before
         SqlDdl.CreateTable plain = new SqlDdl.CreateTable(null, "t", NameQuoting.BARE, columns);
+        assertEquals(duck.render(plain).replace("Create Table ", "Create Table if not exists "),
+                duck.render(ifNotExists));
+        assertTrue(duck.render(ifNotExists).startsWith("Create Table if not exists "), duck.render(ifNotExists));
+        assertTrue(new SQLite().render(ifNotExists).startsWith("Create Table if not exists "));
+        assertTrue(new BigQuery().render(ifNotExists).startsWith("CREATE TABLE IF NOT EXISTS "));
+        SqlDdl.CreateSchema in = new SqlDdl.CreateSchema("s", false, true, new NameQuoting.Catalog("lake", "main"));
+        refused("landing", 71, () -> duck.render(in), "render(createSchema in a catalog)");
+        // ... and unset they are written as they always were: the same statements as before
         assertEquals("{\"_type\":\"createTable\",\"schema\":null,\"table\":\"t\",\"quoting\":{\"schema\":false,"
                 + "\"table\":false},\"columns\":[{\"name\":\"a\",\"declaredQuoted\":false,\"type\":{\"_type\":\"plain\","
                 + "\"kind\":\"BIGINT\"},\"notNull\":false,\"primaryKey\":false}],\"temporary\":false}",
@@ -380,12 +390,12 @@ class SqlResyncShadowTest {
         }
 
         // a quoting's catalog (main's MirJson writes it): a table read, a statement's target
-        notReplayed(IllegalArgumentException.class, "quoting.in",
-                () -> duck.render(from(new SqlSource.Table("t", "t0", COLUMNS, false, Map.of(), inACatalog))));
-        notReplayed(IllegalArgumentException.class, "quoting.in",
-                () -> duck.render(new SqlDdl.DropTable(null, "t", inACatalog)));
-        notReplayed(IllegalArgumentException.class, "quoting.in",
-                () -> duck.render(new SqlDml.DeleteAll(null, "t", inACatalog)));
+        refused("landing", 71, () -> duck.render(from(new SqlSource.Table("t", "t0", COLUMNS, false, Map.of(),
+                inACatalog))), "render(a table in a catalog)");
+        refused("landing", 71, () -> duck.render(new SqlDdl.DropTable(null, "t", inACatalog)),
+                "render(dropTable in a catalog)");
+        refused("landing", 71, () -> duck.render(new SqlDml.DeleteAll(null, "t", inACatalog)),
+                "render(deleteAll in a catalog)");
 
         // a raise's texts an operand is among (main's MirJson writes them when there are any)
         SqlExpr among = new SqlExpr.RaiseText(RaiseKind.USER_FAIL, List.of(new SqlExpr.StringLit("x")),
@@ -394,5 +404,11 @@ class SqlResyncShadowTest {
                 new SqlSource.Table("t", "t0", COLUMNS, false, Map.of(), NameQuoting.BARE), null, List.of(), null,
                 null, List.of(), null, null, List.of());
         notReplayed(IllegalArgumentException.class, "raiseText.among", () -> duck.renderStatement(raising));
+        // ... and with none the raise is written, as it always was
+        SqlQuery without = new SqlSelect(List.of(new SqlSelect.Projection(SqlExpr.Call.of(com.legend.sql.SqlFn.ERROR,
+                new SqlExpr.RaiseText(RaiseKind.USER_FAIL, List.of(new SqlExpr.StringLit("x")))), "v", null)), false,
+                new SqlSource.Table("t", "t0", COLUMNS, false, Map.of(), NameQuoting.BARE), null, List.of(), null,
+                null, List.of(), null, null, List.of());
+        assertFalse(duck.renderStatement(without).sql().isEmpty());
     }
 }

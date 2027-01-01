@@ -1631,9 +1631,29 @@ fn a_refusal_under_the_swap_is_not_implemented_at_the_seam() {
     assert_eq!((r.kind(), r.message.as_str()), ("ILLEGAL_ARGUMENT", "unknown source tag 'nope'"));
     let ddl = r#"{"_type":"createSchema","schema":"S","quoted":false,"in":{"name":"lake","schema":"main"}}"#;
     let r = refused("ddl.render", &wrap("ddl", ddl));
+    // a schema made in a catalog, a name's quoting in one: the landing of a batch in a catalog's (stage R, step R3)
     assert_eq!(
         (r.kind(), r.message.as_str()),
-        ("ILLEGAL_ARGUMENT", "createSchema.in is not replayed yet (stage R, R3)")
+        (
+            "NOT_IMPLEMENTED",
+            "a schema made in a catalog beside the connection's own database (a createSchema's 'in', which only the \
+             landing of a batch in a catalog builds) is not in the Rust SQL layer yet: refused under the swap \
+             [landing] (--//core_rust:swap; ruling 71); main's Java answers it with the flag unset"
+        )
+    );
+    let dml = r#"{"_type":"deleteAll","schema":null,"table":"T","quoting":{"schema":false,"table":false,"in":{"name":"lake","schema":"main"}}}"#;
+    let r = refused("dml.render", &wrap("dml", dml));
+    assert_eq!(r.kind(), "NOT_IMPLEMENTED");
+    assert!(r.message.contains("refused under the swap [landing] (--//core_rust:swap; ruling 71)"), "{}", r.message);
+    // a key of no record of main's is refused by its name at the seam too, as the reader's other refusals are
+    let r = refused("ddl.render", &wrap("ddl", r#"{"_type":"dropSchema","schema":"S","quoted":false,"cascade":true}"#));
+    assert_eq!(
+        (r.kind(), r.message.as_str()),
+        (
+            "ILLEGAL_ARGUMENT",
+            "unknown key 'cascade' of a 'dropSchema': the Rust SQL layer's reader does not read it (refused by name, \
+             never dropped)"
+        )
     );
 }
 

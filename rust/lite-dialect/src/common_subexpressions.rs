@@ -909,7 +909,7 @@ fn shallow_into(e: &SqlExpr, out: &mut String) {
         } => {
             put!("CheckedOne {scalar_carrier} {at_least_only} {stated_size:?} {type:?}")
         }
-        E::RaiseText { kind, operands } => put!("RaiseText {kind:?} {}", operands.len()),
+        E::RaiseText { kind, operands, among } => put!("RaiseText {kind:?} {} {among:?}", operands.len()),
         // a tagged value's or list's kinds and slots (the seam's form of 2026-11-30); its values are its children
         E::Tagged { candidates, r#type, .. } => {
             let own: Vec<(&String, &SqlType)> = candidates.iter().map(|c| (&c.kind, &c.slot)).collect();

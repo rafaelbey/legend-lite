@@ -1154,6 +1154,7 @@ fn the_ddl_and_the_store_writes() {
             declared_quoted: false,
         }],
         temporary: false,
+        if_not_exists: false,
     };
     assert_eq!(
         AnsiSqlRenderer::render_ddl(&d, &table),

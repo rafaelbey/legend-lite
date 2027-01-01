@@ -1418,6 +1418,7 @@ fn hugeint_raised(e: &SqlExpr) -> SqlExpr {
                 vec![SqlExpr::RaiseText {
                     kind: lite_sql::RaiseKind::IntegerPast64Bits,
                     operands: vec![build::string_lit("SQLite")],
+                    among: Default::default(),
                 }],
             ),
         )],
@@ -1855,12 +1856,15 @@ impl AnsiSqlRenderer for Sqlite {
                 quoting,
                 columns,
                 temporary,
+                if_not_exists,
             } => {
                 let mut sb = String::from(if *temporary {
                     "Create Temporary Table "
                 } else {
                     "Create Table "
                 });
+                // main's CreateTable.ifNotExists (e1ec68ff6f): `.append(ct.ifNotExists() ? "if not exists " : "")`
+                sb.push_str(if *if_not_exists { "if not exists " } else { "" });
                 sb.push_str(&self.qualified(schema.as_deref(), table, *quoting));
                 sb.push('(');
                 let mut keys = Vec::new();

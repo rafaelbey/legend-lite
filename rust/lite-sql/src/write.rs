@@ -397,9 +397,23 @@ pub fn write_expr(e: &SqlExpr) -> Node {
             o.insert("value", write_expr(value));
             o.insert("orderBy", write_expr(order_by));
         }
-        SqlExpr::RaiseText { kind, operands } => {
+        // main's RaiseText.among (e1ec68ff6f): written only when there is one, an entry an operand's place and its
+        // texts (Java's `Map.of("operand", .., "texts", ..)`, whose order of keys is the JVM's: here the place first)
+        SqlExpr::RaiseText { kind, operands, among } => {
             o.insert("kind", s(kind.as_str()));
             o.insert("operands", exprs(operands));
+            if !among.is_empty() {
+                let entries = among
+                    .iter()
+                    .map(|(operand, texts)| {
+                        let mut a = Obj::new();
+                        a.insert("operand", int(i64::from(*operand)));
+                        a.insert("texts", strings(texts));
+                        Node::Obj(a)
+                    })
+                    .collect();
+                o.insert("among", Node::Arr(entries));
+            }
         }
         // the dialect seam's form (MirJson's `tagged` and `taggedList`, 2026-11-30)
         SqlExpr::Tagged {
@@ -861,6 +875,7 @@ pub fn write_ddl(d: &SqlDdl) -> Node {
             quoting: q,
             columns,
             temporary,
+            if_not_exists,
         } => {
             let mut o = tagged("createTable");
             o.insert("schema", s_or_null(schema));
@@ -880,6 +895,10 @@ pub fn write_ddl(d: &SqlDdl) -> Node {
                 .collect();
             o.insert("columns", Node::Arr(columns));
             o.insert("temporary", Node::Bool(*temporary));
+            // main's CreateTable.ifNotExists (e1ec68ff6f): written only when set, as the seam's codec writes it
+            if *if_not_exists {
+                o.insert("ifNotExists", Node::Bool(true));
+            }
             o
         }
         // main's DropTable.temporary (b820ed841): written only when set, as the merged MirJson writes it

@@ -96,7 +96,14 @@ fn of_one(e: SqlExpr) -> SqlQuery {
 }
 
 fn raise(kind: lite_sql::RaiseKind, operands: Vec<SqlExpr>) -> SqlExpr {
-    call(SqlFn::Error, vec![SqlExpr::RaiseText { kind, operands }])
+    call(
+        SqlFn::Error,
+        vec![SqlExpr::RaiseText {
+            kind,
+            operands,
+            among: Default::default(),
+        }],
+    )
 }
 
 #[test]
@@ -820,6 +827,7 @@ fn ddl_and_dml_spell_the_stores_names() {
             },
         ],
         temporary: false,
+        if_not_exists: false,
     };
     assert_eq!(
         SqlDialect::render_ddl(&d, &ddl).unwrap(),

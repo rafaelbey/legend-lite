@@ -268,6 +268,7 @@ fn ddl_type_spells_every_declared_column_though_no_ddl_writes_one() {
             primary_key: false,
         }],
         temporary: false,
+        if_not_exists: false,
     };
     assert_eq!(AnsiSqlRenderer::render_ddl(&d, &create).unwrap(), "{\"create\": \"T\"}");
 }

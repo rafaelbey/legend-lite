@@ -103,6 +103,10 @@ pub(crate) fn referred(o: &Obj) -> Option<Result<SqlType, Error>> {
     TABLE.with(|t| {
         let t = t.borrow();
         let open = t.as_ref()?;
+        // a reference is its tag and its entry's number, and no other key (the reader drops none: `read`'s note)
+        if let Some((key, _)) = o.iter().find(|(key, _)| !matches!(*key, "_type" | "n")) {
+            return Some(Err(crate::read::unknown_key(key, Some(TYPE_REF_TAG))));
+        }
         Some(match o.i64("n") {
             Err(e) => Err(e),
             Ok(n) => match usize::try_from(n).ok().and_then(|n| open.read.get(n)) {

@@ -285,9 +285,10 @@ fn unqualify(e: SqlExpr) -> SqlExpr {
         } => build::window_call(*r#fn, all(partition_by), order_by, frame),
         SqlExpr::Group { inner, .. } => build::group(unqualify(*inner)),
         // main's `r.withChildren(...)`: a raise's text, its operands unqualified (main's at 8d6bc27c5)
-        SqlExpr::RaiseText { kind, operands } => SqlExpr::RaiseText {
+        SqlExpr::RaiseText { kind, operands, among } => SqlExpr::RaiseText {
             kind,
             operands: all(operands),
+            among,
         },
         // main's `tg.withChildren(...)` and `tl.withChildren(...)` (the seam's form of 2026-11-30)
         e @ (SqlExpr::Tagged { .. } | SqlExpr::TaggedList { .. }) => build::tagged_mapped(e, unqualify),
@@ -516,9 +517,10 @@ fn unwrap_elem_refs(e: SqlExpr, elem: &str) -> SqlExpr {
         SqlExpr::CompactList { list, .. } => build::compact_list(unwrap_elem_refs(*list, elem)),
         // main's `r.withChildren(...)`: a raise's text, the element's references under its operands unwrapped (main's
         // at 8d6bc27c5)
-        SqlExpr::RaiseText { kind, operands } => SqlExpr::RaiseText {
+        SqlExpr::RaiseText { kind, operands, among } => SqlExpr::RaiseText {
             kind,
             operands: all(operands),
+            among,
         },
         // main's `tg.withChildren(...)` and `tl.withChildren(...)` (the seam's form of 2026-11-30)
         e @ (SqlExpr::Tagged { .. } | SqlExpr::TaggedList { .. }) => {

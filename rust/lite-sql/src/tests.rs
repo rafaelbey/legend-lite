@@ -220,7 +220,72 @@ fn round_trip<T>(text: &str, read: fn(&Obj) -> Result<T, Error>, write: fn(&T) -
     assert_eq!(to_compact(&node), text, "the sample is not compact MirJson");
     let value = read(node.as_obj().unwrap()).unwrap_or_else(|e| panic!("{e}: {text}"));
     assert_eq!(to_compact(&write(&value)), text);
+    // ... and NO KEY IS DROPPED (stage R, step R3): every object of the sample, given a key no record has, is refused
+    // by that key's name -- so every sample of every `every_*_round_trips` test below, which between them hold every
+    // tag of every kind, proves the rule for its objects
+    no_key_is_dropped(&node, read);
     value
+}
+
+/// A key no record of main's has.
+const NO_KEY: &str = "noSuchKey";
+
+/// How many objects `node` holds that are RECORDS (a map's object -- `storedTypes`, by column -- has names for keys).
+fn records(node: &Node, under: Option<&str>) -> usize {
+    match node {
+        Node::Obj(o) => {
+            usize::from(under != Some("storedTypes")) + o.iter().map(|(k, v)| records(v, Some(k))).sum::<usize>()
+        }
+        Node::Arr(items) => items.iter().map(|v| records(v, under)).sum(),
+        _ => 0,
+    }
+}
+
+/// `node` with [`NO_KEY`] put in its `at`-th record (in the order [`records`] counts), first or last among its keys.
+fn with_no_key(node: &Node, under: Option<&str>, at: &mut isize, first: bool) -> Node {
+    match node {
+        Node::Obj(o) => {
+            let here = under != Some("storedTypes") && {
+                *at -= 1;
+                *at == -1
+            };
+            let mut out = Obj::new();
+            if here && first {
+                out.insert(NO_KEY, Node::Null);
+            }
+            for (k, v) in o.iter() {
+                out.insert(k, with_no_key(v, Some(k), at, first));
+            }
+            if here && !first {
+                out.insert(NO_KEY, Node::Bool(true));
+            }
+            Node::Obj(out)
+        }
+        Node::Arr(items) => Node::Arr(items.iter().map(|v| with_no_key(v, under, at, first)).collect()),
+        other => other.clone(),
+    }
+}
+
+/// Every record of `node` (the first 300 and the last 300 of a sample that holds more), given a key that is none of
+/// its kind's, is refused by that key's name; the number of records held to it.
+fn no_key_is_dropped<T>(node: &Node, read: fn(&Obj) -> Result<T, Error>) -> usize {
+    let n = records(node, None);
+    let mut held = 0;
+    for i in (0..n).filter(|i| *i < 300 || *i + 300 >= n) {
+        for first in [true, false] {
+            let mutated = with_no_key(node, None, &mut (i as isize), first);
+            match read(mutated.as_obj().unwrap()) {
+                Err(e) if e.0.starts_with(&format!("unknown key '{NO_KEY}' of ")) => {}
+                Err(e) => panic!("record {i} of {n} with a key of no record's: refused, not by the key: {}", e.0),
+                Ok(_) => panic!(
+                    "record {i} of {n} was read with a key of no record's DROPPED: {}",
+                    to_compact(&mutated)
+                ),
+            }
+        }
+        held += 1;
+    }
+    held
 }
 
 fn expr(text: &str) -> SqlExpr {
@@ -1791,10 +1856,10 @@ fn a_raise_text_is_its_kind_and_its_operands() {
             &[("kind", &s("USER_FAIL")), ("operands", &a(&[&str_lit("boom")]))],
         )
     };
-    let SqlExpr::RaiseText { kind, operands } = expr(&raise(&typed(&scalar("VARCHAR"), false))) else {
+    let SqlExpr::RaiseText { kind, operands, among } = expr(&raise(&typed(&scalar("VARCHAR"), false))) else {
         panic!()
     };
-    assert_eq!((kind, operands.len()), (RaiseKind::UserFail, 1));
+    assert_eq!((kind, operands.len(), among.len()), (RaiseKind::UserFail, 1, 0));
     // its fact is read and dropped (Java's RaiseText has none): always VARCHAR, never null
     let node = parse_with_depth(&raise(&unknown_fact()), MAX_DEPTH).unwrap();
     let read = read_expr(node.as_obj().unwrap()).unwrap();
@@ -2399,37 +2464,157 @@ fn the_sources_held_and_deployed_are_refused_under_the_swap() {
     }
 }
 
-/// LOUD TEMPORARIES until step R3's replay: the keys main's MirJson (and the seam's DDL codec) write since
-/// e1ec68ff6f that this reader read past without a word -- each an error naming the key; absent, the old reading.
+/// NO KEY IS DROPPED (stage R, step R3; the coordinator's call under ruling 72): a key of an object that this reader
+/// does not read is refused by its name. Every sample of every `every_*_round_trips` test is held to it, object by
+/// object ([`round_trip`]); here the rule's own wording and its edges.
 #[test]
-fn the_keys_not_replayed_yet_are_errors_that_name_them() {
-    let raise = e(
-        "raiseText",
-        &typed(&scalar("VARCHAR"), false),
+fn a_key_of_no_record_is_refused_by_name_and_never_dropped() {
+    let parsed = |text: &str| parse_with_depth(text, MAX_DEPTH).unwrap();
+    // a query that reads a table: the select, its projection, the expression, each fact and type, each output column,
+    // the source and its quoting -- every record of it; the stored types are a map (its keys are columns' names)
+    let text = select_from(&table());
+    let node = parsed(&text);
+    let held = no_key_is_dropped(&node, read_query);
+    assert_eq!(held, records(&node, None));
+    assert!(held >= 12, "{held} records");
+    // the wording: the key, and the kind of the object that holds it (its tag; an object with none is "an object")
+    let with = |text: &str, at: &str, key: &str| text.replacen(at, &format!("{at}\"{key}\":1,"), 1);
+    assert_eq!(
+        refusal(&with(&text, "{\"_type\":\"select\",", "sample"), read_query),
+        "unknown key 'sample' of a 'select': the Rust SQL layer's reader does not read it (refused by name, never \
+         dropped)"
+    );
+    assert_eq!(
+        refusal(&with(&text, "{\"schema\":false,", "catalog"), read_query),
+        "unknown key 'catalog' of an object: the Rust SQL layer's reader does not read it (refused by name, never \
+         dropped)"
+    );
+    // a key one kind reads is no key of another: a dual source has no alias
+    assert_eq!(
+        refusal(&t("dual", &[("alias", &s("d"))]), read_source),
+        "unknown key 'alias' of a 'dual': the Rust SQL layer's reader does not read it (refused by name, never dropped)"
+    );
+    // the reader's own refusals come first: what is wrong with what it reads, then what it does not read
+    assert_eq!(
+        refusal(&t("nope", &[("sample", "1")]), read_source),
+        "unknown source tag 'nope'"
+    );
+    // a map's keys are names, not components: a stored column of any name is read
+    let stored = with(&text, "\"storedTypes\":{", "noSuchKey");
+    assert_eq!(refusal(&stored, read_query), "expected a JSON object");
+    // a reference into the seam's type table holds its entry's number and nothing else
+    {
+        let entry = parsed(&t("array", &[("element", &t("array", &[("element", &scalar("BIGINT"))]))]));
+        let _open = TypeTable::open(&[entry]).unwrap();
+        let reference = parsed(r#"{"_type":"ref","n":0}"#);
+        assert!(read_type(reference.as_obj().unwrap()).is_ok());
+        let stray = parsed(r#"{"_type":"ref","n":0,"m":1}"#);
+        assert_eq!(
+            read_type(stray.as_obj().unwrap()).unwrap_err().0,
+            "unknown key 'm' of a 'ref': the Rust SQL layer's reader does not read it (refused by name, never dropped)"
+        );
+    }
+    // the two keys of a frozen plan's parameter that main's reader reads nothing of are known, and not read
+    let frozen = e(
+        "planParam",
+        &unknown_fact(),
         &[
-            ("kind", &s("USER_FAIL")),
-            ("operands", &a(&[&str_lit("boom")])),
-            ("among", &a(&[&o(&[("operand", "0"), ("texts", &a(&[&s("x")]))])])),
+            ("name", &s("n")),
+            ("kind", &s("FLOAT")),
+            ("optional", "false"),
+            ("enumMapFn", "null"),
+            ("byValue", "null"),
         ],
     );
-    assert_eq!(refusal(&raise, read_expr), "raiseText.among is not replayed yet (stage R, R3)");
+    assert!(read_expr(parsed(&frozen).as_obj().unwrap()).is_ok());
+}
 
+/// The four keys main's MirJson (and the seam's DDL codec) write since e1ec68ff6f, each read or refused in its area
+/// (stage R, step R3: they were loud temporaries of step R2).
+#[test]
+fn the_keys_of_mains_tip_are_read_or_are_refused_with_the_landing() {
+    // a raise's `among`: read, written back (an entry's keys in this writer's order), sorted by place as Java's
+    // TreeMap; absent, the raise as it always was
+    let entry = |operand: &str, texts: &[&str]| {
+        let texts: Vec<String> = texts.iter().map(|t| s(t)).collect();
+        let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+        o(&[("operand", operand), ("texts", &a(&texts))])
+    };
+    let raise = |among: &str| {
+        e(
+            "raiseText",
+            &typed(&scalar("VARCHAR"), false),
+            &[
+                ("kind", &s("USER_FAIL")),
+                ("operands", &a(&[&str_lit("boom"), &str_lit("bang")])),
+                ("among", among),
+            ],
+        )
+    };
+    let SqlExpr::RaiseText { among, .. } = expr(&raise(&a(&[&entry("0", &["x", "y"]), &entry("1", &[])]))) else {
+        panic!()
+    };
+    assert_eq!(
+        among.into_iter().collect::<Vec<_>>(),
+        [(0, vec!["x".to_owned(), "y".to_owned()]), (1, vec![])]
+    );
+    // Java's `Map.of("operand", .., "texts", ..)` writes its two keys in the JVM's order: either is read; and the
+    // places are written back sorted
+    let swapped = raise(&a(&[
+        &o(&[("texts", &a(&[&s("b")])), ("operand", "1")]),
+        &o(&[("texts", &a(&[&s("a")])), ("operand", "0")]),
+    ]));
+    let node = parse_with_depth(&swapped, MAX_DEPTH).unwrap();
+    let read = read_expr(node.as_obj().unwrap()).unwrap();
+    assert_eq!(
+        to_compact(&write_expr(&read)),
+        raise(&a(&[&entry("0", &["a"]), &entry("1", &["b"])]))
+    );
+    // an entry's own keys are held too
+    let stray = raise(&a(&[&o(&[("operand", "0"), ("texts", "[]"), ("text", "[]")])]));
+    assert_eq!(
+        refusal(&stray, read_expr),
+        "unknown key 'text' of an object: the Rust SQL layer's reader does not read it (refused by name, never dropped)"
+    );
+
+    // a name's quoting in a catalog: only the landing of a batch in a catalog builds one -- refused with it
     let in_a_catalog = o(&[
         ("schema", "false"),
         ("table", "false"),
         ("in", &o(&[("name", &s("lake")), ("schema", &s("main"))])),
     ]);
+    let landing = |what: &str| {
+        format!(
+            "{what} is not in the Rust SQL layer yet: refused under the swap [landing] (--//core_rust:swap; ruling \
+             71); main's Java answers it with the flag unset"
+        )
+    };
+    let quoting_in = landing(
+        "a table of a catalog beside the connection's own database (a name's quoting 'in', which only the landing of \
+         a batch in a catalog builds)",
+    );
     let drop = t(
         "dropTable",
         &[("schema", "null"), ("table", &s("T")), ("quoting", &in_a_catalog)],
     );
-    assert_eq!(refusal(&drop, read_ddl), "quoting.in is not replayed yet (stage R, R3)");
+    assert_eq!(refusal(&drop, read_ddl), quoting_in);
     let delete = t(
         "deleteAll",
         &[("schema", "null"), ("table", &s("T")), ("quoting", &in_a_catalog)],
     );
-    assert_eq!(refusal(&delete, read_dml), "quoting.in is not replayed yet (stage R, R3)");
+    assert_eq!(refusal(&delete, read_dml), quoting_in);
+    let node = parse_with_depth(&delete, MAX_DEPTH).unwrap();
+    assert!(crate::swap_refusal::is_refusal(&read_dml(node.as_obj().unwrap()).unwrap_err()));
+    // ... and a null one is none (Java's `getObjOr("in", null)`)
+    let none = o(&[("schema", "false"), ("table", "false"), ("in", "null")]);
+    let node = parse_with_depth(
+        &t("deleteAll", &[("schema", "null"), ("table", &s("T")), ("quoting", &none)]),
+        MAX_DEPTH,
+    )
+    .unwrap();
+    assert!(read_dml(node.as_obj().unwrap()).is_ok());
 
+    // a table made only where there is none: read (Java's `getBoolOr("ifNotExists", false)`), written only when set
     let table = |extra: &[(&str, &str)]| {
         let q = quoting();
         let mut fields = vec![
@@ -2442,13 +2627,14 @@ fn the_keys_not_replayed_yet_are_errors_that_name_them() {
         fields.extend_from_slice(extra);
         t("createTable", &fields)
     };
-    assert_eq!(
-        refusal(&table(&[("ifNotExists", "true")]), read_ddl),
-        "createTable.ifNotExists is not replayed yet (stage R, R3)"
-    );
-    let node = parse_with_depth(&table(&[]), MAX_DEPTH).unwrap();
-    assert!(read_ddl(node.as_obj().unwrap()).is_ok());
+    let made = round_trip(&table(&[("ifNotExists", "true")]), read_ddl, write_ddl);
+    assert!(matches!(made, SqlDdl::CreateTable { if_not_exists: true, .. }));
+    let plain = round_trip(&table(&[]), read_ddl, write_ddl);
+    assert!(matches!(plain, SqlDdl::CreateTable { if_not_exists: false, .. }));
+    let node = parse_with_depth(&table(&[("ifNotExists", "false")]), MAX_DEPTH).unwrap();
+    assert_eq!(to_compact(&write_ddl(&read_ddl(node.as_obj().unwrap()).unwrap())), table(&[]));
 
+    // a schema made in a catalog: the landing's too
     let schema = t(
         "createSchema",
         &[
@@ -2457,7 +2643,13 @@ fn the_keys_not_replayed_yet_are_errors_that_name_them() {
             ("in", &o(&[("name", &s("lake")), ("schema", &s("main"))])),
         ],
     );
-    assert_eq!(refusal(&schema, read_ddl), "createSchema.in is not replayed yet (stage R, R3)");
+    assert_eq!(
+        refusal(&schema, read_ddl),
+        landing(
+            "a schema made in a catalog beside the connection's own database (a createSchema's 'in', which only the \
+             landing of a batch in a catalog builds)"
+        )
+    );
     // createSchema's own ifNotExists (written when false since 94bae0851c) is read as before
     let plain = t(
         "createSchema",

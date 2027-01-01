@@ -820,7 +820,8 @@ impl AnsiSqlRenderer for MongoDb {
             SqlExpr::CompactList { list, .. } => return self.compact_list(w, list, parent_prec),
             // a raise's message where a raise is not, written as a raise's is (Java's raiseMessage; main's raises as
             // sites, merged 2026-11-30)
-            SqlExpr::RaiseText { kind, operands } => {
+            SqlExpr::RaiseText { kind, operands, among } => {
+                crate::refusal::among_not_written(among)?;
                 let message = self.raise_message(*kind, operands)?;
                 return self.expr(w, &message, parent_prec);
             }

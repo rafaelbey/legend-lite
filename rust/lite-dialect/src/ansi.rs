@@ -283,9 +283,10 @@ pub fn raised<'a, D: AnsiSqlRenderer>(d: &D, r#fn: SqlFn, args: &'a [SqlExpr]) -
     if r#fn != SqlFn::Error {
         return Ok(Cow::Borrowed(args));
     }
-    let Some(SqlExpr::RaiseText { kind, operands }) = args.first() else {
+    let Some(SqlExpr::RaiseText { kind, operands, among }) = args.first() else {
         return Ok(Cow::Borrowed(args));
     };
+    crate::refusal::among_not_written(among)?;
     let mut out = args.to_vec();
     out[0] = d.raise_message(*kind, operands)?;
     Ok(Cow::Owned(out))
@@ -343,6 +344,7 @@ pub fn judged_raise<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, kept: i64) -> 
         vec![SqlExpr::RaiseText {
             kind: RaiseKind::JudgedInstantNotHeld,
             operands: vec![crate::build::string_lit(d.product()), crate::build::int_lit(kept)],
+            among: Default::default(),
         }],
     );
     d.raise_as(w, &raise, &SqlType::Scalar(Scalar::Timestamp))
@@ -365,6 +367,7 @@ pub fn judged_range_raise<D: AnsiSqlRenderer>(
                 crate::build::string_lit(first),
                 crate::build::string_lit(last),
             ],
+            among: Default::default(),
         }],
     );
     d.raise_as(w, &raise, &SqlType::Scalar(Scalar::Timestamp))
@@ -1200,6 +1203,7 @@ pub fn checked_one<D: AnsiSqlRenderer>(
             vec![SqlExpr::RaiseText {
                 kind: RaiseKind::SizeNotMultiplicity,
                 operands,
+                among: Default::default(),
             }],
         )
     };
@@ -1510,7 +1514,8 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
         SqlExpr::Tagged { r#type, candidates, .. } => return Err(tagged_reached(candidates.len(), r#type)),
         // a raise's message where a raise is not, written as a raise's is (Java's raiseMessage; main's raises as sites,
         // merged 2026-11-30)
-        SqlExpr::RaiseText { kind, operands } => {
+        SqlExpr::RaiseText { kind, operands, among } => {
+            crate::refusal::among_not_written(among)?;
             let message = d.raise_message(*kind, operands)?;
             return d.expr(w, &message, parent_prec);
         }
@@ -2173,7 +2178,14 @@ pub fn is_parse_float(value: &SqlExpr, target: &SqlType, reason: Reason) -> bool
 
 /// `ERROR` of `kind`'s raise over `operands` (Java's `SqlExpr.Call.of(ERROR, new SqlExpr.RaiseText(kind, operands))`).
 pub fn raise_call(kind: lite_sql::RaiseKind, operands: Vec<SqlExpr>) -> SqlExpr {
-    crate::build::call(SqlFn::Error, vec![SqlExpr::RaiseText { kind, operands }])
+    crate::build::call(
+        SqlFn::Error,
+        vec![SqlExpr::RaiseText {
+            kind,
+            operands,
+            among: Default::default(),
+        }],
+    )
 }
 
 /// Java's `guardedParseFloat` (main's Phase 8): `s` held to legend-pure's parseFloat grammar in this dialect's own
@@ -2693,6 +2705,7 @@ pub fn frame_guarded(e: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
             vec![SqlExpr::RaiseText {
                 kind,
                 operands: Vec::new(),
+                among: Default::default(),
             }],
         )
     };
@@ -3285,6 +3298,7 @@ pub fn placeholder<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, p: &PlanParam<'
                 crate::build::string_lit(d.product()),
                 crate::build::int_lit(i64::from(kept)),
             ],
+            among: Default::default(),
         }],
     );
     let value = |w: &mut SqlWriter| -> Result<(), Refusal> {
@@ -3687,12 +3701,15 @@ pub fn render_ddl<D: AnsiSqlRenderer>(d: &D, ddl: &SqlDdl) -> Result<String, Ref
             quoting,
             columns,
             temporary,
+            if_not_exists,
         } => {
             let mut sb = String::from(if *temporary {
                 "Create Temporary Table "
             } else {
                 "Create Table "
             });
+            // main's CreateTable.ifNotExists (e1ec68ff6f): `.append(ct.ifNotExists() ? "if not exists " : "")`
+            sb.push_str(if *if_not_exists { "if not exists " } else { "" });
             sb.push_str(&ddl_qualified(d, schema.as_deref(), table, *quoting));
             sb.push('(');
             sb.push_str(&d.ddl_columns(columns)?);
@@ -4026,6 +4043,7 @@ pub fn csv_record_check<D: AnsiSqlRenderer>(d: &D, width: usize) -> Result<Strin
                 vec![SqlExpr::RaiseText {
                     kind: RaiseKind::CsvTooWide,
                     operands: vec![crate::build::int_lit(width_lit)],
+                    among: Default::default(),
                 }],
             ),
         )],

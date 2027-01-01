@@ -795,11 +795,22 @@ matched exactly (a subclass not listed is not its parent's kind):
 
 A MIR reading failure is `ILLEGAL_ARGUMENT`, its message the reader's -- but a PLACED REFUSAL UNDER THE SWAP that the
 reader meets (stage R, 2027-01-01; rulings 71 and 72: the sources `held`, area `deephaven`, and `deployed`, area
-`deployed-read`; `lite_sql::swap_refusal`), which is `NOT_IMPLEMENTED`: `<what> is not in the Rust SQL layer yet:
-refused under the swap [<area>] (--//core_rust:swap; ruling <n>); main's Java answers it with the flag unset`. The
-keys main's MirJson and the seam's DDL codec write since `e1ec68ff6f` that the reader does not read yet are LOUD
-TEMPORARIES until step R3's replay, `ILLEGAL_ARGUMENT`: `<key> is not replayed yet (stage R, R3)` for
-`raiseText.among`, `quoting.in`, `createTable.ifNotExists`, `createSchema.in`.
+`deployed-read`; a name's quoting `in` and a createSchema's `in`, a catalog beside the connection's own database, which
+only the landing of a batch in a catalog builds, area `landing`; `lite_sql::swap_refusal`), which is
+`NOT_IMPLEMENTED`: `<what> is not in the Rust SQL layer yet: refused under the swap [<area>] (--//core_rust:swap;
+ruling <n>); main's Java answers it with the flag unset`.
+
+NO KEY IS DROPPED (stage R, step R3; the coordinator's call under ruling 72). A key of a MIR object that the reader
+does not read is `ILLEGAL_ARGUMENT`: `unknown key '<key>' of a '<tag>'` (`of an object` where the object has no tag)
+`: the Rust SQL layer's reader does not read it (refused by name, never dropped)` -- so a component main's records
+gain is a refusal that names it until the reader reads it, and never a statement written without it. The rule is
+the reader's own (`lite-sql/src/read.rs`, `Keyed`: every object is read through getters that mark the key asked
+for), held by `lite-sql`'s unit tests over every tag's sample and by `mir_round_trip_test` over every kind of
+object the frozen statements hold. The keys main's MirJson and the seam's DDL codec write since `e1ec68ff6f`:
+`createTable.ifNotExists` is read and written (`if not exists `; BigQuery's `IF NOT EXISTS `); `raiseText.among`
+is read and carried to the renderer, where the base does not write it yet -- `ILLEGAL_ARGUMENT`,
+`raiseText.among is not replayed yet (stage R, R3)` (the base renderer's replay closes it); `quoting.in` and
+`createSchema.in` are the landing's placed refusal above.
 
 The first thirteen classes are every class the dialects' code throws (2026-12-23, stage S, S2: until then the last five
 were `INTERNAL` with the class in the message, and the JVM rethrew an `IllegalStateException` where main throws the

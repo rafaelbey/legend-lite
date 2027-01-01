@@ -565,6 +565,7 @@ fn checked(condition: SqlExpr, otherwise: SqlExpr) -> SqlExpr {
         vec![SqlExpr::RaiseText {
             kind: lite_sql::RaiseKind::DivideByZero,
             operands: Vec::new(),
+            among: Default::default(),
         }],
     );
     build::case_reason(
