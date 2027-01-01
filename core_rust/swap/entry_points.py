@@ -47,6 +47,7 @@ DOORS = {} if SQL else {
     ('PmcdParser', 'requireCleanHeader'): "the overlay's own check over TokenStream.SectionHeader (no parsing; main's words)",
     ('SpecParser', 'parse(Ljava/lang/String;'): 'RustParsers.spec -> lite-ffi `spec` -> lite_front::doors::spec',
     ('SpecParser', 'parse(Lcom/legend/lexer/TokenStream;'): 'RustParsers.tokenEntry -> lite-ffi `tokenSpec` -> lite_front::probes::token_entry',
+    ('SpecParser', 'parseTestValue'): 'RustParsers.tokenEntry -> lite-ffi `tokenTestValue` -> lite_front::probes::token_entry',
     ('SpecParser', 'parseLambda'): 'RustParsers.lambda -> lite-ffi `lambda` -> lite_front::doors::lambda_at',
     ('SpecParser', 'lambdaJson'): 'RustParsers.lambdaJson -> lite-ffi `lambdaJson` -> lite_front::doors::lambda_json',
     ('SpecParser', 'parseCodeBlock(Ljava/lang/String;'): 'RustParsers.block -> lite-ffi `block` -> lite_front::doors::block',

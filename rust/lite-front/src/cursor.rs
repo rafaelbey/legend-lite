@@ -1221,21 +1221,11 @@ pub trait Cursor<'s> {
                     if self.dialect().refuses_platform_dialect() && !self.text().contains(&u16::from(b'\n')) {
                         return Err(self.error(jcat!("Unexpected token '", self.text(), "'")));
                     }
-                    let d_tok = self.pos();
                     let raw = self.text();
                     let value = doc_string_value(raw, place_at(self.tokens(), self.pos()))?;
                     let multi_line = is_text_block(raw);
                     self.advance()?;
-                    let d = self.doc_string_span(d_tok);
-                    let s = self.span_of(t_s, t_s);
-                    let span = SourceInfo {
-                        source_id: s.source_id,
-                        start_line: s.start_line,
-                        start_column: s.start_column,
-                        end_line: d.end_line,
-                        end_column: d.end_column,
-                    };
-                    (value, multi_line, span)
+                    (value, multi_line, self.span_of(t_s, self.pos() - 1))
                 } else {
                     let quoted = self.slack_text();
                     self.expect(T::STRING)?;
@@ -1283,24 +1273,11 @@ pub trait Cursor<'s> {
 
     // ---------------------------------------------------------------- spans
 
-    /// `docStringSpan`: a `'''` token's single-line column arithmetic over its raw length.
-    fn doc_string_span(&self, tok: usize) -> SourceInfo {
-        crate::stack::check();
-        let ts = self.tokens();
-        let raw_len = (ts.end(tok) - ts.start(tok)) as i32;
-        let (line, col) = (ts.start_line(tok) as i32, ts.start_column(tok) as i32);
-        SourceInfo {
-            source_id: self.span_source_id(),
-            start_line: line,
-            start_column: col,
-            end_line: line,
-            end_column: col + raw_len - 1,
-        }
-    }
-
-    /// `spanOf(fromTok, toTok)`: 1-based, end inclusive; a span ending on a path literal ends on its start line, its
-    /// column the token's start column plus its raw length (the engine's one-token `NAVIGATION_PATH_BLOCK`). A cursor
-    /// over a re-lexed island overrides it ([`IslandCursor`]), reaching this one as [`base_span_of`].
+    /// `spanOf(fromTok, toTok)`: 1-based, end inclusive, its end the engine's own arithmetic (main at `e1ec68ff6f`,
+    /// `TokenStreamCursor.java:1216-1225`; item C1 of stage R): on the line the last token STARTS on, at that token's
+    /// column plus its length, over several lines too (a multi-line string, a `'''` literal, a path literal); an
+    /// island is several tokens of the engine's lexer, so a span ending on one ends where its last character stands.
+    /// A cursor over a re-lexed island overrides it ([`IslandCursor`]), reaching this one as [`base_span_of`].
     fn span_of(&self, from: usize, to: usize) -> SourceInfo {
         base_span_of(self, from, to)
     }
@@ -1417,7 +1394,7 @@ pub trait Cursor<'s> {
 pub fn base_span_of<'s, C: Cursor<'s> + ?Sized>(c: &C, from: usize, to: usize) -> SourceInfo {
     crate::stack::check();
     let ts = c.tokens();
-    if ts.ty(to) == T::PATH_LITERAL {
+    if !matches!(ts.ty(to), T::TDS_LITERAL | T::ISLAND_CONTENT) {
         return SourceInfo {
             source_id: c.span_source_id(),
             start_line: ts.start_line(from) as i32,
@@ -1663,12 +1640,9 @@ impl<'t, 's> ElementCursor<'t, 's> {
             if self.dialect.refuses_platform_dialect() && !self.text().contains(&u16::from(b'\n')) {
                 return Err(self.error(jcat!("Unexpected token '", self.text(), "'")));
             }
-            let d_tok = self.pos;
             let raw = self.text();
             let value = doc_string_value(raw, place_at(self.tokens(), self.pos()))?;
             self.advance()?;
-            let d = self.doc_string_span(d_tok);
-            let s = self.span_of(start, start);
             return Ok(PTaggedValue {
                 tag: Box::new(PTag {
                     profile,
@@ -1678,13 +1652,7 @@ impl<'t, 's> ElementCursor<'t, 's> {
                 }),
                 value: JStr(value),
                 multi_line: is_text_block(raw),
-                source_information: boxed(SourceInfo {
-                    source_id: s.source_id,
-                    start_line: s.start_line,
-                    start_column: s.start_column,
-                    end_line: d.end_line,
-                    end_column: d.end_column,
-                }),
+                source_information: self.span(start, self.pos - 1),
             });
         }
         let raw_value = self.consume(T::STRING)?;

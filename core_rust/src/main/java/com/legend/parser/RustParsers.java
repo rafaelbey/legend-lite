@@ -102,8 +102,10 @@ public interface RustParsers {
     /**
      * {@link SpecParser}'s entries over a caller's token stream, read by the Rust expression parser from the tokens
      * as Java lexed them (their types and offsets, over the stream's whole source): {@code entry} is
-     * {@code tokenSpec} ({@code SpecParser.parse(tokens, dialect)}, a one-element list), {@code tokenBlock}
-     * ({@code parseCodeBlock}) or {@code tokenInstanceData} ({@code parseInstanceData}). The error is thrown as its
+     * {@code tokenSpec} ({@code SpecParser.parse(tokens, dialect)}, a one-element list), {@code tokenTestValue}
+     * ({@code SpecParser.parseTestValue(tokens, dialect)}, a one-element list), {@code tokenBlock}
+     * ({@code parseCodeBlock}) or {@code tokenInstanceData} ({@code parseInstanceData}). The stream's line shift
+     * (main's {@code TokenStream.lexRange(from, to, linesUp)}) travels with it. The error is thrown as its
      * class: a {@link ParseException} where Java raises one; and where Java's parser lets a raw JDK exception out
      * (an impossible date with a zone: main's {@code java.time.DateTimeException}), the placed {@link ParseException}
      * {@link SpecParser#parse(String, GrammarLevel)} answers for the same text (rust/lite-front/PARITY.md row 3; a

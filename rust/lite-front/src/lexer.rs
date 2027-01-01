@@ -267,6 +267,11 @@ pub struct TokenStream<'a> {
     /// text's length, a range's end. `None` for a window that stops short of its stream's last token, whose end is no
     /// end of the input (the user's ruling 18 of 2026-11-09, docs/rust-port/PHASE2.md section 6).
     input_end: Option<usize>,
+    /// How many lines above its place every position of this stream is reported (Java's `linesUp`, main at
+    /// `e1ec68ff6f`): 0 but for a range upstream reads from a line above the one its text starts on -- an
+    /// aggregate's lambda, read from the line of its `~modelOperation` ([`TokenStream::lex_range_up`]). Lines only:
+    /// a column is the source's own.
+    lines_up: usize,
     line_index: OnceCell<Rc<LineIndex>>,
     /// The line the last [`TokenStream::line_of`] answered (0-based): a position's line and column are asked as a
     /// pair, and a parse asks them in the text's order, so the next ask is most often of the same line.
@@ -377,13 +382,24 @@ impl<'a> TokenStream<'a> {
         self.line_index.get_or_init(|| Rc::new(LineIndex::of(self.source)))
     }
 
-    /// 1-based line of a source offset (Java's `lineOf`: a binary search over the line index).
+    /// 1-based line of a source offset (Java's `lineOf`: a binary search over the line index), reported
+    /// [`TokenStream::lines_up`] lines above its place.
     pub fn line_of(&self, offset: usize) -> usize {
+        self.line_index_of(offset) + 1 - self.lines_up
+    }
+
+    /// The lines every position is reported above its place (Java's `linesUp`).
+    pub fn lines_up(&self) -> usize {
+        self.lines_up
+    }
+
+    /// Which line of the source holds `offset`, the first being 0 (Java's `lineIndex`).
+    fn line_index_of(&self, offset: usize) -> usize {
         let ls = self.line_starts();
         // the line last answered, when the offset is on it still: the search's own answer, without the search
         let last = self.last_line.get();
         if ls[last] <= offset && ls.get(last + 1).is_none_or(|&next| offset < next) {
-            return last + 1;
+            return last;
         }
         let (mut lo, mut hi) = (0usize, ls.len() - 1);
         while lo < hi {
@@ -395,13 +411,13 @@ impl<'a> TokenStream<'a> {
             }
         }
         self.last_line.set(lo);
-        lo + 1
+        lo
     }
 
     /// 1-based column of a source offset in CODE POINTS (Java's `columnOf`: `codePointCount(lineStart, offset) + 1`,
     /// a surrogate pair one column, a lone surrogate one each) -- the column an error names.
     pub fn column_of(&self, offset: usize) -> usize {
-        let line_start = self.line_starts()[self.line_of(offset) - 1];
+        let line_start = self.line_starts()[self.line_index_of(offset)];
         if offset > self.source.len() {
             // no offset of a text: the scan itself answers (it stops the parse, as it always has)
             return code_point_count(self.source, line_start, offset) + 1;
@@ -419,13 +435,14 @@ impl<'a> TokenStream<'a> {
             let tokens = self.tokens();
             let n = tokens.len();
             let mut out = Vec::with_capacity(n);
-            let mut line = if n > 0 { self.line_of(tokens[0].start()) - 1 } else { 0 };
+            let mut line = if n > 0 { self.line_index_of(tokens[0].start()) } else { 0 };
+            let up = self.lines_up;
             for t in tokens {
                 let (s, end) = (t.start(), t.end());
                 while line + 1 < ls.len() && ls[line + 1] <= s {
                     line += 1;
                 }
-                let sl = line + 1;
+                let sl = line + 1 - up;
                 let sc = s - ls[line] + 1;
                 // Java: Math.max(s, ends[i] - 1), in ints (an end of 0 gives -1, below any start)
                 let e = if end == 0 { s } else { s.max(end - 1) };
@@ -434,7 +451,7 @@ impl<'a> TokenStream<'a> {
                     eline += 1;
                 }
                 // a line, a column: at most the source's length and one, which is within u32 (`tokenize_range`)
-                out.push([sl as u32, sc as u32, (eline + 1) as u32, (e - ls[eline] + 1) as u32]);
+                out.push([sl as u32, sc as u32, (eline + 1 - up) as u32, (e - ls[eline] + 1) as u32]);
             }
             out
         })
@@ -474,6 +491,7 @@ impl<'a> TokenStream<'a> {
             section_headers: Rc::clone(&self.section_headers),
             skipped_sections: Rc::clone(&self.skipped_sections),
             input_end: if to == self.count() { self.input_end } else { None },
+            lines_up: self.lines_up,
             line_index,
             last_line: Cell::new(0),
             positions: OnceCell::new(),
@@ -485,7 +503,11 @@ impl<'a> TokenStream<'a> {
     /// carries no section header and no skipped section (an expression's parse reads neither), and it is a WINDOW
     /// ([`TokenStream::input_end`] is `None`): Java's stream does not say whether it runs to the end of its input, and
     /// an error past a window's last token is placed where Java's own cursor places it, at that token's end.
-    pub fn of_tokens(source: &'a [u16], tokens: Vec<Token>) -> TokenStream<'a> {
+    ///
+    /// `lines_up` is Java's `linesUp` of the stream (main at `e1ec68ff6f`: a range lexed with a line shift, an
+    /// aggregate's lambda), which the caller holds to the line its first token stands on: no line is reported above
+    /// the first.
+    pub fn of_tokens(source: &'a [u16], tokens: Vec<Token>, lines_up: usize) -> TokenStream<'a> {
         assert!(
             source.len() < u32::MAX as usize,
             "a source of u32::MAX UTF-16 units or more: longer than any Java String"
@@ -498,6 +520,7 @@ impl<'a> TokenStream<'a> {
             section_headers: Rc::new(Vec::new()),
             skipped_sections: Rc::new(Vec::new()),
             input_end: None,
+            lines_up,
             line_index: OnceCell::new(),
             last_line: Cell::new(0),
             positions: OnceCell::new(),
@@ -519,10 +542,19 @@ impl<'a> TokenStream<'a> {
     /// The characters `[from, to)` of this stream's source lexed again in normal mode (Java's `lexRange`): an
     /// island's content, its offsets the source's own, its line index this stream's, shared.
     pub fn lex_range(&self, from: usize, to: usize) -> Result<TokenStream<'a>, String> {
+        self.lex_range_up(from, to, 0)
+    }
+
+    /// [`TokenStream::lex_range`] with every position reported `lines_up` lines above its place, on top of this
+    /// stream's own shift (Java's `lexRange(from, to, linesUp)`, main at `e1ec68ff6f`): a range upstream reads from a
+    /// line above the one its text starts on. The caller's shift is at most the lines between that line and the
+    /// range's own, so no line is reported above the first.
+    pub fn lex_range_up(&self, from: usize, to: usize, lines_up: usize) -> Result<TokenStream<'a>, String> {
         if to > self.source.len() || from > to {
             return Err(format!("lexRange({from}, {to}) outside the source"));
         }
-        let s = tokenize_range(self.source, from, to);
+        let mut s = tokenize_range(self.source, from, to);
+        s.lines_up = self.lines_up + lines_up;
         let _ = s.line_index.set(Rc::clone(self.shared_line_index()));
         Ok(s)
     }
@@ -581,6 +613,7 @@ pub fn tokenize_range(source: &[u16], from: usize, to: usize) -> TokenStream<'_>
         section_headers: Rc::new(lexer.section_headers),
         skipped_sections: Rc::new(lexer.skipped_sections),
         input_end: Some(to),
+        lines_up: 0,
         line_index: OnceCell::new(),
         last_line: Cell::new(0),
         positions: OnceCell::new(),

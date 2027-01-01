@@ -11,7 +11,7 @@ import java.util.Objects;
 
 /**
  * THE TOKEN ENTRIES' DIFFERENTIAL: {@link SpecParser} as the parser layer's shadow has it
- * ({@code src/main/java/com/legend/parser/SpecParser.java}), with its four entries over a caller's token stream
+ * ({@code src/main/java/com/legend/parser/SpecParser.java}), with its five entries over a caller's token stream
  * answered by MAIN'S JAVA ({@code JavaSpecParser}: main's SpecParser generated under that name,
  * {@code //core_rust:java_spec_parser}) while the Rust parser is asked the same call and the two are compared. Carried
  * by {@code //core_rust:parser_token_probe}, a value of the swap flag that puts this class ahead of the layer's:
@@ -159,7 +159,7 @@ public final class SpecParser {
         Object r;
         try {
             List<ValueSpecification> vs = RustParsers.provider().tokenEntry(entry, tokens, span, dialect);
-            r = entry.equals("tokenSpec") ? vs.get(0) : vs;
+            r = entry.equals("tokenSpec") || entry.equals("tokenTestValue") ? vs.get(0) : vs;
         } catch (Throwable t) {
             r = t;
         }
@@ -202,16 +202,9 @@ public final class SpecParser {
         return probed("tokenSpec", tokens, "", dialect, () -> JavaSpecParser.parse(tokens, dialect));
     }
 
-    /** A test's value (main's member at e1ec68ff6f). TEMPORARY (stage R, step R2; ended by R3): the Rust library has
-     *  no token entry for it yet, so there is nothing to compare -- main's Java (the twin) answers, and the call is
-     *  counted as made and NOT compared (the entry {@code tokenTestValue-UNPROBED}, all four counts but the first
-     *  zero), so the report shows how many calls the missing entry would have answered. */
+    /** A test's value (main's member at e1ec68ff6f; the Rust library's fifth token entry, stage R, step R3). */
     public static ValueSpecification parseTestValue(com.legend.lexer.TokenStream tokens, GrammarLevel dialect) {
-        long[] c = COUNTS.computeIfAbsent("tokenTestValue-UNPROBED\t" + caller(), k -> new long[4]);
-        synchronized (c) {
-            c[0]++;
-        }
-        return JavaSpecParser.parseTestValue(tokens, dialect);
+        return probed("tokenTestValue", tokens, "", dialect, () -> JavaSpecParser.parseTestValue(tokens, dialect));
     }
 
     public static List<ValueSpecification> parseCodeBlock(com.legend.lexer.TokenStream tokens, GrammarLevel dialect) {

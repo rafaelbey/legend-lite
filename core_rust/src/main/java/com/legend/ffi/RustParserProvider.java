@@ -217,11 +217,16 @@ public final class RustParserProvider implements RustParsers {
             throw new IllegalStateException("unreachable");
         }
         // the stream, packed (lite_front::probes::unpack_tokens): a header line of decimals -- the count, the span
-        // source id's length, each token's type ordinal, start and end -- then the span source id and the whole source
+        // source id's length, the stream's line shift, each token's type ordinal, start and end -- then the span
+        // source id and the whole source.
+        // The line shift (main at e1ec68ff6f, TokenStream.lexRange(from, to, linesUp): every position reported that
+        // many lines above its place -- an aggregate's lambda, MappingProtocolParser.parseAggLambda) is a private
+        // field of main's stream; lineOf(0) is the source's first line less the shift, so 1 - lineOf(0) is the shift.
         int n = tokens.count();
         String source = tokens.source();
-        StringBuilder packed = new StringBuilder(source.length() + spanSourceId.length() + 16 + 12 * n);
-        packed.append(n).append(' ').append(spanSourceId.length());
+        int linesUp = 1 - tokens.lineOf(0);
+        StringBuilder packed = new StringBuilder(source.length() + spanSourceId.length() + 24 + 12 * n);
+        packed.append(n).append(' ').append(spanSourceId.length()).append(' ').append(linesUp);
         for (int i = 0; i < n; i++) {
             packed.append(' ').append(tokens.type(i).ordinal()).append(' ').append(tokens.start(i)).append(' ')
                     .append(tokens.end(i));

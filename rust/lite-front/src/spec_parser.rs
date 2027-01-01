@@ -33,7 +33,8 @@ use crate::nodes::{
 };
 use crate::operator_parts::{ArithPart, BoolPart, arithmetic_part, boolean_part};
 use crate::records::{
-    AppliedFunction, CBoolean, CDate, CDecimal, CFloat, CInteger, CLatestDate, CString, CTime, ColSpec, ColSpecArray,
+    AppliedFunction, CBoolean, CByteArray, CDate, CDecimal, CFloat, CInteger, CLatestDate, CString, CTime, ColSpec,
+    ColSpecArray,
     ColumnInstance, Element, EnumValue, GqlIsland, GraphFetchLiteral, GraphFetchLiteralNode,
     GraphFetchLiteralSubTypeNode, IslandLanguage, KeyExpression, LambdaFunction, Multiplicity, NewInstance,
     NewInstanceCast, NewInstanceKeyBinding, PStereotype, PTaggedValue, PathLiteral, PathLiteralPathArg,
@@ -64,6 +65,28 @@ pub fn parse(text: &[u16], dialect: Dialect) -> Answer<ValueSpecification> {
 /// `SpecParser.parse(tokens, dialect)`: a stream (or a slice of a larger file's) as one value specification.
 pub fn parse_tokens(tokens: &TokenStream<'_>, dialect: Dialect) -> Answer<ValueSpecification> {
     SpecParser::new(tokens, JStr::default(), dialect, false).whole_line()
+}
+
+/// `SpecParser.parseTestValue(tokens, dialect)` (main at `e1ec68ff6f`, `SpecParser.java:312-394`; stage R, T1): a
+/// test's value, the whole of `tokens`, as the grammar's `primitiveValue` has it -- a literal, a signed number (ONE
+/// literal), an enumeration's value, `toBytes('...')`, or a list of those. The engine's grammar reads nothing else
+/// there and refuses at the token where the value stopped; lite's and the platform's read any expression, from the
+/// stream's first token again. What the value's own readers raise passes at every dialect.
+pub fn parse_test_value_tokens(tokens: &TokenStream<'_>, dialect: Dialect) -> Answer<ValueSpecification> {
+    crate::stack::check();
+    let mut parser = SpecParser::new(tokens, JStr::default(), dialect, false);
+    if let Some(value) = parser.primitive_value()?
+        && parser.at_end()
+    {
+        return Ok(value);
+    }
+    if dialect.refuses_lite_extensions() {
+        return Err(parser.error(jcat!(
+            "a test's value is a literal, an enumeration's value or a list of them: unexpected ",
+            parser.safe_text()
+        )));
+    }
+    parse_tokens(tokens, dialect)
 }
 
 /// `SpecParser.parseLambda(source, dialect)`: at `dialect` (the level its door names: main's J21 of the edge audit,
@@ -386,6 +409,95 @@ impl<'t, 's> SpecParser<'t, 's> {
         self.const_strings.push(scope);
     }
 
+    /// `primitiveValue()`: the value at the cursor; `None` where there is none, the cursor at the token that is not
+    /// its.
+    fn primitive_value(&mut self) -> R<Option<ValueSpecification>> {
+        crate::stack::check();
+        let open = self.pos;
+        if !self.match_tok(T::BRACKET_OPEN)? {
+            return self.primitive_value_atomic();
+        }
+        let mut values = Vec::new();
+        if !self.match_tok(T::BRACKET_CLOSE)? {
+            loop {
+                match self.primitive_value_atomic()? {
+                    Some(value) => values.push(value),
+                    None => return Ok(None),
+                }
+                if !self.match_tok(T::COMMA)? {
+                    break;
+                }
+            }
+            if !self.match_tok(T::BRACKET_CLOSE)? {
+                return Ok(None);
+            }
+        }
+        Ok(Some(collection(values, self.span(open, self.pos - 1))))
+    }
+
+    /// `primitiveValueAtomic()`: a literal, a signed integer or float as one literal, or a named value.
+    fn primitive_value_atomic(&mut self) -> R<Option<ValueSpecification>> {
+        crate::stack::check();
+        if self.at_end() {
+            return Ok(None);
+        }
+        let from = self.pos;
+        Ok(Some(match self.peek() {
+            T::INTEGER => VS::CInteger(Arc::new(self.parse_integer()?)),
+            T::FLOAT => self.parse_float()?,
+            T::DECIMAL => VS::CDecimal(Arc::new(self.parse_decimal()?)),
+            T::STRING => VS::CString(Arc::new(self.parse_string()?)),
+            T::DOC_STRING => self.parse_doc_string()?,
+            T::TRUE => self.consume_boolean(true),
+            T::FALSE => self.consume_boolean(false),
+            T::DATE => self.parse_date_or_date_time()?,
+            T::STRICTTIME => self.parse_strict_time()?,
+            sign @ (T::MINUS | T::PLUS) => {
+                self.pos += 1;
+                let number = match self.peek() {
+                    _ if self.at_end() => return Ok(None),
+                    T::INTEGER => VS::CInteger(Arc::new(self.parse_integer()?)),
+                    T::FLOAT => self.parse_float()?,
+                    _ => return Ok(None),
+                };
+                signed_literal(number, sign == T::MINUS, self.span(from, self.pos - 1))
+            }
+            _ => return self.named_primitive_value(),
+        }))
+    }
+
+    /// `namedPrimitiveValue()`: `toBytes('...')` (the string's UTF-8 in Base64, spanning the call), or an
+    /// enumeration's value (`my::E.A`, the wire's `enumValue` node: no span of the enumeration alone); `None` where
+    /// neither stands.
+    fn named_primitive_value(&mut self) -> R<Option<ValueSpecification>> {
+        crate::stack::check();
+        let from = self.pos;
+        if !is_fqn_segment_token(self.peek()) {
+            return Ok(None);
+        }
+        if eq(&self.safe_text(), "toBytes") && self.peek_at(1) == T::PAREN_OPEN {
+            self.pos += 2;
+            let decoded = self.consume_string_literal("toBytes")?;
+            self.expect(T::PAREN_CLOSE)?;
+            return Ok(Some(VS::CByteArray(Arc::new(CByteArray {
+                value: JStr::from(crate::jtypes::base64_of_utf8(&decoded)),
+                pos: self.span(from, self.pos - 1),
+            }))));
+        }
+        let enumeration = unquoted(&self.parse_qualified_name()?)?;
+        if !self.match_tok(T::DOT)? {
+            return Ok(None);
+        }
+        let value = JStr(self.parse_identifier()?);
+        Ok(Some(VS::EnumValue(Arc::new(EnumValue {
+            full_path: enumeration,
+            value,
+            enumeration_pos: None,
+            pos: self.span(from, self.pos - 1),
+            node: true,
+        }))))
+    }
+
     fn whole_line(&mut self) -> R<ValueSpecification> {
         crate::stack::check();
         let result = self.parse_program_line()?;
@@ -433,16 +545,10 @@ impl<'t, 's> SpecParser<'t, 's> {
             .last_mut()
             .expect("a scope is always open")
             .insert(var_name.clone(), constant);
-        let mut let_span = self.span_of(let_tok, self.pos - 1);
-        if self.tokens.ty(self.pos - 1) == T::DOC_STRING {
-            let d = self.doc_string_span(self.pos - 1);
-            let_span.end_line = d.end_line;
-            let_span.end_column = d.end_column;
-        }
         Ok(applied(
             JStr::from("letFunction"),
             [cstring(JStr(var_name), None), value],
-            boxed(let_span),
+            self.span(let_tok, self.pos - 1),
         ))
     }
 
@@ -940,7 +1046,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         let value = crate::cursor::doc_string_value(raw, at)?;
         Ok(VS::CString(Arc::new(CString {
             value: JStr(value),
-            pos: boxed(self.doc_string_span(tok)),
+            pos: self.span(tok, tok),
             multi_line: true,
         })))
     }
@@ -1168,7 +1274,11 @@ impl<'t, 's> SpecParser<'t, 's> {
     fn parse_qualified_name_start(&mut self) -> R<ValueSpecification> {
         crate::stack::check();
         let fqn_start = self.pos;
-        let mut fqn = self.parse_qualified_name()?;
+        // unquoted at every qualified-name start, not a call's name alone (main at e1ec68ff6f, SpecParser.java:1329;
+        // item S2 of stage R): an enumeration's, a class reference's, a unit's quoted segment too
+        let mut fqn = unquoted(&self.parse_qualified_name()?)
+            .map_err(|e| e.held_at(place_at(self.tokens, fqn_start)))?
+            .0;
         if !self.at_end()
             && self.peek() == T::TILDE
             && self.pos + 1 < self.tokens.count()
@@ -1213,11 +1323,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         if !self.at_end() && self.peek() == T::PAREN_OPEN {
             let args = self.parse_arg_list()?;
             // one node, which a quoted form's original aliases as Java's does
-            let call = Arc::new(applied(
-                unquoted(&fqn).map_err(|e| e.held_at(place_at(self.tokens, fqn_start)))?,
-                args,
-                self.span(fqn_start, fqn_end),
-            ));
+            let call = Arc::new(applied(JStr(fqn), args, self.span(fqn_start, fqn_end)));
             if let Some(folded) = self.fold_tree(&call)? {
                 return Ok(folded);
             }
@@ -1515,7 +1621,10 @@ impl<'t, 's> SpecParser<'t, 's> {
             class_name = Vec::new();
         } else {
             let cn_start = self.pos;
-            class_name = self.parse_qualified_name()?;
+            // a new instance's class, unquoted (main at e1ec68ff6f, SpecParser.java:1781; item S3 of stage R)
+            class_name = unquoted(&self.parse_qualified_name()?)
+                .map_err(|e| e.held_at(place_at(self.tokens, cn_start)))?
+                .0;
             let cn_end = self.pos - 1;
             if !self.at_end() && self.peek() == T::LESS_THAN {
                 type_args = self.parse_type_arguments(&mut type_mult_args)?;
@@ -2188,11 +2297,8 @@ impl<'t, 's> SpecParser<'t, 's> {
                 function2 = Some(self.parse_column_lambda()?);
             }
         }
-        let pos = if function1.is_none() {
-            self.col_spec_span(name_tok_idx, name_tok_idx, start_col_shift)
-        } else {
-            self.col_spec_span(name_tok_idx, self.pos - 1, start_col_shift)
-        };
+        // a bare spec spans its name through its last token too (main at e1ec68ff6f, SpecParser.java:2521; item S4)
+        let pos = self.col_spec_span(name_tok_idx, self.pos - 1, start_col_shift);
         Ok(ColSpec {
             name: JStr(name),
             function1: function1.map(Arc::new),

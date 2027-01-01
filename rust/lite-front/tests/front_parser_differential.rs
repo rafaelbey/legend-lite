@@ -513,7 +513,7 @@ fn sections(suite: bool) {
 fn token_form(entry: TokenEntry, dialect: Dialect, text: &[u16]) -> Vec<u16> {
     on_parse_stack(|| {
         let tokens = tokenize(text).tokens().to_vec();
-        match probes::token_entry(text, tokens, JStr(Vec::new()), dialect, entry) {
+        match probes::token_entry(text, tokens, 0, JStr(Vec::new()), dialect, entry) {
             Err(e) => error_form(&e),
             Ok(vs) => {
                 let json = if entry == TokenEntry::Spec {

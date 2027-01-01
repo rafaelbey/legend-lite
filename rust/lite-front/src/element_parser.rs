@@ -1741,19 +1741,7 @@ impl<'s> ElementCursor<'_, 's> {
             if matches!(value, VS::LambdaFunction(_)) {
                 return Err(self.error_str("a lambda is not a legal property default value"));
             }
-            let last = self.pos - 1;
-            let def_span: Span = if self.tokens.ty(last) == T::DOC_STRING {
-                let d = self.doc_string_span(last);
-                boxed(SourceInfo {
-                    source_id: self.span_source_id(),
-                    start_line: self.tokens.start_line(def_start) as i32,
-                    start_column: self.tokens.start_column(def_start) as i32,
-                    end_line: d.end_line,
-                    end_column: d.end_column,
-                })
-            } else {
-                self.span(def_start, last)
-            };
+            let def_span: Span = self.span(def_start, self.pos - 1);
             default_value = Some(Box::new(PDefaultValue {
                 value: Some(value),
                 source_information: def_span,

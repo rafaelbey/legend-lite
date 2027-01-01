@@ -103,17 +103,14 @@ public final class SpecParser {
      * grammar's {@code primitiveValue}; called by main's {@code ElementParser:1785, :1835} and
      * {@code ServiceSectionGrammar:259, :262, :631, :779}, which the product reaches under the swap).
      *
-     * <p><b>TEMPORARY (stage R, step R2; ended by the replay, R3):</b> the Rust library has no fifth token entry yet,
-     * so the member exists (ruling 65: main links against it; without it the call is a {@code NoSuchMethodError}) and
-     * refuses, loudly, in words that name what is missing -- never an answer of another entry's, which would be main's
-     * answer only where the value is no {@code primitiveValue}.
+     * <p>The Rust library's fifth token entry ({@code tokenTestValue}; {@code lite_front::spec_parser::
+     * parse_test_value_tokens}, stage R, step R3): a literal, a signed number as ONE literal, an enumeration's value,
+     * {@code toBytes('...')} or a list of those; anything else is refused at the engine's dialect and read as any
+     * expression at lite's and the platform's.
      */
     public static ValueSpecification parseTestValue(com.legend.lexer.TokenStream tokens, GrammarLevel dialect) {
-        Objects.requireNonNull(tokens, "tokens");
-        throw new IllegalStateException("SpecParser.parseTestValue is not replayed yet (stage R, R3): the Rust parser"
-                + " has no token entry for a test's value (main's SpecParser.java:312-394, primitiveValue), so a"
-                + " function test's or a service test's parameter value cannot be read under"
-                + " --//core_rust:swap=//core_rust:parser; main's Java answers it with the flag unset");
+        return RustParsers.provider().tokenEntry("tokenTestValue", Objects.requireNonNull(tokens, "tokens"), "",
+                dialect).get(0);
     }
 
     public static List<ValueSpecification> parseCodeBlock(com.legend.lexer.TokenStream tokens, GrammarLevel dialect) {

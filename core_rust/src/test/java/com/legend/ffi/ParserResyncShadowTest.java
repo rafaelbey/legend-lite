@@ -121,12 +121,66 @@ class ParserResyncShadowTest {
                 instanceof com.legend.protocol.spec.GraphFetchLiteral);
     }
 
-    /** {@code SpecParser.parseTestValue}: a LOUD TEMPORARY until R3's fifth token entry. */
+    /** {@code SpecParser.parseTestValue} (main at e1ec68ff6f, {@code SpecParser.java:312-394}): the Rust library's
+     *  fifth token entry -- the grammar's {@code primitiveValue}; the engine's dialect refuses anything else in main's
+     *  words, at the token where the value stopped, and lite's reads any expression. */
     @Test
-    void parseTestValueIsALoudTemporary() {
-        IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> SpecParser.parseTestValue(Lexer.tokenize("1"), GrammarLevel.LEGEND_LITE));
-        assertTrue(e.getMessage().startsWith("SpecParser.parseTestValue is not replayed yet (stage R, R3)"),
-                e.getMessage());
+    void parseTestValueIsTheGrammarsPrimitiveValue() {
+        for (GrammarLevel level : GrammarLevel.values()) {
+            var signed = (com.legend.protocol.spec.CInteger) SpecParser.parseTestValue(Lexer.tokenize("-3"), level);
+            assertEquals(-3L, signed.value().longValue(), level.toString());
+            assertEquals(new com.legend.protocol.SourceInfo("", 1, 1, 1, 2), signed.pos(), level.toString());
+            var enumValue = (com.legend.protocol.spec.EnumValue) SpecParser.parseTestValue(
+                    Lexer.tokenize("my::E.A"), level);
+            assertEquals(new com.legend.protocol.spec.EnumValue("my::E", "A", null,
+                    new com.legend.protocol.SourceInfo("", 1, 1, 1, 7)), enumValue, level.toString());
+            assertTrue(enumValue.node(), level.toString());
+            var bytes = (com.legend.protocol.spec.CByteArray) SpecParser.parseTestValue(
+                    Lexer.tokenize("toBytes('ab')"), level);
+            assertEquals("YWI=", bytes.value(), level.toString());
+            var list = (com.legend.protocol.spec.PureCollection) SpecParser.parseTestValue(
+                    Lexer.tokenize("[1, -2.5, 'a']"), level);
+            assertEquals(3, list.values().size(), level.toString());
+            assertEquals(-2.5, ((com.legend.protocol.spec.CFloat) list.values().get(1)).value(), level.toString());
+        }
+        ParseException refused = assertThrows(ParseException.class,
+                () -> SpecParser.parseTestValue(Lexer.tokenize("1 + 2"), GrammarLevel.LEGEND_ENGINE));
+        assertEquals("[1:3] a test's value is a literal, an enumeration's value or a list of them: unexpected +",
+                refused.getMessage());
+        assertEquals(SpecParser.parse(Lexer.tokenize("1 + 2"), GrammarLevel.LEGEND_LITE),
+                SpecParser.parseTestValue(Lexer.tokenize("1 + 2"), GrammarLevel.LEGEND_LITE));
+        // a slice of a file's tokens, as main's ElementParser hands a test's value over: the offsets are the file's
+        var file = Lexer.tokenize("function a::f(): Any[*] { 1 }\n{ t | f(-1) => -2; }");
+        int sign = -1;
+        for (int i = 0; i < file.count(); i++) {
+            if (file.start(i) == file.source().indexOf("-2")) {
+                sign = i;
+            }
+        }
+        var expected = (com.legend.protocol.spec.CInteger) SpecParser.parseTestValue(
+                file.slice(sign, sign + 2), GrammarLevel.LEGEND_ENGINE);
+        assertEquals(-2L, expected.value().longValue());
+        assertEquals(new com.legend.protocol.SourceInfo("", 2, 16, 2, 17), expected.pos());
+    }
+
+    /** A token entry's stream carries its line shift (main's {@code TokenStream.lexRange(from, to, linesUp)}, the
+     *  aggregate lambda of {@code MappingProtocolParser.parseAggLambda}): spans and errors are reported that many
+     *  lines above their place, as main's stream reports them. */
+    @Test
+    void aTokenEntryReportsAShiftedStreamsLinesAsMainsStreamDoes() {
+        var file = Lexer.tokenize("~modelOperation:\n\n{\n  x | $x.a + 1 }\n");
+        int from = file.source().indexOf("x |");
+        int to = file.source().indexOf(" }");
+        for (int up = 0; up <= 3; up++) {
+            var shifted = file.lexRange(from, to, up);
+            var lambda = (com.legend.protocol.spec.LambdaFunction) SpecParser.parseCodeBlock(shifted,
+                    GrammarLevel.LEGEND_ENGINE).get(0);
+            assertEquals(shifted.startLine(0), lambda.pos().startLine(), "up " + up);
+            assertEquals(4 - up, lambda.pos().startLine(), "up " + up);
+            var open = file.lexRange(from, to - 1, up);
+            ParseException e = assertThrows(ParseException.class,
+                    () -> SpecParser.parseCodeBlock(open, GrammarLevel.LEGEND_ENGINE), "up " + up);
+            assertEquals(4 - up, e.line(), "up " + up);
+        }
     }
 }
