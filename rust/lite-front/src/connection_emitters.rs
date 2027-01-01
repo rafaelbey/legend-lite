@@ -9,7 +9,6 @@
 
 use crate::emitter::{Buf, Em, illegal_state, mongo_secret, src_info, str, strs_each, vault_secret};
 use crate::jcat;
-use crate::jtypes::JStr;
 use crate::records::*;
 
 /// `ConnectionEmitters.authStrategy`.
@@ -198,11 +197,17 @@ pub fn datasource_spec(b: &mut Buf, d: &PDatasourceSpec) -> Em {
             src_info(b, dd.source_information.as_deref());
             b.ch(b'}');
         }
-        // a lite backend with no engine wire shape: refused, never an invented _type
-        PDatasourceSpec::PSQLiteSpec(_) => {
-            return Err(illegal_state(JStr::from(
-                "SQLite datasource specs have no engine wire shape (lite backend)",
-            )));
+        // a lite backend, its _type its own as DuckDB's extension's is: the engine has none, and its routes refuse the
+        // word (main at e1ec68ff6f, `ConnectionEmitters.java:203-214`; stage R)
+        PDatasourceSpec::PSQLiteSpec(sq) => {
+            b.a("{\"_type\":\"sqlite\"");
+            if let Some(p) = &sq.path {
+                b.a(",\"path\":");
+                str(b, p);
+            }
+            b.a(",\"sourceInformation\":");
+            src_info(b, sq.source_information.as_deref());
+            b.ch(b'}');
         }
         PDatasourceSpec::PH2EmbeddedSpec(eh) => {
             b.a("{\"_type\":\"h2Embedded\",\"autoServerMode\":");

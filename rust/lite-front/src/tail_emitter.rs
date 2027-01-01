@@ -2064,7 +2064,10 @@ fn service_test_suite(b: &mut Buf, st: &PServiceTestSuite) -> Em {
                 b.a("{\"name\":");
                 str(b, &p.name);
                 b.a(",\"value\":");
-                param_value(b, &p.value)?;
+                // the value as any value is written: a test's value is the grammar's primitive value, an enumeration's
+                // value in it the `enumValue` node already (main at e1ec68ff6f, `TailEmitter.java:2446`; item V1 of
+                // stage R: `paramValue` removed)
+                value_spec(b, &p.value)?;
                 b.ch(b'}');
             }
             b.ch(b']');
@@ -2148,50 +2151,6 @@ fn service_execution(b: &mut Buf, e: &PServiceExecution) -> Em {
         }
     }
     Ok(())
-}
-
-/// Test-parameter values: a real `enumValue` node (span the whole dotted text) where expression position uses the
-/// property form; a collection holding one rewritten one level deep.
-fn param_value(b: &mut Buf, v: &ValueSpecification) -> Em {
-    crate::stack::check();
-    if let ValueSpecification::EnumValue(e) = v {
-        let (ep, vp) = (e.enumeration_pos.as_deref(), e.pos.as_deref());
-        b.a("{\"_type\":\"enumValue\",\"fullPath\":");
-        str(b, &e.full_path);
-        b.a(",\"sourceInformation\":");
-        match (ep, vp) {
-            (Some(ep), Some(vp)) => src_info(
-                b,
-                Some(&SourceInfo {
-                    source_id: ep.source_id.clone(),
-                    start_line: ep.start_line,
-                    start_column: ep.start_column,
-                    end_line: vp.end_line,
-                    end_column: vp.end_column,
-                }),
-            ),
-            _ => src_info(b, None),
-        }
-        b.a(",\"value\":");
-        str(b, &e.value);
-        b.ch(b'}');
-        return Ok(());
-    }
-    if let ValueSpecification::PureCollection(pc) = v
-        && pc.values.iter().any(|x| matches!(x, ValueSpecification::EnumValue(_)))
-    {
-        b.a("{\"_type\":\"collection\",\"multiplicity\":{\"lowerBound\":");
-        b.int(pc.values.len() as i64);
-        b.a(",\"upperBound\":");
-        b.int(pc.values.len() as i64);
-        b.a("},\"sourceInformation\":");
-        src_info(b, pc.pos.as_deref());
-        b.a(",\"values\":[");
-        comma_each(b, &pc.values, param_value)?;
-        b.a("]}");
-        return Ok(());
-    }
-    value_spec(b, v)
 }
 
 /// `runtimePointer | engineRuntime`: the embedded form reuses the runtime element's array emission.

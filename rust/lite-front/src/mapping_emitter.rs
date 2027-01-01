@@ -159,34 +159,7 @@ fn relation_class_mapping(b: &mut Buf, rf: &PClassMappingRelation) -> Em {
         if j > 0 {
             b.ch(b',');
         }
-        if pm.nested.is_some() {
-            relation_fn_embedded(b, pm)?;
-            continue;
-        }
-        if let Some(set_id) = &pm.inline_set_id {
-            // prop () Inline [set]
-            b.a("{\"_type\":\"relationFunctionEmbeddedPropertyMapping\",\"id\":");
-            str(b, set_id);
-            b.a(",\"property\":{\"class\":");
-            let Some(owner) = &pm.owner_class else {
-                return Err(npe(None));
-            };
-            str(b, owner);
-            b.a(",\"property\":");
-            str(b, &pm.property);
-            b.a(",\"sourceInformation\":");
-            src_info(b, pm.property_source_information.as_deref());
-            b.a("},\"propertyMappings\":[]");
-            if let Some(s) = &pm.source {
-                b.a(",\"source\":");
-                str(b, s);
-            }
-            b.a(",\"sourceInformation\":");
-            src_info(b, pm.source_information.as_deref());
-            b.ch(b'}');
-            continue;
-        }
-        relation_fn_pm(b, pm)?;
+        relation_fn_line(b, pm)?;
     }
     b.ch(b']');
     if let Some(f) = &rf.relation_function {
@@ -1055,23 +1028,34 @@ pub fn nested_class_mapping(b: &mut Buf, cm: &PClassMapping) -> Em {
     }
 }
 
-/// `prop ( street: COL, ... )` in a Relation mapping: embedded, its nested property mappings classless.
-pub fn relation_fn_embedded(b: &mut Buf, pm: &PRelationFnPropertyMapping) -> Em {
+/// `relationFnLine`: one property line of a Relation mapping -- embedded, its own lines within it (`prop ( street:
+/// COL, ... )`, to any depth, a nested line classless), inlined from another set (`prop () Inline [set]`, an `id`), or
+/// plain. Main at e1ec68ff6f, `MappingEmitter.java:1071-1112` (item M2 of stage R).
+pub fn relation_fn_line(b: &mut Buf, pm: &PRelationFnPropertyMapping) -> Em {
     crate::stack::check();
-    b.a("{\"_type\":\"relationFunctionEmbeddedPropertyMapping\",\"property\":{\"class\":");
-    let Some(owner) = &pm.owner_class else {
-        return Err(npe(None));
-    };
-    str(b, owner);
-    b.a(",\"property\":");
+    if pm.nested.is_none() && pm.inline_set_id.is_none() {
+        return relation_fn_pm(b, pm);
+    }
+    b.a("{\"_type\":\"relationFunctionEmbeddedPropertyMapping\",");
+    if let Some(set_id) = &pm.inline_set_id {
+        b.a("\"id\":");
+        str(b, set_id);
+        b.ch(b',');
+    }
+    b.a("\"property\":{");
+    if let Some(owner) = &pm.owner_class {
+        b.a("\"class\":");
+        str(b, owner);
+        b.ch(b',');
+    }
+    b.a("\"property\":");
     str(b, &pm.property);
     b.a(",\"sourceInformation\":");
     src_info(b, pm.property_source_information.as_deref());
     b.a("},\"propertyMappings\":[");
-    let Some(nested) = &pm.nested else {
-        return Err(npe(None));
-    };
-    comma_each(b, nested, |b, n| relation_fn_pm(b, n))?;
+    if let Some(nested) = &pm.nested {
+        comma_each(b, nested, |b, n| relation_fn_line(b, n))?;
+    }
     b.ch(b']');
     if let Some(s) = &pm.source {
         b.a(",\"source\":");
@@ -1083,7 +1067,7 @@ pub fn relation_fn_embedded(b: &mut Buf, pm: &PRelationFnPropertyMapping) -> Em 
     Ok(())
 }
 
-/// One `relationFunctionPropertyMapping`, shared by the outer arm and the embedded one.
+/// One `relationFunctionPropertyMapping`, a plain line at any depth.
 pub fn relation_fn_pm(b: &mut Buf, pm: &PRelationFnPropertyMapping) -> Em {
     crate::stack::check();
     b.a("{\"_type\":\"relationFunctionPropertyMapping\"");
