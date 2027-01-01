@@ -302,6 +302,33 @@ class SqlResyncShadowTest {
         });
     }
 
+    /** Main's components of e1ec68ff6f on the output seam (stage R, T5): a placeholder's binding carries its
+     *  parameter's declared kind ({@code Binding.One.declared}; null where it has none), a raise site what its
+     *  operands are among and the database's codes (empty: the library writes neither yet), a statement no name. */
+    @Test
+    void theOutputSeamFillsTheComponentsOfMainsTip() {
+        java.util.function.BiFunction<SqlExpr, String, SqlQuery> select = (value, label) -> new SqlSelect(List.of(
+                new SqlSelect.Projection(value, label, new OutputCol(label, SqlType.Scalar.BIGINT, true))), false,
+                new SqlSource.Dual(), null, List.of(), null, null, List.of(), null, null, List.of());
+        SqlExpr declared = new SqlExpr.PlanParam("n", SqlExpr.PlanParam.ValueType.OTHER, false,
+                new com.legend.sql.TypeFact.Unknown(), com.legend.sql.DeclaredKind.NUMBER);
+        SqlExpr typed = new SqlExpr.PlanParam("m", SqlExpr.PlanParam.ValueType.OTHER, false,
+                new com.legend.sql.TypeFact.Typed(SqlType.Scalar.BIGINT, false), null);
+        SqlDialect duck = new DuckDb();
+        RenderedStatement one = duck.renderStatement(select.apply(declared, "x"));
+        assertEquals(new RenderedStatement.Binding.One("DECIMAL", null, com.legend.sql.DeclaredKind.NUMBER),
+                one.binds().getFirst().binding());
+        RenderedStatement other = duck.renderStatement(select.apply(typed, "x"));
+        assertEquals(new RenderedStatement.Binding.One("BIGINT", null, null), other.binds().getFirst().binding());
+        assertNull(one.alone());
+        assertNull(one.named());
+        // a raise's site: its operands, nothing they are among, no code of the database's
+        SqlQuery raising = select.apply(SqlExpr.Call.of(com.legend.sql.SqlFn.ERROR, new SqlExpr.RaiseText(
+                RaiseKind.DIVIDE_BY_ZERO, List.of())), "x");
+        RaiseSite site = duck.renderStatement(raising).sites().getFirst();
+        assertEquals(new RaiseSite(1, RaiseKind.DIVIDE_BY_ZERO, List.of(), Map.of(), List.of()), site);
+    }
+
     @Test
     void theSevenNewHostOperationsAreErrorsThatNameThem() {
         HostOperations host = new DuckDb().hostOperations();

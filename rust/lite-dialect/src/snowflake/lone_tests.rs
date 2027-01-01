@@ -368,6 +368,7 @@ fn a_statement_that_goes_alone_holds_every_value_it_reads() {
             binding: Binding::One {
                 null_type: "BIGINT".to_owned(),
                 as_text: None,
+                declared: None,
             },
         }],
         vec![],

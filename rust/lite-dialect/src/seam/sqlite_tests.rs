@@ -54,7 +54,7 @@ fn queries_render_as_sqlite_writes_them() {
     // one of a declared kind (main's P4): a Date bound as its text, cast to TEXT
     assert_eq!(
         ok(SQ, "query.renderStatement", &wrap("query", DECLARED_SELECT)),
-        r#"{"sql":"SELECT CAST(? AS TEXT) AS x","binds":[{"parameter":"t","binding":{"_type":"one","nullType":"DATE","asText":{"fraction":null}}}],"regions":[],"sites":[]}"#
+        r#"{"sql":"SELECT CAST(? AS TEXT) AS x","binds":[{"parameter":"t","binding":{"_type":"one","nullType":"DATE","asText":{"fraction":null},"declared":"DATE"}}],"regions":[],"sites":[]}"#
     );
     // a boolean is 1 or 0; an OFFSET takes a LIMIT of -1
     assert_eq!(

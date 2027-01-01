@@ -655,6 +655,13 @@ the render wrote, numbered 1..k as written (the statement's text raises its toke
 {"n": n, "kind": string, "operands": [MIR expr]}
 ```
 
+Main's two components of `e1ec68ff6f` (stage R, T5), each WRITTEN ONLY WHERE IT HOLDS SOMETHING (a site of before
+them is byte for byte what it was; the JVM reads a missing one as empty): `"among": [{"operand": n, "texts":
+[string]}]` after `operands`, in the order of the places -- as the raise's own (`SqlExpr.RaiseText.among`, MirJson's
+form); and `"codes": [string]` -- what the database refuses the statement with where it raises no token. Main writes
+codes only for what a statement reads as it is deployed (`AnsiSqlRenderer.refusals`, the area `deployed-read`, ruling
+72), so the library writes none.
+
 **BINDING**, by its record (main's at `4dfbb5b76`: the type hole and its `TYPEHOLE` went with P4, `4793298ba`, merged
 2026-11-23; the JVM reads a binding strictly, exactly its components):
 
@@ -666,6 +673,9 @@ the render wrote, numbered 1..k as written (the statement's text raises its toke
 {"_type": "payload", "json": string}
 ```
 
+- `declared` (`one`'s, main's at `e1ec68ff6f`; stage R, T5): `"declared": <DeclaredKind name>` after `asText`,
+  WRITTEN ONLY WHERE THE PARAMETER HAS A DECLARED KIND (`SqlExpr.PlanParam.declared`: `FLOAT`, `DECIMAL`, `NUMBER`,
+  `DATE`, `DATE_TIME`); missing is Java's null.
 - `asText` (`RenderedStatement.AsText`): set where the placeholder is a date or date-time cast to its declared type's SQL
   type, the value bound as its text; `fraction` the digits of a second the slot keeps (0 to 9), a finer value refused by
   the statement's own raise (S181), null for all nine.

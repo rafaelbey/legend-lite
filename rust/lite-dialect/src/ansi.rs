@@ -3363,7 +3363,10 @@ pub fn parameter_type<D: AnsiSqlRenderer>(d: &D, kind: DeclaredKind) -> Result<O
 /// `scalar_bind` of a date or date-time bound as its text (Java's `textBind`).
 pub fn text_bind(p: &PlanParam<'_>, as_text: AsText) -> Result<Bind, Refusal> {
     let one = scalar_bind(p)?;
-    let Binding::One { null_type, .. } = one.binding else {
+    let Binding::One {
+        null_type, declared, ..
+    } = one.binding
+    else {
         unreachable!("scalar_bind binds one value")
     };
     Ok(Bind {
@@ -3371,6 +3374,7 @@ pub fn text_bind(p: &PlanParam<'_>, as_text: AsText) -> Result<Bind, Refusal> {
         binding: Binding::One {
             null_type,
             as_text: Some(as_text),
+            declared,
         },
     })
 }
@@ -3384,6 +3388,7 @@ pub fn scalar_bind(p: &PlanParam<'_>) -> Result<Bind, Refusal> {
         binding: Binding::One {
             null_type: null_type(p)?,
             as_text: None,
+            declared: p.declared,
         },
     })
 }

@@ -461,19 +461,38 @@ public final class RustDialect implements SqlDialect {
 
     /** SEAM.md §4's RAISE SITES (main's raises as sites at 8d6bc27c5, merged 2026-11-30), read strictly through
      *  {@link RaiseSite}'s constructor: each exactly {@code n}, {@code kind} (a {@link com.legend.sql.RaiseKind}'s name)
-     *  and {@code operands} (MirJson expressions). */
+     *  and {@code operands} (MirJson expressions), and -- main's two components of e1ec68ff6f (stage R, T5), each
+     *  written only where it holds something -- {@code among} ({@code [{"operand", "texts"}]}, what an operand is one
+     *  of) and {@code codes}. */
     private static List<RaiseSite> sites(Json.Arr a) {
         List<RaiseSite> sites = new ArrayList<>();
         for (Json.Node n : a.items()) {
             Json.Obj s = (Json.Obj) n;
-            components(s, "n", "kind", "operands");
+            components(s, List.of("n", "kind", "operands"), "among", "codes");
             List<SqlExpr> operands = new ArrayList<>();
             for (Json.Node e : s.getArr("operands").items()) {
                 operands.add(SeamMirJson.readExpr((Json.Obj) e));
             }
-            sites.add(new RaiseSite(s.getInt("n"), com.legend.sql.RaiseKind.valueOf(s.getString("kind")), operands));
+            Map<Integer, List<String>> among = new LinkedHashMap<>();
+            if (s.has("among")) {
+                for (Json.Node e : s.getArr("among").items()) {
+                    Json.Obj one = (Json.Obj) e;
+                    components(one, "operand", "texts");
+                    among.put(one.getInt("operand"), strings(one.getArr("texts")));
+                }
+            }
+            sites.add(new RaiseSite(s.getInt("n"), com.legend.sql.RaiseKind.valueOf(s.getString("kind")), operands,
+                    among, s.has("codes") ? strings(s.getArr("codes")) : List.of()));
         }
         return sites;
+    }
+
+    private static List<String> strings(Json.Arr a) {
+        List<String> out = new ArrayList<>();
+        for (Json.Node n : a.items()) {
+            out.add(string(n));
+        }
+        return out;
     }
 
     /** SEAM.md §4's BINDING, read strictly: exactly its record's components, each present (main's bindings at
@@ -483,8 +502,11 @@ public final class RustDialect implements SqlDialect {
         // one switch over the seam's tags: each arm checks its record's components, then builds it
         return switch (tag) {
             case "one" -> {
-                components(o, "_type", "nullType", "asText");
-                yield new RenderedStatement.Binding.One(o.getString("nullType"), asText(o.get("asText")));
+                // declared: main's component of e1ec68ff6f (stage R, T5), written only where the parameter has a
+                // declared kind
+                components(o, List.of("_type", "nullType", "asText"), "declared");
+                yield new RenderedStatement.Binding.One(o.getString("nullType"), asText(o.get("asText")),
+                        o.has("declared") ? com.legend.sql.DeclaredKind.valueOf(o.getString("declared")) : null);
             }
             case "array" -> {
                 components(o, "_type", "elementSqlType", "fraction");
@@ -512,6 +534,17 @@ public final class RustDialect implements SqlDialect {
         if (!o.fields().keySet().equals(java.util.Set.of(names))) {
             throw new IllegalStateException("a seam record of the components " + List.of(names) + " has "
                     + o.fields().keySet());
+        }
+    }
+
+    /** {@code o} holds exactly {@code names}, and any of {@code whereSet} (SEAM.md §4: a component of main's
+     *  e1ec68ff6f that the library writes only where it holds something). */
+    private static void components(Json.Obj o, List<String> names, String... whereSet) {
+        java.util.Set<String> has = new java.util.LinkedHashSet<>(o.fields().keySet());
+        has.removeAll(java.util.Set.of(whereSet));
+        if (!has.equals(java.util.Set.copyOf(names))) {
+            throw new IllegalStateException("a seam record of the components " + names + " (and, where set, "
+                    + List.of(whereSet) + ") has " + o.fields().keySet());
         }
     }
 

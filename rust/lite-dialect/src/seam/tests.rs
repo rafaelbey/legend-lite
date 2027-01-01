@@ -206,7 +206,7 @@ fn queries_render_as_text_inline_and_statements() {
     assert_eq!(r.class, Refusal::ILLEGAL_STATE, "{r}");
     assert_eq!(
         r.message,
-        "a statement with bound parameters [Bind[parameter=#count, binding=One[nullType=BIGINT, asText=null]]] was asked \
+        "a statement with bound parameters [Bind[parameter=#count, binding=One[nullType=BIGINT, asText=null, declared=null]]] was asked \
          for as text: render it as a statement"
     );
 }
@@ -761,6 +761,7 @@ fn a_statement_writes_every_records_components_and_reads_back() {
                 binding: Binding::One {
                     null_type: "TIMESTAMP".into(),
                     as_text: Some(AsText::new(Some(6)).unwrap()),
+                    declared: None,
                 },
             },
             Bind {
@@ -818,6 +819,65 @@ fn a_statement_writes_every_records_components_and_reads_back() {
             .message,
         "a 'one' binding has no field 'hole'"
     );
+}
+
+/// Main's components of `e1ec68ff6f` on the output seam (stage R, T5): a site's `among` and `codes` and a binding's
+/// `declared`, each written only where it holds something and read back.
+#[test]
+fn the_components_of_mains_tip_cross_the_seam_where_they_hold_something() {
+    use std::collections::BTreeMap;
+    let operands = vec![crate::build::string_lit("a.csv"), crate::build::int_lit(2)];
+    let among = BTreeMap::from([(0, vec!["a.csv".to_owned(), "b.csv".to_owned()])]);
+    let site = RaiseSite::with(1, RaiseKind::SizeNotMultiplicity, operands.clone(), among, vec!["42000".to_owned()])
+        .unwrap();
+    assert!(
+        site.to_string().ends_with(", among={0=[a.csv, b.csv]}, codes=[42000]]"),
+        "{site}"
+    );
+    let s = RenderedStatement::plain("SELECT 1".into()).raising(vec![site]).unwrap();
+    let text = to_compact(&statement_json(&s));
+    assert!(
+        text.ends_with(r#""value":2}],"among":[{"operand":0,"texts":["a.csv","b.csv"]}],"codes":["42000"]}]}"#),
+        "{text}"
+    );
+    assert_eq!(read_statement(parse(&text).unwrap().as_obj().unwrap()).unwrap(), s);
+    // a site of before them: no key of either
+    let plain = RaiseSite::new(1, RaiseKind::SizeNotMultiplicity, operands).unwrap();
+    assert!(plain.to_string().ends_with(", among={}, codes=[]]"), "{plain}");
+    let plain = to_compact(&sites_json(&[plain]));
+    assert!(!plain.contains("among") && !plain.contains("codes"), "{plain}");
+    // a binding's declared kind
+    let declared = Binding::One {
+        null_type: "DECIMAL".to_owned(),
+        as_text: None,
+        declared: Some(lite_sql::DeclaredKind::Number),
+    };
+    assert_eq!(declared.to_string(), "One[nullType=DECIMAL, asText=null, declared=NUMBER]");
+    assert_eq!(
+        to_compact(&binding_json(&declared)),
+        r#"{"_type":"one","nullType":"DECIMAL","asText":null,"declared":"NUMBER"}"#
+    );
+    let none = Binding::One {
+        null_type: "BIGINT".to_owned(),
+        as_text: None,
+        declared: None,
+    };
+    assert_eq!(none.to_string(), "One[nullType=BIGINT, asText=null, declared=null]");
+    assert_eq!(
+        to_compact(&binding_json(&none)),
+        r#"{"_type":"one","nullType":"BIGINT","asText":null}"#
+    );
+    let bound = RenderedStatement::new(
+        "SELECT ?".into(),
+        vec![Bind {
+            parameter: "n".into(),
+            binding: declared,
+        }],
+        vec![],
+    )
+    .unwrap();
+    let text = to_compact(&statement_json(&bound));
+    assert_eq!(read_statement(parse(&text).unwrap().as_obj().unwrap()).unwrap(), bound);
 }
 
 #[test]

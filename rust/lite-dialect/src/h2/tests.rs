@@ -1054,7 +1054,7 @@ fn every_placeholder_is_written_typed() {
     assert_eq!(st.sql, "CAST(? AS VARCHAR)");
     assert_eq!(
         list_text(&st.binds),
-        "[Bind[parameter=s, binding=One[nullType=VARCHAR, asText=null]]]"
+        "[Bind[parameter=s, binding=One[nullType=VARCHAR, asText=null, declared=null]]]"
     );
     assert_eq!(
         statement(param("t", typed(Scalar::Timestamp), None)).unwrap().sql,
@@ -1065,13 +1065,13 @@ fn every_placeholder_is_written_typed() {
     assert_eq!(st.sql, "CAST(? AS DECFLOAT)");
     assert_eq!(
         list_text(&st.binds),
-        "[Bind[parameter=v, binding=One[nullType=DECIMAL, asText=null]]]"
+        "[Bind[parameter=v, binding=One[nullType=DECIMAL, asText=null, declared=DECIMAL]]]"
     );
     let st = statement(param("d", TypeFact::Unknown, Some(DeclaredKind::DateTime))).unwrap();
     assert_eq!(st.sql, "CAST(? AS TIMESTAMP(9))");
     assert_eq!(
         list_text(&st.binds),
-        "[Bind[parameter=d, binding=One[nullType=TIMESTAMP, asText=AsText[fraction=null]]]]"
+        "[Bind[parameter=d, binding=One[nullType=TIMESTAMP, asText=AsText[fraction=null], declared=DATE_TIME]]]"
     );
     assert_eq!(
         statement(param("p", TypeFact::Unknown, None)).unwrap_err(),

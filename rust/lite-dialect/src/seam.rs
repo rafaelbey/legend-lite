@@ -798,17 +798,40 @@ pub fn statement_json(s: &RenderedStatement) -> Node {
 }
 
 /// A statement's raise sites (main's raises as sites, merged 2026-11-30): each `{"n", "kind", "operands": [MIR expr]}`,
-/// its kind by its `name()`, its operands in MirJson's form.
+/// its kind by its `name()`, its operands in MirJson's form. Main's two components of `e1ec68ff6f` (stage R, T5) are
+/// written ONLY WHERE THEY HOLD SOMETHING, so a site of before them is byte for byte what it was (the pin's stores
+/// hold them): `"among": [{"operand": n, "texts": [string]}]` in the order of the places (MirJson's form of a raise's
+/// own), and `"codes": [string]`.
 pub fn sites_json(sites: &[RaiseSite]) -> Node {
     Node::Arr(
         sites
             .iter()
             .map(|r| {
-                object(vec![
+                let mut fields = vec![
                     ("n", number(i64::from(r.n))),
                     ("kind", Node::Str(r.kind.as_str().to_owned())),
                     ("operands", Node::Arr(r.operands.iter().map(write_expr).collect())),
-                ])
+                ];
+                if !r.among.is_empty() {
+                    fields.push((
+                        "among",
+                        Node::Arr(
+                            r.among
+                                .iter()
+                                .map(|(operand, among)| {
+                                    object(vec![
+                                        ("operand", number(i64::from(*operand))),
+                                        ("texts", texts(among.clone())),
+                                    ])
+                                })
+                                .collect(),
+                        ),
+                    ));
+                }
+                if !r.codes.is_empty() {
+                    fields.push(("codes", texts(r.codes.clone())));
+                }
+                object(fields)
             })
             .collect(),
     )
@@ -822,7 +845,7 @@ pub fn read_sites(sites: &[Node]) -> Result<Vec<RaiseSite>, Refusal> {
         .map(|n| {
             let o = n.as_obj().map_err(json)?;
             for (key, _) in o.iter() {
-                if !["n", "kind", "operands"].contains(&key) {
+                if !["n", "kind", "operands", "among", "codes"].contains(&key) {
                     return Err(Refusal::illegal_argument(format!(
                         "a raise site has no component '{key}'"
                     )));
@@ -839,7 +862,23 @@ pub fn read_sites(sites: &[Node]) -> Result<Vec<RaiseSite>, Refusal> {
                 .iter()
                 .map(|e| read_expr(e.as_obj().map_err(json)?).map_err(json))
                 .collect::<Result<Vec<_>, Refusal>>()?;
-            RaiseSite::new(n, kind, operands)
+            let mut among = std::collections::BTreeMap::new();
+            if let Some(Node::Arr(entries)) = o.get("among") {
+                for entry in entries {
+                    let entry = entry.as_obj().map_err(json)?;
+                    let operand = entry.i64("operand").map_err(json)?;
+                    let operand = i32::try_from(operand)
+                        .map_err(|_| Refusal::illegal_argument(format!("a raise site's operand {operand}")))?;
+                    among.insert(operand, strings(entry, "texts")?);
+                }
+            } else if o.get("among").is_some() {
+                return Err(Refusal::illegal_argument("a raise site's 'among' is a list"));
+            }
+            let codes = match o.get("codes") {
+                None => Vec::new(),
+                Some(_) => strings(o, "codes")?,
+            };
+            RaiseSite::with(n, kind, operands, among, codes)
         })
         .collect()
 }
@@ -855,19 +894,31 @@ fn bind_json(b: &Bind) -> Node {
 /// type hole gone with P4, a date bound as its text, a list's fraction, a live source's location, a payload's JSON).
 pub fn binding_json(b: &Binding) -> Node {
     match b {
-        Binding::One { null_type, as_text } => object(vec![
-            ("_type", Node::Str("one".to_owned())),
-            ("nullType", Node::Str(null_type.clone())),
-            (
-                "asText",
-                as_text.map_or(Node::Null, |t| {
-                    object(vec![(
-                        "fraction",
-                        t.fraction.map_or(Node::Null, |f| number(i64::from(f))),
-                    )])
-                }),
-            ),
-        ]),
+        Binding::One {
+            null_type,
+            as_text,
+            declared,
+        } => {
+            let mut fields = vec![
+                ("_type", Node::Str("one".to_owned())),
+                ("nullType", Node::Str(null_type.clone())),
+                (
+                    "asText",
+                    as_text.map_or(Node::Null, |t| {
+                        object(vec![(
+                            "fraction",
+                            t.fraction.map_or(Node::Null, |f| number(i64::from(f))),
+                        )])
+                    }),
+                ),
+            ];
+            // main's `declared` of e1ec68ff6f (stage R, T5): written only where the parameter has a declared kind,
+            // so a binding of before it is byte for byte what it was
+            if let Some(kind) = declared {
+                fields.push(("declared", Node::Str(kind.as_str().to_owned())));
+            }
+            object(fields)
+        }
         Binding::Array {
             element_sql_type,
             fraction,
@@ -1034,7 +1085,7 @@ pub fn read_statement(o: &Obj) -> Result<RenderedStatement, Refusal> {
 fn read_binding(o: &Obj) -> Result<Binding, Refusal> {
     let tag = o.str("_type").map_err(json)?;
     let fields: &[&str] = match tag {
-        "one" => &["_type", "nullType", "asText"],
+        "one" => &["_type", "nullType", "asText", "declared"],
         "array" => &["_type", "elementSqlType", "fraction"],
         "key" => &["_type", "cell"],
         "source" => &["_type", "location"],
@@ -1055,9 +1106,18 @@ fn read_binding(o: &Obj) -> Result<Binding, Refusal> {
                 None => None,
                 Some(t) => Some(AsText::new(int_or_null(t, "fraction")?)?),
             };
+            let declared = match o.get("declared") {
+                None | Some(Node::Null) => None,
+                Some(Node::Str(name)) => Some(
+                    lite_sql::DeclaredKind::from_name(name)
+                        .ok_or_else(|| Refusal::illegal_argument(format!("no declared kind '{name}'")))?,
+                ),
+                Some(_) => return Err(Refusal::illegal_argument("a binding's 'declared' is a declared kind's name")),
+            };
             Ok(Binding::One {
                 null_type: o.str("nullType").map_err(json)?.to_owned(),
                 as_text,
+                declared,
             })
         }
         "array" => Ok(Binding::Array {

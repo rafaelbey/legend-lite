@@ -1275,7 +1275,7 @@ mod tests {
         assert_eq!(
             dialect(DUCKDB, "query.render", PARAM_SELECT),
             "ERR\nILLEGAL_STATE\n-\n-\na statement with bound parameters [Bind[parameter=#count, binding=One[nullType=\
-             BIGINT, asText=null]]] was asked for as text: render it as a statement"
+             BIGINT, asText=null, declared=null]]] was asked for as text: render it as a statement"
         );
         let (spec, args) = (c(DUCKDB), c("{}"));
         assert_eq!(

@@ -114,8 +114,9 @@ fn a_statements_raises_are_its_sites_numbered_as_written_and_an_identical_one_sa
     let s = SqlDialect::render_statement(&d, q.clone()).unwrap();
     assert_eq!(
         list_text(&s.sites),
-        "[RaiseSite[n=1, kind=DIVIDE_BY_ZERO, operands=[]], RaiseSite[n=2, kind=SIZE_NOT_MULTIPLICITY, operands=\
-         [StringLit[value=[1], type=Typed[type=VARCHAR, nullable=false]]]]]"
+        "[RaiseSite[n=1, kind=DIVIDE_BY_ZERO, operands=[], among={}, codes=[]], RaiseSite[n=2, \
+         kind=SIZE_NOT_MULTIPLICITY, operands=[StringLit[value=[1], type=Typed[type=VARCHAR, nullable=false]]], \
+         among={}, codes=[]]]"
     );
     assert_eq!(s.sql.matches("\u{1c}LG#1").count(), 2, "{}", s.sql);
     assert_eq!(s.sql.matches("\u{1c}LG#2").count(), 1, "{}", s.sql);
@@ -145,7 +146,7 @@ fn a_refused_render_leaves_no_site_table_behind() {
     let s = SqlDialect::render_statement(&d, of_one(raise(RaiseKind::RangeStepZero, vec![]))).unwrap();
     assert_eq!(
         list_text(&s.sites),
-        "[RaiseSite[n=1, kind=RANGE_STEP_ZERO, operands=[]]]"
+        "[RaiseSite[n=1, kind=RANGE_STEP_ZERO, operands=[], among={}, codes=[]]]"
     );
     // outside a statement's render a raise has no table to declare it, refused by name
     let mut w = SqlWriter::new();
@@ -168,6 +169,7 @@ fn a_bind_is_recorded_where_its_placeholder_is_written() {
         binding: Binding::One {
             null_type: "BIGINT".into(),
             as_text: None,
+            declared: None,
         },
     });
     w.append(" AND b = ").bind(Bind {
@@ -182,7 +184,7 @@ fn a_bind_is_recorded_where_its_placeholder_is_written() {
     assert_eq!(s.sql, "a = ? AND b = ?");
     assert_eq!(
         list_text(&s.binds),
-        "[Bind[parameter=x, binding=One[nullType=BIGINT, asText=null]], Bind[parameter=y, binding=Array[elementSqlType=VARCHAR, \
+        "[Bind[parameter=x, binding=One[nullType=BIGINT, asText=null, declared=null]], Bind[parameter=y, binding=Array[elementSqlType=VARCHAR, \
          fraction=null]]]"
     );
 }
@@ -195,13 +197,14 @@ fn a_statement_that_binds_is_refused_as_text_in_javas_words() {
         binding: Binding::One {
             null_type: "BIGINT".into(),
             as_text: None,
+            declared: None,
         },
     });
     let refusal = w.into_text().unwrap_err();
     assert_eq!(refusal.class, "java.lang.IllegalStateException");
     assert_eq!(
         refusal.message,
-        "a statement with bound parameters [Bind[parameter=age, binding=One[nullType=BIGINT, asText=null]]] was asked for \
+        "a statement with bound parameters [Bind[parameter=age, binding=One[nullType=BIGINT, asText=null, declared=null]]] was asked for \
          as text: render it as a statement"
     );
 }
@@ -277,10 +280,12 @@ fn each_binding_reads_as_javas_record_text_and_the_writer_counts_the_plans_param
         Binding::One {
             null_type: "TIMESTAMP".into(),
             as_text: Some(AsText::new(Some(6)).unwrap()),
+            declared: None,
         },
         Binding::One {
             null_type: "DATE".into(),
             as_text: Some(AsText::new(None).unwrap()),
+            declared: None,
         },
         Binding::Array {
             element_sql_type: "TIMESTAMP".into(),
@@ -293,7 +298,7 @@ fn each_binding_reads_as_javas_record_text_and_the_writer_counts_the_plans_param
     ];
     assert_eq!(
         list_text(&bindings),
-        "[One[nullType=TIMESTAMP, asText=AsText[fraction=6]], One[nullType=DATE, asText=AsText[fraction=null]], \
+        "[One[nullType=TIMESTAMP, asText=AsText[fraction=6], declared=null], One[nullType=DATE, asText=AsText[fraction=null], declared=null], \
          Array[elementSqlType=TIMESTAMP, fraction=6], Source[location=file:/x.json], Payload[json=[1]]]"
     );
     assert_eq!(
@@ -619,7 +624,7 @@ fn a_plan_parameter_is_bound_and_a_declared_one_typed_by_its_kind() {
     assert_eq!(st.sql, "SELECT ? AS n");
     assert_eq!(
         list_text(&st.binds),
-        "[Bind[parameter=n, binding=One[nullType=VARCHAR, asText=null]]]"
+        "[Bind[parameter=n, binding=One[nullType=VARCHAR, asText=null, declared=null]]]"
     );
     let r = SqlDialect::render(&d, query(s)).unwrap_err();
     assert!(
@@ -664,13 +669,15 @@ fn a_plan_parameter_is_bound_and_a_declared_one_typed_by_its_kind() {
         list_text(&st.sites),
         "[RaiseSite[n=1, kind=PARAMETER_FRACTION_NOT_KEPT, operands=[StringLit[value=DateTime, type=Typed[type=VARCHAR, \
          nullable=false]], StringLit[value=ts, type=Typed[type=VARCHAR, nullable=false]], StringLit[value=DuckDB, \
-         type=Typed[type=VARCHAR, nullable=false]], IntLit[value=6, type=Typed[type=BIGINT, nullable=false]]]]]"
+         type=Typed[type=VARCHAR, nullable=false]], IntLit[value=6, type=Typed[type=BIGINT, nullable=false]]], \
+         among={}, codes=[]]]"
     );
     assert_eq!(st.binds.len(), 7);
     assert!(
         st.binds
             .iter()
-            .all(|b| b.to_string() == "Bind[parameter=ts, binding=One[nullType=TIMESTAMP, asText=AsText[fraction=6]]]")
+            .all(|b| b.to_string()
+                == "Bind[parameter=ts, binding=One[nullType=TIMESTAMP, asText=AsText[fraction=6], declared=DATE_TIME]]")
     );
     // a number bound bare, its absence a DECIMAL
     let number = select(
@@ -684,7 +691,7 @@ fn a_plan_parameter_is_bound_and_a_declared_one_typed_by_its_kind() {
     assert_eq!(st.sql, "SELECT ? AS n");
     assert_eq!(
         list_text(&st.binds),
-        "[Bind[parameter=n, binding=One[nullType=DECIMAL, asText=null]]]"
+        "[Bind[parameter=n, binding=One[nullType=DECIMAL, asText=null, declared=NUMBER]]]"
     );
 }
 
@@ -767,7 +774,8 @@ fn a_checked_one_spells_puress_size_guard() {
         "[RaiseSite[n=1, kind=SIZE_NOT_MULTIPLICITY, operands=[StringLit[value=[1], type=Typed[type=VARCHAR, \
          nullable=false]], Call[fn=COALESCE, args=[Call[fn=LIST_LENGTH, args=[Column[table=t0, name=XS, \
          type=Typed[type=BIGINT, nullable=true], origin=PHYSICAL]], type=Typed[type=BIGINT, nullable=true]], \
-         IntLit[value=0, type=Typed[type=BIGINT, nullable=false]]], type=Typed[type=BIGINT, nullable=false]]]]]"
+         IntLit[value=0, type=Typed[type=BIGINT, nullable=false]]], type=Typed[type=BIGINT, nullable=false]]], \
+         among={}, codes=[]]]"
     );
 }
 
@@ -833,7 +841,7 @@ fn ddl_and_dml_spell_the_stores_names() {
         (r.class, r.message.as_str()),
         (
             Refusal::DIALECT_CAPABILITY,
-            "plan parameters [Bind[parameter=p, binding=One[nullType=VARCHAR, asText=null]]] in a DML row: a row holds \
+            "plan parameters [Bind[parameter=p, binding=One[nullType=VARCHAR, asText=null, declared=null]]] in a DML row: a row holds \
              values, and a DML statement is text"
         )
     );
@@ -1037,8 +1045,8 @@ fn a_computed_frame_offset_is_written_inside_its_check() {
     assert!(sql.contains("\u{1c}LG#1") && sql.contains("\u{1c}LG#2"), "{sql}");
     assert_eq!(
         list_text(&st.sites),
-        "[RaiseSite[n=1, kind=WINDOW_FRAME_INVERTED, operands=[]], RaiseSite[n=2, kind=WINDOW_FRAME_OFFSET_INVALID, \
-         operands=[]]]"
+        "[RaiseSite[n=1, kind=WINDOW_FRAME_INVERTED, operands=[], among={}, codes=[]], RaiseSite[n=2, \
+         kind=WINDOW_FRAME_OFFSET_INVALID, operands=[], among={}, codes=[]]]"
     );
 }
 
