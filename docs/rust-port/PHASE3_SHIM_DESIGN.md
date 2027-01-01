@@ -1554,6 +1554,42 @@ Each with my recommendation first.
       large-class p95 high state (H2, Trino), why `cameracaptured` ran during one take. Decimal exponents 6e8 and 7e8:
       Rust natively answers, main's constructor gave no result in 180 s. The scope of ruling 68's evidence on the
       23-level rule. The setup ops that are reported and not gated, where Rust does not win 157 of 336 figures.
+71. **The resync with main: what the swapped product refuses, and the order of the gates after it** (the owner,
+    2027-01-01, five answers). For the swapped product this replaces ruling 68's bullet on what the resync leaves in
+    Java: main's Java for these areas is still merged unchanged and is what runs with the flag unset, but under the
+    swap it is not run, it is refused.
+    - **The Deephaven dialect: "Refuse under the swap".** Today a class compiled against main's `AnsiSqlRenderer` dies
+      at `new` under the SQL swap (`NoSuchMethodError AnsiSqlRenderer.<init>(Lexicon)`). Ruled: the shadow gains that
+      constructor and throws a placed error that names the swap; Deephaven's suites are listed as failing under the
+      swap. No generated Java twin of main's render engine, no class-loader split. Asked with three other mechanisms
+      read from source and not built (`port-scratch/RESYNC_OVERLAY_LINKS.md`, options D-a to D-d).
+    - **The landing and deployed-views SQL family (`batchLanding`, `icebergLanding`, `landingInACatalog`,
+      `deployedViews`): "Refuse under the swap, like Deephaven".** Main's twelve dialects override these new
+      `SqlDialect` members and the Rust-backed shadows do not, so a call under the swap would get the interface
+      default without an error. Ruled: the shadows answer each of these members with a placed error, never the
+      default; the suites that land or deploy (ingest, history loads, deployment, deployed access points) are listed
+      under the swap until the family is ported to Rust, which stays a later step of the SQL layer (ruling 68).
+    - **The `###Lakehouse` and `###DataProduct` section grammars: "Refuse under the swap".** Rust's walk refuses both
+      section names with a placed error that names the swap (today it ends in an `IllegalStateException` for a lexed
+      section whose grammar is lexable). Their tests and the suites downstream are listed. No hand-back of the section
+      to main's Java, no splice in the shadow `PmcdParser`.
+    - **The `#P{...}#` and `#I{...}#` accessors: "Refuse under the swap".** Two islands of main's `SpecParser` that
+      build `DataProductAccessor` and `IngestAccessor`, legal in any section. Rust's spec parser refuses both with a
+      placed error; `DataProductAccessorTest` and `IngestAccessorTest` are listed.
+    - **How these are listed (the coordinator).** Each is a behaviour difference by the owner's ruling (main answers,
+      the swapped product refuses), under its own class, apart from the error-only rows and from the out-of-scope rows
+      of item 5; each refusal is placed and says which selection refuses it; none may be silent. Item 3's list for
+      each selection grows by the named suites and is held to equality as before. Not covered by these answers and to
+      be settled in the stage's plan: main's named-rendering and lone-statement families, Java objects wrapped around
+      a dialect's protected internals (part of the 73 class-to-member pairs of `RESYNC_OVERLAY_LINKS.md`).
+    - **The order of the gates: "Both after the server".** Resync, then the compiler and plan layers swapped together,
+      then the server, then the WebAssembly build (in place of the TeaVM build of the planner), then the Python build
+      (in place of the GraalVM native executable the wheel ships). No WebAssembly or Python work before the server
+      gate.
+    - **The pin.** Main's tip when the stage starts; at the time of writing `e1ec68ff6f` (#801), 386 first-parent pull
+      requests past `5947f98e7b`, 17 past the tip the two surveys read (`677faed55a`). Inside the stage, by ruling 70:
+      the parser's `lex` row switches to the p95 of per-item medians; after it, by ruling 68: the rewriter's walk
+      memoised over `Args::Shared`.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
