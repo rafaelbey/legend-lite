@@ -1450,6 +1450,67 @@ Each with my recommendation first.
       ends); the sql 10% test's rule, with its pass rows; the allowance file; the `lex` p95 statistic (carried from
       ruling 66: over 30 takes the Rust-to-Java ratio spreads 1.491 in the current form and 1.062 as the p95 of
       per-item medians, nothing switched); main's own date-dependent IQ case.
+69. **The SQL generation gate (stage S, step S4): the owner's rulings on main's dated IQ row and on the 10% regression
+    test, the one redesign of that test, and what it measured** (2026-12-31 to 2027-01-01). Not a sign-off: the heap
+    row, the `lex` statistic and the sign-off itself wait for the owner (last bullet).
+    - **The owner, on main's date-dependent IQ case (2026-12-31): "Apply main's one-row change".** Main's
+      `iq_reals.yaml` prescribes it for that date: `core/src/test/resources/iq-parity/iq-answers.jsonl` line 1775,
+      `lite/iq_reals/two_clock_readings_under_iqs_engine` at `iq17-default`, `["7","7","5"]` to `["7","7","6"]`
+      (`2db87ca305`). Nothing else of main's changes; the row is listed (`rust/RETIRED_TESTS.md`, REMAINDER.md group
+      d) and the same change is kept as a patch for the offer-to-main collection, not sent.
+    - **The owner, on the sql 10% regression test (2026-12-31): "Redesign once, then sign".** Under the rule then in
+      force six undisturbed takes of an unchanged tree read 1 green, 3 red, 2 no verdict; the test had been changed
+      three times, each after a red or a no-verdict, and the coordinator refused a fourth change chosen on the
+      evidence it would be judged by. Ruled: ONE redesign, registered with its acceptance criteria before any take it
+      governs; if a registered criterion fails, the work stops and returns to the owner; no second redesign and no
+      tuning without them.
+    - **The owner, on the redesign's lines (2026-12-31): "Accept 20% on tails and N-thread".** The line is 1.10 on
+      pass time, p50, one-thread calls per second, bytes per call and peak memory, and 1.20 on p95, p99 and N-thread
+      calls per second (216 of 540 rows). A tail row whose reference rounds spread over 10% is unheld: printed, never
+      red, at most 24 such rows. The lines move only on the owner's word.
+    - **The owner, on the settle line (2026-12-31): "Raise the line to 5.0, retake reference".** The registered settle
+      line, a 1-minute load under 3.0 before the timed region, sat under the machine's floor inside a run (3.3 to 4.5
+      over 61 polls: the heavy-run wrapper holds the display awake and the lock screen renders). Found before any
+      judged take; the line is 5.0 and the reference was taken again under it.
+    - **The coordinator's calls.** Before any take: the check of Java's numbers as a machine control applies only when
+      the take's Java side has the identity recorded in the reference (after a merge main's jars change, and the check
+      would otherwise give no verdict every time). During the takes, procedure only, no registered constant or
+      criterion touched: a take during which AC power is lost is void and retaken; on battery between takes the driver
+      waits; a take is void when the machine is in use (HID idle reset) or a call process is running. After the takes:
+      the full suite re-executed uncached on 2027-01-01 before the push (below).
+    - **The redesign, as registered (`docs/rust-port/SQL_BENCH.md`; three freezes, `f0896afd6b`, `599245e869`,
+      `3a8b7b9b90`, each before the takes it governs).** Per Rust row, the median over the take's three rounds of the
+      raw number against the same median over a REFERENCE of five quiet takes made by the gate's own command: no
+      Java-normalised ratio, no yardstick, no allowance file. No verdict (exit 2, a red step of the gate) when the
+      calibration is off by 5%, when Java's median over the 72 doors is off by 5% or 10%, when there is no reference,
+      or when the load does not come under the settle line in 600 s. No retake rule. The reference is re-taken only
+      together with a new record. The parser layer keeps its record rule unchanged.
+    - **What was measured (2026-12-31 18:21 to 2027-01-01 04:35, alone, AC, lid open).** The reference, five takes:
+      540 rows, 530 held, 10 unheld (`reference-20261231-2223.tsv`, `39af678f97`). Six fresh takes, three of them
+      through the gate command: 0 red, 0 no verdict. Two planted takes with the doors rotated: +5% green, +12% and
+      +20% red on the pass, p50 and one-thread rows of the planted door, no red on an unplanted door. The default
+      flipped (`22eaeade0e`), and at that commit `gate.sh sql` with its bench step exits 0 (530 held, 0 red, worst
+      held row 1.058x, the lead tree's own build of the bench binary) and `gate.sh parser` with its bench step exits 0
+      (52 numbers, 0 red). The one no-verdict allowed over all of it was not used. Voids, not counted: one by power
+      (the charger), one by a call process (`cameracaptured` at 19.4% CPU, cause not looked into); one battery
+      interval with no take in it. All six registered criteria are met.
+    - **What it does not show.** The rule before read the seven unplanted takes green too, so the night does not
+      separate the two rules out of sample; the redesign's case rests on its construction, on the replay of the 21
+      takes held before it (in-sample: 17 of 32,000 judged combinations with a red) and on these greens. 0 false reds
+      in 7 takes bounds the rate under about 35% at 95%. A strict variant, 1.10 on all 540 rows and none unheld, is
+      red on 3 of the 7 (large H2 `renderStatement` p95 1.236x and 1.278x, large Trino `renderStatement` p95 1.103x),
+      all on unheld rows: a regression confined to the tail of one of the ten unheld rows is not caught on that row.
+      One night, one machine. The record (612 of 612) was not re-taken with the bench binary that carries the planting
+      knob. The branch for a Java side of another identity has run in selftests only.
+    - **The coordinator's verify.** `verify_at` at `16ec408d3b`: build 0, test 0, baseline 718, now 776, moved 0, new
+      58, gone 0, ledger 39 ok; served from the shared disk cache. Every test re-executed on 2027-01-01 (the calendar
+      had rolled since the last uncached run), `gate.sh sql` without its bench step and with `--cache_test_results=no`
+      at `16ec408d3b`: swapped, 771 of 776 executed, 39 failing cases equal to the list's 39, 0 differences; flag
+      unset, 771 of 776 executed, 771 pass, against the baseline moved 0, new 58, gone 0; 0 timeouts; both IQ targets
+      pass in both halves (`3f941bd2ee` records it, docs only).
+    - **Open for the owner at sign-off.** The `resource-limit, heap-dependent` row (Rust answers where main's own heap
+      ends); the `lex` p95 statistic of the parser layer (carried from ruling 66); whether the record rule's sql
+      allowance file is kept beside the reference rule; the sign-off of the SQL generation gate.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
