@@ -922,8 +922,25 @@ in either. The achieved fractions are within the registered band. Rule before: r
 nobody at the machine: HID idle 24,099 s), and was retaken as P2v2.
 
 **Criterion 4:** two voids (Ra1 by power, P2 by a call process), one battery interval, no tool fault in a take.
-**Criterion 6:** the columns above. **Criterion 5** (the default flipped at this commit; `gate.sh sql` with bench and
-`gate.sh parser` with bench at the merged tip) is run on this commit's tree and recorded by the commit after it.
+**Criterion 6:** the columns above.
+
+**Criterion 5, the default flipped and both gate commands with bench at the merged tip: met.** At 22eaeade0e (the
+commit that flips `SQL_REGRESS_RULE_DEFAULT`; the lead branch fast-forwarded to it), in the lead worktree,
+`BENCH_REGRESS_RULE` unset, each alone under the quiet rule:
+
+| command | start to end | exit | its bench step |
+|---|---|---|---|
+| `core_rust/swap/gate.sh sql` | 01-01 03:33:06 to 04:08:08 | 0, 0 red steps | 530 numbers held to the reference, 10 unheld, 0 red |
+| `core_rust/swap/gate.sh parser` | 04:12:10 to 04:30:40 | 0, 0 red steps | 52 numbers held to the record, 0 red |
+
+The sql one is the seventh fresh take of criterion 2: the lead tree's own build of the bench binary (sha1
+0298a18f..., another file than the reference's, as registered), the same java identity (so the Java control
+applied: calibration 1.004, Java's one-thread 1.000, p50 1.001, N-thread 0.994), the settle waited 100 s to get
+under 5.0; worst held row 1.058x (small Snowflake/query.render p50); rule before: green; strict: 0 red. The
+no-verdict budget was not used: no judged take gave no verdict.
+
+Every registered criterion is met, as measured above. The sign-off of the layer is the owner's. The commit that adds
+this paragraph and criterion 5's differs from 22eaeade0e, where both commands ran, by this documentation only.
 
 **What the takes say about the items left ungrounded.** The settle at 5.0 waited only in the gate takes (60 to 110 s,
 starting at 4.65 to 4.95); a direct take starts at once, at 2.58 to 4.94: the two kinds start at different loads, and
