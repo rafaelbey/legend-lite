@@ -1,0 +1,13 @@
+# the rows the reference reference-20261231-2223.tsv leaves UNHELD (printed in every take, never red): a p95 or p99 row whose
+# fifteen reference rounds have a largest over median above 1.10; as `bench.py sql reference` printed them on 2026-12-31 22:23:18
+# class	door	metric	spread
+small	DuckDb/query.render	p95_ns	0.105
+large	BigQuery/query.renderStatement	p95_ns	0.119
+large	H2/query.renderStatement	p95_ns	0.319
+large	MariaDb/query.render	p95_ns	0.190
+large	MariaDb/query.render	p99_ns	0.449
+large	MongoDb/query.render	p99_ns	0.523
+large	SQLite/query.render	p99_ns	0.134
+large	SQLite/query.renderStatement	p95_ns	0.131
+large	Snowflake/query.render	p99_ns	0.139
+large	Trino/query.renderStatement	p95_ns	0.167

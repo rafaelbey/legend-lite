@@ -1,0 +1,769 @@
+# SQL generation: the reference of the 10% test (bench.py sql reference), built 2026-12-31 22:23:18 from 5 takes; git HEAD 3a8b7b9b90c0aa92fc06323a055d1f8824bdc00b
+# the rule's constants: rounds 3; lines {'pass_min_ns': 1.1, 'p50_ns': 1.1, 'calls_per_s_1t': 1.1, 'alloc_bytes_per_call': 1.1, 'peak_rss_bytes': 1.1, 'p95_ns': 1.2, 'p99_ns': 1.2, 'calls_per_s_Nt': 1.2}; a tail row (p95_ns, p99_ns) is unheld over a spread of 0.1, at most 24; the screen: calibration within 1.05x, java {'calls_per_s_1t': 1.05, 'p50_ns': 1.05, 'calls_per_s_Nt': 1.1}
+# java identity: 9720a4a0681ca27c0126615909a2e4cc6880241e8a5ead9f26839892e5fbda76
+# take 1: /Users/cocobey73/.local/legend-lite/port-scratch/stageS/s5/takes/Rb1.out/raw.tsv; sha256 1c585b47671c92f5a186a89948b40f45f0e565eac2f19bd98d7dfa2737925b90; SQL BENCH REGRESS 2026-12-31 18:21:35; rust binary sha1: be60625999331e7f148312fc3a9a1b53d3d82e50
+# take 2: /Users/cocobey73/.local/legend-lite/port-scratch/stageS/s5/takes/Rb2.out/raw.tsv; sha256 e663eb0043d398122596c4e89840bb18361bc5cefd03fb79ed4889dfe63dcc74; SQL BENCH REGRESS 2026-12-31 18:56:44; rust binary sha1: be60625999331e7f148312fc3a9a1b53d3d82e50
+# take 3: /Users/cocobey73/.local/legend-lite/port-scratch/stageS/s5/takes/Rb3.out/raw.tsv; sha256 47263d2db1aba0f0cb99f6853bff08f883b68ec44553a41ea5359c35852b28f9; SQL BENCH REGRESS 2026-12-31 20:43:31; rust binary sha1: be60625999331e7f148312fc3a9a1b53d3d82e50
+# take 4: /Users/cocobey73/.local/legend-lite/port-scratch/stageS/s5/takes/Rb4.out/raw.tsv; sha256 38e36cb9b5546804e47762d9d0334105d65a084cec9a81f4c95f00552c3ce7b3; SQL BENCH REGRESS 2026-12-31 21:17:36; rust binary sha1: be60625999331e7f148312fc3a9a1b53d3d82e50
+# take 5: /Users/cocobey73/.local/legend-lite/port-scratch/stageS/s5/takes/Rb5.out/raw.tsv; sha256 6a168d5b773e8a37c150c59ff9d10d5efe0893a42335e155dd98d66dab008b67; SQL BENCH REGRESS 2026-12-31 21:51:45; rust binary sha1: be60625999331e7f148312fc3a9a1b53d3d82e50
+# rows: 540 (pass_min_ns 72, p50_ns 72, p95_ns 72, p99_ns 72, calls_per_s_1t 72, calls_per_s_Nt 72, alloc_bytes_per_call 72, peak_rss_bytes 36); held 530, unheld 10
+# ref: the median over the takes of each take's statistic (the median over its rounds of the raw number); spread: a tail row's (max over the takes' rounds) / (their median) - 1
+# kind	class	door	metric	state	line	ref	spread	take 1	take 2	take 3	take 4	take 5
+peak	small	BigQuery/all	peak_rss_bytes	held	1.1	7208960.0		7208960.0	7192576.0	7225344.0	7208960.0	7225344.0
+alloc	small	BigQuery/query.render	alloc_bytes_per_call	held	1.1	1893.1		1893.1	1893.1	1893.1	1893.1	1893.1
+throughput	small	BigQuery/query.render	calls_per_s_1t	held	1.1	1086007.6		1086007.6	1083586.6	1083355.8	1090440.3	1087533.6
+throughput	small	BigQuery/query.render	calls_per_s_Nt	held	1.2	12238657.7		12243822.4	12276800.2	12122709.6	12238657.7	12182781.8
+latency	small	BigQuery/query.render	p50_ns	held	1.1	833.0		833.0	833.0	833.0	833.0	833.0
+latency	small	BigQuery/query.render	p95_ns	held	1.2	1375.0	0.0	1334.0	1375.0	1375.0	1375.0	1375.0
+latency	small	BigQuery/query.render	p99_ns	held	1.2	1875.0	0.0	1834.0	1875.0	1875.0	1834.0	1875.0
+pass	small	BigQuery/query.render	pass_min_ns	held	1.1	87085.0		86713.0	87085.0	87334.0	86957.0	87206.0
+alloc	small	BigQuery/query.renderStatement	alloc_bytes_per_call	held	1.1	2342.3		2342.3	2342.3	2342.3	2342.3	2342.3
+throughput	small	BigQuery/query.renderStatement	calls_per_s_1t	held	1.1	900580.5		900475.5	902278.9	900580.5	903106.5	897923.9
+throughput	small	BigQuery/query.renderStatement	calls_per_s_Nt	held	1.2	10139557.9		10167381.2	10158488.2	10058918.1	10139557.9	10006493.6
+latency	small	BigQuery/query.renderStatement	p50_ns	held	1.1	958.0		958.0	958.0	958.0	958.0	958.0
+latency	small	BigQuery/query.renderStatement	p95_ns	held	1.2	1584.0	0.025883838383838453	1584.0	1583.0	1584.0	1584.0	1584.0
+latency	small	BigQuery/query.renderStatement	p99_ns	held	1.2	5500.0	0.022727272727272707	5542.0	5500.0	5500.0	5500.0	5541.0
+pass	small	BigQuery/query.renderStatement	pass_min_ns	held	1.1	105290.0		105539.0	105290.0	105041.0	105374.0	105162.0
+peak	small	ClickHouse/all	peak_rss_bytes	held	1.1	7045120.0		7045120.0	7045120.0	7045120.0	7045120.0	7012352.0
+alloc	small	ClickHouse/query.render	alloc_bytes_per_call	held	1.1	2159.8		2159.8	2159.8	2159.8	2159.8	2159.8
+throughput	small	ClickHouse/query.render	calls_per_s_1t	held	1.1	1051477.2		1051477.2	1051864.6	1045698.1	1047912.0	1052655.7
+throughput	small	ClickHouse/query.render	calls_per_s_Nt	held	1.2	11713923.5		11839346.6	11858011.6	11686288.8	11634212.8	11713923.5
+latency	small	ClickHouse/query.render	p50_ns	held	1.1	875.0		875.0	875.0	875.0	875.0	875.0
+latency	small	ClickHouse/query.render	p95_ns	held	1.2	1375.0	0.0	1375.0	1375.0	1375.0	1375.0	1375.0
+latency	small	ClickHouse/query.render	p99_ns	held	1.2	1917.0	0.021387584767866397	1917.0	1917.0	1917.0	1917.0	1917.0
+pass	small	ClickHouse/query.render	pass_min_ns	held	1.1	90167.0		90285.0	90210.0	90082.0	90167.0	90041.0
+alloc	small	ClickHouse/query.renderStatement	alloc_bytes_per_call	held	1.1	2739.2		2739.2	2739.2	2739.2	2739.2	2739.2
+throughput	small	ClickHouse/query.renderStatement	calls_per_s_1t	held	1.1	924737.0		924245.7	920878.9	928410.4	924737.0	925489.1
+throughput	small	ClickHouse/query.renderStatement	calls_per_s_Nt	held	1.2	10423008.4		10423008.4	10473728.0	10338512.0	10427216.1	10203505.2
+latency	small	ClickHouse/query.renderStatement	p50_ns	held	1.1	958.0		958.0	958.0	958.0	958.0	958.0
+latency	small	ClickHouse/query.renderStatement	p95_ns	held	1.2	1750.0	0.02400000000000002	1750.0	1791.0	1750.0	1750.0	1750.0
+latency	small	ClickHouse/query.renderStatement	p99_ns	held	1.2	2458.0	0.01708706265256299	2458.0	2500.0	2458.0	2458.0	2458.0
+pass	small	ClickHouse/query.renderStatement	pass_min_ns	held	1.1	103125.0		103211.0	103785.0	102708.0	103125.0	102544.0
+peak	small	Databricks/all	peak_rss_bytes	held	1.1	6488064.0		6504448.0	6488064.0	6471680.0	6488064.0	6504448.0
+alloc	small	Databricks/query.render	alloc_bytes_per_call	held	1.1	1224.7		1224.7	1224.7	1224.7	1224.7	1224.7
+throughput	small	Databricks/query.render	calls_per_s_1t	held	1.1	2123932.4		2117345.8	2125326.8	2123932.4	2126651.8	2123409.6
+throughput	small	Databricks/query.render	calls_per_s_Nt	held	1.2	24060747.8		23893862.6	24084301.5	23811471.1	24103119.9	24060747.8
+latency	small	Databricks/query.render	p50_ns	held	1.1	417.0		417.0	417.0	417.0	417.0	417.0
+latency	small	Databricks/query.render	p95_ns	held	1.2	542.0	0.0	542.0	542.0	542.0	542.0	542.0
+latency	small	Databricks/query.render	p99_ns	held	1.2	1292.0	0.0	1292.0	1292.0	1291.0	1291.0	1292.0
+pass	small	Databricks/query.render	pass_min_ns	held	1.1	42418.0		42293.0	42536.0	42418.0	42251.0	42421.0
+alloc	small	Databricks/query.renderStatement	alloc_bytes_per_call	held	1.1	1354.0		1354.0	1354.0	1354.0	1354.0	1354.0
+throughput	small	Databricks/query.renderStatement	calls_per_s_1t	held	1.1	1762761.7		1756922.4	1762761.7	1763189.5	1760989.3	1767075.9
+throughput	small	Databricks/query.renderStatement	calls_per_s_Nt	held	1.2	19940935.9		19940935.9	20069687.0	19720910.5	19916466.6	19944049.3
+latency	small	Databricks/query.renderStatement	p50_ns	held	1.1	500.0		500.0	500.0	500.0	500.0	500.0
+latency	small	Databricks/query.renderStatement	p95_ns	held	1.2	833.0	0.0	833.0	833.0	833.0	833.0	833.0
+latency	small	Databricks/query.renderStatement	p99_ns	held	1.2	917.0	0.04471101417666312	917.0	917.0	917.0	917.0	917.0
+pass	small	Databricks/query.renderStatement	pass_min_ns	held	1.1	51707.0		51833.0	52164.0	51498.0	51664.0	51707.0
+peak	small	DuckDb/all	peak_rss_bytes	held	1.1	6291456.0		6324224.0	6291456.0	6291456.0	6324224.0	6291456.0
+alloc	small	DuckDb/query.render	alloc_bytes_per_call	held	1.1	1651.5		1651.5	1651.5	1651.5	1651.5	1651.5
+throughput	small	DuckDb/query.render	calls_per_s_1t	held	1.1	1468515.0		1472622.0	1468515.0	1483374.9	1457869.4	1447942.9
+throughput	small	DuckDb/query.render	calls_per_s_Nt	held	1.2	16550227.6		16616589.6	16708569.2	16513363.9	16550227.6	16488594.8
+latency	small	DuckDb/query.render	p50_ns	held	1.1	625.0		625.0	625.0	625.0	625.0	625.0
+latency	small	DuckDb/query.render	p95_ns	unheld	1.2	792.0	0.10479797979797989	792.0	792.0	792.0	792.0	833.0
+latency	small	DuckDb/query.render	p99_ns	held	1.2	1083.0	0.03878116343490312	1083.0	1083.0	1042.0	1083.0	1084.0
+pass	small	DuckDb/query.render	pass_min_ns	held	1.1	62879.0		62879.0	62127.0	63542.0	59796.0	63661.0
+alloc	small	DuckDb/query.renderStatement	alloc_bytes_per_call	held	1.1	2294.9		2294.9	2294.9	2294.9	2294.9	2294.9
+throughput	small	DuckDb/query.renderStatement	calls_per_s_1t	held	1.1	1377357.0		1375613.8	1377357.0	1378328.6	1372534.7	1377854.3
+throughput	small	DuckDb/query.renderStatement	calls_per_s_Nt	held	1.2	15557646.2		15610968.5	15627789.9	15451372.9	15557646.2	15434105.5
+latency	small	DuckDb/query.renderStatement	p50_ns	held	1.1	667.0		667.0	667.0	667.0	667.0	667.0
+latency	small	DuckDb/query.renderStatement	p95_ns	held	1.2	1000.0	0.0	1000.0	1000.0	1000.0	1000.0	1000.0
+latency	small	DuckDb/query.renderStatement	p99_ns	held	1.2	1125.0	0.03733333333333344	1125.0	1125.0	1125.0	1125.0	1166.0
+pass	small	DuckDb/query.renderStatement	pass_min_ns	held	1.1	67579.0		67913.0	65255.0	68169.0	67579.0	65745.0
+peak	small	H2/all	peak_rss_bytes	held	1.1	6946816.0		6946816.0	6946816.0	6963200.0	6963200.0	6946816.0
+alloc	small	H2/query.render	alloc_bytes_per_call	held	1.1	2152.3		2152.3	2152.3	2152.3	2152.3	2152.3
+throughput	small	H2/query.render	calls_per_s_1t	held	1.1	874442.2		874442.2	868446.0	877021.8	879617.3	870687.9
+throughput	small	H2/query.render	calls_per_s_Nt	held	1.2	9847600.9		9861918.7	9871134.3	9781527.3	9847600.9	9783634.6
+latency	small	H2/query.render	p50_ns	held	1.1	1042.0		1042.0	1042.0	1042.0	1042.0	1042.0
+latency	small	H2/query.render	p95_ns	held	1.2	1500.0	0.02733333333333343	1500.0	1500.0	1500.0	1500.0	1500.0
+latency	small	H2/query.render	p99_ns	held	1.2	3542.0	0.011857707509881354	3542.0	3583.0	3542.0	3542.0	3583.0
+pass	small	H2/query.render	pass_min_ns	held	1.1	108082.0		105669.0	108082.0	107916.0	108169.0	108083.0
+alloc	small	H2/query.renderStatement	alloc_bytes_per_call	held	1.1	2441.4		2441.4	2441.4	2441.4	2441.4	2441.4
+throughput	small	H2/query.renderStatement	calls_per_s_1t	held	1.1	1067987.2		1067525.2	1068388.7	1067987.2	1071569.5	1064324.8
+throughput	small	H2/query.renderStatement	calls_per_s_Nt	held	1.2	12020460.5		12063276.7	12079557.0	11956095.1	12020460.5	11987709.7
+latency	small	H2/query.renderStatement	p50_ns	held	1.1	833.0		833.0	833.0	833.0	833.0	833.0
+latency	small	H2/query.renderStatement	p95_ns	held	1.2	1458.0	0.0	1458.0	1458.0	1458.0	1458.0	1458.0
+latency	small	H2/query.renderStatement	p99_ns	held	1.2	1625.0	0.0	1625.0	1625.0	1625.0	1625.0	1625.0
+pass	small	H2/query.renderStatement	pass_min_ns	held	1.1	88164.0		88371.0	84665.0	88084.0	88330.0	88164.0
+peak	small	MariaDb/all	peak_rss_bytes	held	1.1	6979584.0		6979584.0	6979584.0	6979584.0	6979584.0	6979584.0
+alloc	small	MariaDb/query.render	alloc_bytes_per_call	held	1.1	2308.4		2308.4	2308.4	2308.4	2308.4	2308.4
+throughput	small	MariaDb/query.render	calls_per_s_1t	held	1.1	1238667.5		1237444.2	1238667.5	1235855.7	1239976.3	1240195.0
+throughput	small	MariaDb/query.render	calls_per_s_Nt	held	1.2	13870750.9		13870750.9	13868671.2	13766082.4	13944490.9	13904524.4
+latency	small	MariaDb/query.render	p50_ns	held	1.1	666.0		625.0	625.0	666.0	666.0	666.0
+latency	small	MariaDb/query.render	p95_ns	held	1.2	1292.0	0.0	1292.0	1292.0	1292.0	1292.0	1292.0
+latency	small	MariaDb/query.render	p99_ns	held	1.2	3125.0	0.01312000000000002	3125.0	3125.0	3125.0	3125.0	3125.0
+pass	small	MariaDb/query.render	pass_min_ns	held	1.1	75158.0		75213.0	75045.0	74872.0	75501.0	75158.0
+alloc	small	MariaDb/query.renderStatement	alloc_bytes_per_call	held	1.1	3430.9		3430.9	3430.9	3430.9	3430.9	3430.9
+throughput	small	MariaDb/query.renderStatement	calls_per_s_1t	held	1.1	867066.2		867066.2	866748.2	868624.4	867206.4	866324.5
+throughput	small	MariaDb/query.renderStatement	calls_per_s_Nt	held	1.2	9804917.2		9764249.4	9817172.3	9728947.4	9822356.4	9804917.2
+latency	small	MariaDb/query.renderStatement	p50_ns	held	1.1	1000.0		1000.0	1000.0	1000.0	1000.0	1000.0
+latency	small	MariaDb/query.renderStatement	p95_ns	held	1.2	1708.0	0.024590163934426146	1708.0	1708.0	1708.0	1708.0	1708.0
+latency	small	MariaDb/query.renderStatement	p99_ns	held	1.2	3583.0	0.01172202065308392	3542.0	3583.0	3583.0	3583.0	3542.0
+pass	small	MariaDb/query.renderStatement	pass_min_ns	held	1.1	108245.0		108078.0	108245.0	108457.0	108622.0	107917.0
+peak	small	MongoDb/all	peak_rss_bytes	held	1.1	6242304.0		6242304.0	6242304.0	6242304.0	6242304.0	6258688.0
+alloc	small	MongoDb/query.render	alloc_bytes_per_call	held	1.1	2360.9		2360.9	2360.9	2360.9	2360.9	2360.9
+throughput	small	MongoDb/query.render	calls_per_s_1t	held	1.1	1570558.6		1578335.4	1561404.9	1570558.6	1558508.7	1573373.1
+throughput	small	MongoDb/query.render	calls_per_s_Nt	held	1.2	17596369.8		17537308.4	17705521.2	17465765.6	17596369.8	17629104.5
+latency	small	MongoDb/query.render	p50_ns	held	1.1	583.0		583.0	583.0	583.0	583.0	583.0
+latency	small	MongoDb/query.render	p95_ns	held	1.2	750.0	0.05466666666666664	750.0	750.0	791.0	750.0	750.0
+latency	small	MongoDb/query.render	p99_ns	held	1.2	1083.0	0.0	1083.0	1083.0	1083.0	1083.0	1083.0
+pass	small	MongoDb/query.render	pass_min_ns	held	1.1	59329.0		58872.0	59329.0	59330.0	59331.0	59205.0
+alloc	small	MongoDb/query.renderStatement	alloc_bytes_per_call	held	1.1	3109.6		3109.6	3109.6	3109.6	3109.6	3109.6
+throughput	small	MongoDb/query.renderStatement	calls_per_s_1t	held	1.1	1229303.2		1229303.2	1223417.8	1232908.3	1228493.5	1231252.7
+throughput	small	MongoDb/query.renderStatement	calls_per_s_Nt	held	1.2	13671533.6		13671533.6	13713985.2	13541224.9	13655329.4	13690384.4
+latency	small	MongoDb/query.renderStatement	p50_ns	held	1.1	791.0		791.0	791.0	791.0	791.0	791.0
+latency	small	MongoDb/query.renderStatement	p95_ns	held	1.2	1000.0	0.0	1000.0	1000.0	1000.0	1000.0	1000.0
+latency	small	MongoDb/query.renderStatement	p99_ns	held	1.2	1042.0	0.040307101727447225	1042.0	1042.0	1042.0	1042.0	1042.0
+pass	small	MongoDb/query.renderStatement	pass_min_ns	held	1.1	76499.0		76793.0	76663.0	76420.0	76453.0	76499.0
+peak	small	MySql/all	peak_rss_bytes	held	1.1	7028736.0		7061504.0	7028736.0	7028736.0	7012352.0	7061504.0
+alloc	small	MySql/query.render	alloc_bytes_per_call	held	1.1	3195.0		3195.0	3195.0	3195.0	3195.0	3195.0
+throughput	small	MySql/query.render	calls_per_s_1t	held	1.1	1095529.9		1088850.3	1100016.7	1095529.9	1095321.5	1096765.2
+throughput	small	MySql/query.render	calls_per_s_Nt	held	1.2	12292649.4		12292649.4	12231829.6	12238940.9	12312545.7	12329726.7
+latency	small	MySql/query.render	p50_ns	held	1.1	708.0		708.0	708.0	708.0	708.0	708.0
+latency	small	MySql/query.render	p95_ns	held	1.2	1625.0	0.025230769230769168	1625.0	1625.0	1625.0	1625.0	1625.0
+latency	small	MySql/query.render	p99_ns	held	1.2	2917.0	0.014398354473774466	2916.0	2958.0	2917.0	2917.0	2916.0
+pass	small	MySql/query.render	pass_min_ns	held	1.1	85583.0		85746.0	85628.0	85583.0	85336.0	85538.0
+alloc	small	MySql/query.renderStatement	alloc_bytes_per_call	held	1.1	3719.4		3719.4	3719.4	3719.4	3719.4	3719.4
+throughput	small	MySql/query.renderStatement	calls_per_s_1t	held	1.1	868676.4		868086.2	868945.2	870902.0	866413.9	868676.4
+throughput	small	MySql/query.renderStatement	calls_per_s_Nt	held	1.2	9768059.0		9768059.0	9833045.9	9690990.4	9714729.9	9806227.0
+latency	small	MySql/query.renderStatement	p50_ns	held	1.1	1000.0		1000.0	1000.0	1000.0	1000.0	1000.0
+latency	small	MySql/query.renderStatement	p95_ns	held	1.2	1750.0	0.023428571428571354	1750.0	1750.0	1791.0	1750.0	1750.0
+latency	small	MySql/query.renderStatement	p99_ns	held	1.2	2625.0	0.015619047619047643	2666.0	2625.0	2666.0	2625.0	2625.0
+pass	small	MySql/query.renderStatement	pass_min_ns	held	1.1	108000.0		107918.0	108293.0	108078.0	106993.0	108000.0
+peak	small	Postgres/all	peak_rss_bytes	held	1.1	6864896.0		6848512.0	6864896.0	6897664.0	6848512.0	6864896.0
+alloc	small	Postgres/query.render	alloc_bytes_per_call	held	1.1	1406.9		1406.9	1406.9	1406.9	1406.9	1406.9
+throughput	small	Postgres/query.render	calls_per_s_1t	held	1.1	1440066.6		1442677.8	1436157.8	1449459.2	1438153.2	1440066.6
+throughput	small	Postgres/query.render	calls_per_s_Nt	held	1.2	16206229.3		16287067.1	16262253.3	16206229.3	16185132.7	16182655.6
+latency	small	Postgres/query.render	p50_ns	held	1.1	625.0		625.0	625.0	625.0	625.0	625.0
+latency	small	Postgres/query.render	p95_ns	held	1.2	958.0	0.0010438413361169019	958.0	958.0	958.0	958.0	958.0
+latency	small	Postgres/query.render	p99_ns	held	1.2	1250.0	0.0	1250.0	1250.0	1250.0	1250.0	1250.0
+pass	small	Postgres/query.render	pass_min_ns	held	1.1	64711.0		64458.0	64792.0	64334.0	64831.0	64711.0
+alloc	small	Postgres/query.renderStatement	alloc_bytes_per_call	held	1.1	1711.6		1711.6	1711.6	1711.6	1711.6	1711.6
+throughput	small	Postgres/query.renderStatement	calls_per_s_1t	held	1.1	1217617.0		1219284.6	1215400.4	1221327.8	1217617.0	1214560.0
+throughput	small	Postgres/query.renderStatement	calls_per_s_Nt	held	1.2	13763910.7		13781572.8	13796789.2	13627699.2	13763910.7	13762589.8
+latency	small	Postgres/query.renderStatement	p50_ns	held	1.1	750.0		750.0	750.0	750.0	750.0	750.0
+latency	small	Postgres/query.renderStatement	p95_ns	held	1.2	1208.0	0.0	1208.0	1208.0	1208.0	1208.0	1208.0
+latency	small	Postgres/query.renderStatement	p99_ns	held	1.2	1917.0	0.021387584767866397	1917.0	1917.0	1917.0	1917.0	1958.0
+pass	small	Postgres/query.renderStatement	pass_min_ns	held	1.1	76421.0		76417.0	76421.0	76498.0	75918.0	76626.0
+peak	small	SQLite/all	peak_rss_bytes	held	1.1	7487488.0		7503872.0	7487488.0	7487488.0	7503872.0	7471104.0
+alloc	small	SQLite/query.render	alloc_bytes_per_call	held	1.1	2120.6		2120.6	2120.6	2120.6	2120.6	2120.6
+throughput	small	SQLite/query.render	calls_per_s_1t	held	1.1	1007325.3		1007325.3	998336.4	1011548.5	1005714.9	1010645.2
+throughput	small	SQLite/query.render	calls_per_s_Nt	held	1.2	11270153.7		11319017.1	11294355.8	11227235.0	11235220.0	11270153.7
+latency	small	SQLite/query.render	p50_ns	held	1.1	916.0		916.0	916.0	916.0	916.0	916.0
+latency	small	SQLite/query.render	p95_ns	held	1.2	1375.0	0.030545454545454653	1416.0	1375.0	1375.0	1375.0	1375.0
+latency	small	SQLite/query.render	p99_ns	held	1.2	1833.0	0.0	1833.0	1833.0	1833.0	1833.0	1833.0
+pass	small	SQLite/query.render	pass_min_ns	held	1.1	93542.0		93372.0	93877.0	90288.0	93542.0	93787.0
+alloc	small	SQLite/query.renderStatement	alloc_bytes_per_call	held	1.1	4237.4		4237.4	4237.4	4237.4	4237.4	4237.4
+throughput	small	SQLite/query.renderStatement	calls_per_s_1t	held	1.1	750060.0		750120.2	747783.6	756038.0	750060.0	749033.2
+throughput	small	SQLite/query.renderStatement	calls_per_s_Nt	held	1.2	8484459.3		8517958.3	8494095.5	8449323.7	8484459.3	8469890.7
+latency	small	SQLite/query.renderStatement	p50_ns	held	1.1	1000.0		1000.0	1000.0	1000.0	1000.0	1000.0
+latency	small	SQLite/query.renderStatement	p95_ns	held	1.2	3333.0	0.0003000300030002734	3333.0	3333.0	3333.0	3333.0	3333.0
+latency	small	SQLite/query.renderStatement	p99_ns	held	1.2	3958.0	0.010611419909045017	3958.0	3958.0	3958.0	3958.0	3958.0
+pass	small	SQLite/query.renderStatement	pass_min_ns	held	1.1	125706.0		125499.0	126164.0	125748.0	125706.0	125666.0
+peak	small	Snowflake/all	peak_rss_bytes	held	1.1	7045120.0		7045120.0	7028736.0	7045120.0	7045120.0	7045120.0
+alloc	small	Snowflake/query.render	alloc_bytes_per_call	held	1.1	2511.7		2511.7	2511.7	2511.7	2511.7	2511.7
+throughput	small	Snowflake/query.render	calls_per_s_1t	held	1.1	1219910.7		1219910.7	1217875.9	1224766.1	1216431.7	1221634.5
+throughput	small	Snowflake/query.render	calls_per_s_Nt	held	1.2	13632970.7		13681454.2	13722444.2	13577643.8	13632970.7	13616700.5
+latency	small	Snowflake/query.render	p50_ns	held	1.1	709.0		709.0	709.0	709.0	709.0	709.0
+latency	small	Snowflake/query.render	p95_ns	held	1.2	1000.0	0.0	1000.0	1000.0	1000.0	1000.0	1000.0
+latency	small	Snowflake/query.render	p99_ns	held	1.2	2458.0	0.00040683482506098656	2458.0	2458.0	2458.0	2458.0	2458.0
+pass	small	Snowflake/query.render	pass_min_ns	held	1.1	76828.0		76499.0	76792.0	76828.0	77007.0	76835.0
+alloc	small	Snowflake/query.renderStatement	alloc_bytes_per_call	held	1.1	2922.7		2922.7	2922.7	2922.7	2922.7	2922.7
+throughput	small	Snowflake/query.renderStatement	calls_per_s_1t	held	1.1	946450.3		948925.1	946450.3	946588.4	943142.3	944490.7
+throughput	small	Snowflake/query.renderStatement	calls_per_s_Nt	held	1.2	10669853.6		10707912.8	10704184.3	10614952.1	10669853.6	10662276.6
+latency	small	Snowflake/query.renderStatement	p50_ns	held	1.1	834.0		834.0	834.0	834.0	834.0	834.0
+latency	small	Snowflake/query.renderStatement	p95_ns	held	1.2	2583.0	0.00038714672861006605	2542.0	2583.0	2542.0	2583.0	2583.0
+latency	small	Snowflake/query.renderStatement	p99_ns	held	1.2	3917.0	0.010467194281337688	3917.0	3916.0	3875.0	3917.0	3958.0
+pass	small	Snowflake/query.renderStatement	pass_min_ns	held	1.1	100163.0		96880.0	100415.0	100163.0	100581.0	100042.0
+peak	small	Trino/all	peak_rss_bytes	held	1.1	6717440.0		6701056.0	6684672.0	6717440.0	6717440.0	6717440.0
+alloc	small	Trino/query.render	alloc_bytes_per_call	held	1.1	1483.5		1483.5	1483.5	1483.5	1483.5	1483.5
+throughput	small	Trino/query.render	calls_per_s_1t	held	1.1	1823559.4		1825671.5	1830612.7	1818411.8	1823559.4	1819217.3
+throughput	small	Trino/query.render	calls_per_s_Nt	held	1.2	20436707.7		20352925.4	20396161.6	20436707.7	20504486.6	20598566.4
+latency	small	Trino/query.render	p50_ns	held	1.1	459.0		459.0	459.0	459.0	459.0	459.0
+latency	small	Trino/query.render	p95_ns	held	1.2	709.0	0.05782792665726366	709.0	750.0	709.0	709.0	709.0
+latency	small	Trino/query.render	p99_ns	held	1.2	1292.0	0.03173374613003088	1292.0	1292.0	1292.0	1292.0	1292.0
+pass	small	Trino/query.render	pass_min_ns	held	1.1	49749.0		49705.0	49758.0	49789.0	49457.0	49749.0
+alloc	small	Trino/query.renderStatement	alloc_bytes_per_call	held	1.1	2010.4		2010.4	2010.4	2010.4	2010.4	2010.4
+throughput	small	Trino/query.renderStatement	calls_per_s_1t	held	1.1	1495988.0		1506983.0	1489270.0	1500844.4	1495988.0	1487713.1
+throughput	small	Trino/query.renderStatement	calls_per_s_Nt	held	1.2	16911067.7		16846602.3	17035603.1	16807261.5	16911067.7	16913561.7
+latency	small	Trino/query.renderStatement	p50_ns	held	1.1	583.0		583.0	583.0	583.0	583.0	583.0
+latency	small	Trino/query.renderStatement	p95_ns	held	1.2	917.0	0.0	916.0	917.0	916.0	917.0	917.0
+latency	small	Trino/query.renderStatement	p99_ns	held	1.2	2750.0	0.014909090909090983	2750.0	2750.0	2750.0	2750.0	2750.0
+pass	small	Trino/query.renderStatement	pass_min_ns	held	1.1	61376.0		61251.0	61703.0	61380.0	61376.0	61210.0
+peak	medium	BigQuery/all	peak_rss_bytes	held	1.1	9011200.0		9011200.0	9011200.0	9027584.0	8994816.0	8994816.0
+alloc	medium	BigQuery/query.render	alloc_bytes_per_call	held	1.1	3513.2		3513.2	3513.2	3513.2	3513.2	3513.2
+throughput	medium	BigQuery/query.render	calls_per_s_1t	held	1.1	440688.8		440688.8	442818.8	438044.2	440786.2	440140.6
+throughput	medium	BigQuery/query.render	calls_per_s_Nt	held	1.2	5024065.3		5024065.3	5070046.4	5005545.3	5028179.0	5000689.1
+latency	medium	BigQuery/query.render	p50_ns	held	1.1	2166.0		2166.0	2166.0	2167.0	2166.0	2166.0
+latency	medium	BigQuery/query.render	p95_ns	held	1.2	3833.0	0.010957474563005443	3833.0	3833.0	3833.0	3833.0	3833.0
+latency	medium	BigQuery/query.render	p99_ns	held	1.2	6208.0	0.00676546391752586	6209.0	6208.0	6208.0	6209.0	6208.0
+pass	medium	BigQuery/query.render	pass_min_ns	held	1.1	216709.0		216426.0	212579.0	217250.0	216709.0	217332.0
+alloc	medium	BigQuery/query.renderStatement	alloc_bytes_per_call	held	1.1	9817.1		9817.1	9817.1	9817.1	9817.1	9817.1
+throughput	medium	BigQuery/query.renderStatement	calls_per_s_1t	held	1.1	227007.3		227053.3	227007.3	225959.2	227494.0	226807.3
+throughput	medium	BigQuery/query.renderStatement	calls_per_s_Nt	held	1.2	2598691.3		2604889.1	2607853.6	2577718.7	2592341.7	2598691.3
+latency	medium	BigQuery/query.renderStatement	p50_ns	held	1.1	3166.0		3166.0	3166.0	3166.0	3166.0	3166.0
+latency	medium	BigQuery/query.renderStatement	p95_ns	held	1.2	9625.0	0.004363636363636347	9625.0	9625.0	9625.0	9584.0	9584.0
+latency	medium	BigQuery/query.renderStatement	p99_ns	held	1.2	19291.0	0.0043543621377843955	19291.0	19250.0	19291.0	19291.0	19292.0
+pass	medium	BigQuery/query.renderStatement	pass_min_ns	held	1.1	423788.0		423834.0	423544.0	423793.0	423788.0	423418.0
+peak	medium	ClickHouse/all	peak_rss_bytes	held	1.1	8962048.0		8962048.0	8978432.0	8880128.0	8880128.0	8962048.0
+alloc	medium	ClickHouse/query.render	alloc_bytes_per_call	held	1.1	3621.4		3621.4	3621.4	3621.4	3621.4	3621.4
+throughput	medium	ClickHouse/query.render	calls_per_s_1t	held	1.1	593392.1		593993.5	593909.2	593392.1	592175.5	591738.6
+throughput	medium	ClickHouse/query.render	calls_per_s_Nt	held	1.2	6768545.0		6768545.0	6780709.7	6730402.7	6786306.5	6715613.7
+latency	medium	ClickHouse/query.render	p50_ns	held	1.1	1125.0		1125.0	1125.0	1125.0	1125.0	1125.0
+latency	medium	ClickHouse/query.render	p95_ns	held	1.2	3666.0	0.0002727768685215626	3666.0	3666.0	3666.0	3666.0	3625.0
+latency	medium	ClickHouse/query.render	p99_ns	held	1.2	5666.0	0.00758912813272139	5667.0	5666.0	5667.0	5625.0	5625.0
+pass	medium	ClickHouse/query.render	pass_min_ns	held	1.1	159706.0		159791.0	159921.0	159668.0	159706.0	158916.0
+alloc	medium	ClickHouse/query.renderStatement	alloc_bytes_per_call	held	1.1	6466.8		6466.8	6466.8	6466.8	6466.8	6466.8
+throughput	medium	ClickHouse/query.renderStatement	calls_per_s_1t	held	1.1	355046.1		355046.1	355396.5	349562.6	355385.6	354425.6
+throughput	medium	ClickHouse/query.renderStatement	calls_per_s_Nt	held	1.2	4086150.2		4090318.6	4106847.7	4044469.1	4086150.2	4067173.7
+latency	medium	ClickHouse/query.renderStatement	p50_ns	held	1.1	2458.0		2417.0	2458.0	2458.0	2417.0	2458.0
+latency	medium	ClickHouse/query.renderStatement	p95_ns	held	1.2	4792.0	0.008555926544240311	4792.0	4792.0	4792.0	4791.0	4792.0
+latency	medium	ClickHouse/query.renderStatement	p99_ns	held	1.2	6166.0	0.006811547194291334	6166.0	6166.0	6208.0	6125.0	6166.0
+pass	medium	ClickHouse/query.renderStatement	pass_min_ns	held	1.1	268416.0		268416.0	267834.0	268668.0	267705.0	268744.0
+peak	medium	Databricks/all	peak_rss_bytes	held	1.1	8372224.0		8372224.0	8421376.0	8372224.0	8339456.0	8421376.0
+alloc	medium	Databricks/query.render	alloc_bytes_per_call	held	1.1	2435.4		2435.4	2435.4	2435.4	2435.4	2435.4
+throughput	medium	Databricks/query.render	calls_per_s_1t	held	1.1	934485.8		935568.3	931718.2	932659.8	934485.8	934676.1
+throughput	medium	Databricks/query.render	calls_per_s_Nt	held	1.2	10549851.1		10594777.7	10651967.0	10473878.5	10549851.1	10528745.8
+latency	medium	Databricks/query.render	p50_ns	held	1.1	709.0		709.0	709.0	709.0	709.0	709.0
+latency	medium	Databricks/query.render	p95_ns	held	1.2	3041.0	0.0003288391976323801	3041.0	3000.0	3041.0	3041.0	3041.0
+latency	medium	Databricks/query.render	p99_ns	held	1.2	4625.0	0.009081081081081077	4625.0	4625.0	4584.0	4625.0	4625.0
+pass	medium	Databricks/query.render	pass_min_ns	held	1.1	99789.0		99707.0	99789.0	99917.0	100207.0	99705.0
+alloc	medium	Databricks/query.renderStatement	alloc_bytes_per_call	held	1.1	3485.2		3485.2	3485.2	3485.2	3485.2	3485.2
+throughput	medium	Databricks/query.renderStatement	calls_per_s_1t	held	1.1	655171.6		655080.9	652006.4	655171.6	656100.7	656715.0
+throughput	medium	Databricks/query.renderStatement	calls_per_s_Nt	held	1.2	7470340.1		7481486.3	7506680.1	7433905.0	7470340.1	7447389.0
+latency	medium	Databricks/query.renderStatement	p50_ns	held	1.1	1375.0		1375.0	1375.0	1375.0	1375.0	1375.0
+latency	medium	Databricks/query.renderStatement	p95_ns	held	1.2	2209.0	0.01856043458578549	2209.0	2209.0	2209.0	2209.0	2209.0
+latency	medium	Databricks/query.renderStatement	p99_ns	held	1.2	2917.0	0.0	2917.0	2916.0	2917.0	2917.0	2917.0
+pass	medium	Databricks/query.renderStatement	pass_min_ns	held	1.1	143201.0		143417.0	143201.0	142749.0	143081.0	143330.0
+peak	medium	DuckDb/all	peak_rss_bytes	held	1.1	8814592.0		8830976.0	8798208.0	8798208.0	8814592.0	8814592.0
+alloc	medium	DuckDb/query.render	alloc_bytes_per_call	held	1.1	2947.0		2947.0	2947.0	2947.0	2947.0	2947.0
+throughput	medium	DuckDb/query.render	calls_per_s_1t	held	1.1	573643.9		574201.1	573493.7	571661.5	574329.0	573643.9
+throughput	medium	DuckDb/query.render	calls_per_s_Nt	held	1.2	6593697.3		6611490.1	6615257.8	6529050.6	6593697.3	6539346.8
+latency	medium	DuckDb/query.render	p50_ns	held	1.1	1500.0		1459.0	1459.0	1500.0	1500.0	1500.0
+latency	medium	DuckDb/query.render	p95_ns	held	1.2	3041.0	0.04143373890167701	3041.0	3041.0	3042.0	3083.0	3041.0
+latency	medium	DuckDb/query.render	p99_ns	held	1.2	6750.0	0.01229629629629625	6750.0	6709.0	6750.0	6792.0	6750.0
+pass	medium	DuckDb/query.render	pass_min_ns	held	1.1	163629.0		163629.0	163541.0	164461.0	161415.0	164035.0
+alloc	medium	DuckDb/query.renderStatement	alloc_bytes_per_call	held	1.1	3960.7		3960.7	3960.7	3960.7	3960.7	3960.7
+throughput	medium	DuckDb/query.renderStatement	calls_per_s_1t	held	1.1	552734.8		552734.8	553590.8	551318.4	549339.8	553191.0
+throughput	medium	DuckDb/query.renderStatement	calls_per_s_Nt	held	1.2	6134450.7		6164751.3	6134450.7	6113747.7	6013888.0	6143880.8
+latency	medium	DuckDb/query.renderStatement	p50_ns	held	1.1	1500.0		1500.0	1500.0	1500.0	1500.0	1500.0
+latency	medium	DuckDb/query.renderStatement	p95_ns	held	1.2	4208.0	0.00974103112378244	4208.0	4208.0	4209.0	4250.0	4208.0
+latency	medium	DuckDb/query.renderStatement	p99_ns	held	1.2	5917.0	0.007098191651174535	5917.0	5917.0	5917.0	5917.0	5917.0
+pass	medium	DuckDb/query.renderStatement	pass_min_ns	held	1.1	170961.0		170796.0	170833.0	171206.0	171582.0	170961.0
+peak	medium	H2/all	peak_rss_bytes	held	1.1	8896512.0		8880128.0	8896512.0	8880128.0	8912896.0	8896512.0
+alloc	medium	H2/query.render	alloc_bytes_per_call	held	1.1	3323.6		3323.6	3323.6	3323.6	3323.6	3323.6
+throughput	medium	H2/query.render	calls_per_s_1t	held	1.1	401881.0		401881.0	402478.7	400294.7	401126.3	402449.7
+throughput	medium	H2/query.render	calls_per_s_Nt	held	1.2	4631608.8		4642547.1	4640706.5	4583959.1	4615618.4	4631608.8
+latency	medium	H2/query.render	p50_ns	held	1.1	2166.0		2167.0	2166.0	2166.0	2167.0	2166.0
+latency	medium	H2/query.render	p95_ns	held	1.2	4459.0	0.009194886745907072	4458.0	4459.0	4458.0	4459.0	4459.0
+latency	medium	H2/query.render	p99_ns	held	1.2	7958.0	0.0052777079668258065	7958.0	7958.0	7917.0	7958.0	7958.0
+pass	medium	H2/query.render	pass_min_ns	held	1.1	237869.0		237917.0	237911.0	237869.0	237669.0	237619.0
+alloc	medium	H2/query.renderStatement	alloc_bytes_per_call	held	1.1	6170.5		6170.5	6170.5	6170.5	6170.5	6170.5
+throughput	medium	H2/query.renderStatement	calls_per_s_1t	held	1.1	358057.0		354784.0	358057.0	358358.4	357828.6	358406.2
+throughput	medium	H2/query.renderStatement	calls_per_s_Nt	held	1.2	4031362.1		4034992.0	4062453.5	3992686.6	4014474.4	4031362.1
+latency	medium	H2/query.renderStatement	p50_ns	held	1.1	2375.0		2375.0	2375.0	2375.0	2375.0	2416.0
+latency	medium	H2/query.renderStatement	p95_ns	held	1.2	4875.0	0.02564102564102555	4875.0	4875.0	4875.0	4916.0	4875.0
+latency	medium	H2/query.renderStatement	p99_ns	held	1.2	10209.0	0.00409756097560976	10208.0	10250.0	10208.0	10250.0	10209.0
+pass	medium	H2/query.renderStatement	pass_min_ns	held	1.1	268209.0		268209.0	268172.0	268335.0	268963.0	267334.0
+peak	medium	MariaDb/all	peak_rss_bytes	held	1.1	8847360.0		8847360.0	8847360.0	8847360.0	8830976.0	8847360.0
+alloc	medium	MariaDb/query.render	alloc_bytes_per_call	held	1.1	4230.4		4230.4	4230.4	4230.4	4230.4	4230.4
+throughput	medium	MariaDb/query.render	calls_per_s_1t	held	1.1	603735.7		602258.8	606565.9	602227.5	603735.7	606757.1
+throughput	medium	MariaDb/query.render	calls_per_s_Nt	held	1.2	6807184.2		6807184.2	6862080.8	6766593.6	6780465.8	6822749.1
+latency	medium	MariaDb/query.render	p50_ns	held	1.1	1208.0		1208.0	1208.0	1208.0	1208.0	1208.0
+latency	medium	MariaDb/query.render	p95_ns	held	1.2	2834.0	0.014467184191954807	2834.0	2834.0	2834.0	2834.0	2834.0
+latency	medium	MariaDb/query.render	p99_ns	held	1.2	11750.0	0.0071489361702128384	11750.0	11750.0	11750.0	11750.0	11750.0
+pass	medium	MariaDb/query.render	pass_min_ns	held	1.1	155499.0		155874.0	155208.0	155792.0	155499.0	155418.0
+alloc	medium	MariaDb/query.renderStatement	alloc_bytes_per_call	held	1.1	10162.2		10162.2	10162.2	10162.2	10162.2	10162.2
+throughput	medium	MariaDb/query.renderStatement	calls_per_s_1t	held	1.1	305519.4		305340.5	305648.1	304983.2	305519.4	306527.1
+throughput	medium	MariaDb/query.renderStatement	calls_per_s_Nt	held	1.2	3461322.9		3457168.9	3488835.3	3430928.7	3463050.0	3461322.9
+latency	medium	MariaDb/query.renderStatement	p50_ns	held	1.1	2333.0		2333.0	2333.0	2333.0	2333.0	2333.0
+latency	medium	MariaDb/query.renderStatement	p95_ns	held	1.2	7875.0	0.010539682539682627	7875.0	7875.0	7875.0	7875.0	7875.0
+latency	medium	MariaDb/query.renderStatement	p99_ns	held	1.2	14000.0	0.008928571428571397	14042.0	14041.0	14000.0	13958.0	13958.0
+pass	medium	MariaDb/query.renderStatement	pass_min_ns	held	1.1	309544.0		310460.0	309667.0	309544.0	308874.0	309213.0
+peak	medium	MongoDb/all	peak_rss_bytes	held	1.1	7880704.0		7897088.0	7880704.0	7880704.0	7897088.0	7864320.0
+alloc	medium	MongoDb/query.render	alloc_bytes_per_call	held	1.1	5288.6		5288.6	5288.6	5288.6	5288.6	5288.6
+throughput	medium	MongoDb/query.render	calls_per_s_1t	held	1.1	743101.4		740769.4	741737.2	743101.4	744260.0	744366.4
+throughput	medium	MongoDb/query.render	calls_per_s_Nt	held	1.2	8269892.1		8275568.2	8310144.6	8224291.5	8269892.1	8233451.5
+latency	medium	MongoDb/query.render	p50_ns	held	1.1	1292.0		1292.0	1292.0	1292.0	1292.0	1292.0
+latency	medium	MongoDb/query.render	p95_ns	held	1.2	1792.0	0.0	1792.0	1792.0	1792.0	1792.0	1792.0
+latency	medium	MongoDb/query.render	p99_ns	held	1.2	2958.0	0.014198782961460488	2958.0	2958.0	2958.0	2958.0	2958.0
+pass	medium	MongoDb/query.render	pass_min_ns	held	1.1	126330.0		126877.0	126829.0	126128.0	126292.0	126330.0
+alloc	medium	MongoDb/query.renderStatement	alloc_bytes_per_call	held	1.1	5616.2		5616.2	5616.2	5616.2	5616.2	5616.2
+throughput	medium	MongoDb/query.renderStatement	calls_per_s_1t	held	1.1	669285.6		667889.5	669825.2	668696.3	669902.2	669285.6
+throughput	medium	MongoDb/query.renderStatement	calls_per_s_Nt	held	1.2	7409990.0		7427964.3	7457227.1	7353645.5	7409990.0	7390594.0
+latency	medium	MongoDb/query.renderStatement	p50_ns	held	1.1	1375.0		1375.0	1375.0	1375.0	1375.0	1375.0
+latency	medium	MongoDb/query.renderStatement	p95_ns	held	1.2	2000.0	0.020499999999999963	2000.0	2000.0	2000.0	2000.0	2000.0
+latency	medium	MongoDb/query.renderStatement	p99_ns	held	1.2	5208.0	0.008064516129032251	5208.0	5208.0	5209.0	5208.0	5208.0
+pass	medium	MongoDb/query.renderStatement	pass_min_ns	held	1.1	141873.0		141873.0	142001.0	141791.0	141749.0	141959.0
+peak	medium	MySql/all	peak_rss_bytes	held	1.1	8765440.0		8749056.0	8765440.0	8781824.0	8798208.0	8749056.0
+alloc	medium	MySql/query.render	alloc_bytes_per_call	held	1.1	4587.6		4587.6	4587.6	4587.6	4587.6	4587.6
+throughput	medium	MySql/query.render	calls_per_s_1t	held	1.1	614936.9		614081.9	614936.9	613499.5	615373.9	615493.8
+throughput	medium	MySql/query.render	calls_per_s_Nt	held	1.2	6925055.3		6921377.4	6991588.5	6851372.0	6925055.3	6934524.0
+latency	medium	MySql/query.render	p50_ns	held	1.1	1208.0		1208.0	1208.0	1209.0	1208.0	1208.0
+latency	medium	MySql/query.render	p95_ns	held	1.2	2750.0	0.0	2750.0	2750.0	2750.0	2750.0	2750.0
+latency	medium	MySql/query.render	p99_ns	held	1.2	11750.0	0.007063829787234077	11750.0	11750.0	11750.0	11750.0	11750.0
+pass	medium	MySql/query.render	pass_min_ns	held	1.1	153662.0		153590.0	153456.0	154668.0	153662.0	153839.0
+alloc	medium	MySql/query.renderStatement	alloc_bytes_per_call	held	1.1	9599.8		9599.8	9599.8	9599.8	9599.8	9599.8
+throughput	medium	MySql/query.renderStatement	calls_per_s_1t	held	1.1	338408.2		338558.2	338408.2	338044.4	338236.0	339116.8
+throughput	medium	MySql/query.renderStatement	calls_per_s_Nt	held	1.2	3832656.6		3832656.6	3851056.9	3815438.9	3834126.8	3813933.8
+latency	medium	MySql/query.renderStatement	p50_ns	held	1.1	2166.0		2125.0	2166.0	2166.0	2125.0	2166.0
+latency	medium	MySql/query.renderStatement	p95_ns	held	1.2	8542.0	0.004893393918210309	8542.0	8583.0	8541.0	8541.0	8583.0
+latency	medium	MySql/query.renderStatement	p99_ns	held	1.2	14458.0	0.005740766357725802	14458.0	14500.0	14417.0	14417.0	14458.0
+pass	medium	MySql/query.renderStatement	pass_min_ns	held	1.1	282540.0		281048.0	282677.0	282540.0	282296.0	282547.0
+peak	medium	Postgres/all	peak_rss_bytes	held	1.1	8912896.0		8912896.0	8912896.0	8880128.0	8880128.0	8912896.0
+alloc	medium	Postgres/query.render	alloc_bytes_per_call	held	1.1	2211.5		2211.5	2211.5	2211.5	2211.5	2211.5
+throughput	medium	Postgres/query.render	calls_per_s_1t	held	1.1	764220.0		767418.3	768531.8	757016.7	764058.5	764220.0
+throughput	medium	Postgres/query.render	calls_per_s_Nt	held	1.2	8636659.4		8664416.0	8742860.8	8544505.4	8603064.4	8636659.4
+latency	medium	Postgres/query.render	p50_ns	held	1.1	959.0		959.0	959.0	959.0	959.0	959.0
+latency	medium	Postgres/query.render	p95_ns	held	1.2	2500.0	0.01667344448962993	2458.0	2459.0	2500.0	2500.0	2500.0
+latency	medium	Postgres/query.render	p99_ns	held	1.2	4166.0	0.0	4125.0	4166.0	4166.0	4125.0	4166.0
+pass	medium	Postgres/query.render	pass_min_ns	held	1.1	122962.0		122785.0	122876.0	123250.0	122962.0	123206.0
+alloc	medium	Postgres/query.renderStatement	alloc_bytes_per_call	held	1.1	3558.9		3558.9	3558.9	3558.9	3558.9	3558.9
+throughput	medium	Postgres/query.renderStatement	calls_per_s_1t	held	1.1	482046.0		482513.0	484151.3	480393.7	480848.2	482046.0
+throughput	medium	Postgres/query.renderStatement	calls_per_s_Nt	held	1.2	5524893.1		5510515.3	5574233.0	5495109.8	5524893.1	5530213.7
+latency	medium	Postgres/query.renderStatement	p50_ns	held	1.1	1708.0		1708.0	1667.0	1708.0	1708.0	1708.0
+latency	medium	Postgres/query.renderStatement	p95_ns	held	1.2	3583.0	0.01172202065308392	3583.0	3583.0	3583.0	3583.0	3583.0
+latency	medium	Postgres/query.renderStatement	p99_ns	held	1.2	6875.0	0.018144571261340392	6875.0	6833.0	6875.0	6834.0	6875.0
+pass	medium	Postgres/query.renderStatement	pass_min_ns	held	1.1	196790.0		196918.0	195708.0	196790.0	196754.0	197000.0
+peak	medium	SQLite/all	peak_rss_bytes	held	1.1	9584640.0		9584640.0	9584640.0	9584640.0	9633792.0	9682944.0
+alloc	medium	SQLite/query.render	alloc_bytes_per_call	held	1.1	7985.6		7985.6	7985.6	7985.6	7985.6	7985.6
+throughput	medium	SQLite/query.render	calls_per_s_1t	held	1.1	273376.8		273906.9	272811.0	273145.0	274148.1	273376.8
+throughput	medium	SQLite/query.render	calls_per_s_Nt	held	1.2	3150207.4		3152361.6	3158965.9	3110833.8	3150207.4	3145877.5
+latency	medium	SQLite/query.render	p50_ns	held	1.1	3416.0		3416.0	3416.0	3416.0	3375.0	3416.0
+latency	medium	SQLite/query.render	p95_ns	held	1.2	6333.0	0.006631927996210374	6333.0	6333.0	6333.0	6292.0	6334.0
+latency	medium	SQLite/query.render	p99_ns	held	1.2	8167.0	0.010162850495898157	8166.0	8167.0	8167.0	8125.0	8167.0
+pass	medium	SQLite/query.render	pass_min_ns	held	1.1	349712.0		350082.0	349373.0	349998.0	347290.0	349712.0
+alloc	medium	SQLite/query.renderStatement	alloc_bytes_per_call	held	1.1	9061.5		9061.5	9061.5	9061.5	9061.5	9061.5
+throughput	medium	SQLite/query.renderStatement	calls_per_s_1t	held	1.1	244093.9		244093.9	244303.6	243946.7	244320.9	243806.4
+throughput	medium	SQLite/query.renderStatement	calls_per_s_Nt	held	1.2	2819487.8		2824897.0	2816256.8	2793686.9	2819487.8	2822305.2
+latency	medium	SQLite/query.renderStatement	p50_ns	held	1.1	2959.0		2958.0	2958.0	2959.0	2959.0	2959.0
+latency	medium	SQLite/query.renderStatement	p95_ns	held	1.2	8416.0	0.014732089818225047	8375.0	8416.0	8500.0	8375.0	8458.0
+latency	medium	SQLite/query.renderStatement	p99_ns	held	1.2	24292.0	0.0016877984521652678	24333.0	24292.0	24250.0	24291.0	24333.0
+pass	medium	SQLite/query.renderStatement	pass_min_ns	held	1.1	394750.0		394416.0	394750.0	395297.0	394167.0	395208.0
+peak	medium	Snowflake/all	peak_rss_bytes	held	1.1	8929280.0		8896512.0	8880128.0	8929280.0	8929280.0	8929280.0
+alloc	medium	Snowflake/query.render	alloc_bytes_per_call	held	1.1	3535.5		3535.5	3535.5	3535.5	3535.5	3535.5
+throughput	medium	Snowflake/query.render	calls_per_s_1t	held	1.1	616615.9		617295.3	616615.9	615092.9	617515.4	614938.1
+throughput	medium	Snowflake/query.render	calls_per_s_Nt	held	1.2	6983380.4		7013910.3	7029029.0	6924027.6	6983380.4	6931927.7
+latency	medium	Snowflake/query.render	p50_ns	held	1.1	1167.0		1167.0	1167.0	1167.0	1167.0	1167.0
+latency	medium	Snowflake/query.render	p95_ns	held	1.2	3375.0	0.012148148148148241	3375.0	3375.0	3375.0	3375.0	3375.0
+latency	medium	Snowflake/query.render	p99_ns	held	1.2	6250.0	0.020000000000000018	6291.0	6250.0	6250.0	6208.0	6333.0
+pass	medium	Snowflake/query.render	pass_min_ns	held	1.1	152621.0		152586.0	152621.0	153287.0	152578.0	153044.0
+alloc	medium	Snowflake/query.renderStatement	alloc_bytes_per_call	held	1.1	6261.4		6261.4	6261.4	6261.4	6261.4	6261.4
+throughput	medium	Snowflake/query.renderStatement	calls_per_s_1t	held	1.1	416004.4		414361.2	417361.9	416004.4	415504.6	416598.6
+throughput	medium	Snowflake/query.renderStatement	calls_per_s_Nt	held	1.2	4713056.8		4722470.4	4721127.7	4695076.8	4713056.8	4667548.5
+latency	medium	Snowflake/query.renderStatement	p50_ns	held	1.1	1958.0		1959.0	1958.0	1958.0	1958.0	1958.0
+latency	medium	Snowflake/query.renderStatement	p95_ns	held	1.2	4792.0	0.008555926544240311	4792.0	4792.0	4833.0	4791.0	4791.0
+latency	medium	Snowflake/query.renderStatement	p99_ns	held	1.2	7500.0	0.005600000000000049	7500.0	7500.0	7500.0	7459.0	7500.0
+pass	medium	Snowflake/query.renderStatement	pass_min_ns	held	1.1	226917.0		227795.0	226788.0	227167.0	226917.0	226794.0
+peak	medium	Trino/all	peak_rss_bytes	held	1.1	8388608.0		8388608.0	8388608.0	8372224.0	8388608.0	8388608.0
+alloc	medium	Trino/query.render	alloc_bytes_per_call	held	1.1	2455.7		2455.7	2455.7	2455.7	2455.7	2455.7
+throughput	medium	Trino/query.render	calls_per_s_1t	held	1.1	982751.2		983103.1	982751.2	984360.6	981401.7	981355.5
+throughput	medium	Trino/query.render	calls_per_s_Nt	held	1.2	11037749.6		11086189.1	11082737.0	10950906.7	11003378.1	11037749.6
+latency	medium	Trino/query.render	p50_ns	held	1.1	708.0		708.0	708.0	708.0	708.0	708.0
+latency	medium	Trino/query.render	p95_ns	held	1.2	1708.0	0.0	1708.0	1708.0	1708.0	1708.0	1708.0
+latency	medium	Trino/query.render	p99_ns	held	1.2	8417.0	0.009860995604134448	8250.0	8250.0	8458.0	8417.0	8417.0
+pass	medium	Trino/query.render	pass_min_ns	held	1.1	95166.0		95006.0	95165.0	95292.0	95166.0	95168.0
+alloc	medium	Trino/query.renderStatement	alloc_bytes_per_call	held	1.1	3782.1		3782.1	3782.1	3782.1	3782.1	3782.1
+throughput	medium	Trino/query.renderStatement	calls_per_s_1t	held	1.1	636787.5		638102.8	638667.8	635842.7	636787.5	635765.5
+throughput	medium	Trino/query.renderStatement	calls_per_s_Nt	held	1.2	7279337.1		7283984.8	7337412.6	7215422.2	7279337.1	7249958.2
+latency	medium	Trino/query.renderStatement	p50_ns	held	1.1	1459.0		1459.0	1459.0	1459.0	1459.0	1459.0
+latency	medium	Trino/query.renderStatement	p95_ns	held	1.2	2459.0	0.01667344448962993	2459.0	2500.0	2459.0	2458.0	2459.0
+latency	medium	Trino/query.renderStatement	p99_ns	held	1.2	3292.0	0.012454434993924623	3291.0	3292.0	3292.0	3292.0	3292.0
+pass	medium	Trino/query.renderStatement	pass_min_ns	held	1.1	146495.0		146288.0	147079.0	146828.0	146287.0	146495.0
+peak	large	BigQuery/all	peak_rss_bytes	held	1.1	10911744.0		10911744.0	10911744.0	10862592.0	10911744.0	10878976.0
+alloc	large	BigQuery/query.render	alloc_bytes_per_call	held	1.1	6882.4		6882.4	6882.4	6882.4	6882.4	6882.4
+throughput	large	BigQuery/query.render	calls_per_s_1t	held	1.1	92757.6		92723.4	92757.6	92660.5	92787.3	92770.2
+throughput	large	BigQuery/query.render	calls_per_s_Nt	held	1.2	1075852.2		1075184.9	1074909.1	1076312.2	1076198.1	1075852.2
+latency	large	BigQuery/query.render	p50_ns	held	1.1	10541.0		10541.0	10542.0	10541.0	10541.0	10542.0
+latency	large	BigQuery/query.render	p95_ns	held	1.2	12000.0	0.006916666666666682	12000.0	12000.0	12000.0	12000.0	12041.0
+latency	large	BigQuery/query.render	p99_ns	held	1.2	12291.0	0.05434871043853229	12333.0	12250.0	12250.0	12291.0	12333.0
+pass	large	BigQuery/query.render	pass_min_ns	held	1.1	208710.0		209540.0	205583.0	209621.0	208710.0	199419.0
+alloc	large	BigQuery/query.renderStatement	alloc_bytes_per_call	held	1.1	77829.1		77829.1	77829.1	77829.1	77829.1	77829.1
+throughput	large	BigQuery/query.renderStatement	calls_per_s_1t	held	1.1	19137.5		19137.5	19150.6	19053.0	19114.3	19176.8
+throughput	large	BigQuery/query.renderStatement	calls_per_s_Nt	held	1.2	213050.5		209826.3	213050.5	212834.4	213568.6	213088.9
+latency	large	BigQuery/query.renderStatement	p50_ns	held	1.1	63833.0		63750.0	63917.0	64000.0	63833.0	63750.0
+latency	large	BigQuery/query.renderStatement	p95_ns	unheld	1.2	120375.0	0.11926967471143746	120375.0	122500.0	124542.0	119125.0	106917.0
+latency	large	BigQuery/query.renderStatement	p99_ns	held	1.2	135333.0	0.017267656067354142	135000.0	135416.0	135375.0	135333.0	134083.0
+pass	large	BigQuery/query.renderStatement	pass_min_ns	held	1.1	1027335.0		1027918.0	1027252.0	1030087.0	1027335.0	1026332.0
+peak	large	ClickHouse/all	peak_rss_bytes	held	1.1	10829824.0		10813440.0	10829824.0	10878976.0	10813440.0	10862592.0
+alloc	large	ClickHouse/query.render	alloc_bytes_per_call	held	1.1	9861.2		9861.2	9861.2	9861.2	9861.2	9861.2
+throughput	large	ClickHouse/query.render	calls_per_s_1t	held	1.1	173072.6		173072.6	172816.8	173400.7	172542.7	173473.4
+throughput	large	ClickHouse/query.render	calls_per_s_Nt	held	1.2	1979629.9		1991687.7	1993345.9	1974684.3	1979629.9	1973084.5
+latency	large	ClickHouse/query.render	p50_ns	held	1.1	6125.0		6208.0	6125.0	6125.0	6125.0	6209.0
+latency	large	ClickHouse/query.render	p95_ns	held	1.2	6792.0	0.012220259128386424	6875.0	6792.0	6792.0	6792.0	6875.0
+latency	large	ClickHouse/query.render	p99_ns	held	1.2	7000.0	0.01200000000000001	7083.0	7000.0	7000.0	7000.0	7084.0
+pass	large	ClickHouse/query.render	pass_min_ns	held	1.1	111205.0		111626.0	110918.0	111334.0	111205.0	108044.0
+alloc	large	ClickHouse/query.renderStatement	alloc_bytes_per_call	held	1.1	87910.6		87910.6	87910.6	87910.6	87910.6	87910.6
+throughput	large	ClickHouse/query.renderStatement	calls_per_s_1t	held	1.1	33980.6		33995.6	33953.1	33763.2	33994.7	33980.6
+throughput	large	ClickHouse/query.renderStatement	calls_per_s_Nt	held	1.2	360781.0		359371.2	361002.9	361231.0	360699.3	360781.0
+latency	large	ClickHouse/query.renderStatement	p50_ns	held	1.1	32459.0		32500.0	32417.0	32459.0	32458.0	32583.0
+latency	large	ClickHouse/query.renderStatement	p95_ns	held	1.2	50791.0	0.01146870204980921	50791.0	50375.0	50834.0	50791.0	51042.0
+latency	large	ClickHouse/query.renderStatement	p99_ns	held	1.2	51792.0	0.02974938745586786	51875.0	51625.0	51792.0	51584.0	52125.0
+pass	large	ClickHouse/query.renderStatement	pass_min_ns	held	1.1	577498.0		577498.0	574127.0	578420.0	576916.0	579832.0
+peak	large	Databricks/all	peak_rss_bytes	held	1.1	10043392.0		10027008.0	10043392.0	10043392.0	10043392.0	10027008.0
+alloc	large	Databricks/query.render	alloc_bytes_per_call	held	1.1	4665.8		4665.8	4665.8	4665.8	4665.8	4665.8
+throughput	large	Databricks/query.render	calls_per_s_1t	held	1.1	296291.0		296291.0	295546.4	295870.2	296531.3	296610.7
+throughput	large	Databricks/query.render	calls_per_s_Nt	held	1.2	3377483.8		3372564.3	3406382.5	3372396.2	3393282.5	3377483.8
+latency	large	Databricks/query.render	p50_ns	held	1.1	3208.0		3208.0	3208.0	3208.0	3208.0	3208.0
+latency	large	Databricks/query.render	p95_ns	held	1.2	3459.0	0.01185313674472388	3458.0	3500.0	3458.0	3459.0	3459.0
+latency	large	Databricks/query.render	p99_ns	held	1.2	3542.0	0.023433088650479883	3542.0	3583.0	3542.0	3583.0	3542.0
+pass	large	Databricks/query.render	pass_min_ns	held	1.1	63082.0		63080.0	63167.0	63210.0	62999.0	63082.0
+alloc	large	Databricks/query.renderStatement	alloc_bytes_per_call	held	1.1	12644.9		12644.9	12644.9	12644.9	12644.9	12644.9
+throughput	large	Databricks/query.renderStatement	calls_per_s_1t	held	1.1	108370.2		108914.7	108170.2	108778.4	108370.2	108230.1
+throughput	large	Databricks/query.renderStatement	calls_per_s_Nt	held	1.2	1139962.2		1139962.2	1141844.9	1143071.3	1139762.8	1136711.4
+latency	large	Databricks/query.renderStatement	p50_ns	held	1.1	9833.0		9792.0	9833.0	9833.0	9833.0	9833.0
+latency	large	Databricks/query.renderStatement	p95_ns	held	1.2	17375.0	0.007194244604316502	17375.0	17375.0	17416.0	17416.0	17375.0
+latency	large	Databricks/query.renderStatement	p99_ns	held	1.2	17875.0	0.009342657342657379	17875.0	17833.0	17917.0	17875.0	17833.0
+pass	large	Databricks/query.renderStatement	pass_min_ns	held	1.1	179043.0		178541.0	179043.0	178877.0	179541.0	179917.0
+peak	large	DuckDb/all	peak_rss_bytes	held	1.1	126156800.0		126189568.0	126156800.0	126140416.0	126205952.0	126058496.0
+alloc	large	DuckDb/query.render	alloc_bytes_per_call	held	1.1	147303.6		147303.6	147303.6	147303.6	147303.6	147303.6
+throughput	large	DuckDb/query.render	calls_per_s_1t	held	1.1	20562.6		20625.5	20562.6	20558.2	20632.1	20555.5
+throughput	large	DuckDb/query.render	calls_per_s_Nt	held	1.2	235898.2		235898.2	237028.1	233679.6	235935.7	235891.7
+latency	large	DuckDb/query.render	p50_ns	held	1.1	24375.0		24375.0	24375.0	24792.0	24334.0	24417.0
+latency	large	DuckDb/query.render	p95_ns	held	1.2	230416.0	0.018434818818263032	230167.0	230416.0	230667.0	231416.0	230208.0
+latency	large	DuckDb/query.render	p99_ns	held	1.2	238959.0	0.0655593637402232	238417.0	238833.0	238959.0	240166.0	239625.0
+pass	large	DuckDb/query.render	pass_min_ns	held	1.1	952878.0		952878.0	950833.0	960835.0	955003.0	952583.0
+alloc	large	DuckDb/query.renderStatement	alloc_bytes_per_call	held	1.1	607714.1		607714.1	607714.1	607714.1	607714.1	607714.1
+throughput	large	DuckDb/query.renderStatement	calls_per_s_1t	held	1.1	1605.7		1605.7	1602.5	1603.0	1610.1	1608.7
+throughput	large	DuckDb/query.renderStatement	calls_per_s_Nt	held	1.2	17783.7		17768.1	17783.7	17762.2	17803.2	17800.1
+latency	large	DuckDb/query.renderStatement	p50_ns	held	1.1	620583.0		621917.0	620084.0	621584.0	620083.0	620583.0
+latency	large	DuckDb/query.renderStatement	p95_ns	held	1.2	1115417.0	0.0038519183307157423	1115417.0	1115958.0	1115583.0	1110542.0	1114000.0
+latency	large	DuckDb/query.renderStatement	p99_ns	held	1.2	1135625.0	0.017056703966927156	1133750.0	1136834.0	1137833.0	1133458.0	1135625.0
+pass	large	DuckDb/query.renderStatement	pass_min_ns	held	1.1	12415375.0		12431744.0	12442000.0	12415375.0	12369622.0	12387085.0
+peak	large	H2/all	peak_rss_bytes	held	1.1	54607872.0		54591488.0	54591488.0	54607872.0	54624256.0	54624256.0
+alloc	large	H2/query.render	alloc_bytes_per_call	held	1.1	99040.4		99040.4	99040.4	99040.4	99040.4	99040.4
+throughput	large	H2/query.render	calls_per_s_1t	held	1.1	22217.1		22272.0	22217.1	22313.6	22089.3	22172.8
+throughput	large	H2/query.render	calls_per_s_Nt	held	1.2	256891.2		257774.7	257375.6	256616.6	256446.0	256891.2
+latency	large	H2/query.render	p50_ns	held	1.1	47500.0		47500.0	47542.0	47417.0	47542.0	47500.0
+latency	large	H2/query.render	p95_ns	held	1.2	67875.0	0.003079189686924444	67875.0	67875.0	67750.0	67958.0	67750.0
+latency	large	H2/query.render	p99_ns	held	1.2	68834.0	0.09298550724637678	69083.0	68834.0	68833.0	69000.0	68750.0
+pass	large	H2/query.render	pass_min_ns	held	1.1	896748.0		896748.0	895543.0	897416.0	899873.0	896666.0
+alloc	large	H2/query.renderStatement	alloc_bytes_per_call	held	1.1	734893.6		734893.6	734893.6	734893.6	734893.6	734893.6
+throughput	large	H2/query.renderStatement	calls_per_s_1t	held	1.1	4323.5		4321.3	4321.9	4323.5	4325.0	4327.8
+throughput	large	H2/query.renderStatement	calls_per_s_Nt	held	1.2	49747.7		49933.3	49990.4	49693.9	49740.2	49747.7
+latency	large	H2/query.renderStatement	p50_ns	held	1.1	140375.0		140042.0	140375.0	140375.0	140334.0	140500.0
+latency	large	H2/query.renderStatement	p95_ns	unheld	1.2	201667.0	0.31864913097455005	183167.0	195417.0	256042.0	249000.0	201667.0
+latency	large	H2/query.renderStatement	p99_ns	held	1.2	1967250.0	0.011225822849154854	1968833.0	1966084.0	1965833.0	1967250.0	1967958.0
+pass	large	H2/query.renderStatement	pass_min_ns	held	1.1	4582291.0		4574458.0	4581374.0	4586331.0	4582291.0	4586042.0
+peak	large	MariaDb/all	peak_rss_bytes	held	1.1	10977280.0		10993664.0	10960896.0	10977280.0	10993664.0	10960896.0
+alloc	large	MariaDb/query.render	alloc_bytes_per_call	held	1.1	23167.9		23167.9	23167.9	23167.9	23167.9	23167.9
+throughput	large	MariaDb/query.render	calls_per_s_1t	held	1.1	123559.4		123373.5	123114.8	123671.3	123712.9	123559.4
+throughput	large	MariaDb/query.render	calls_per_s_Nt	held	1.2	1403780.5		1404667.2	1407312.1	1402364.7	1403780.5	1400856.6
+latency	large	MariaDb/query.render	p50_ns	held	1.1	8542.0		8542.0	8541.0	8542.0	8542.0	8541.0
+latency	large	MariaDb/query.render	p95_ns	unheld	1.2	9666.0	0.18973722325677622	9666.0	9666.0	9667.0	9666.0	9625.0
+latency	large	MariaDb/query.render	p99_ns	unheld	1.2	9834.0	0.4490543014032946	9833.0	9875.0	9875.0	9834.0	9833.0
+pass	large	MariaDb/query.render	pass_min_ns	held	1.1	156625.0		156459.0	156625.0	156627.0	156791.0	156166.0
+alloc	large	MariaDb/query.renderStatement	alloc_bytes_per_call	held	1.1	112515.6		112515.6	112515.6	112515.6	112515.6	112515.6
+throughput	large	MariaDb/query.renderStatement	calls_per_s_1t	held	1.1	24547.5		24574.7	24486.2	24587.3	24457.4	24547.5
+throughput	large	MariaDb/query.renderStatement	calls_per_s_Nt	held	1.2	267177.0		265664.7	267732.9	266827.2	267177.0	267843.4
+latency	large	MariaDb/query.renderStatement	p50_ns	held	1.1	25791.0		25791.0	25708.0	25791.0	25791.0	25708.0
+latency	large	MariaDb/query.renderStatement	p95_ns	held	1.2	134416.0	0.0935036371607112	134416.0	134416.0	134084.0	135292.0	138584.0
+latency	large	MariaDb/query.renderStatement	p99_ns	held	1.2	149833.0	0.08565536297077414	149750.0	150000.0	149833.0	149459.0	151209.0
+pass	large	MariaDb/query.renderStatement	pass_min_ns	held	1.1	798626.0		797707.0	800540.0	798626.0	798626.0	797793.0
+peak	large	MongoDb/all	peak_rss_bytes	held	1.1	7749632.0		7733248.0	7749632.0	7716864.0	7749632.0	7749632.0
+alloc	large	MongoDb/query.render	alloc_bytes_per_call	held	1.1	21207.8		21207.8	21207.8	21207.8	21207.8	21207.8
+throughput	large	MongoDb/query.render	calls_per_s_1t	held	1.1	175827.9		175510.3	175827.9	176096.5	175577.0	175870.4
+throughput	large	MongoDb/query.render	calls_per_s_Nt	held	1.2	1992328.9		1992328.9	2003504.1	1990346.3	1994212.8	1988199.1
+latency	large	MongoDb/query.render	p50_ns	held	1.1	5666.0		5667.0	5666.0	5625.0	5667.0	5666.0
+latency	large	MongoDb/query.render	p95_ns	held	1.2	6167.0	0.013458731960434678	6167.0	6167.0	6167.0	6167.0	6167.0
+latency	large	MongoDb/query.render	p99_ns	unheld	1.2	6292.0	0.5232040686586141	6292.0	6292.0	6250.0	6292.0	6292.0
+pass	large	MongoDb/query.render	pass_min_ns	held	1.1	108913.0		108913.0	108999.0	108415.0	109000.0	108711.0
+alloc	large	MongoDb/query.renderStatement	alloc_bytes_per_call	held	1.1	13286.0		13286.0	13286.0	13286.0	13286.0	13286.0
+throughput	large	MongoDb/query.renderStatement	calls_per_s_1t	held	1.1	246536.8		246959.7	245313.2	246477.8	246536.8	246742.3
+throughput	large	MongoDb/query.renderStatement	calls_per_s_Nt	held	1.2	2369518.3		2369518.3	2364850.3	2375555.9	2368740.4	2378912.3
+latency	large	MongoDb/query.renderStatement	p50_ns	held	1.1	3208.0		3208.0	3208.0	3208.0	3208.0	3167.0
+latency	large	MongoDb/query.renderStatement	p95_ns	held	1.2	9875.0	0.008405063291139214	9875.0	9916.0	9875.0	9834.0	9833.0
+latency	large	MongoDb/query.renderStatement	p99_ns	held	1.2	10208.0	0.06945532915360508	10208.0	10208.0	10208.0	10167.0	10125.0
+pass	large	MongoDb/query.renderStatement	pass_min_ns	held	1.1	77663.0		77663.0	77457.0	77917.0	78083.0	77626.0
+peak	large	MySql/all	peak_rss_bytes	held	1.1	11091968.0		11157504.0	11091968.0	11075584.0	11157504.0	11091968.0
+alloc	large	MySql/query.render	alloc_bytes_per_call	held	1.1	23505.8		23505.8	23505.8	23505.8	23505.8	23505.8
+throughput	large	MySql/query.render	calls_per_s_1t	held	1.1	117894.4		117894.4	117770.0	117635.5	118190.5	118040.2
+throughput	large	MySql/query.render	calls_per_s_Nt	held	1.2	1338658.4		1340002.5	1341568.2	1333285.2	1338658.4	1333900.3
+latency	large	MySql/query.render	p50_ns	held	1.1	8917.0		8917.0	8917.0	8917.0	8917.0	8917.0
+latency	large	MySql/query.render	p95_ns	held	1.2	10041.0	9.959167413597925e-05	10041.0	10000.0	10042.0	10042.0	10041.0
+latency	large	MySql/query.render	p99_ns	held	1.2	10209.0	0.012146145557841104	10209.0	10167.0	10250.0	10250.0	10209.0
+pass	large	MySql/query.render	pass_min_ns	held	1.1	163998.0		164415.0	163998.0	164167.0	163960.0	159958.0
+alloc	large	MySql/query.renderStatement	alloc_bytes_per_call	held	1.1	121577.5		121577.5	121577.5	121577.5	121577.5	121577.5
+throughput	large	MySql/query.renderStatement	calls_per_s_1t	held	1.1	25868.2		25788.1	25947.5	25915.0	25740.4	25868.2
+throughput	large	MySql/query.renderStatement	calls_per_s_Nt	held	1.2	280202.4		280311.3	280036.5	279079.3	280202.4	281401.9
+latency	large	MySql/query.renderStatement	p50_ns	held	1.1	22500.0		22500.0	22500.0	22541.0	22542.0	22459.0
+latency	large	MySql/query.renderStatement	p95_ns	held	1.2	135583.0	0.06833056266942239	131708.0	142292.0	138542.0	135583.0	131125.0
+latency	large	MySql/query.renderStatement	p99_ns	held	1.2	145541.0	0.03147124463519324	146084.0	145541.0	145208.0	146291.0	145459.0
+pass	large	MySql/query.renderStatement	pass_min_ns	held	1.1	757250.0		755585.0	758167.0	757250.0	758122.0	757087.0
+peak	large	Postgres/all	peak_rss_bytes	held	1.1	118996992.0		118947840.0	119013376.0	118996992.0	119029760.0	118996992.0
+alloc	large	Postgres/query.render	alloc_bytes_per_call	held	1.1	9225.8		9225.8	9225.8	9225.8	9225.8	9225.8
+throughput	large	Postgres/query.render	calls_per_s_1t	held	1.1	134567.5		134567.5	134380.0	134469.1	134604.1	134643.2
+throughput	large	Postgres/query.render	calls_per_s_Nt	held	1.2	1556876.1		1559785.9	1560715.1	1548313.3	1545976.2	1556876.1
+latency	large	Postgres/query.render	p50_ns	held	1.1	5833.0		5833.0	5792.0	5833.0	5833.0	5833.0
+latency	large	Postgres/query.render	p95_ns	held	1.2	22834.0	0.005430498379609405	22791.0	22708.0	22875.0	22834.0	22875.0
+latency	large	Postgres/query.render	p99_ns	held	1.2	23292.0	0.010690365790829492	23250.0	23167.0	23333.0	23292.0	23333.0
+pass	large	Postgres/query.render	pass_min_ns	held	1.1	144002.0		143623.0	140291.0	145374.0	144083.0	144002.0
+alloc	large	Postgres/query.renderStatement	alloc_bytes_per_call	held	1.1	4154990.6		4154990.6	4154990.6	4154990.6	4154990.6	4154990.6
+throughput	large	Postgres/query.renderStatement	calls_per_s_1t	held	1.1	747.5		749.1	741.2	747.2	748.1	747.5
+throughput	large	Postgres/query.renderStatement	calls_per_s_Nt	held	1.2	8297.9		8297.9	8297.6	8296.2	8330.7	8309.7
+latency	large	Postgres/query.renderStatement	p50_ns	held	1.1	1701125.0		1697125.0	1703042.0	1701125.0	1700333.0	1702791.0
+latency	large	Postgres/query.renderStatement	p95_ns	held	1.2	2214500.0	0.02664258297584099	2203584.0	2264750.0	2214500.0	2132125.0	2252167.0
+latency	large	Postgres/query.renderStatement	p99_ns	held	1.2	2310666.0	0.015399889036321168	2308583.0	2324709.0	2319834.0	2310209.0	2310666.0
+pass	large	Postgres/query.renderStatement	pass_min_ns	held	1.1	26823667.0		26779414.0	26871247.0	26791170.0	26826334.0	26823667.0
+peak	large	SQLite/all	peak_rss_bytes	held	1.1	51740672.0		51724288.0	51757056.0	51740672.0	51675136.0	51740672.0
+alloc	large	SQLite/query.render	alloc_bytes_per_call	held	1.1	51263.9		51263.9	51263.9	51263.9	51263.9	51263.9
+throughput	large	SQLite/query.render	calls_per_s_1t	held	1.1	21713.9		21686.3	21765.9	21701.5	21752.9	21713.9
+throughput	large	SQLite/query.render	calls_per_s_Nt	held	1.2	252427.2		252310.3	251659.8	252427.2	253109.5	252720.4
+latency	large	SQLite/query.render	p50_ns	held	1.1	47750.0		47875.0	47667.0	47833.0	47666.0	47750.0
+latency	large	SQLite/query.render	p95_ns	held	1.2	59459.0	0.006996417699591362	59500.0	59500.0	59459.0	59333.0	59333.0
+latency	large	SQLite/query.render	p99_ns	unheld	1.2	61791.0	0.13351458950332562	62042.0	61791.0	62208.0	61750.0	61417.0
+pass	large	SQLite/query.render	pass_min_ns	held	1.1	897581.0		897581.0	890206.0	897748.0	895708.0	899540.0
+alloc	large	SQLite/query.renderStatement	alloc_bytes_per_call	held	1.1	781103.1		781103.1	781103.1	781103.1	781103.1	781103.1
+throughput	large	SQLite/query.renderStatement	calls_per_s_1t	held	1.1	1546.1		1546.1	1546.4	1543.0	1540.5	1546.8
+throughput	large	SQLite/query.renderStatement	calls_per_s_Nt	held	1.2	17857.4		17857.3	17877.0	17857.4	17770.2	17873.8
+latency	large	SQLite/query.renderStatement	p50_ns	held	1.1	539583.0		539292.0	539583.0	539625.0	540375.0	539417.0
+latency	large	SQLite/query.renderStatement	p95_ns	unheld	1.2	646084.0	0.1305279189702886	646917.0	637292.0	644583.0	676167.0	646084.0
+latency	large	SQLite/query.renderStatement	p99_ns	held	1.2	2768292.0	0.009618496875957394	2768292.0	2763500.0	2772250.0	2763750.0	2787000.0
+pass	large	SQLite/query.renderStatement	pass_min_ns	held	1.1	12935668.0		12933290.0	12935668.0	12941872.0	12955705.0	12925751.0
+peak	large	Snowflake/all	peak_rss_bytes	held	1.1	11747328.0		11730944.0	11747328.0	11747328.0	11747328.0	11763712.0
+alloc	large	Snowflake/query.render	alloc_bytes_per_call	held	1.1	9742.2		9742.2	9742.2	9742.2	9742.2	9742.2
+throughput	large	Snowflake/query.render	calls_per_s_1t	held	1.1	192129.1		192194.2	192129.1	192188.5	191906.1	192036.0
+throughput	large	Snowflake/query.render	calls_per_s_Nt	held	1.2	2215205.7		2222476.2	2225225.8	2202614.6	2215205.7	2207565.5
+latency	large	Snowflake/query.render	p50_ns	held	1.1	5500.0		5500.0	5500.0	5500.0	5500.0	5500.0
+latency	large	Snowflake/query.render	p95_ns	held	1.2	6084.0	0.013642340565417577	6084.0	6083.0	6083.0	6084.0	6084.0
+latency	large	Snowflake/query.render	p99_ns	unheld	1.2	6292.0	0.13906547997457097	6292.0	6292.0	6292.0	6292.0	6292.0
+pass	large	Snowflake/query.render	pass_min_ns	held	1.1	95040.0		93499.0	93043.0	96167.0	95040.0	96666.0
+alloc	large	Snowflake/query.renderStatement	alloc_bytes_per_call	held	1.1	140984.4		140984.4	140984.4	140984.4	140984.4	140984.4
+throughput	large	Snowflake/query.renderStatement	calls_per_s_1t	held	1.1	24597.1		24663.4	24597.1	24696.9	24556.1	24495.6
+throughput	large	Snowflake/query.renderStatement	calls_per_s_Nt	held	1.2	271122.9		266909.5	272132.6	271122.9	268191.4	272206.5
+latency	large	Snowflake/query.renderStatement	p50_ns	held	1.1	30208.0		30125.0	30333.0	30208.0	30208.0	30250.0
+latency	large	Snowflake/query.renderStatement	p95_ns	held	1.2	108458.0	0.005759964554064245	108458.0	108000.0	108459.0	107875.0	108833.0
+latency	large	Snowflake/query.renderStatement	p99_ns	held	1.2	110750.0	0.004135440180586869	110875.0	110750.0	110500.0	110750.0	110666.0
+pass	large	Snowflake/query.renderStatement	pass_min_ns	held	1.1	788749.0		787583.0	782667.0	788749.0	791290.0	792999.0
+peak	large	Trino/all	peak_rss_bytes	held	1.1	15286272.0		15302656.0	15286272.0	15302656.0	15237120.0	15237120.0
+alloc	large	Trino/query.render	alloc_bytes_per_call	held	1.1	16351.6		16351.6	16351.6	16351.6	16351.6	16351.6
+throughput	large	Trino/query.render	calls_per_s_1t	held	1.1	163913.8		162670.7	163884.4	164219.2	164820.2	163913.8
+throughput	large	Trino/query.render	calls_per_s_Nt	held	1.2	1863285.9		1863285.9	1870645.4	1851692.3	1864394.6	1859947.8
+latency	large	Trino/query.render	p50_ns	held	1.1	6708.0		6708.0	6708.0	6708.0	6667.0	6709.0
+latency	large	Trino/query.render	p95_ns	held	1.2	7709.0	0.010636917888182662	7709.0	7709.0	7750.0	7708.0	7750.0
+latency	large	Trino/query.render	p99_ns	held	1.2	7875.0	0.005333333333333412	7875.0	7875.0	7875.0	7834.0	7875.0
+pass	large	Trino/query.render	pass_min_ns	held	1.1	119127.0		118832.0	119373.0	119127.0	115959.0	119211.0
+alloc	large	Trino/query.renderStatement	alloc_bytes_per_call	held	1.1	80152.9		80152.9	80152.9	80152.9	80152.9	80152.9
+throughput	large	Trino/query.renderStatement	calls_per_s_1t	held	1.1	59585.2		59336.3	59660.9	59122.0	59585.2	59692.7
+throughput	large	Trino/query.renderStatement	calls_per_s_Nt	held	1.2	620802.5		620596.3	627500.5	619576.6	625024.4	620802.5
+latency	large	Trino/query.renderStatement	p50_ns	held	1.1	11167.0		11208.0	11208.0	11167.0	11167.0	11167.0
+latency	large	Trino/query.renderStatement	p95_ns	unheld	1.2	52500.0	0.16666666666666674	52375.0	57917.0	56334.0	50084.0	52500.0
+latency	large	Trino/query.renderStatement	p99_ns	held	1.2	136833.0	0.011551203280746103	136250.0	137291.0	136041.0	137042.0	136833.0
+pass	large	Trino/query.renderStatement	pass_min_ns	held	1.1	327749.0		327749.0	327043.0	327166.0	327916.0	328332.0
+# the control values: Java's median round per door (the median over the takes), and the calibration
+java	small	BigQuery/query.render	calls_per_s_1t	control	1.05	735009.6		735897.2	730443.5	746666.5	735009.6	726607.8
+java	small	BigQuery/query.render	p50_ns	control	1.05	1375.0		1375.0	1375.0	1375.0	1375.0	1375.0
+java	small	BigQuery/query.render	calls_per_s_Nt	control	1.1	7008337.1		7036599.4	7008337.1	7004922.2	7001212.4	7013396.8
+java	small	BigQuery/query.renderStatement	calls_per_s_1t	control	1.05	569903.1		565787.7	572647.4	569903.1	572411.0	569605.8
+java	small	BigQuery/query.renderStatement	p50_ns	control	1.05	1958.0		2125.0	1958.0	1917.0	1917.0	2125.0
+java	small	BigQuery/query.renderStatement	calls_per_s_Nt	control	1.1	5802695.9		5810396.9	5802695.9	5781008.3	5789376.6	5816817.8
+java	small	ClickHouse/query.render	calls_per_s_1t	control	1.05	709277.3		676857.1	722660.9	710576.6	660983.9	709277.3
+java	small	ClickHouse/query.render	p50_ns	control	1.05	1458.0		1583.0	1458.0	1458.0	1583.0	1458.0
+java	small	ClickHouse/query.render	calls_per_s_Nt	control	1.1	6805741.7		6644372.8	7012281.6	6875731.0	6557084.0	6805741.7
+java	small	ClickHouse/query.renderStatement	calls_per_s_1t	control	1.05	638164.2		614424.0	652131.8	643920.4	610506.7	638164.2
+java	small	ClickHouse/query.renderStatement	p50_ns	control	1.05	1750.0		1833.0	1666.0	1709.0	1834.0	1750.0
+java	small	ClickHouse/query.renderStatement	calls_per_s_Nt	control	1.1	6311400.2		6175443.6	6423147.3	6314945.0	6100776.3	6311400.2
+java	small	Databricks/query.render	calls_per_s_1t	control	1.05	1397718.2		1397718.2	1374520.7	1396077.1	1414051.6	1399542.4
+java	small	Databricks/query.render	p50_ns	control	1.05	667.0		708.0	708.0	667.0	667.0	667.0
+java	small	Databricks/query.render	calls_per_s_Nt	control	1.1	10789754.8		10789754.8	10758002.2	10739693.6	10870115.8	10820296.1
+java	small	Databricks/query.renderStatement	calls_per_s_1t	control	1.05	1272878.6		1276271.2	1271555.4	1262588.1	1272878.6	1278187.6
+java	small	Databricks/query.renderStatement	p50_ns	control	1.05	833.0		833.0	833.0	792.0	792.0	834.0
+java	small	Databricks/query.renderStatement	calls_per_s_Nt	control	1.1	10326033.2		10356344.7	10326033.2	10170142.2	10331352.6	10318890.8
+java	small	DuckDb/query.render	calls_per_s_1t	control	1.05	832271.2		830744.0	887175.3	818078.1	832271.2	842092.3
+java	small	DuckDb/query.render	p50_ns	control	1.05	1208.0		1208.0	1125.0	1208.0	1208.0	1167.0
+java	small	DuckDb/query.render	calls_per_s_Nt	control	1.1	7988103.6		7872605.4	8433642.3	7820177.2	7988103.6	8038409.7
+java	small	DuckDb/query.renderStatement	calls_per_s_1t	control	1.05	1043992.7		1053702.1	1065005.7	1043992.7	1043531.5	1040932.2
+java	small	DuckDb/query.renderStatement	p50_ns	control	1.05	959.0		959.0	958.0	958.0	1041.0	1041.0
+java	small	DuckDb/query.renderStatement	calls_per_s_Nt	control	1.1	9177608.5		9108847.8	9217665.1	9163978.9	9219860.5	9177608.5
+java	small	H2/query.render	calls_per_s_1t	control	1.05	511849.0		509367.3	514905.4	511849.0	514979.9	510985.1
+java	small	H2/query.render	p50_ns	control	1.05	1875.0		1916.0	1875.0	1916.0	1875.0	1875.0
+java	small	H2/query.render	calls_per_s_Nt	control	1.1	5193638.6		5120143.5	5235289.4	5131366.5	5223871.8	5193638.6
+java	small	H2/query.renderStatement	calls_per_s_1t	control	1.05	1019568.2		1017906.6	1019101.4	1027846.6	1028636.7	1019568.2
+java	small	H2/query.renderStatement	p50_ns	control	1.05	875.0		875.0	875.0	875.0	875.0	875.0
+java	small	H2/query.renderStatement	calls_per_s_Nt	control	1.1	9063316.0		9067403.4	9037663.0	9034825.6	9136742.9	9063316.0
+java	small	MariaDb/query.render	calls_per_s_1t	control	1.05	886711.1		886711.1	875633.6	885505.7	887702.4	890214.3
+java	small	MariaDb/query.render	p50_ns	control	1.05	1083.0		1083.0	1084.0	1083.0	1083.0	1083.0
+java	small	MariaDb/query.render	calls_per_s_Nt	control	1.1	8204663.2		8157481.0	8216450.2	8176129.9	8257162.9	8204663.2
+java	small	MariaDb/query.renderStatement	calls_per_s_1t	control	1.05	746845.3		744787.0	746845.3	733473.9	751106.3	751805.6
+java	small	MariaDb/query.renderStatement	p50_ns	control	1.05	1583.0		1625.0	1583.0	1500.0	1542.0	1583.0
+java	small	MariaDb/query.renderStatement	calls_per_s_Nt	control	1.1	7187758.3		7270073.3	7187758.3	7159833.9	7377312.7	7025189.7
+java	small	MongoDb/query.render	calls_per_s_1t	control	1.05	1164194.5		1144025.1	1168735.1	1148591.1	1164483.6	1164194.5
+java	small	MongoDb/query.render	p50_ns	control	1.05	834.0		875.0	834.0	875.0	834.0	833.0
+java	small	MongoDb/query.render	calls_per_s_Nt	control	1.1	9745455.9		9771740.5	9790341.0	9649736.2	9745455.9	9725175.3
+java	small	MongoDb/query.renderStatement	calls_per_s_1t	control	1.05	881576.2		890558.0	873603.9	796999.6	883061.9	881576.2
+java	small	MongoDb/query.renderStatement	p50_ns	control	1.05	1209.0		1208.0	1209.0	1333.0	1208.0	1250.0
+java	small	MongoDb/query.renderStatement	calls_per_s_Nt	control	1.1	8037397.4		8262427.4	8037397.4	7374436.6	8148581.0	7795991.0
+java	small	MySql/query.render	calls_per_s_1t	control	1.05	769461.1		770004.1	748961.4	769461.1	766765.0	769999.8
+java	small	MySql/query.render	p50_ns	control	1.05	1250.0		1250.0	1250.0	1250.0	1250.0	1250.0
+java	small	MySql/query.render	calls_per_s_Nt	control	1.1	7251207.2		7275668.1	6978145.6	7251207.2	7322235.0	7196934.3
+java	small	MySql/query.renderStatement	calls_per_s_1t	control	1.05	689338.9		692834.6	688807.6	688739.3	702228.7	689338.9
+java	small	MySql/query.renderStatement	p50_ns	control	1.05	1750.0		1750.0	1750.0	1750.0	1667.0	1667.0
+java	small	MySql/query.renderStatement	calls_per_s_Nt	control	1.1	6785583.9		6781000.7	6832259.8	6785583.9	6811271.5	6763799.0
+java	small	Postgres/query.render	calls_per_s_1t	control	1.05	587704.3		569948.3	588321.4	587704.3	553354.5	594197.8
+java	small	Postgres/query.render	p50_ns	control	1.05	1709.0		1750.0	1709.0	1709.0	1833.0	1708.0
+java	small	Postgres/query.render	calls_per_s_Nt	control	1.1	5918057.4		5827942.3	6068326.8	5918057.4	5722634.4	6028952.4
+java	small	Postgres/query.renderStatement	calls_per_s_1t	control	1.05	669696.4		674896.4	669696.4	662518.7	669428.3	671675.5
+java	small	Postgres/query.renderStatement	p50_ns	control	1.05	1666.0		1667.0	1625.0	1625.0	1666.0	1667.0
+java	small	Postgres/query.renderStatement	calls_per_s_Nt	control	1.1	6653913.1		6630812.7	6718461.0	6549023.7	6653913.1	6787873.2
+java	small	SQLite/query.render	calls_per_s_1t	control	1.05	427057.1		428850.0	426629.9	425325.7	431794.1	427057.1
+java	small	SQLite/query.render	p50_ns	control	1.05	2458.0		2458.0	2459.0	2458.0	2417.0	2458.0
+java	small	SQLite/query.render	calls_per_s_Nt	control	1.1	4403946.0		4517235.0	4399041.5	4403946.0	4426775.5	4380847.6
+java	small	SQLite/query.renderStatement	calls_per_s_1t	control	1.05	449355.6		443688.8	450179.0	444424.4	459610.9	449355.6
+java	small	SQLite/query.renderStatement	p50_ns	control	1.05	2584.0		2667.0	2625.0	2541.0	2500.0	2584.0
+java	small	SQLite/query.renderStatement	calls_per_s_Nt	control	1.1	4738454.6		4738454.6	4789740.3	4729471.5	4822976.5	4668893.0
+java	small	Snowflake/query.render	calls_per_s_1t	control	1.05	736128.6		753339.6	739997.7	682793.7	670247.4	736128.6
+java	small	Snowflake/query.render	p50_ns	control	1.05	1375.0		1334.0	1375.0	1542.0	1500.0	1375.0
+java	small	Snowflake/query.render	calls_per_s_Nt	control	1.1	7129485.2		7310684.3	7129485.2	6751477.2	6703632.5	7158577.8
+java	small	Snowflake/query.renderStatement	calls_per_s_1t	control	1.05	690100.7		688321.7	691551.2	694545.0	690100.7	686834.5
+java	small	Snowflake/query.renderStatement	p50_ns	control	1.05	1584.0		1583.0	1583.0	1584.0	1584.0	1667.0
+java	small	Snowflake/query.renderStatement	calls_per_s_Nt	control	1.1	6861683.1		6803195.1	6901812.7	6825843.6	6870563.5	6861683.1
+java	small	Trino/query.render	calls_per_s_1t	control	1.05	1090342.7		1065225.4	1095519.1	1092330.3	1071836.3	1090342.7
+java	small	Trino/query.render	p50_ns	control	1.05	917.0		917.0	917.0	916.0	917.0	916.0
+java	small	Trino/query.render	calls_per_s_Nt	control	1.1	9427004.4		9360040.9	9427004.4	9457963.5	9410641.2	9433804.0
+java	small	Trino/query.renderStatement	calls_per_s_1t	control	1.05	884613.6		886704.0	863958.6	884613.6	863132.9	889622.6
+java	small	Trino/query.renderStatement	p50_ns	control	1.05	1291.0		1291.0	1291.0	1292.0	1375.0	1291.0
+java	small	Trino/query.renderStatement	calls_per_s_Nt	control	1.1	8232453.2		8232453.2	8047854.7	8259156.4	8054003.7	8276183.4
+java	medium	BigQuery/query.render	calls_per_s_1t	control	1.05	283927.3		283883.9	285456.6	282782.7	283927.3	284135.7
+java	medium	BigQuery/query.render	p50_ns	control	1.05	2917.0		2917.0	2916.0	2917.0	2917.0	2958.0
+java	medium	BigQuery/query.render	calls_per_s_Nt	control	1.1	3116129.1		3146833.6	3093372.1	3116006.6	3127050.7	3116129.1
+java	medium	BigQuery/query.renderStatement	calls_per_s_1t	control	1.05	114923.3		115402.9	115653.5	113907.5	114923.3	114182.9
+java	medium	BigQuery/query.renderStatement	p50_ns	control	1.05	9375.0		9417.0	9291.0	9541.0	9208.0	9375.0
+java	medium	BigQuery/query.renderStatement	calls_per_s_Nt	control	1.1	1344980.9		1358496.5	1338281.2	1330413.4	1344980.9	1354869.7
+java	medium	ClickHouse/query.render	calls_per_s_1t	control	1.05	380100.7		380954.7	379903.3	403170.7	380100.7	379869.5
+java	medium	ClickHouse/query.render	p50_ns	control	1.05	2166.0		2166.0	2167.0	2042.0	2208.0	2125.0
+java	medium	ClickHouse/query.render	calls_per_s_Nt	control	1.1	4093315.9		4091363.0	4106547.5	4093315.9	4105764.9	4082222.6
+java	medium	ClickHouse/query.renderStatement	calls_per_s_1t	control	1.05	212846.3		213443.9	212846.3	214193.7	211444.9	212675.5
+java	medium	ClickHouse/query.renderStatement	p50_ns	control	1.05	5458.0		5334.0	5458.0	5792.0	5209.0	5542.0
+java	medium	ClickHouse/query.renderStatement	calls_per_s_Nt	control	1.1	2363870.5		2358469.6	2378394.4	2348415.6	2366376.4	2363870.5
+java	medium	Databricks/query.render	calls_per_s_1t	control	1.05	546771.7		544837.0	570926.5	549335.5	546771.7	541260.6
+java	medium	Databricks/query.render	p50_ns	control	1.05	1417.0		1417.0	1375.0	1417.0	1417.0	1458.0
+java	medium	Databricks/query.render	calls_per_s_Nt	control	1.1	5639502.6		5511830.1	5923686.0	5639502.6	5652174.1	5532855.6
+java	medium	Databricks/query.renderStatement	calls_per_s_1t	control	1.05	344436.5		345255.2	346506.8	341380.2	342696.6	344436.5
+java	medium	Databricks/query.renderStatement	p50_ns	control	1.05	3167.0		3167.0	3167.0	3167.0	3209.0	3125.0
+java	medium	Databricks/query.renderStatement	calls_per_s_Nt	control	1.1	3718330.4		3718330.4	3805384.9	3685145.6	3678431.6	3737893.9
+java	medium	DuckDb/query.render	calls_per_s_1t	control	1.05	296697.0		288804.6	296697.0	304252.6	297656.2	288695.6
+java	medium	DuckDb/query.render	p50_ns	control	1.05	3042.0		3125.0	3042.0	3000.0	3042.0	3125.0
+java	medium	DuckDb/query.render	calls_per_s_Nt	control	1.1	3202712.4		3202712.4	3275445.8	3340514.3	3119285.9	3174663.7
+java	medium	DuckDb/query.renderStatement	calls_per_s_1t	control	1.05	209651.5		208577.1	219187.4	209651.5	218401.1	206850.1
+java	medium	DuckDb/query.renderStatement	p50_ns	control	1.05	4875.0		5042.0	4750.0	4916.0	4792.0	4875.0
+java	medium	DuckDb/query.renderStatement	calls_per_s_Nt	control	1.1	2378980.9		2369918.6	2482483.4	2378980.9	2490627.8	2338342.1
+java	medium	H2/query.render	calls_per_s_1t	control	1.05	232442.1		231576.1	232442.1	237020.5	236133.8	232419.8
+java	medium	H2/query.render	p50_ns	control	1.05	3500.0		3541.0	3583.0	3500.0	3458.0	3500.0
+java	medium	H2/query.render	calls_per_s_Nt	control	1.1	2497658.7		2464755.3	2497658.7	2550055.4	2501188.3	2496316.5
+java	medium	H2/query.renderStatement	calls_per_s_1t	control	1.05	212892.6		210043.9	210503.5	212892.6	214028.4	213089.0
+java	medium	H2/query.renderStatement	p50_ns	control	1.05	4833.0		4709.0	4875.0	4750.0	4833.0	4833.0
+java	medium	H2/query.renderStatement	calls_per_s_Nt	control	1.1	2336630.8		2330426.7	2336630.8	2367565.1	2366193.4	2332520.6
+java	medium	MariaDb/query.render	calls_per_s_1t	control	1.05	395705.0		395705.0	391323.1	399760.9	396243.3	393680.8
+java	medium	MariaDb/query.render	p50_ns	control	1.05	1875.0		1875.0	1917.0	1834.0	1875.0	1875.0
+java	medium	MariaDb/query.render	calls_per_s_Nt	control	1.1	4209548.2		4221479.3	4209548.2	4260227.8	4168012.3	4187741.4
+java	medium	MariaDb/query.renderStatement	calls_per_s_1t	control	1.05	197197.4		197197.4	197326.8	197688.1	195557.3	194981.3
+java	medium	MariaDb/query.renderStatement	p50_ns	control	1.05	5041.0		5041.0	4792.0	5041.0	5208.0	5125.0
+java	medium	MariaDb/query.renderStatement	calls_per_s_Nt	control	1.1	2222828.3		2239173.2	2224481.8	2222316.3	2185659.2	2222828.3
+java	medium	MongoDb/query.render	calls_per_s_1t	control	1.05	470797.4		469754.4	479677.0	471398.8	470797.4	467332.8
+java	medium	MongoDb/query.render	p50_ns	control	1.05	2042.0		2042.0	2000.0	2042.0	2083.0	2042.0
+java	medium	MongoDb/query.render	calls_per_s_Nt	control	1.1	4805579.1		4823653.0	4895049.6	4781416.2	4805579.1	4743822.9
+java	medium	MongoDb/query.renderStatement	calls_per_s_1t	control	1.05	435388.1		435388.1	443185.7	440372.8	430901.4	432724.8
+java	medium	MongoDb/query.renderStatement	p50_ns	control	1.05	2250.0		2208.0	2208.0	2250.0	2292.0	2375.0
+java	medium	MongoDb/query.renderStatement	calls_per_s_Nt	control	1.1	4544253.1		4589542.7	4653317.9	4544253.1	4516375.7	4502902.2
+java	medium	MySql/query.render	calls_per_s_1t	control	1.05	369002.1		366262.8	372297.6	362851.1	371107.8	369002.1
+java	medium	MySql/query.render	p50_ns	control	1.05	2041.0		2000.0	2041.0	2042.0	1958.0	2042.0
+java	medium	MySql/query.render	calls_per_s_Nt	control	1.1	3930686.2		3840387.5	4003659.9	3779428.9	3968113.3	3930686.2
+java	medium	MySql/query.renderStatement	calls_per_s_1t	control	1.05	195246.5		190691.3	197337.4	189943.0	195246.5	196025.6
+java	medium	MySql/query.renderStatement	p50_ns	control	1.05	5209.0		5083.0	5291.0	5375.0	5167.0	5209.0
+java	medium	MySql/query.renderStatement	calls_per_s_Nt	control	1.1	2191758.2		2139890.2	2255679.3	2136226.2	2212611.0	2191758.2
+java	medium	Postgres/query.render	calls_per_s_1t	control	1.05	373311.1		372028.3	375573.2	373311.1	372917.3	374301.8
+java	medium	Postgres/query.render	p50_ns	control	1.05	2375.0		2417.0	2375.0	2375.0	2334.0	2416.0
+java	medium	Postgres/query.render	calls_per_s_Nt	control	1.1	4028658.2		4028658.2	4100480.2	4020855.1	4078766.2	4014017.2
+java	medium	Postgres/query.renderStatement	calls_per_s_1t	control	1.05	207791.4		207483.4	207922.1	208667.2	206483.7	207791.4
+java	medium	Postgres/query.renderStatement	p50_ns	control	1.05	4917.0		4875.0	4917.0	4875.0	5000.0	4917.0
+java	medium	Postgres/query.renderStatement	calls_per_s_Nt	control	1.1	2346847.8		2346847.8	2369763.6	2338937.7	2358233.3	2324356.0
+java	medium	SQLite/query.render	calls_per_s_1t	control	1.05	175922.2		175959.0	177792.5	175883.4	175922.2	173698.5
+java	medium	SQLite/query.render	p50_ns	control	1.05	5000.0		5166.0	5000.0	4959.0	5083.0	5000.0
+java	medium	SQLite/query.render	calls_per_s_Nt	control	1.1	1916410.4		1893872.7	1959881.5	1916410.4	1959485.1	1909613.3
+java	medium	SQLite/query.renderStatement	calls_per_s_1t	control	1.05	122814.3		122170.9	123609.7	122211.8	122951.4	122814.3
+java	medium	SQLite/query.renderStatement	p50_ns	control	1.05	8584.0		8834.0	8584.0	8667.0	7958.0	8458.0
+java	medium	SQLite/query.renderStatement	calls_per_s_Nt	control	1.1	1419752.7		1409263.2	1436981.6	1409749.6	1419752.7	1420643.7
+java	medium	Snowflake/query.render	calls_per_s_1t	control	1.05	352772.9		361531.3	352772.9	352745.8	354448.3	350043.5
+java	medium	Snowflake/query.render	p50_ns	control	1.05	2459.0		2459.0	2459.0	2458.0	2500.0	2500.0
+java	medium	Snowflake/query.render	calls_per_s_Nt	control	1.1	3768530.3		3882566.8	3778798.5	3768530.3	3744820.1	3741287.8
+java	medium	Snowflake/query.renderStatement	calls_per_s_1t	control	1.05	214843.5		213152.5	215495.9	215190.3	214565.0	214843.5
+java	medium	Snowflake/query.renderStatement	p50_ns	control	1.05	5084.0		5083.0	5042.0	5125.0	5208.0	5084.0
+java	medium	Snowflake/query.renderStatement	calls_per_s_Nt	control	1.1	2417339.5		2403777.7	2438263.3	2418969.5	2415005.6	2417339.5
+java	medium	Trino/query.render	calls_per_s_1t	control	1.05	483562.4		484016.1	483417.3	477601.6	487502.8	483562.4
+java	medium	Trino/query.render	p50_ns	control	1.05	1750.0		1750.0	1750.0	1750.0	1750.0	1750.0
+java	medium	Trino/query.render	calls_per_s_Nt	control	1.1	5054275.5		4918204.7	5124232.2	5016886.4	5072819.1	5054275.5
+java	medium	Trino/query.renderStatement	calls_per_s_1t	control	1.05	292880.6		292221.1	293800.5	291445.0	292979.9	292880.6
+java	medium	Trino/query.renderStatement	p50_ns	control	1.05	3916.0		3916.0	3958.0	3833.0	3959.0	3834.0
+java	medium	Trino/query.renderStatement	calls_per_s_Nt	control	1.1	3178448.5		3160084.0	3216785.6	3174863.9	3178448.5	3191009.9
+java	large	BigQuery/query.render	calls_per_s_1t	control	1.05	60888.3		60025.6	60903.2	59004.2	60888.3	61354.6
+java	large	BigQuery/query.render	p50_ns	control	1.05	16458.0		16458.0	16458.0	16875.0	16375.0	16208.0
+java	large	BigQuery/query.render	calls_per_s_Nt	control	1.1	666508.2		666508.2	676011.1	650736.8	665781.0	677866.4
+java	large	BigQuery/query.renderStatement	calls_per_s_1t	control	1.05	11437.3		11407.7	11461.5	11437.3	11400.6	11549.8
+java	large	BigQuery/query.renderStatement	p50_ns	control	1.05	105541.0		105959.0	105541.0	105500.0	106708.0	105250.0
+java	large	BigQuery/query.renderStatement	calls_per_s_Nt	control	1.1	131009.1		131009.1	131541.6	129485.6	130268.2	131236.5
+java	large	ClickHouse/query.render	calls_per_s_1t	control	1.05	137810.1		139000.8	137810.1	132465.9	142010.4	137704.3
+java	large	ClickHouse/query.render	p50_ns	control	1.05	7250.0		7167.0	7250.0	7541.0	7042.0	7250.0
+java	large	ClickHouse/query.render	calls_per_s_Nt	control	1.1	1510780.3		1502609.0	1516838.2	1390022.4	1549673.9	1510780.3
+java	large	ClickHouse/query.renderStatement	calls_per_s_1t	control	1.05	11076.2		10996.4	11076.2	11085.1	11074.9	11108.1
+java	large	ClickHouse/query.renderStatement	p50_ns	control	1.05	105625.0		106708.0	105209.0	105625.0	106000.0	105209.0
+java	large	ClickHouse/query.renderStatement	calls_per_s_Nt	control	1.1	126972.8		122799.3	127187.0	125738.3	126972.8	127058.1
+java	large	Databricks/query.render	calls_per_s_1t	control	1.05	145336.5		147530.7	144802.1	144993.9	146479.9	145336.5
+java	large	Databricks/query.render	p50_ns	control	1.05	6792.0		6666.0	6875.0	6834.0	6750.0	6792.0
+java	large	Databricks/query.render	calls_per_s_Nt	control	1.1	1579088.3		1608754.0	1579088.3	1562415.9	1595488.3	1569308.2
+java	large	Databricks/query.renderStatement	calls_per_s_1t	control	1.05	41314.6		41314.6	41031.1	41365.5	41387.2	41036.7
+java	large	Databricks/query.renderStatement	p50_ns	control	1.05	28375.0		28292.0	28375.0	28500.0	28208.0	28583.0
+java	large	Databricks/query.renderStatement	calls_per_s_Nt	control	1.1	462308.4		462308.4	462480.2	461964.6	466930.1	461625.2
+java	large	DuckDb/query.render	calls_per_s_1t	control	1.05	10769.9		10806.7	10711.7	10683.3	10850.4	10769.9
+java	large	DuckDb/query.render	p50_ns	control	1.05	44000.0		43875.0	43584.0	44209.0	44125.0	44000.0
+java	large	DuckDb/query.render	calls_per_s_Nt	control	1.1	123175.2		123175.2	123921.8	121585.8	123405.8	121702.9
+java	large	DuckDb/query.renderStatement	calls_per_s_1t	control	1.05	393.1		392.8	397.4	393.7	393.0	393.1
+java	large	DuckDb/query.renderStatement	p50_ns	control	1.05	2642291.0		2535208.0	2611709.0	2657791.0	2642291.0	2652834.0
+java	large	DuckDb/query.renderStatement	calls_per_s_Nt	control	1.1	4567.4		4526.0	4632.4	4542.5	4603.0	4567.4
+java	large	H2/query.render	calls_per_s_1t	control	1.05	15071.2		14944.8	15074.4	15330.5	15071.2	14634.6
+java	large	H2/query.render	p50_ns	control	1.05	59917.0		60542.0	59917.0	58833.0	59125.0	61250.0
+java	large	H2/query.render	calls_per_s_Nt	control	1.1	164308.4		164088.9	165312.6	164308.4	166316.6	161156.3
+java	large	H2/query.renderStatement	calls_per_s_1t	control	1.05	2812.6		2799.6	2816.3	2818.1	2812.6	2764.0
+java	large	H2/query.renderStatement	p50_ns	control	1.05	251792.0		251792.0	251166.0	251625.0	253125.0	258458.0
+java	large	H2/query.renderStatement	calls_per_s_Nt	control	1.1	30780.6		30780.6	31294.7	30967.7	30773.2	30592.3
+java	large	MariaDb/query.render	calls_per_s_1t	control	1.05	87011.2		86986.8	86813.1	87011.2	88185.2	87233.8
+java	large	MariaDb/query.render	p50_ns	control	1.05	11458.0		11459.0	11458.0	11500.0	11375.0	11375.0
+java	large	MariaDb/query.render	calls_per_s_Nt	control	1.1	969242.8		971169.9	966548.3	953226.9	977762.6	969242.8
+java	large	MariaDb/query.renderStatement	calls_per_s_1t	control	1.05	15234.4		15234.4	15338.0	15172.5	15230.7	15236.0
+java	large	MariaDb/query.renderStatement	p50_ns	control	1.05	46250.0		46167.0	46250.0	46667.0	46042.0	46542.0
+java	large	MariaDb/query.renderStatement	calls_per_s_Nt	control	1.1	170755.4		170997.6	172192.6	168215.0	170755.4	170593.1
+java	large	MongoDb/query.render	calls_per_s_1t	control	1.05	128210.0		129216.7	124791.4	128210.0	123938.7	128254.8
+java	large	MongoDb/query.render	p50_ns	control	1.05	8083.0		8042.0	8209.0	8000.0	8250.0	8083.0
+java	large	MongoDb/query.render	calls_per_s_Nt	control	1.1	1367236.4		1367236.4	1355896.2	1376802.1	1347045.7	1381146.9
+java	large	MongoDb/query.renderStatement	calls_per_s_1t	control	1.05	122601.5		122873.9	121132.3	122601.5	121069.3	122603.7
+java	large	MongoDb/query.renderStatement	p50_ns	control	1.05	8000.0		8041.0	7917.0	7292.0	8000.0	8750.0
+java	large	MongoDb/query.renderStatement	calls_per_s_Nt	control	1.1	1311502.7		1324051.8	1307275.7	1318182.8	1295773.6	1311502.7
+java	large	MySql/query.render	calls_per_s_1t	control	1.05	77853.7		77853.7	77451.5	76032.5	80717.6	78748.1
+java	large	MySql/query.render	p50_ns	control	1.05	12792.0		12792.0	13000.0	13292.0	12375.0	12584.0
+java	large	MySql/query.render	calls_per_s_Nt	control	1.1	863798.2		840222.7	863798.2	816418.1	895408.0	873464.3
+java	large	MySql/query.renderStatement	calls_per_s_1t	control	1.05	15455.7		15312.6	15455.7	15324.6	15733.2	15542.9
+java	large	MySql/query.renderStatement	p50_ns	control	1.05	51709.0		52417.0	51709.0	51625.0	51500.0	51750.0
+java	large	MySql/query.renderStatement	calls_per_s_Nt	control	1.1	173620.6		170369.8	174371.9	168790.9	176139.2	173620.6
+java	large	Postgres/query.render	calls_per_s_1t	control	1.05	44814.2		44629.0	45152.6	44046.7	44814.2	45143.2
+java	large	Postgres/query.render	p50_ns	control	1.05	10583.0		10583.0	10542.0	10583.0	10708.0	10542.0
+java	large	Postgres/query.render	calls_per_s_Nt	control	1.1	521687.1		514401.3	527202.2	517557.0	527850.4	521687.1
+java	large	Postgres/query.renderStatement	calls_per_s_1t	control	1.05	263.8		263.0	264.5	263.8	260.0	264.4
+java	large	Postgres/query.renderStatement	p50_ns	control	1.05	3840542.0		3840542.0	3804459.0	3866625.0	3893750.0	3833791.0
+java	large	Postgres/query.renderStatement	calls_per_s_Nt	control	1.1	3005.7		2995.9	3036.3	3005.7	3003.5	3028.5
+java	large	SQLite/query.render	calls_per_s_1t	control	1.05	9324.4		9062.8	9295.3	9325.1	9332.3	9324.4
+java	large	SQLite/query.render	p50_ns	control	1.05	114875.0		118000.0	114000.0	115542.0	114625.0	114875.0
+java	large	SQLite/query.render	calls_per_s_Nt	control	1.1	107629.1		105967.0	107707.4	107709.1	107523.1	107629.1
+java	large	SQLite/query.renderStatement	calls_per_s_1t	control	1.05	1136.8		1144.8	1136.8	1137.9	1117.1	1115.0
+java	large	SQLite/query.renderStatement	p50_ns	control	1.05	743083.0		739292.0	743083.0	742667.0	758125.0	752959.0
+java	large	SQLite/query.renderStatement	calls_per_s_Nt	control	1.1	12630.6		12716.6	12811.6	12630.6	12403.5	12532.0
+java	large	Snowflake/query.render	calls_per_s_1t	control	1.05	104404.6		106348.1	102870.0	104404.6	102155.8	105736.4
+java	large	Snowflake/query.render	p50_ns	control	1.05	9500.0		9500.0	9625.0	9375.0	9666.0	9458.0
+java	large	Snowflake/query.render	calls_per_s_Nt	control	1.1	1182198.9		1183461.1	1182198.9	1167396.6	1163075.2	1202122.4
+java	large	Snowflake/query.renderStatement	calls_per_s_1t	control	1.05	8884.2		9046.2	8828.7	8884.2	8843.5	9039.7
+java	large	Snowflake/query.renderStatement	p50_ns	control	1.05	114709.0		113917.0	118125.0	118625.0	114709.0	112709.0
+java	large	Snowflake/query.renderStatement	calls_per_s_Nt	control	1.1	102546.0		102848.4	102258.0	102546.0	101967.2	104774.2
+java	large	Trino/query.render	calls_per_s_1t	control	1.05	86535.8		85137.1	85399.6	87507.0	88010.6	86535.8
+java	large	Trino/query.render	p50_ns	control	1.05	11417.0		11709.0	11500.0	11333.0	11375.0	11417.0
+java	large	Trino/query.render	calls_per_s_Nt	control	1.1	957518.0		944401.2	961120.7	953585.9	969832.2	957518.0
+java	large	Trino/query.renderStatement	calls_per_s_1t	control	1.05	22338.9		22057.8	22260.6	22338.9	22489.2	22464.7
+java	large	Trino/query.renderStatement	p50_ns	control	1.05	40875.0		41000.0	40750.0	40584.0	40875.0	40917.0
+java	large	Trino/query.renderStatement	calls_per_s_Nt	control	1.1	248661.1		244867.8	249595.6	243617.3	249635.8	248661.1
+calibration	-	-	calibration_ns	control	1.05	10942750.0		10904125.0	10915000.0	10942750.0	10987042.0	10982625.0
