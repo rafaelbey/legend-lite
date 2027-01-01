@@ -29,6 +29,31 @@ public class Snowflake extends AnsiSqlRenderer {
         return rust;
     }
 
+    // ---- what main's un-shadowed SnowflakeLoneStatements.keptBy asks of this class (main's e1ec68ff6f; stage R, T4):
+    // the library's answers. The statement that goes alone is decided and written by the library (renderAlone, the
+    // seam's query.renderAlone); main's predicate is run by its own test alone (SnowflakeLoneStatementsTest), over the
+    // library's tree after the passes.
+
+    /** A table's name as a query reads it (main's protected member; the seam's {@code tableName}). */
+    protected String tableName(String name, com.legend.sql.NameQuoting quoting) {
+        return RustDialects.provider().tableName(NAME, name, quoting);
+    }
+
+    /** A column's name as a query reads it (main's protected member; the seam's {@code snowflake.columnName}). */
+    protected String columnName(com.legend.sql.SqlExpr.Column c) {
+        return RustDialects.provider().snowflakeColumnName(c);
+    }
+
+    /** Whether a date-time's text is one this dialect writes with its format (main's package-private static). */
+    static boolean plainDateTime(String iso) {
+        return RustDialects.provider().snowflakePlain(true, iso);
+    }
+
+    /** Whether a date's text is one this dialect writes with its format (main's package-private static). */
+    static boolean plainDate(String iso) {
+        return RustDialects.provider().snowflakePlain(false, iso);
+    }
+
     // ---- THE MEMBERS MAIN'S CLASS OVERRIDES SINCE e1ec68ff6f THAT THE RUST LIBRARY HAS NOT (stage R, step R2; the
     // owner's rulings 71 and 72): each a placed refusal under the swap, on exactly the pairs main overrides
 

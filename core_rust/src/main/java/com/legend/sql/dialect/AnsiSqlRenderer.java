@@ -110,6 +110,22 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
         return RustDialects.provider().quotedIdentifier(name, quote);
     }
 
+    /** Whether {@code e} is an instant, which each session reads in its own time zone (main's package-private static
+     *  of e1ec68ff6f, which its un-shadowed {@code SnowflakeLoneStatements.keptBy} asks): the library's answer
+     *  (rust/lite-dialect src/ansi.rs {@code in_a_sessions_zone}; stage R, T4). */
+    static boolean inASessionsZone(com.legend.sql.SqlExpr e) {
+        return RustDialects.provider().inASessionsZone(e);
+    }
+
+    /** A deployed view's name as its kept text reads it (main's package-private member of e1ec68ff6f, which
+     *  {@code SnowflakeLoneStatements.keptBy} asks for a {@code SqlSource.Deployed}). REFUSED UNDER THE SWAP, placed
+     *  (area {@code deployed-views}, the owner's ruling 71): the library reads no deployed source (its reader refuses
+     *  one, area {@code deployed-read}), so no tree of its holds one. */
+    final String keptName(String schema, String name) {
+        throw refusedUnderTheSwap("AnsiSqlRenderer.keptName(String, String) (a deployed view's name in a kept text)",
+                LiteSwapRefusal.Area.DEPLOYED_VIEWS);
+    }
+
     /** A script's statements, one a line, each ended by exactly one {@code ;} (main's contract of the same name). */
     static String terminatedEach(List<String> statements) {
         StringBuilder script = new StringBuilder();

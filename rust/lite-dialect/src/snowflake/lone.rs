@@ -394,12 +394,6 @@ fn is(e: &SqlExpr, scalar: Scalar) -> bool {
     matches!(e.r#type(), TypeFact::Typed { r#type, .. } if *r#type == SqlType::Scalar(scalar))
 }
 
-/// Java's `AnsiSqlRenderer.inASessionsZone(e)`: whether `e` is an instant, which each session reads in its own time
-/// zone.
-pub(crate) fn in_a_sessions_zone(e: &SqlExpr) -> bool {
-    is(e, Scalar::Timestamptz)
-}
-
 impl SqlRewriter for Kept<'_> {
     fn name(&self) -> &'static str {
         "SnowflakeLoneStatements"
@@ -443,7 +437,7 @@ impl SqlRewriter for Kept<'_> {
 
     fn expr(&mut self, e: &mut SqlExpr) -> Result<bool, Refusal> {
         let e = &*e;
-        if in_a_sessions_zone(e) {
+        if ansi::in_a_sessions_zone(e) {
             self.out.push("an instant".to_owned());
         }
         match e {
@@ -515,13 +509,13 @@ fn units(text: &str) -> Vec<u16> {
 }
 
 /// Java's `Snowflake.plainDateTime(iso)`: whether a date-time's text is one this dialect writes with its format.
-pub(super) fn plain_date_time(iso: &str) -> bool {
+pub(crate) fn plain_date_time(iso: &str) -> bool {
     let iso = units(iso);
     plain(&iso, DATE_TIME) && (iso[10] == u16::from(b'T') || iso[10] == u16::from(b' '))
 }
 
 /// Java's `Snowflake.plainDate(iso)`: whether a date's text is one this dialect writes with its format.
-pub(super) fn plain_date(iso: &str) -> bool {
+pub(crate) fn plain_date(iso: &str) -> bool {
     let iso = units(iso);
     plain(&iso, DATE) && iso.len() == 10
 }

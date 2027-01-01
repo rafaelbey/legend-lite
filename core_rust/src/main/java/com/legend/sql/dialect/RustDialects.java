@@ -65,6 +65,19 @@ public interface RustDialects {
      *  delimited identifier in {@code quote} (the seam's {@code quotedIdentifier}). */
     boolean quotedIdentifier(String name, char quote);
 
+    /** Main's static {@code AnsiSqlRenderer.inASessionsZone(e)} of e1ec68ff6f: whether {@code e} is an instant, which
+     *  each session reads in its own time zone (the seam's {@code inASessionsZone}). */
+    boolean inASessionsZone(com.legend.sql.SqlExpr e);
+
+    /** Main's protected {@code Snowflake.columnName(c)}: a column's name as Snowflake's query reads it (the seam's
+     *  {@code snowflake.columnName}). */
+    String snowflakeColumnName(com.legend.sql.SqlExpr.Column c);
+
+    /** Main's statics {@code Snowflake.plainDate(iso)} ({@code dateTime} false) and {@code plainDateTime(iso)} of
+     *  e1ec68ff6f: whether the text is one Snowflake writes with its format in a statement that goes alone (the
+     *  seam's {@code snowflake.plainDate}, {@code snowflake.plainDateTime}). */
+    boolean snowflakePlain(boolean dateTime, String iso);
+
     /** Main's {@code Postgres.OPERANDS_IN_A_QUERY} / {@code SQLite.OPERANDS_IN_A_QUERY}: the operations the dialect
      *  {@code name} writes as queries of their own (the seam's {@code operandsInAQuery}). */
     java.util.Set<com.legend.sql.SqlFn> operandsInAQuery(String name);

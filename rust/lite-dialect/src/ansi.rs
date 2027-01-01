@@ -72,6 +72,12 @@ pub fn alone<D: AnsiSqlRenderer>(
     })
 }
 
+/// Java's `AnsiSqlRenderer.inASessionsZone(e)`: whether `e` is an instant, which each session reads in its own time
+/// zone.
+pub fn in_a_sessions_zone(e: &SqlExpr) -> bool {
+    matches!(e.r#type(), TypeFact::Typed { r#type, .. } if *r#type == SqlType::Scalar(Scalar::Timestamptz))
+}
+
 /// Java's `writtenBySessions`: whether a session's settings can say how a value of `type` is written as text, or read
 /// from it, on some database -- a date and a time.
 fn written_by_sessions(r#type: &SqlType) -> bool {

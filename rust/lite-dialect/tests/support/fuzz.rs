@@ -170,6 +170,10 @@ pub const OPS: &[&str] = &[
     "catalogModel.ident",
     "catalogModel.sqlIdent",
     "query.renderAlone",
+    "inASessionsZone",
+    "snowflake.columnName",
+    "snowflake.plainDate",
+    "snowflake.plainDateTime",
 ];
 /// The ops named until stage R (main at `e1ec68ff6f`): the first of [`OPS`]. The ones after them (step R3's
 /// `query.renderAlone`) are named here and asked NO case yet: the ops oracles hold no line of them until the re-freeze

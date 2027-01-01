@@ -380,3 +380,28 @@ fn a_statement_that_goes_alone_holds_every_value_it_reads() {
          handed 1 and written per key 0 times"
     );
 }
+
+/// The ops main's un-shadowed `SnowflakeLoneStatements` is answered through (the shadows' `inASessionsZone`,
+/// `Snowflake.columnName`, `plainDate`, `plainDateTime`).
+#[test]
+fn the_seam_answers_what_mains_predicate_asks_of_the_shadows() {
+    let asked = |dialect: &str, op: &str, args: String| {
+        crate::seam::dispatch(&format!(r#"{{"dialect":"{dialect}"}}"#), op, &args)
+    };
+    let expr = |e: &SqlExpr| lite_json::to_compact(&lite_sql::write_expr(e));
+    let zone = |e: &SqlExpr| asked("DuckDb", "inASessionsZone", format!(r#"{{"expr":{}}}"#, expr(e))).unwrap();
+    assert_eq!(zone(&column("AT", Scalar::Timestamptz)), "true");
+    assert_eq!(zone(&column("AT", Scalar::Timestamp)), "false");
+    assert_eq!(zone(&build::derived(Some("t0"), "x")), "false");
+    let name = |e: &SqlExpr| asked("Snowflake", "snowflake.columnName", format!(r#"{{"column":{}}}"#, expr(e)));
+    assert_eq!(name(&column("DAY", Scalar::Date)).unwrap(), r#""\"DAY\"""#);
+    assert_eq!(name(&column("note", Scalar::Varchar)).unwrap(), r#""\"NOTE\"""#);
+    let quoted = build::typed_column(Some("t0"), "note", SqlType::Scalar(Scalar::Varchar), true, Origin::PhysicalQuoted);
+    assert_eq!(name(&quoted).unwrap(), r#""\"note\"""#);
+    assert!(name(&build::int_lit(1)).is_err());
+    let plain = |op: &str, iso: &str| asked("Snowflake", op, format!(r#"{{"iso":"{iso}"}}"#)).unwrap();
+    assert_eq!(plain("snowflake.plainDate", "2026-12-10"), "true");
+    assert_eq!(plain("snowflake.plainDate", "-0044-03-15"), "false");
+    assert_eq!(plain("snowflake.plainDateTime", "2026-12-10T09:30:00.5"), "true");
+    assert_eq!(plain("snowflake.plainDateTime", "2026-12-10T09"), "false");
+}

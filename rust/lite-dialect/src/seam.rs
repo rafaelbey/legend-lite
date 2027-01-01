@@ -105,6 +105,11 @@ pub const OPS: &[&str] = &[
     // main's at e1ec68ff6f (stage R, T4): named last, so that no op before it moves (the mutation test numbers its
     // cases by an op's place)
     "query.renderAlone",
+    // what main's un-shadowed `SnowflakeLoneStatements` asks of the classes the shadows stand for
+    "inASessionsZone",
+    "snowflake.columnName",
+    "snowflake.plainDate",
+    "snowflake.plainDateTime",
 ];
 
 /// One op of the dialect `spec` names, over `args`: the answer as compact JSON text, or Java's refusal. Refused in
@@ -430,6 +435,22 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
             let required = settings_of(a)?.ok_or_else(|| Refusal::illegal_argument("missing field 'settings'"))?;
             database_settings_json(crate::h2::database_settings(&required))
         }
+        // Java's `AnsiSqlRenderer.inASessionsZone(e)` (static): whether `e` is an instant, which each session reads
+        // in its own time zone -- main's `SnowflakeLoneStatements.keptBy` asks the class (stage R, T4)
+        "inASessionsZone" => {
+            let e = read_expr(a.obj("expr").map_err(json)?).map_err(json)?;
+            Node::Bool(crate::ansi::in_a_sessions_zone(&e))
+        }
+        // Java's protected `Snowflake.columnName(Column)`, and its statics `plainDate(iso)` and `plainDateTime(iso)`:
+        // what `SnowflakeLoneStatements.keptBy` asks the dialect it is handed and its class
+        "snowflake.columnName" => {
+            let lite_sql::SqlExpr::Column(c) = read_expr(a.obj("column").map_err(json)?).map_err(json)? else {
+                return Err(Refusal::illegal_argument("field 'column' is a column"));
+            };
+            text(<Snowflake as crate::renderer::AnsiSqlRenderer>::column_name(&Snowflake::new(), &c)?)
+        }
+        "snowflake.plainDate" => Node::Bool(crate::snowflake::plain_date(string(a, "iso")?)),
+        "snowflake.plainDateTime" => Node::Bool(crate::snowflake::plain_date_time(string(a, "iso")?)),
         // Java's `H2.FREED_BY_THE_ENGINE`: H2's own keywords the engine's list leaves bare, lower case, sorted
         "h2.freedByTheEngine" => texts(crate::h2::FREED_BY_THE_ENGINE.clone()),
         // Java's `DuckDb.joinCondition(kind, on)` (protected): `{"kept": true}` where the ON is returned as it came

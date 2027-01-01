@@ -48,6 +48,7 @@ use std::sync::LazyLock;
 mod aggregates;
 mod functions;
 mod lone;
+pub(crate) use lone::{plain_date, plain_date_time};
 mod texts;
 
 /// The explosion FLATTENs of one select in scope: each FLATTEN's alias and its exploded columns' lists, in order
