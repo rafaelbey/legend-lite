@@ -30,7 +30,8 @@ use TokenType as T;
 /// `DataQualityValidationSectionGrammar.parseOne` and `qualifiedNameOf`.
 pub fn parse_element<'s>(c: &mut impl Cursor<'s>) -> R<(Element, Vec<u16>)> {
     crate::stack::check();
-    let kind = c.safe_text();
+    // by the keyword past the documentation before it (main at e1ec68ff6f; item K1 of stage R)
+    let kind = crate::sections::kind(c);
     let qn = crate::protocol::qualified_name;
     if eq(&kind, "DataQualityValidation") {
         let v = parse_validation(c)?;
@@ -382,7 +383,9 @@ fn parse_test_suites<'s>(c: &mut impl Cursor<'s>) -> R<Vec<Box<PDqTestSuite>>> {
 fn parse_checks<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PDqRelationCheck>>, element_anchor: usize) -> R<()> {
     crate::stack::check();
     c.expect(T::BRACKET_OPEN)?;
-    while c.peek() != T::BRACKET_CLOSE {
+    // one at least (validations: BRACKET_OPEN validation (COMMA validation)* BRACKET_CLOSE): main at e1ec68ff6f,
+    // `DataQualityValidationSectionGrammar.java:330-366`; item Q3 of stage R
+    loop {
         c.expect(T::BRACE_OPEN)?;
         let mut name = None;
         let mut description = None;

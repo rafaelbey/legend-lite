@@ -19,26 +19,22 @@
 
 use crate::cursor::{Cursor, ElementCursor, R, is_identifier_token, throw_at, ty_or_slack, unquote_path_iae};
 use crate::jcat;
-use crate::jnum::{parse_double, parse_long};
-use crate::jtypes::{JStr, JValue, base64_of_utf8};
+use crate::jtypes::JStr;
 use crate::lexer::TokenType;
 use crate::mapping_parser::MappingCursor;
-use crate::nodes::{IntoList, Span, applied, boxed, vs_fn};
+use crate::nodes::{Span, applied, boxed, vs_fn};
 use crate::protocol::qualified_name;
 use crate::records::{
-    AppliedFunction, AppliedProperty, CByteArray, CFloat, CInteger, ColSpec, ColSpecArray, ColumnInstance, Element,
-    EnumValue, GraphFetchLiteral, GraphFetchLiteralNode, GraphFetchLiteralSubTypeNode, KeyExpression, LambdaFunction,
-    NewInstance, NewInstanceCast, NewInstanceKeyBinding, PEmbeddedDataValue, PEmbeddedRuntime, PExecutionEnvironment,
-    PExecutionParameters, PKeyedExecution, PLegacyServiceTest, PLegacyServiceTestPKeyedLegacyTest,
-    PLegacyServiceTestPLegacyAssert, PMultiExecution, PMultiKeyedExecution, PPointer, PPostValidation,
-    PPostValidationAssertion, PRuntimeComponents, PService, PServiceExecution, PServiceTestSuite,
-    PServiceTestSuitePResolverData, PServiceTestSuitePSuiteConnData, PServiceTestSuitePSuiteData,
-    PServiceTestSuitePSuiteParam, PServiceTestSuitePSuiteTest, PSingleExecution, PTestAssertion, PathLiteral,
-    PureCollection, QuotedGrammarCall, QuotedTreeCall, SourceInfo, TdsLiteral, ValueSpecification,
+    Element, LambdaFunction, PEmbeddedDataValue, PEmbeddedRuntime, PExecutionEnvironment, PExecutionParameters,
+    PKeyedExecution, PLegacyServiceTest, PLegacyServiceTestPKeyedLegacyTest, PLegacyServiceTestPLegacyAssert,
+    PMultiExecution, PMultiKeyedExecution, PPointer, PPostValidation, PPostValidationAssertion, PRuntimeComponents,
+    PService, PServiceExecution, PServiceTestSuite, PServiceTestSuitePResolverData, PServiceTestSuitePSuiteConnData,
+    PServiceTestSuitePSuiteData, PServiceTestSuitePSuiteParam, PServiceTestSuitePSuiteTest, PSingleExecution,
+    PTestAssertion, SourceInfo, ValueSpecification,
 };
 use crate::runtime_parser::parse_embedded_body;
-use crate::sections::{as_lambda, boolean_value, scan_island, split_last, string_value};
-use crate::spec_parser::parse_tokens;
+use crate::sections::{Head, as_lambda, boolean_value, head, scan_island, split_last, string_value};
+use crate::spec_parser::{parse_test_value_tokens, parse_tokens};
 use crate::ustr::{eq, u};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -71,17 +67,20 @@ fn slice_spec<'s>(c: &impl Cursor<'s>, from: usize, to: usize) -> R<ValueSpecifi
 /// section index lists it under.
 pub fn parse_element(c: &mut ElementCursor<'_, '_>) -> R<(Element, Vec<u16>)> {
     crate::stack::check();
-    if c.peek() == T::SERVICE {
+    // by the keyword past the documentation before it (main at e1ec68ff6f, `ServiceSectionGrammar.java:61-69`; item
+    // K1 of stage R)
+    let kind = crate::sections::kind(c);
+    if eq(&kind, "Service") {
         let s = parse_service(c)?;
         let path = qualified_name(&s.pkg.0, &s.name.0);
         return Ok((Element::PService(Box::new(s)), path));
     }
-    if is_identifier_token(c.peek()) && eq(&c.safe_text(), "ExecutionEnvironment") {
+    if eq(&kind, "ExecutionEnvironment") {
         let e = parse_execution_environment(c)?;
         let path = qualified_name(&e.pkg.0, &e.name.0);
         return Ok((Element::PExecutionEnvironment(Box::new(e)), path));
     }
-    Err(c.error(jcat!("unsupported ###Service element: ", c.safe_text())))
+    Err(c.error(jcat!("unsupported ###Service element: ", kind)))
 }
 
 /// `isPlainIdentifier`: `[a-zA-Z_][a-zA-Z0-9_]*` (Java's `Character.isLetter(h) && h < 128`, and `isLetterOrDigit`).
@@ -100,11 +99,13 @@ fn is_plain_identifier(s: &[u16]) -> bool {
 /// required, each key once (refused at the element).
 fn parse_service<'s>(c: &mut impl Cursor<'s>) -> R<PService> {
     crate::stack::check();
-    let decl_start = c.pos();
-    c.expect(T::SERVICE)?;
-    let dec = c.parse_decorations()?;
-    let qn = unquote_path_iae(&c.parse_qualified_name()?)?;
-    let (pkg, name) = split_last(&qn);
+    let Head {
+        decl_start,
+        dec,
+        pkg,
+        name,
+    } = head(c, "Service", true)?;
+    let qn = qualified_name(&pkg, &name);
     c.expect(T::BRACE_OPEN)?;
     let mut pattern = None;
     let mut title = None;
@@ -257,79 +258,14 @@ fn parse_service<'s>(c: &mut impl Cursor<'s>) -> R<PService> {
     })
 }
 
-/// `byteArrayParam`: `name = toBytes('...')`, the byte-array literal (its string's UTF-8 in Base64) spanning the call;
-/// `None` when the value is no `toBytes` literal.
-fn byte_array_param<'s>(c: &mut impl Cursor<'s>, name: &[u16]) -> R<Option<PServiceTestSuitePSuiteParam>> {
-    crate::stack::check();
-    if !(c.peek() == T::VALID_STRING && eq(&c.safe_text(), "toBytes")) {
-        return Ok(None);
-    }
-    let vs = c.pos();
-    c.advance()?;
-    c.expect(T::PAREN_OPEN)?;
-    let quoted = c.slack_text();
-    c.expect(T::STRING)?;
-    let decoded = c.unquote_and_unescape(quoted)?;
-    c.expect(T::PAREN_CLOSE)?;
-    let value = VS::CByteArray(Arc::new(CByteArray {
-        value: JStr::from(base64_of_utf8(&decoded)),
-        pos: c.span(vs, c.pos() - 1),
-    }));
-    Ok(Some(PServiceTestSuitePSuiteParam {
-        name: JStr(name.to_vec()),
-        value,
-    }))
-}
-
-/// `legacyParamValue(c, from)`: one legacy-test parameter value, the tokens `[from, cursor)`, in the engine's
-/// primitive-value grammar -- `-NUMBER` a negative literal, `path.ident` an enum value node, `list(...)` the list
-/// call spanning the whole call; anything else the expression, its signed literals folded.
+/// `legacyParamValue(c, from)`: one legacy-test parameter's value, the tokens `[from, cursor)` -- a test's value
+/// (`SpecParser.parseTestValue`), or `list([...])`, the list call over one (the emitter wraps the marker, its span the
+/// whole call's). Main at e1ec68ff6f, `ServiceSectionGrammar.java:246-258` (item V1 of stage R): the grammar's
+/// `primitiveValue` reads signed literals, enumeration values and `toBytes('..')` itself.
 fn legacy_param_value<'s>(c: &impl Cursor<'s>, from: usize) -> R<ValueSpecification> {
     crate::stack::check();
     let ts = c.tokens();
     let pos = c.pos();
-    let n = pos - from;
-    if n == 2 && ts.ty(from) == T::MINUS {
-        let lt = ts.ty(from + 1);
-        let txt = ts.text(from + 1);
-        let span = c.span(from, from + 1);
-        let negative = jcat!("-", txt);
-        if lt == T::INTEGER {
-            // past a long: the engine's walker parses it uncaught too, so its section catch-all answers (PARITY row 37)
-            let v = parse_long(&negative.0).map_err(|m| c.section_refusal(m))?;
-            return Ok(VS::CInteger(Arc::new(CInteger {
-                value: JValue::Long(v),
-                pos: span,
-            })));
-        }
-        if lt == T::FLOAT {
-            let v = parse_double(&negative.0).map_err(|m| c.section_refusal(m))?;
-            return Ok(VS::CFloat(Arc::new(CFloat {
-                value: v,
-                exact: None,
-                pos: span,
-            })));
-        }
-    }
-    let dot = (from..pos).rev().find(|&i| ts.ty(i) == T::DOT);
-    if let Some(dot) = dot
-        && dot > from
-        && dot == pos - 2
-        && is_identifier_token(ts.ty(pos - 1))
-        && (from..dot).all(|i| is_identifier_token(ts.ty(i)) || ts.ty(i) == T::PATH_SEPARATOR)
-    {
-        let mut path = Vec::new();
-        for i in from..dot {
-            path.extend_from_slice(ts.text(i));
-        }
-        return Ok(VS::EnumValue(Arc::new(EnumValue {
-            full_path: JStr(unquote_path_iae(&path)?),
-            value: JStr::from(ts.text(pos - 1)),
-            enumeration_pos: None,
-            pos: c.span(from, pos - 1),
-            node: true,
-        })));
-    }
     let from_text: &[u16] = if from < ts.count() { ts.text(from) } else { &[] };
     if is_identifier_token(ty_or_slack(ts, from))
         && eq(from_text, "list")
@@ -337,426 +273,10 @@ fn legacy_param_value<'s>(c: &impl Cursor<'s>, from: usize) -> R<ValueSpecificat
         && ts.ty(from + 1) == T::PAREN_OPEN
         && ts.ty(pos - 1) == T::PAREN_CLOSE
     {
-        let inner = slice_spec(c, from + 2, pos - 1)?;
-        let call = applied(
-            JStr::from("list"),
-            [fold_signed_literals(&inner)?.0],
-            c.span(from, pos - 1),
-        );
-        return Ok(vs_fn(call));
+        let inner = parse_test_value_tokens(&ts.slice(from + 2, pos - 1), c.dialect())?;
+        return Ok(vs_fn(applied(JStr::from("list"), [inner], c.span(from, pos - 1))));
     }
-    Ok(fold_signed_literals(&slice_spec(c, from, pos)?)?.0)
-}
-
-/// `signedSpan(minus, lit)`: the folded literal's span, the `-` through the digits.
-fn signed_span(minus: &Span, lit: &Span) -> Span {
-    match (minus, lit) {
-        (Some(m), Some(l)) => boxed(SourceInfo {
-            source_id: m.source_id.clone(),
-            start_line: m.start_line,
-            start_column: m.start_column,
-            end_line: l.end_line,
-            end_column: l.end_column,
-        }),
-        _ => minus.clone(),
-    }
-}
-
-/// `-ci.value().longValue()`: a `BigInteger`'s low 64 bits, negated with Java's wrap.
-fn negated_long(v: &JValue) -> i64 {
-    match v {
-        JValue::Long(l) => l.wrapping_neg(),
-        JValue::Integer(i) => i64::from(*i).wrapping_neg(),
-        JValue::BigInteger(digits) => {
-            let (negative, mag) = match digits.strip_prefix('-') {
-                Some(m) => (true, m),
-                None => (false, digits.as_str()),
-            };
-            let low = mag
-                .bytes()
-                .fold(0u64, |acc, d| acc.wrapping_mul(10).wrapping_add(u64::from(d - b'0')));
-            let long_value = if negative {
-                (low as i64).wrapping_neg()
-            } else {
-                low as i64
-            };
-            long_value.wrapping_neg()
-        }
-        other => unreachable!("an integer literal holds a Long or a BigInteger, not {other:?}"),
-    }
-}
-
-/// Folds a child that Java's `withChildren` casts to `AppliedFunction`: a quoted form's original and a TDS literal's
-/// desugaring are named calls, and a fold turns only a sign over a literal into another node.
-fn fold_applied(af: &Arc<AppliedFunction>) -> R<(Arc<AppliedFunction>, bool)> {
-    match fold_signed_literals(&VS::AppliedFunction(Arc::clone(af)))? {
-        (VS::AppliedFunction(f), changed) => Ok((f, changed)),
-        (other, _) => unreachable!("a named call folded into {other:?}"),
-    }
-}
-
-/// Folds a lambda child (its own `withChildren`: a changed body drops the span); the lambda itself when nothing
-/// changed.
-fn fold_lambda(lf: &Arc<LambdaFunction>) -> R<(Arc<LambdaFunction>, bool)> {
-    crate::stack::check();
-    let (body, changed) = fold_list(&lf.body)?;
-    if !changed {
-        return Ok((Arc::clone(lf), false));
-    }
-    Ok((
-        Arc::new(LambdaFunction {
-            parameters: Arc::clone(&lf.parameters),
-            body,
-            pos: None,
-        }),
-        true,
-    ))
-}
-
-/// Each value folded, in order: `None` when none changed, so the caller keeps its own list (as Java's rewrites hand
-/// the original back). No list is made until a value changes (2026-11-11, the flip's cost won back): an unchanged
-/// value folds to itself, so the values before the first change are the list's own.
-fn fold_each(values: &[ValueSpecification]) -> R<Option<Vec<ValueSpecification>>> {
-    crate::stack::check();
-    let mut folded: Option<Vec<ValueSpecification>> = None;
-    for (i, v) in values.iter().enumerate() {
-        let (f, changed) = fold_signed_literals(v)?;
-        match &mut folded {
-            Some(list) => list.push(f),
-            None if changed => {
-                let mut list = Vec::with_capacity(values.len());
-                list.extend_from_slice(&values[..i]);
-                list.push(f);
-                folded = Some(list);
-            }
-            None => {}
-        }
-    }
-    Ok(folded)
-}
-
-/// A node's list folded: the list itself when nothing changed; whether anything did.
-fn fold_list(values: &Arc<[ValueSpecification]>) -> R<(Arc<[ValueSpecification]>, bool)> {
-    Ok(match fold_each(values)? {
-        Some(folded) => (folded.into_list(), true),
-        None => (Arc::clone(values), false),
-    })
-}
-
-/// A graph-fetch tree's nodes folded (each node's parameters, then its subtrees): `None` when none changed; else every
-/// node again, a changed one with its folded children.
-fn fold_nodes(nodes: &[Box<GraphFetchLiteralNode>]) -> R<Option<Vec<Box<GraphFetchLiteralNode>>>> {
-    crate::stack::check();
-    let mut folded = Vec::with_capacity(nodes.len());
-    for n in nodes {
-        folded.push((fold_each(&n.parameters)?, fold_nodes(&n.sub_trees)?));
-    }
-    if folded.iter().all(|(p, s)| p.is_none() && s.is_none()) {
-        return Ok(None);
-    }
-    Ok(Some(
-        nodes
-            .iter()
-            .zip(folded)
-            .map(|(n, (parameters, sub_trees))| {
-                Box::new(GraphFetchLiteralNode {
-                    property: n.property.clone(),
-                    pos: n.pos.clone(),
-                    parameters: parameters.unwrap_or_else(|| n.parameters.clone()),
-                    alias: n.alias.clone(),
-                    sub_type: n.sub_type.clone(),
-                    sub_trees: sub_trees.unwrap_or_else(|| n.sub_trees.clone()),
-                })
-            })
-            .collect(),
-    ))
-}
-
-/// A column spec rebuilt by `withChildren` (its nine-argument constructor: the decorations dropped); the spec itself
-/// when nothing changed.
-fn fold_col_spec(cs: &Arc<ColSpec>) -> R<(Arc<ColSpec>, bool)> {
-    crate::stack::check();
-    let mut changed = false;
-    let mut function = |f: &Option<Arc<LambdaFunction>>| -> R<Option<Arc<LambdaFunction>>> {
-        Ok(match f {
-            Some(f) => {
-                let (f, c) = fold_lambda(f)?;
-                changed |= c;
-                Some(f)
-            }
-            None => None,
-        })
-    };
-    let function1 = function(&cs.function1)?;
-    let function2 = function(&cs.function2)?;
-    let (args, c) = fold_list(&cs.args)?;
-    changed |= c;
-    if !changed {
-        return Ok((Arc::clone(cs), false));
-    }
-    Ok((
-        Arc::new({
-            let mut whole = ColSpec::clone(cs);
-            whole.function1 = function1;
-            whole.function2 = function2;
-            whole.args = args;
-            whole.stereotypes = crate::nodes::empty();
-            whole.tagged_values = crate::nodes::empty();
-            whole
-        }),
-        true,
-    ))
-}
-
-/// `foldSignedLiterals`: unary minus over an integer or float literal is the negative literal (its span the `-`
-/// through the digits), at every depth; a node above a folded one rebuilt by Java's `withChildren` (which this
-/// mirrors per variant, its losses included), every other node kept -- the same node, so an unchanged tree is handed
-/// back whole. The flag: whether anything changed.
-fn fold_signed_literals(v: &ValueSpecification) -> R<(ValueSpecification, bool)> {
-    crate::stack::check();
-    Ok(match v {
-        VS::AppliedFunction(af) => {
-            if eq(&af.function.0, "minus") && af.parameters.len() == 1 {
-                match &af.parameters[0] {
-                    VS::CInteger(ci) => {
-                        let value = JValue::Long(negated_long(&ci.value));
-                        let pos = signed_span(&af.pos, &ci.pos);
-                        return Ok((VS::CInteger(Arc::new(CInteger { value, pos })), true));
-                    }
-                    VS::CFloat(cf) => {
-                        let pos = signed_span(&af.pos, &cf.pos);
-                        return Ok((
-                            VS::CFloat(Arc::new(CFloat {
-                                value: -cf.value,
-                                exact: None,
-                                pos,
-                            })),
-                            true,
-                        ));
-                    }
-                    _ => {}
-                }
-            }
-            match fold_list(&af.parameters)? {
-                (parameters, true) => (
-                    VS::AppliedFunction(Arc::new({
-                        let mut whole = AppliedFunction::clone(af);
-                        whole.parameters = parameters;
-                        whole
-                    })),
-                    true,
-                ),
-                (_, false) => (v.clone(), false),
-            }
-        }
-        VS::AppliedProperty(ap) => match fold_signed_literals(&ap.receiver)? {
-            (receiver, true) => (
-                VS::AppliedProperty(Arc::new({
-                    let mut whole = AppliedProperty::clone(ap);
-                    whole.receiver = receiver;
-                    whole.pos = None;
-                    whole
-                })),
-                true,
-            ),
-            (_, false) => (v.clone(), false),
-        },
-        VS::LambdaFunction(lf) => {
-            let (lf, changed) = fold_lambda(lf)?;
-            (VS::LambdaFunction(lf), changed)
-        }
-        VS::PathLiteral(pl) => match fold_lambda(&pl.desugared)? {
-            (desugared, true) => (
-                VS::PathLiteral(Arc::new(PathLiteral {
-                    desugared,
-                    ..PathLiteral::clone(pl)
-                })),
-                true,
-            ),
-            (_, false) => (v.clone(), false),
-        },
-        VS::GraphFetchLiteral(gf) => {
-            let sub_trees = fold_nodes(&gf.sub_trees)?;
-            let mut sub_types = Vec::with_capacity(gf.sub_type_trees.len());
-            for st in gf.sub_type_trees.iter() {
-                sub_types.push(fold_nodes(&st.sub_trees)?);
-            }
-            if sub_trees.is_none() && sub_types.iter().all(Option::is_none) {
-                (v.clone(), false)
-            } else {
-                let sub_type_trees = if sub_types.iter().all(Option::is_none) {
-                    Arc::clone(&gf.sub_type_trees)
-                } else {
-                    gf.sub_type_trees
-                        .iter()
-                        .zip(sub_types)
-                        .map(|(st, folded)| {
-                            Box::new(GraphFetchLiteralSubTypeNode {
-                                sub_type_class: st.sub_type_class.clone(),
-                                pos: st.pos.clone(),
-                                sub_trees: folded.unwrap_or_else(|| st.sub_trees.clone()),
-                            })
-                        })
-                        .collect()
-                };
-                (
-                    VS::GraphFetchLiteral(Arc::new(GraphFetchLiteral {
-                        class_name: gf.class_name.clone(),
-                        sub_trees: sub_trees.map_or_else(|| Arc::clone(&gf.sub_trees), Arc::from),
-                        sub_type_trees,
-                        pos: gf.pos.clone(),
-                    })),
-                    true,
-                )
-            }
-        }
-        VS::QuotedTreeCall(q) => {
-            let (original, c1) = fold_applied(&q.original)?;
-            let (tree, c2) = fold_signed_literals(&q.tree)?;
-            if c1 || c2 {
-                (
-                    VS::QuotedTreeCall(Arc::new(QuotedTreeCall {
-                        original,
-                        tree,
-                        pos: q.pos.clone(),
-                    })),
-                    true,
-                )
-            } else {
-                (v.clone(), false)
-            }
-        }
-        VS::QuotedGrammarCall(q) => {
-            let (original, mut changed) = fold_applied(&q.original)?;
-            let mut functions = Vec::with_capacity(q.functions.len());
-            for f in q.functions.iter() {
-                let (f, c) = fold_lambda(f)?;
-                changed |= c;
-                functions.push(f);
-            }
-            if changed {
-                (
-                    VS::QuotedGrammarCall(Arc::new(QuotedGrammarCall {
-                        original,
-                        functions: functions.into_list(),
-                        pos: q.pos.clone(),
-                    })),
-                    true,
-                )
-            } else {
-                (v.clone(), false)
-            }
-        }
-        VS::TdsLiteral(tl) => match fold_applied(&tl.desugared)? {
-            (desugared, true) => (
-                VS::TdsLiteral(Arc::new(TdsLiteral {
-                    desugared,
-                    ..TdsLiteral::clone(tl)
-                })),
-                true,
-            ),
-            (_, false) => (v.clone(), false),
-        },
-        VS::NewInstance(ni) => {
-            let mut changed = false;
-            let mut values = Vec::with_capacity(ni.properties.len());
-            for kb in ni.properties.iter() {
-                let (f, c) = fold_signed_literals(&kb.expression.value)?;
-                changed |= c;
-                values.push(f);
-            }
-            if changed {
-                let properties = ni
-                    .properties
-                    .iter()
-                    .zip(values)
-                    .map(|(kb, value)| {
-                        Box::new(NewInstanceKeyBinding {
-                            key: kb.key.clone(),
-                            expression: Box::new(KeyExpression {
-                                value,
-                                ..KeyExpression::clone(&kb.expression)
-                            }),
-                        })
-                    })
-                    .collect();
-                (
-                    VS::NewInstance(Arc::new({
-                        let mut whole = NewInstance::clone(ni);
-                        whole.properties = properties;
-                        whole
-                    })),
-                    true,
-                )
-            } else {
-                (v.clone(), false)
-            }
-        }
-        VS::NewInstanceCast(nc) => match fold_signed_literals(&nc.src)? {
-            (src, true) => (
-                VS::NewInstanceCast(Arc::new({
-                    let mut whole = NewInstanceCast::clone(nc);
-                    whole.src = src;
-                    whole
-                })),
-                true,
-            ),
-            (_, false) => (v.clone(), false),
-        },
-        VS::PureCollection(pc) => match fold_list(&pc.values)? {
-            (values, true) => (
-                VS::PureCollection(Arc::new(PureCollection {
-                    values,
-                    pos: pc.pos.clone(),
-                })),
-                true,
-            ),
-            (_, false) => (v.clone(), false),
-        },
-        VS::ColumnInstance(ColumnInstance::ColSpec(cs)) => {
-            let (cs, changed) = fold_col_spec(cs)?;
-            (VS::ColumnInstance(ColumnInstance::ColSpec(cs)), changed)
-        }
-        VS::ColumnInstance(ColumnInstance::ColSpecArray(ca)) => {
-            let mut changed = false;
-            let mut specs = Vec::with_capacity(ca.col_specs.len());
-            for cs in ca.col_specs.iter() {
-                let (cs, c) = fold_col_spec(cs)?;
-                changed |= c;
-                specs.push(cs);
-            }
-            if changed {
-                // the array rebuilt by its position-free constructor
-                (
-                    VS::ColumnInstance(ColumnInstance::ColSpecArray(Arc::new(ColSpecArray {
-                        col_specs: specs.into_list(),
-                        pos: None,
-                    }))),
-                    true,
-                )
-            } else {
-                (v.clone(), false)
-            }
-        }
-        VS::CBoolean(_)
-        | VS::CByteArray(_)
-        | VS::CDate(_)
-        | VS::CDecimal(_)
-        | VS::CFloat(_)
-        | VS::CInteger(_)
-        | VS::CLatestDate(_)
-        | VS::CString(_)
-        | VS::CTime(_)
-        | VS::EnumValue(_)
-        | VS::PackageableElementPtr(_)
-        | VS::Variable(_)
-        | VS::TypeAnnotation(_)
-        | VS::SqlIsland(_)
-        | VS::GqlIsland(_) => (v.clone(), false),
-        // main e1ec68ff6f's accessors: never built here (the island is refused, ruling 71), and main's own fold is
-        // gone at that commit (items.tsv V1, R3's): kept as they are, as every node this fold does not know
-        VS::DataProductAccessor(_) | VS::IngestAccessor(_) => (v.clone(), false),
-    })
+    parse_test_value_tokens(&ts.slice(from, pos), c.dialect())
 }
 
 /// A depth-aware value scan's end (the parameter lists'): the first `,` or `]` (`stop_close`) at depth 0, the opening
@@ -805,7 +325,9 @@ fn parse_post_validation<'s>(c: &mut impl Cursor<'s>) -> R<PPostValidation> {
                 while c.peek() != T::BRACKET_CLOSE && !c.at_end() {
                     let p_s = c.pos();
                     scan_param(c, &[T::COMMA, T::BRACKET_CLOSE])?;
-                    params.push(slice_spec(c, p_s, c.pos())?);
+                    // the wire's parameters are lambdas: a value written alone is one of no parameters, no span
+                    // (main at e1ec68ff6f, `ServiceSectionGrammar.java:312-315`; item V2 of stage R)
+                    params.push(as_lambda(slice_spec(c, p_s, c.pos())?));
                     c.list_comma()?;
                 }
                 c.expect(T::BRACKET_CLOSE)?;
@@ -1028,7 +550,7 @@ fn default_assertion_at<'s>(host: &mut impl Cursor<'s>) -> R<PTestAssertion> {
     Ok(v)
 }
 
-/// A suite parameter list's values: `name = toBytes('..')` or an expression to the next `,` (depth at most 0) or the
+/// A suite parameter list's values: `name = <a test's value>`, the value to the next `,` (depth at most 0) or the
 /// list's own close (`close`, depth below 0).
 fn suite_params<'s>(c: &mut impl Cursor<'s>, close: TokenType) -> R<Vec<Box<PServiceTestSuitePSuiteParam>>> {
     crate::stack::check();
@@ -1036,11 +558,6 @@ fn suite_params<'s>(c: &mut impl Cursor<'s>, close: TokenType) -> R<Vec<Box<PSer
     while c.peek() != close {
         let pn = c.parse_identifier()?;
         c.expect(T::EQUAL)?;
-        if let Some(tb) = byte_array_param(c, &pn)? {
-            parameters.push(Box::new(tb));
-            c.list_comma()?;
-            continue;
-        }
         let vs = c.pos();
         let mut d = 0i64;
         while !c.at_end() {
@@ -1055,7 +572,7 @@ fn suite_params<'s>(c: &mut impl Cursor<'s>, close: TokenType) -> R<Vec<Box<PSer
             }
             c.advance()?;
         }
-        let value = slice_spec(c, vs, c.pos())?;
+        let value = parse_test_value_tokens(&c.tokens().slice(vs, c.pos()), c.dialect())?;
         parameters.push(Box::new(PServiceTestSuitePSuiteParam { name: JStr(pn), value }));
         c.list_comma()?;
     }
@@ -1736,23 +1253,45 @@ mod tests {
     }
 
     #[test]
-    fn a_signed_literal_folds_at_every_depth_and_a_big_one_wraps() {
-        // Java's answers (front_show, 2026-11-05): the BigInteger's low 64 bits, negated
-        let s = service(&format!(
-            "{HEAD}{EXEC}  test: Single\n  {{\n    data: 'x';\n    asserts: [ {{ [ [-99999999999999999999], {{x|[-1]}} ], |true }} ];\n  }}\n}}\n"
-        ));
+    fn a_legacy_tests_parameter_is_a_tests_value() {
+        // main at e1ec68ff6f (item V1 of stage R): `SpecParser.parseTestValue`, the grammar's `primitiveValue` -- a
+        // signed literal is the literal (past a long, the big integer itself: nothing folds, nothing wraps), and what
+        // is no primitive value is the expression as it is read (legend-lite's dialect), its span kept
+        let text = format!(
+            "{HEAD}{EXEC}  test: Single\n  {{\n    data: 'x';\n    asserts: [ {{ [ [-99999999999999999999, -1], {{x|[-1]}}, list([-2]) ], |true }} ];\n  }}\n}}\n"
+        );
+        let s = service(&text);
         let params = &s.test.expect("a legacy test").asserts[0].parameters_values;
         let VS::PureCollection(pc) = &params[0] else {
             panic!("a collection")
         };
         let VS::CInteger(ci) = &pc.values[0] else {
-            panic!("the folded literal")
+            panic!("the signed literal")
         };
-        assert_eq!(ci.value, JValue::Long(-7766279631452241919));
+        assert_eq!(ci.value, JValue::BigInteger("-99999999999999999999".to_owned()));
+        let VS::CInteger(ci) = &pc.values[1] else {
+            panic!("the signed literal")
+        };
+        assert_eq!(ci.value, JValue::Long(-1));
         let VS::LambdaFunction(lf) = &params[1] else {
             panic!("a lambda")
         };
-        assert!(lf.pos.is_none(), "a lambda rebuilt by withChildren loses its span");
+        assert!(lf.pos.is_some(), "the expression as it is read");
+        let VS::AppliedFunction(list) = &params[2] else {
+            panic!("the list marker")
+        };
+        assert_eq!(list.function.lossy(), "list");
+        // the engine's dialect: what is no primitive value is refused
+        let text = text.replace("-99999999999999999999, ", "");
+        let e = parse(&u(&text), Dialect::LegendEngine).unwrap_err();
+        assert!(
+            e.message
+                .as_ref()
+                .expect("a message")
+                .lossy()
+                .contains("a test's value is a literal, an enumeration's value or a list of them"),
+            "{e:?}"
+        );
     }
 
     #[test]

@@ -725,11 +725,9 @@ mod refusal_tests {
         // row 6: the engine's message at the section's start; an expression has no section, so the token
         model_refused_at(&fun("@Varchar(99999999999999999999)"), (1, 1));
         expression_refused_at("@Varchar(99999999999999999999)", (1, 10));
-        // a section header is the engine's [line below the header : the end of the line before it]
-        model_refused_at(
-            "###Service\nService s::S\n{\n  pattern: '/p';\n  documentation: 'd';\n  execution: Single\n  {\n    query: |1;\n    mapping: m::M;\n    runtime: r::R;\n  }\n  test: Single\n  {\n    data: 'x';\n    asserts: [ { [-99999999999999999999], |true } ];\n  }\n}\n",
-            (2, 8),
-        );
+        // a section header is the engine's [line below the header : the end of the line before it]. (A legacy
+        // service test's `-99999999999999999999` was the second case until main e1ec68ff6f, whose test values are the
+        // grammar's `primitiveValue`: the literal is read, no `Long.parseLong`; PARITY row 37.)
         model_refused_at(
             "###FileGeneration\nProtobuf a::G\n{\n  scopeElements: [a];\n  x: 99999999999999999999;\n}\n",
             (2, 8),

@@ -8,12 +8,12 @@
 //! boolean keys, a `function:` pointer keeping its signature's text, the ownership, an activation connection. Java's
 //! answers reproduced, each refusal at Java's position.
 
-use crate::cursor::{Cursor, R, is_identifier_token, once, refused_at, throw_at, unquote_path_iae};
+use crate::cursor::{Cursor, R, once, refused_at, throw_at, unquote_path_iae};
 use crate::jcat;
 use crate::jtypes::JStr;
 use crate::lexer::TokenType;
 use crate::records::{Element, PFunctionActivator};
-use crate::sections::{boolean_value, linked_put, split_last, string_value};
+use crate::sections::{Head, boolean_value, head, linked_put, split_last, string_value};
 use crate::service_parser::parse_execution_environment;
 use crate::ustr::{eq, starts_with};
 use std::collections::HashSet;
@@ -52,11 +52,9 @@ fn listed(list: &[&str], v: &[u16]) -> bool {
 /// (its admitted `kinds`), an `ExecutionEnvironment` (the Service grammar's), or a deployment configuration.
 pub fn parse_element<'s>(c: &mut impl Cursor<'s>, section: &str, kinds: &[&str]) -> R<Element> {
     crate::stack::check();
-    let decl_start = c.pos();
-    if !is_identifier_token(c.peek()) {
-        return Err(c.error(jcat!("unsupported ###", section, " element: ", c.safe_text())));
-    }
-    let kind = c.safe_text();
+    // by the keyword past the documentation before it (main at e1ec68ff6f,
+    // `FunctionActivatorSectionGrammar.java:152-167`; item K1 of stage R)
+    let kind = crate::sections::kind(c);
     if !listed(kinds, &kind) {
         return Err(c.error(jcat!("unsupported ###", section, " element: ", kind)));
     }
@@ -70,10 +68,14 @@ pub fn parse_element<'s>(c: &mut impl Cursor<'s>, section: &str, kinds: &[&str])
             c, &kind,
         )?)));
     }
-    c.advance()?;
-    let dec = c.parse_decorations()?;
-    let qn = unquote_path_iae(&c.parse_qualified_name()?)?;
-    let (pkg, name) = split_last(&qn);
+    // the Deephaven grammar alone lists no documentation before its activator
+    let Head {
+        decl_start,
+        dec,
+        pkg,
+        name,
+    } = head(c, &String::from_utf16_lossy(&kind), !eq(&kind, "DeephavenApp"))?;
+    let qn = crate::protocol::qualified_name(&pkg, &name);
     c.expect(T::BRACE_OPEN)?;
     let mut scalars: Vec<(JStr, JStr)> = Vec::new();
     let mut booleans: Vec<(JStr, bool)> = Vec::new();
@@ -186,6 +188,16 @@ pub fn parse_element<'s>(c: &mut impl Cursor<'s>, section: &str, kinds: &[&str])
     }
     let has = |k: &str| scalars.iter().any(|(s, _)| *s == k);
     let required = |f: &str| throw_at(c.tokens(), decl_start, jcat!("Field '", f, "' is required"));
+    if eq(&kind, "HostedService") {
+        // main at e1ec68ff6f, `FunctionActivatorSectionGrammar.java:307-312` (item A1 of stage R)
+        if !has("pattern") {
+            return Err(required("pattern"));
+        }
+        // the wire always writes it: absent is false
+        if !booleans.iter().any(|(k, _)| *k == "autoActivateUpdates") {
+            booleans.push((JStr::from("autoActivateUpdates"), false));
+        }
+    }
     if eq(&kind, "DeephavenApp") && !has("applicationName") {
         return Err(required("applicationName"));
     }

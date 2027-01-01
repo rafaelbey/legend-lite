@@ -35,6 +35,16 @@ pub struct Head {
     pub name: Vec<u16>,
 }
 
+/// `SectionParse.kind(c)`: the keyword of the element at the cursor, past the documentation before it -- what a
+/// section of several kinds chooses its reader by (main at e1ec68ff6f; item K1 of stage R).
+pub fn kind<'s>(c: &impl Cursor<'s>) -> Vec<u16> {
+    if c.peek() == T::DOC_STRING {
+        c.peek_text(1).to_vec()
+    } else {
+        c.safe_text()
+    }
+}
+
 /// `SectionParse.head(c, expectedKind, admitsDocumentation)`: `documentation? Kind [decorations] qn`.
 pub fn head<'s>(c: &mut impl Cursor<'s>, expected_kind: &str, admits_documentation: bool) -> R<Head> {
     crate::stack::check();

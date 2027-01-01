@@ -34,8 +34,7 @@ use crate::nodes::{
 use crate::operator_parts::{ArithPart, BoolPart, arithmetic_part, boolean_part};
 use crate::records::{
     AppliedFunction, CBoolean, CByteArray, CDate, CDecimal, CFloat, CInteger, CLatestDate, CString, CTime, ColSpec,
-    ColSpecArray,
-    ColumnInstance, Element, EnumValue, GqlIsland, GraphFetchLiteral, GraphFetchLiteralNode,
+    ColSpecArray, ColumnInstance, Element, EnumValue, GqlIsland, GraphFetchLiteral, GraphFetchLiteralNode,
     GraphFetchLiteralSubTypeNode, IslandLanguage, KeyExpression, LambdaFunction, Multiplicity, NewInstance,
     NewInstanceCast, NewInstanceKeyBinding, PStereotype, PTaggedValue, PathLiteral, PathLiteralPathArg,
     PathLiteralPathArgCollectionArg, PathLiteralPathArgDateArg, PathLiteralPathArgEnumArg, PathLiteralPathArgIntArg,
@@ -2946,8 +2945,13 @@ impl<'t, 's> SpecParser<'t, 's> {
                 k += 1;
             }
             if k < limit && (at(k) == ch(b'.') || is_graph_ident_char(at(k))) {
-                // a float/decimal/suffixed lexeme, consumed whole
-                while k < limit && (at(k) == ch(b'.') || is_graph_ident_char(at(k))) {
+                // a float/decimal/suffixed lexeme, consumed whole -- an exponent's sign with it: `1.0E-4` is one number
+                // (main at e1ec68ff6f, `IslandScan.java:71-76`; item S8 of stage R)
+                while k < limit
+                    && (at(k) == ch(b'.')
+                        || is_graph_ident_char(at(k))
+                        || (at(k) == ch(b'+') || at(k) == ch(b'-')) && (at(k - 1) == ch(b'e') || at(k - 1) == ch(b'E')))
+                {
                     k += 1;
                 }
                 return Ok(Scalar::of(

@@ -350,7 +350,8 @@ mod tests {
         assert_eq!(body.len(), 3);
         let wire = packed(&body, "", &file);
         let (tokens, span, source, up) = unpack_tokens(&wire).expect("the packing");
-        let one = token_entry(source, tokens, up, span, Dialect::LegendEngine, TokenEntry::Spec).expect("an expression");
+        let one =
+            token_entry(source, tokens, up, span, Dialect::LegendEngine, TokenEntry::Spec).expect("an expression");
         assert_eq!(
             one,
             vec![crate::spec_parser::parse_tokens(&ts.slice(open + 1, close), Dialect::LegendEngine).expect("it")]
@@ -364,7 +365,8 @@ mod tests {
         let ts = tokenize(&text);
         let wire = packed(ts.tokens(), "", &text);
         let (tokens, span, source, up) = unpack_tokens(&wire).expect("the packing");
-        let e = token_entry(source, tokens, up, span, Dialect::LegendEngine, TokenEntry::Spec).expect_err("an open sum");
+        let e =
+            token_entry(source, tokens, up, span, Dialect::LegendEngine, TokenEntry::Spec).expect_err("an open sum");
         assert!(e.is_parse_exception(), "{e:?}");
         assert_eq!(e.position, Some((1, 4)), "{e:?}");
     }
@@ -449,8 +451,15 @@ mod tests {
     fn test_value(text: &str, dialect: Dialect) -> Answer<ValueSpecification> {
         let text = u(text);
         let ts = tokenize(&text);
-        token_entry(&text, ts.tokens().to_vec(), 0, JStr::default(), dialect, TokenEntry::TestValue)
-            .map(|mut vs| vs.remove(0))
+        token_entry(
+            &text,
+            ts.tokens().to_vec(),
+            0,
+            JStr::default(),
+            dialect,
+            TokenEntry::TestValue,
+        )
+        .map(|mut vs| vs.remove(0))
     }
 
     #[test]
@@ -471,7 +480,10 @@ mod tests {
             // an enumeration's value is the wire's node: the enumeration has no span of its own
             match test_value("my::'E e'.A", dialect).expect("an enumeration's value") {
                 VS::EnumValue(e) => {
-                    assert_eq!((e.full_path.lossy().as_str(), e.value.lossy().as_str()), ("my::E e", "A"));
+                    assert_eq!(
+                        (e.full_path.lossy().as_str(), e.value.lossy().as_str()),
+                        ("my::E e", "A")
+                    );
                     assert!(e.node && e.enumeration_pos.is_none());
                     let p = e.pos.as_ref().expect("a span");
                     assert_eq!((p.start_column, p.end_column), (1, 11));
@@ -520,8 +532,11 @@ mod tests {
                 let t = u(text);
                 assert_eq!(
                     test_value(text, dialect).map_err(JavaError::placed),
-                    crate::spec_parser::parse_tokens(&TokenStream::of_tokens(&t, tokenize(&t).tokens().to_vec(), 0), dialect)
-                        .map_err(JavaError::placed),
+                    crate::spec_parser::parse_tokens(
+                        &TokenStream::of_tokens(&t, tokenize(&t).tokens().to_vec(), 0),
+                        dialect
+                    )
+                    .map_err(JavaError::placed),
                     "{text} at {dialect:?}"
                 );
             }
@@ -533,14 +548,19 @@ mod tests {
         // main's MappingProtocolParser.parseAggLambda: the lambda lexed where it stands, its lines `linesUp` above
         let file = u("~modelOperation:\n\n{\n  x | $x.a + }\n");
         let fts = tokenize(&file);
-        let from = fts.tokens().iter().position(|t| t.ty == T::VALID_STRING && t.end() - t.start() == 1).expect("x");
+        let from = fts
+            .tokens()
+            .iter()
+            .position(|t| t.ty == T::VALID_STRING && t.end() - t.start() == 1)
+            .expect("x");
         let to = fts.tokens().iter().rposition(|t| t.ty == T::PLUS).expect("the sum");
         let window = &fts.tokens()[from..to];
         for (up, line) in [(0usize, 4), (2, 2), (3, 1)] {
             let wire = packed_up(window, "", &file, up);
             let (tokens, span, source, shift) = unpack_tokens(&wire).expect("the packing");
             assert_eq!(shift, up);
-            let vs = token_entry(source, tokens, shift, span, Dialect::LegendEngine, TokenEntry::Block).expect("a lambda");
+            let vs =
+                token_entry(source, tokens, shift, span, Dialect::LegendEngine, TokenEntry::Block).expect("a lambda");
             let crate::records::ValueSpecification::LambdaFunction(l) = &vs[0] else {
                 panic!("{vs:?}")
             };
@@ -554,7 +574,10 @@ mod tests {
                 .expect_err("an open sum");
             assert_eq!(e.position, Some((line, 13)), "up {up}: {e:?}");
         }
-        assert!(unpack_tokens(&packed_up(window, "", &file, 4)).is_err(), "above the first line");
+        assert!(
+            unpack_tokens(&packed_up(window, "", &file, 4)).is_err(),
+            "above the first line"
+        );
     }
 
     #[test]
@@ -564,9 +587,18 @@ mod tests {
         assert!(unpack_tokens(&u("1 0 0 99999 0 1\nx")).is_err(), "no such ordinal");
         assert!(unpack_tokens(&u("1 0 0 0 0 5\nx")).is_err(), "a token past the source");
         assert!(unpack_tokens(&u("0 3 0\nx")).is_err(), "a span source id past the text");
-        assert!(unpack_tokens(&u("0 0\nx")).is_err(), "the header of before the line shift");
-        assert!(unpack_tokens(&u("1 0 1 0 0 1\nx")).is_err(), "a shift above the first line");
-        assert!(unpack_tokens(&u("1 0 2 0 2 3\n\n\nx")).is_ok(), "a shift to the first line");
+        assert!(
+            unpack_tokens(&u("0 0\nx")).is_err(),
+            "the header of before the line shift"
+        );
+        assert!(
+            unpack_tokens(&u("1 0 1 0 0 1\nx")).is_err(),
+            "a shift above the first line"
+        );
+        assert!(
+            unpack_tokens(&u("1 0 2 0 2 3\n\n\nx")).is_ok(),
+            "a shift to the first line"
+        );
         let empty = u("0 2 0\nidx");
         let (tokens, span, source, _) = unpack_tokens(&empty).expect("an empty stream");
         assert!(tokens.is_empty());

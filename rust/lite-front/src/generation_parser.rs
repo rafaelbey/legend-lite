@@ -26,6 +26,27 @@ use std::collections::HashSet;
 
 use TokenType as T;
 
+/// `FileGenerationSectionGrammar.propertyName`: a property's name, one or several joined by dots
+/// (`generator.version`), a quoted one kept with its quotes as the wire keeps it (main at e1ec68ff6f; item F1 of
+/// stage R).
+fn property_name<'s>(c: &mut impl Cursor<'s>) -> R<Vec<u16>> {
+    let mut name: Vec<u16> = Vec::new();
+    loop {
+        if !name.is_empty() {
+            name.push(u16::from(b'.'));
+        }
+        if c.peek() == T::STRING {
+            name.extend(raw_string_token(c)?);
+        } else {
+            name.extend(c.parse_identifier()?);
+        }
+        if !c.match_tok(T::DOT)? {
+            break;
+        }
+    }
+    Ok(name)
+}
+
 /// `GenerationSpecificationSectionGrammar.parseOne`: `GenerationSpecification qn { generationNodes: [...];
 /// fileGenerations: [...]; }`, each key once (refused at the declaration).
 pub fn parse_generation_specification<'s>(c: &mut impl Cursor<'s>) -> R<PGenerationSpecification> {
@@ -147,11 +168,7 @@ pub fn parse_file_generation<'s>(c: &mut impl Cursor<'s>) -> R<PFileGeneration> 
     let mut props = Vec::new();
     while !c.at_end() && c.peek() != T::BRACE_CLOSE {
         let key_start = c.pos();
-        let key = if c.peek() == T::STRING {
-            raw_string_token(c)?
-        } else {
-            c.parse_identifier()?
-        };
+        let key = property_name(c)?;
         let scope = eq(&key, "scopeElements");
         let output = eq(&key, "generationOutputPath");
         if (scope || output) && !named_seen.insert(key.clone()) {

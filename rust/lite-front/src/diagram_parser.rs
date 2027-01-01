@@ -132,6 +132,26 @@ impl Raw<'_> {
         Ok(self.t[s..self.i].to_vec())
     }
 
+    /// `viewId()`: a view's id -- a word, or a quoted one, kept with its quotes as the wire keeps it (main at
+    /// e1ec68ff6f, `DiagramSectionGrammar.java:429-445`; item G1 of stage R).
+    fn view_id(&mut self) -> R<Vec<u16>> {
+        crate::stack::check();
+        if self.peek()? != ch('\'') {
+            return self.word();
+        }
+        let s = self.i;
+        self.step();
+        while self.peek()? != ch('\'') {
+            if self.peek()? == ch('\\') {
+                self.step();
+                self.peek()?; // an escape's second character: the text ends no id
+            }
+            self.step();
+        }
+        self.step();
+        Ok(self.t[s..self.i].to_vec())
+    }
+
     /// One path segment, unquoted here: a word, or a `'...'` string's body.
     fn segment(&mut self) -> R<Vec<u16>> {
         crate::stack::check();
@@ -430,7 +450,7 @@ fn once_view(seen: &mut HashSet<Vec<u16>>, key: &[u16], start: Mark) -> R<()> {
 fn parse_class_view(r: &mut Raw<'_>, start: Mark) -> R<PClassView> {
     crate::stack::check();
     r.skip_ws();
-    let id = r.word()?;
+    let id = r.view_id()?;
     r.skip_ws();
     r.expect('{')?;
     let mut class: Option<(Vec<u16>, SourceInfo)> = None;
@@ -491,7 +511,7 @@ fn parse_class_view(r: &mut Raw<'_>, start: Mark) -> R<PClassView> {
 /// A view's `source:` or `target:` id and its span.
 fn view_ref(r: &mut Raw<'_>) -> R<(Vec<u16>, SourceInfo)> {
     let ps = r.mark();
-    let v = r.word()?;
+    let v = r.view_id()?;
     Ok((v, r.span_from(ps)))
 }
 

@@ -435,7 +435,11 @@ impl<'a> TokenStream<'a> {
             let tokens = self.tokens();
             let n = tokens.len();
             let mut out = Vec::with_capacity(n);
-            let mut line = if n > 0 { self.line_index_of(tokens[0].start()) } else { 0 };
+            let mut line = if n > 0 {
+                self.line_index_of(tokens[0].start())
+            } else {
+                0
+            };
             let up = self.lines_up;
             for t in tokens {
                 let (s, end) = (t.start(), t.end());
@@ -451,7 +455,12 @@ impl<'a> TokenStream<'a> {
                     eline += 1;
                 }
                 // a line, a column: at most the source's length and one, which is within u32 (`tokenize_range`)
-                out.push([sl as u32, sc as u32, (eline + 1 - up) as u32, (e - ls[eline] + 1) as u32]);
+                out.push([
+                    sl as u32,
+                    sc as u32,
+                    (eline + 1 - up) as u32,
+                    (e - ls[eline] + 1) as u32,
+                ]);
             }
             out
         })
