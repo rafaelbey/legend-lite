@@ -21,6 +21,9 @@ pub struct RenderedStatement {
     pub regions: Vec<Region>,
     /// the raise sites the render wrote into it, numbered 1..k as written (Java's `sites`)
     pub sites: Vec<RaiseSite>,
+    /// Java's `alone` (main's `e1ec68ff6f`; stage R, T4): what it is sent beside where it goes alone
+    /// (`SqlDialect.renderAlone`) -- each setting its request gives, by name, in order; none where it does not.
+    pub alone: Option<Vec<(String, String)>>,
 }
 
 impl RenderedStatement {
@@ -33,6 +36,7 @@ impl RenderedStatement {
             binds,
             regions,
             sites: Vec::new(),
+            alone: None,
         })
     }
 
@@ -43,6 +47,7 @@ impl RenderedStatement {
             binds: Vec::new(),
             regions: Vec::new(),
             sites: Vec::new(),
+            alone: None,
         }
     }
 
@@ -67,6 +72,23 @@ impl RenderedStatement {
             }
         }
         Ok(RenderedStatement { sites, ..self })
+    }
+
+    /// Java's `alone(beside)`: this statement, going alone beside those settings -- with the canonical constructor's
+    /// check: a statement that goes alone holds every value it reads.
+    pub fn alone(self, beside: Vec<(String, String)>) -> Result<RenderedStatement, Refusal> {
+        if !self.binds.is_empty() || !self.regions.is_empty() {
+            return Err(Refusal::illegal_argument(format!(
+                "a statement that goes alone holds every value it reads, and this one is handed {} and written per \
+                 key {} times",
+                self.binds.len(),
+                self.regions.len()
+            )));
+        }
+        Ok(RenderedStatement {
+            alone: Some(beside),
+            ..self
+        })
     }
 }
 

@@ -404,7 +404,12 @@ impl Snowflake {
             SqlFn::UcFirst => ansi::first_char_cased(self, w, "upper", a, parent_prec),
             SqlFn::LcFirst => ansi::first_char_cased(self, w, "lower", a, parent_prec),
             SqlFn::Today => {
-                w.append("current_date");
+                // (any session's: main's e1ec68ff6f, a statement that goes alone)
+                w.append(if self.any_session() {
+                    "CAST(SYSDATE() AS DATE)"
+                } else {
+                    "current_date"
+                });
                 Ok(())
             }
             SqlFn::DateTruncDay => ansi::cast_as(self, w, a0()?, "DATE"),
@@ -620,7 +625,11 @@ impl Snowflake {
 
             // ---- temporal
             SqlFn::Now => {
-                w.append("CAST(CURRENT_TIMESTAMP() AS TIMESTAMP_NTZ)");
+                w.append(if self.any_session() {
+                    "SYSDATE()"
+                } else {
+                    "CAST(CURRENT_TIMESTAMP() AS TIMESTAMP_NTZ)"
+                });
                 Ok(())
             }
             SqlFn::Extract => {
@@ -639,8 +648,13 @@ impl Snowflake {
                     return Err(wall(f, &format!("make_timestamp of {} arguments", a.len())));
                 }
                 w.append("DATEADD(MICROSECOND, ROUND(").expr(self, &a[5], 6)?;
-                w.append(" * 1000000), TIMESTAMP_FROM_PARTS(")
-                    .list(self, &a[..5])?
+                // in a text any session reads, the type by its own name: a session may map TIMESTAMP to another
+                w.append(if self.any_session() {
+                    " * 1000000), TIMESTAMP_NTZ_FROM_PARTS("
+                } else {
+                    " * 1000000), TIMESTAMP_FROM_PARTS("
+                })
+                .list(self, &a[..5])?
                     .append(", 0))");
                 Ok(())
             }
@@ -1936,6 +1950,16 @@ impl Snowflake {
                 's' => {
                     if is_text(x) {
                         self.ex(x, 0)
+                    } else if self.any_session()
+                        && matches!(x.r#type(), TypeFact::Typed { r#type, .. }
+                            if matches!(r#type, SqlType::Scalar(Scalar::Date | Scalar::Timestamp)))
+                    {
+                        // a date's text follows the session, but where the cast says its format
+                        pc(move |w| {
+                            let cast = crate::build::cast(x.clone(), SqlType::Scalar(Scalar::Varchar));
+                            w.expr(self, &cast, 0)?;
+                            Ok(())
+                        })
                     } else {
                         pc(move |w| {
                             w.append("TO_VARCHAR(").expr(self, x, 0)?.append(")");
@@ -2460,6 +2484,17 @@ impl Snowflake {
         let p = part(arg(a, 0)?)?;
         let x = arg(a, 1)?;
         let u = unit(p)?.to_lowercase();
+        if p == DatePart::Week && self.any_session() {
+            // the Monday, whichever day the session begins a week on
+            return Ok(pc(move |w| {
+                w.append("CAST(DATEADD(DAY, 1 - DAYOFWEEKISO(")
+                    .expr(self, x, 0)?
+                    .append("), ")
+                    .expr(self, x, 0)?
+                    .append(") AS DATE)");
+                Ok(())
+            }));
+        }
         Ok(match p {
             DatePart::Year | DatePart::Quarter | DatePart::Month | DatePart::Week => pc(move |w| {
                 w.append(&format!("CAST(DATE_TRUNC('{u}', "))

@@ -268,6 +268,13 @@ pub trait SqlDialect {
     fn render_inline(&self, query: SqlQuery) -> Result<String, Refusal>;
     /// Java's `renderStatement(SqlQuery)`.
     fn render_statement(&self, query: SqlQuery) -> Result<RenderedStatement, Refusal>;
+    /// Java's `renderAlone(SqlQuery)` (main's `e1ec68ff6f`; stage R, T4): `render_statement`'s, for a query that is
+    /// the whole of what a plan sends -- on a database that a host sends one request a statement, written to go alone
+    /// where it can (`RenderedStatement::alone`). The interface's default, as Java's: the statement (Snowflake alone
+    /// overrides it).
+    fn render_alone(&self, query: SqlQuery) -> Result<RenderedStatement, Refusal> {
+        self.render_statement(query)
+    }
 
     /// Java's `AnsiSqlRenderer.passed` (the cast-and-case census's reader, main's E-4 of 2026-11-12, `PassedTrees`):
     /// `query` after this dialect's render passes, before its result's labels and its text -- the tree its render

@@ -37,6 +37,76 @@ pub fn render_statement<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<Re
     collecting_raises(d, || write(d, query)?.into_statement())
 }
 
+/// Java's `alone(query, goes, beside)` (main's `e1ec68ff6f`; stage R, T4): `query`'s statement; where it `goes` alone,
+/// as this dialect's passes leave it (labeled: Java's `written`), written for a stranger's session
+/// ([`AnsiSqlRenderer::any_session`]) and sent `beside` those settings of its request. The question is asked of the
+/// written tree with no stranger set, as Java asks it before `forAStranger`; the stranger ends with the text however
+/// it ends (Java's `finally`).
+pub fn alone<D: AnsiSqlRenderer>(
+    d: &D,
+    query: SqlQuery,
+    goes: impl FnOnce(&mut SqlQuery) -> Result<bool, Refusal>,
+    beside: &[(&str, &str)],
+) -> Result<RenderedStatement, Refusal> {
+    collecting_raises(d, || {
+        let mut written = labeled(d, passed(d, query)?)?;
+        if !goes(&mut written)? {
+            let mut w = SqlWriter::statement();
+            d.query(&mut w, &written, 0)?;
+            return w.into_statement();
+        }
+        /// Java's `finally { stranger = null; }`.
+        struct Ended<'a>(&'a std::cell::Cell<bool>);
+        impl Drop for Ended<'_> {
+            fn drop(&mut self) {
+                self.0.set(false);
+            }
+        }
+        let stranger = &d.ansi_state().stranger;
+        stranger.set(true);
+        let _ended = Ended(stranger);
+        let mut w = SqlWriter::statement();
+        d.query(&mut w, &written, 0)?;
+        w.into_statement()?
+            .alone(beside.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect())
+    })
+}
+
+/// Java's `writtenBySessions`: whether a session's settings can say how a value of `type` is written as text, or read
+/// from it, on some database -- a date and a time.
+fn written_by_sessions(r#type: &SqlType) -> bool {
+    matches!(
+        r#type,
+        SqlType::Scalar(Scalar::Date | Scalar::Timestamp | Scalar::Timestamptz | Scalar::Time)
+    )
+}
+
+/// The condition of Java's `keptCast` (main's `e1ec68ff6f`): whether the cast of `value` to `target`, in a text any
+/// session reads, turns a date or a time into text, or text into one -- then the dialect's `keptTextCast` is asked
+/// with the value's type (`Some(from)`; `from` none where the tree holds none); any other cast is written as a
+/// statement of a run writes it (`None`). A value that is no value (NULL) is the same text and the same date in every
+/// session.
+pub fn kept_cast<'a>(value: &'a SqlExpr, target: &SqlType) -> Option<Option<&'a SqlType>> {
+    if matches!(value.r#type(), TypeFact::Bottom) {
+        return None;
+    }
+    let from = match value.r#type() {
+        TypeFact::Typed { r#type, .. } => Some(r#type),
+        _ => None,
+    };
+    let varchar = SqlType::Scalar(Scalar::Varchar);
+    let to_text = *target == varchar;
+    let from_text = from == Some(&varchar);
+    if *target == SqlType::Scalar(Scalar::Timestamptz)
+        || to_text && from.is_none_or(written_by_sessions)
+        || (from_text || from.is_none()) && written_by_sessions(target)
+    {
+        Some(from)
+    } else {
+        None
+    }
+}
+
 /// Java's `collectingRaises`: `render`'s statement with the sites of every raise written while it ran -- the outermost
 /// render collects, a nested one adds to it.
 pub fn collecting_raises<D: AnsiSqlRenderer>(
@@ -1473,6 +1543,20 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             target: SqlType::Tagged { .. },
             ..
         } => return d.expr(w, value, parent_prec),
+        // in a text any session reads (Java's `anySession() ? keptCast(writer, c) : runCast(writer, c)`, main's
+        // e1ec68ff6f): a cast between text and a date or a time by the dialect's own format where it has one
+        // (`keptTextCast`); every other cast, and every cast of a dialect with no such form, as a run's statement
+        // writes it -- the arms below, Java's `runCast`
+        SqlExpr::Cast { value, target, .. }
+            if d.any_session()
+                && kept_cast(value, target).is_some_and(|from| d.writes_kept_text_cast(value, target, from)) =>
+        {
+            let from = match value.r#type() {
+                TypeFact::Typed { r#type, .. } => Some(r#type),
+                _ => None,
+            };
+            return d.kept_text_cast(w, value, target, from);
+        }
         // the judge's instant of a value the database already types as a date-time: compared as it holds it (register
         // S399; main's judgesAsHeld, merged 2026-11-30)
         SqlExpr::Cast {

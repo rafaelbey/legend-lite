@@ -82,6 +82,7 @@ pub mod shared_relations;
 pub mod snowflake;
 pub mod sqlite;
 pub mod statement;
+pub mod statement_forms;
 pub mod texts;
 pub mod trino;
 pub mod typing;

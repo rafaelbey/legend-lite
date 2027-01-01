@@ -225,6 +225,7 @@ Each answer is one JSON value. "string" is a JSON string, `[string]` an array of
 | `query.render` | `{"query": MIR query}` | string: `render(SqlQuery)` |
 | `query.renderInline` | `{"query": MIR query}` | string: `renderInline(SqlQuery)` (one line) |
 | `query.renderStatement` | `{"query": MIR query}` | STATEMENT: `renderStatement(SqlQuery)` |
+| `query.renderAlone` | `{"query": MIR query}` | STATEMENT: `renderAlone(SqlQuery)` (main's at `e1ec68ff6f`; stage R, T4, the owner's ruling 72: ported). Every dialect's but Snowflake's is its `query.renderStatement` (the interface's default, answered here and not by main's Java). Snowflake's §3i: the statement written to go alone, `alone` beside it (§4), where nothing keeps it; else its `query.renderStatement` |
 | `ddl.render` | `{"ddl": MIR DDL}` | string: `render(SqlDdl)` |
 | `dml.render` | `{"dml": MIR DML}` | string: `render(SqlDml)` (a `createTableAs` -- a host's copy, main's 2026-11-12 -- DuckDB's `CREATE TABLE ["<schema>".]"<table>" AS <query>`, every other dialect's refused by name) |
 | `dml.renderStatement` | `{"dml": MIR DML}` | STATEMENT: `renderStatement(SqlDml)` (a `loadCsv` refused: `IllegalStateException`, its placeholders are the runner's) |
@@ -490,6 +491,7 @@ differs from DuckDB's it is:
 | `forServer` | `"Snowflake"` whatever the version |
 | the renders | Snowflake's (`PARITY.md`): every identifier and CTE name double-quoted (a valid double-quoted declaration as it is), a string literal's backslash escaped and its quote doubled (a NUL as `chr(0)`), a decimal or Float literal whose trailing zeros carry its scale spelled with its type (`CAST(1.0 AS NUMBER(2,1))`), NaN and the infinities as FLOAT text, a date-time literal's every digit (Snowflake keeps nine), `LIMIT NULL OFFSET n`; lists as semi-structured `ARRAY`s of VARIANT elements, each cast to its type where it is read, structs and maps as `OBJECT`s, Variants as `VARIANT`; lambdas of one parameter (an index lambda over the positions, a captured name carried through a REDUCE's OBJECT state, any other read of an enclosing lambda's name refused); an explosion a `FLATTEN` over its marker's positions read at its `INDEX` (`CROSS JOIN LATERAL FLATTEN(...)`, `OUTER => TRUE` for a LEFT one), an as-of join's inequality its `MATCH_CONDITION`, a VALUES of constants only (else a UNION ALL of selects), error() a sentinel-wrapped message cast to its slot's type, a Float's text, literal spelling and print form from its shortest digits computed in SQL, Jaro-Winkler as three REDUCEs; Snowflake's passes (the carrier strategies standing aside, its own static pivot as a grouped CASE aggregation, the checked defects as lists, the substring clamp, the three explosion-marker passes, constant keys typed, the root's numeric types stated) |
 | `ddl.render` | the base's statements with every name quoted, Snowflake's types (`BOOLEAN` for a BIT, `TIMESTAMP_NTZ` and `TIMESTAMP_NTZ(9)`, `VARIANT` for JSON, `ARRAY`, `OBJECT`; `OTHER` and `DISTINCT` refused) |
+| `query.renderAlone` | Java's `Snowflake.renderAlone` (`src/snowflake/lone.rs`, `src/statement_forms.rs`, `ansi::alone`): the query after the passes and its labels is asked what keeps it (`SnowflakeLoneStatements.keptBy`: a form outside `FORMS`, a document answered, a value handed to it, a table a function makes or written in it, a name a session may read in capitals or two it may read as one, an instant, a date or date-time text with no plain form, a comparison of no known type or of a text beside a date). Nothing: the statement in a text ANY SESSION reads (`anySession()`) with `"alone": {"TIMEZONE": "UTC"}` -- a date `TO_DATE('<iso>', 'YYYY-MM-DD')`, a date-time `TO_TIMESTAMP_NTZ('<date> <time to nine digits>', 'YYYY-MM-DD HH24:MI:SS[.FF9]')`, a time `TO_TIME(...)`, today `CAST(SYSDATE() AS DATE)`, now `SYSDATE()`, a date-time of parts `TIMESTAMP_NTZ_FROM_PARTS`, a week's first day `CAST(DATEADD(DAY, 1 - DAYOFWEEKISO(x), x) AS DATE)`, a date to text `TO_CHAR(x, 'YYYY-MM-DD')` (a cast and a `%s`). Anything: its `query.renderStatement`, no `alone`. `query.render`, `query.renderInline` and `query.renderStatement` never write the lone forms. NOT PORTED with it: the other half of main's mode, a deployed view's kept text (`keptText()`, `renderNamed`: areas `deployed-views` and `named-rendering`, rulings 71 and 72) |
 | `dml.render`, `dml.renderStatement` | the base's spellings, every name quoted; the store writes and a temporary table from a query refused naming Snowflake |
 | `physicalName`, `storedName`, `insertColumnName` | every name double-quoted (a quote doubled), a valid double-quoted declaration as it is |
 | `wireTypeName`, `typingWireName` | the driver's `NUMBER` (trimmed, in any case) `"DECIMAL"` at the wire and null for typing (its scale, not its name, says integer or decimal); any other name through `WireNames.fold`, the same for both; null the empty string |
@@ -630,6 +632,16 @@ enum by its `name()`; an absent nullable component `null`, always written.
 
 Every position (`start`, `end`, `counters`) is Java's: a UTF-16 index into `sql` (`String.length()`
 counts), so the JVM uses them as they come. The JVM builds its records through their constructors, whose checks hold.
+
+`alone` (main's `RenderedStatement.alone` at `e1ec68ff6f`; stage R, T4): after `sites`, WRITTEN ONLY WHERE THE
+STATEMENT GOES ALONE -- `"alone": {<setting>: <value>, ...}`, the settings its request is sent beside, each a string,
+in the library's order (`query.renderAlone` of Snowflake's: `{"TIMEZONE": "UTC"}`). A statement that does not go alone
+has no such key (Java's null), so every statement of the ops that were here before it is byte for byte what it was
+(the committed stores hold them). This is the one component §4's "an absent nullable component `null`, always written"
+does not hold for. Read: a missing or null `alone` is none; an object of strings is the settings; anything else is
+refused (`IllegalArgumentException`); a statement with `alone` and a bind or a region is refused as Java's constructor
+refuses it (`a statement that goes alone holds every value it reads, and this one is handed <n> and written per key
+<m> times`).
 
 **RAISE SITE** (`RaiseSite`, main's phase D Phase 2, raises as sites at `8d6bc27c5`, merged 2026-11-30): the `n`th raise
 the render wrote, numbered 1..k as written (the statement's text raises its token `LG#<n>`), its kind a `RaiseKind`'s

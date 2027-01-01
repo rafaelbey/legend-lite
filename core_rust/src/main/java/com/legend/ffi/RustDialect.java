@@ -355,6 +355,17 @@ public final class RustDialect implements SqlDialect {
                 (Json.Obj) call(spec, "query.renderStatement", () -> args("query", SeamMirJson.query(query)))));
     }
 
+    /** main's {@code renderAlone} of e1ec68ff6f (stage R, T4; the owner's ruling 72: ported): the seam's
+     *  {@code query.renderAlone} -- the library's statement, written to go alone where its dialect has such a form
+     *  (Snowflake's: {@code alone} beside it), for every dialect the library's answer and never main's default's. */
+    @Override
+    public RenderedStatement renderAlone(SqlQuery query) {
+        com.legend.base.RunScope.planning("render a query");
+        String spec = spec();
+        return handed(() -> statement(
+                (Json.Obj) call(spec, "query.renderAlone", () -> args("query", SeamMirJson.query(query)))));
+    }
+
     @Override
     public String render(SqlDdl ddl) {
         com.legend.base.RunScope.planning("render a statement");
@@ -430,7 +441,22 @@ public final class RustDialect implements SqlDialect {
                     r.getString("separator"), r.getStringOr("empty", null), r.getInt("firstBind"),
                     r.getInt("bindCount"), counters));
         }
-        return new RenderedStatement(o.getString("sql"), binds, regions, sites(o.getArr("sites")));
+        return new RenderedStatement(o.getString("sql"), binds, regions, sites(o.getArr("sites")), alone(o), null);
+    }
+
+    /** SEAM.md §4's {@code alone} (main's {@code RenderedStatement.alone}, e1ec68ff6f; stage R, T4): the settings a
+     *  statement that goes alone is sent beside, each by name, in the library's order; null where the statement
+     *  carries none (it does not go alone). */
+    private static @Nullable Map<String, String> alone(Json.Obj o) {
+        Json.Node n = o.getOr("alone", Json.Null.INSTANCE);
+        if (n == null || n instanceof Json.Null) {
+            return null;
+        }
+        Map<String, String> beside = new LinkedHashMap<>();
+        for (Map.Entry<String, Json.Node> setting : ((Json.Obj) n).fields().entrySet()) {
+            beside.put(setting.getKey(), string(setting.getValue()));
+        }
+        return beside;
     }
 
     /** SEAM.md §4's RAISE SITES (main's raises as sites at 8d6bc27c5, merged 2026-11-30), read strictly through

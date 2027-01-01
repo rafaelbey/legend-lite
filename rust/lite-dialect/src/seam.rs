@@ -102,6 +102,9 @@ pub const OPS: &[&str] = &[
     "catalogModel.copyConversions",
     "catalogModel.ident",
     "catalogModel.sqlIdent",
+    // main's at e1ec68ff6f (stage R, T4): named last, so that no op before it moves (the mutation test numbers its
+    // cases by an op's place)
+    "query.renderAlone",
 ];
 
 /// One op of the dialect `spec` names, over `args`: the answer as compact JSON text, or Java's refusal. Refused in
@@ -476,6 +479,9 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
         "query.render" => text(d.render(query(a)?)?),
         "query.renderInline" => text(d.render_inline(query(a)?)?),
         "query.renderStatement" => statement_json(&d.render_statement(query(a)?)?),
+        // main's `renderAlone` (e1ec68ff6f; stage R, T4): a query that is the whole of what a plan sends, written to go
+        // alone where this dialect's database has such a form (Snowflake's); every other dialect's is its statement
+        "query.renderAlone" => statement_json(&d.render_alone(query(a)?)?),
         "ddl.render" => text(d.render_ddl(&read_ddl(a.obj("ddl").map_err(json)?).map_err(json)?)?),
         "dml.render" => text(d.render_dml(&read_dml(a.obj("dml").map_err(json)?).map_err(json)?)?),
         "dml.renderStatement" => {
@@ -749,14 +755,25 @@ thread_local! {
 
 // ---- the records' JSON forms
 
-/// A rendered statement: `{"sql", "binds": [Bind], "regions": [Region], "sites": [RaiseSite]}`.
+/// A rendered statement: `{"sql", "binds": [Bind], "regions": [Region], "sites": [RaiseSite]}`, and `"alone":
+/// {setting: value, ...}` after them WHERE IT GOES ALONE (Java's `RenderedStatement.alone`, main's `e1ec68ff6f`;
+/// stage R, T4): a statement that does not carries no such key, so every statement written before the field was is
+/// written as it was (SEAM.md section 4).
 pub fn statement_json(s: &RenderedStatement) -> Node {
-    object(vec![
+    let mut fields = vec![
         ("sql", Node::Str(s.sql.clone())),
         ("binds", Node::Arr(s.binds.iter().map(bind_json).collect())),
         ("regions", Node::Arr(s.regions.iter().map(region_json).collect())),
         ("sites", sites_json(&s.sites)),
-    ])
+    ];
+    if let Some(beside) = &s.alone {
+        let mut settings = Obj::new();
+        for (name, value) in beside {
+            settings.insert(name, Node::Str(value.clone()));
+        }
+        fields.push(("alone", Node::Obj(settings)));
+    }
+    object(fields)
 }
 
 /// A statement's raise sites (main's raises as sites, merged 2026-11-30): each `{"n", "kind", "operands": [MIR expr]}`,
@@ -971,7 +988,26 @@ pub fn read_statement(o: &Obj) -> Result<RenderedStatement, Refusal> {
         })
         .collect::<Result<Vec<_>, Refusal>>()?;
     let sites = read_sites(o.arr("sites").map_err(json)?)?;
-    RenderedStatement::new(o.str("sql").map_err(json)?.to_owned(), binds, regions)?.raising(sites)
+    let read = RenderedStatement::new(o.str("sql").map_err(json)?.to_owned(), binds, regions)?.raising(sites)?;
+    // where it goes alone: the settings beside it, each a text, in their order
+    match o.get_or_null("alone") {
+        None => Ok(read),
+        Some(Node::Obj(settings)) => {
+            let mut beside = Vec::new();
+            for (name, value) in settings.iter() {
+                let Node::Str(value) = value else {
+                    return Err(Refusal::illegal_argument(format!(
+                        "a statement's setting '{name}' is a text"
+                    )));
+                };
+                beside.push((name.to_owned(), value.clone()));
+            }
+            read.alone(beside)
+        }
+        Some(_) => Err(Refusal::illegal_argument(
+            "a statement's 'alone' is its settings, each by name",
+        )),
+    }
 }
 
 fn read_binding(o: &Obj) -> Result<Binding, Refusal> {

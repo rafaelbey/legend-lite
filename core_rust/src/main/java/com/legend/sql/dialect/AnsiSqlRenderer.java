@@ -79,6 +79,16 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
         return delegate().landingSessionSetup();
     }
 
+    /** {@inheritDoc} main's member of e1ec68ff6f, an interface default ({@code renderStatement}) that main's
+     *  {@code Snowflake} alone overrides ({@code SnowflakeLoneStatements}: a statement written to go alone, its
+     *  request's one setting beside it): here the library's answer for each of the twelve (the seam's
+     *  {@code query.renderAlone}; rust/lite-dialect src/snowflake/lone.rs), the owner's ruling 72 (ported; stage R,
+     *  T4). Main's callers: {@code planner.PlanMaker} (a plan's one statement) and {@code planner.PlanAllocations}. */
+    @Override
+    public RenderedStatement renderAlone(com.legend.sql.SqlQuery query) {
+        return delegate().renderAlone(query);
+    }
+
     /** {@inheritDoc} main's interface default, which no dialect of main's overrides: here the library's answer (the
      *  seam's {@code inlineRows}), as every method of a shadow is (stage S, 2026-12-23: no Java of the layer with
      *  logic runs on the swapped path). */

@@ -269,6 +269,39 @@ class SqlResyncShadowTest {
         assertEquals(what + " is not replayed yet (stage R, R3)", e.getMessage());
     }
 
+    /** main's {@code renderAlone} of e1ec68ff6f (stage R, T4; the owner's ruling 72: ported): the library's answer for
+     *  each of the twelve -- Snowflake's the statement written to go alone, its request's one setting beside it, where
+     *  nothing keeps it; every other dialect's, and a Snowflake statement kept, the statement of a run. */
+    @Test
+    void aStatementThatGoesAloneIsTheLibrarysForEachOfTheTwelve() {
+        List<OutputCol> day = List.of(new OutputCol("DAY", SqlType.Scalar.DATE, true, OutputCol.Origin.PHYSICAL));
+        SqlSource trades = new SqlSource.Table("TRADES", "t0", day, false, Map.of(), NameQuoting.BARE);
+        Function<SqlExpr, SqlQuery> where = condition -> new SqlSelect(List.of(new SqlSelect.Projection(
+                new SqlExpr.IntLit(1), "one", new OutputCol("one", SqlType.Scalar.BIGINT, false))), false, trades,
+                condition, List.of(), null, null, List.of(), null, null, List.of());
+        SqlExpr column = SqlExpr.Column.of("t0", day, "DAY");
+        SqlQuery goes = where.apply(SqlExpr.Call.of(com.legend.sql.SqlFn.EQUAL, column,
+                new SqlExpr.DateLit("2026-12-10")));
+        SqlQuery kept = where.apply(SqlExpr.Call.of(com.legend.sql.SqlFn.EQUAL, column,
+                new SqlExpr.StringLit("2026-12-10")));
+        twelve().forEach((name, dialect) -> {
+            RenderedStatement alone = dialect.renderAlone(goes);
+            if (name.equals("Snowflake")) {
+                assertEquals(Map.of("TIMEZONE", "UTC"), alone.alone(), name);
+                assertTrue(alone.sql().contains("= TO_DATE('2026-12-10', 'YYYY-MM-DD')"), alone.sql());
+                assertTrue(dialect.renderStatement(goes).sql().contains("= DATE '2026-12-10'"), name);
+                assertTrue(dialect.renderInline(goes).contains("= DATE '2026-12-10'"), name);
+            } else {
+                assertNull(alone.alone(), name);
+                assertEquals(dialect.renderStatement(goes), alone, name);
+            }
+            assertNull(alone.named(), name);
+            RenderedStatement asItWas = dialect.renderAlone(kept);
+            assertNull(asItWas.alone(), name);
+            assertEquals(dialect.renderStatement(kept), asItWas, name);
+        });
+    }
+
     @Test
     void theSevenNewHostOperationsAreErrorsThatNameThem() {
         HostOperations host = new DuckDb().hostOperations();
