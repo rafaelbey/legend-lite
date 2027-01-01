@@ -734,7 +734,21 @@ fields:
 | `icebergManifestLists` | `url` | `IcebergManifestLists` |
 | `icebergManifests` | `lists` `[string]` | `IcebergManifests` |
 | `icebergDataFiles` | `url` | `IcebergDataFiles` |
+| `clear` | `target` NAME, `whole` WHOLE, `from` `{"relation": NAME}` | `Clear` (main's at `e1ec68ff6f`, as the six below; stage R, step R3) |
+| `upsert` | `target` NAME, `columns` `[{"target","from"}]`, `key` `[string]` (at least one, each a column's `target`), `from` `{"relation": NAME}`, `milestones` `{"digest","batchIn","batchOut","openBatch" n}`, `delete`? `{"field","values" [string]}` (at least one value), `whole`? WHOLE | `Upsert` |
+| `bound` | `target` NAME, `rows` n (at least 1) | `Bound` |
+| `ownDatabase` | `step`: `open`, `use` or `close`; `name` | `OwnDatabase` (the statements of `host.openDatabase`, `host.useDatabase`, `host.closeDatabase`) |
+| `databaseSetup` | | `DatabaseSetup` |
+| `databaseSetupHeld` | | `DatabaseSetupHeld` |
+| `attachedDatabases` | | `AttachedDatabases` |
 
+- WHOLE is `{"partitions": [string]}`: the whole set, or of each partition (columns of the target and the source
+  alike) the source has a row in. `ownDatabase`, `databaseSetup`, `databaseSetupHeld` and `attachedDatabases` are
+  written as the browser's planner reads them; `clear`, `upsert` and `bound` are an ingest's plans' (no host sends
+  them), written by their records' components. Their refusals: `an upsert names its table's key`, `an upsert puts
+  in its key's column <k>`, `a delete indicator names at least one value`, `a table keeps at least one row, not <n>`,
+  `a database's step is open, use or close, not <s>`, `an operation's from is a relation of the database (a table the
+  batch is attached as)`.
 - `kind` is `table` or `view`. NAME is `{"database"?, "schema"?, "name", "declared"?}`; a declared name's schema
   `default` is no schema (`HostOperation.Name`'s constructor).
 - SOURCE is `{"relation": NAME}`, `{"hostFile": {"format": "csv" | "csvText" | "parquet" | "json"}}` (a host's own

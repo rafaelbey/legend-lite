@@ -329,25 +329,73 @@ class SqlResyncShadowTest {
         assertEquals(new RaiseSite(1, RaiseKind.DIVIDE_BY_ZERO, List.of(), Map.of(), List.of()), site);
     }
 
+    /** Main's seven host operations of e1ec68ff6f are the library's statements (stage R, step R3: they were loud
+     *  temporaries of step R2): DuckDB's, each as main's {@code DuckDbHostOperations} writes it (the texts below are
+     *  main's own, read from its source at the tip); a database with no host operations refuses each by its name. */
     @Test
-    void theSevenNewHostOperationsAreErrorsThatNameThem() {
+    void theSevenHostOperationsOfMainsTipAreTheLibrarys() {
         HostOperations host = new DuckDb().hostOperations();
         HostOperation.Name t = HostOperation.Name.of("t");
         HostOperation.Source.Relation from = new HostOperation.Source.Relation(HostOperation.Name.of("l"));
-        HostOperation.Whole whole = new HostOperation.Whole(List.of());
-        List<HostOperation.Column> columns = List.of(new HostOperation.Column("k", "k"));
-        Map<String, HostOperation> operations = new LinkedHashMap<>();
-        operations.put("Clear", new HostOperation.Clear(t, whole, from));
-        operations.put("Upsert", new HostOperation.Upsert(t, columns, List.of("k"), from,
-                new HostOperation.Milestones("d", "i", "o", 999999999L), null, null));
-        operations.put("Bound", new HostOperation.Bound(t, 10));
-        operations.put("OwnDatabase", new HostOperation.OwnDatabase(HostOperation.OwnDatabase.Step.OPEN, "db"));
-        operations.put("DatabaseSetup", new HostOperation.DatabaseSetup());
-        operations.put("DatabaseSetupHeld", new HostOperation.DatabaseSetupHeld());
-        operations.put("AttachedDatabases", new HostOperation.AttachedDatabases());
-        operations.forEach((name, operation) -> notReplayed(IllegalStateException.class, "HostOperation." + name,
-                () -> host.statements(operation)));
-        // an operation the library has is answered as before
+        List<HostOperation.Column> columns = List.of(new HostOperation.Column("k", "k"),
+                new HostOperation.Column("v", "w"));
+        HostOperation.Milestones milestones = new HostOperation.Milestones("d", "i", "o", 999999999L);
+        String latest = "(SELECT *, row_number() OVER (PARTITION BY \"k\" ORDER BY rowid DESC) AS \"__latest\" FROM"
+                + " \"l\")";
+        String insert = "INSERT OR REPLACE INTO \"t\" (k, v, d, i, o) SELECT \"k\", \"w\", sha256(CAST(ROW(\"k\", \"w\")"
+                + " AS VARCHAR)), (SELECT coalesce(max(i), 0) + 1 FROM \"t\"), 999999999 FROM " + latest
+                + " WHERE \"__latest\" = 1";
+        String inPartitions = "EXISTS (SELECT 1 FROM \"l\" AS \"p\" WHERE \"t\".p IS NOT DISTINCT FROM \"p\".\"p\")";
+
+        assertEquals(List.of("DELETE FROM \"t\""),
+                host.statements(new HostOperation.Clear(t, new HostOperation.Whole(List.of()), from)));
+        assertEquals(List.of("DELETE FROM \"t\" WHERE " + inPartitions),
+                host.statements(new HostOperation.Clear(t, new HostOperation.Whole(List.of("p")), from)));
+        // an upsert: alone; with a delete indicator; of a whole set; of a partition's whole set with an indicator
+        assertEquals(List.of(insert),
+                host.statements(new HostOperation.Upsert(t, columns, List.of("k"), from, milestones, null, null)));
+        HostOperation.DeleteWhen delete = new HostOperation.DeleteWhen("f", List.of("D", "it's"));
+        String marked = "CAST(\"f\" AS VARCHAR) IN ('D', 'it''s')";
+        String markedL = "CAST(\"l\".\"f\" AS VARCHAR) IN ('D', 'it''s')";
+        assertEquals(List.of(insert + " AND NOT coalesce(" + marked + ", false)",
+                "DELETE FROM \"t\" WHERE EXISTS (SELECT 1 FROM " + latest + " AS \"l\" WHERE \"l\".\"__latest\" = 1 AND "
+                        + markedL + " AND \"t\".k = \"l\".\"k\")"),
+                host.statements(new HostOperation.Upsert(t, columns, List.of("k"), from, milestones, delete, null)));
+        assertEquals(List.of(insert, "DELETE FROM \"t\" WHERE NOT EXISTS (SELECT 1 FROM " + latest
+                + " AS \"l\" WHERE \"l\".\"__latest\" = 1 AND \"t\".k = \"l\".\"k\")"),
+                host.statements(new HostOperation.Upsert(t, columns, List.of("k"), from, milestones, null,
+                        new HostOperation.Whole(List.of()))));
+        assertEquals(List.of(insert + " AND NOT coalesce(" + marked + ", false)",
+                "DELETE FROM \"t\" WHERE " + inPartitions + " AND NOT EXISTS (SELECT 1 FROM " + latest
+                        + " AS \"l\" WHERE \"l\".\"__latest\" = 1 AND NOT coalesce(" + markedL
+                        + ", false) AND \"t\".k = \"l\".\"k\")"),
+                host.statements(new HostOperation.Upsert(t, columns, List.of("k"), from, milestones, delete,
+                        new HostOperation.Whole(List.of("p")))));
+        assertEquals(List.of("DELETE FROM \"t\" WHERE rowid < (SELECT rowid FROM \"t\" ORDER BY rowid DESC LIMIT 1"
+                + " OFFSET 9)"), host.statements(new HostOperation.Bound(t, 10)));
+        // a host's own database: the three steps are the ones its own members answer
+        assertEquals(host.openDatabase("db"),
+                host.statements(new HostOperation.OwnDatabase(HostOperation.OwnDatabase.Step.OPEN, "db")));
+        assertEquals(host.useDatabase("db"),
+                host.statements(new HostOperation.OwnDatabase(HostOperation.OwnDatabase.Step.USE, "db")));
+        assertEquals(host.closeDatabase("db"),
+                host.statements(new HostOperation.OwnDatabase(HostOperation.OwnDatabase.Step.CLOSE, "db")));
+        assertEquals(List.of("SET disabled_optimizers = 'projection_pullup'"),
+                host.statements(new HostOperation.DatabaseSetup()));
+        assertEquals(List.of("SELECT count(*) AS n FROM duckdb_settings() WHERE name = 'disabled_optimizers' AND"
+                + " list_contains(string_split(value, ','), 'projection_pullup')"),
+                host.statements(new HostOperation.DatabaseSetupHeld()));
+        assertEquals(List.of("SELECT database_name AS name, type, path, options['endpoint'] AS endpoint FROM"
+                + " duckdb_databases()"), host.statements(new HostOperation.AttachedDatabases()));
+        // a database whose host operations are not written refuses each by its record's name, as main's does
+        HostOperations none = new Postgres().hostOperations();
+        for (HostOperation operation : List.of(new HostOperation.Bound(t, 10), new HostOperation.DatabaseSetup(),
+                new HostOperation.Clear(t, new HostOperation.Whole(List.of()), from))) {
+            RuntimeException e = assertThrows(RuntimeException.class, () -> none.statements(operation));
+            assertTrue(String.valueOf(e.getMessage()).contains("a host's " + operation.getClass().getSimpleName()
+                    + " on "), e.getMessage());
+        }
+        // an operation the library had is answered as before
         assertEquals(1, host.statements(new HostOperation.Count(from)).size());
     }
 

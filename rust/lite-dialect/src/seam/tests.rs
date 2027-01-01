@@ -592,6 +592,121 @@ fn host_operations_through_the_seam() {
     );
 }
 
+/// Main's seven host operations of e1ec68ff6f (stage R, step R3: T2), as `RustDialectJson` writes them: DuckDB's
+/// statements are main's `DuckDbHostOperations` arms, each record's constructor checks the reader's, each operation
+/// closed over its keys, and a database with no host operations refuses each by its record's name.
+#[test]
+fn the_seven_host_operations_of_mains_tip_through_the_seam() {
+    let asked = |operation: &str| ok("host.statements", &format!(r#"{{"operation":{operation}}}"#));
+    let refused_as = |operation: &str| refused("host.statements", &format!(r#"{{"operation":{operation}}}"#)).message;
+    let (t, l) = (r#"{"database":null,"schema":null,"name":"t","declared":false}"#, r#"{"relation":{"name":"l"}}"#);
+    assert_eq!(
+        asked(&format!(r#"{{"op":"clear","target":{t},"whole":{{"partitions":[]}},"from":{l}}}"#)),
+        r#"["DELETE FROM \"t\""]"#
+    );
+    assert_eq!(
+        asked(&format!(r#"{{"op":"clear","target":{t},"whole":{{"partitions":["p","q"]}},"from":{l}}}"#)),
+        r#"["DELETE FROM \"t\" WHERE EXISTS (SELECT 1 FROM \"l\" AS \"p\" WHERE \"t\".p IS NOT DISTINCT FROM \"p\".\"p\" AND \"t\".q IS NOT DISTINCT FROM \"p\".\"q\")"]"#
+    );
+    let upsert = |key: &str, delete: &str, whole: &str| {
+        format!(
+            r#"{{"op":"upsert","target":{t},"columns":[{{"target":"k","from":"k"}},{{"target":"v","from":"w"}}],"key":{key},"from":{l},"milestones":{{"digest":"d","batchIn":"i","batchOut":"o","openBatch":999999999}},"delete":{delete},"whole":{whole}}}"#
+        )
+    };
+    let latest = r#"(SELECT *, row_number() OVER (PARTITION BY \"k\" ORDER BY rowid DESC) AS \"__latest\" FROM \"l\")"#;
+    let insert = format!(
+        r#"INSERT OR REPLACE INTO \"t\" (k, v, d, i, o) SELECT \"k\", \"w\", sha256(CAST(ROW(\"k\", \"w\") AS VARCHAR)), (SELECT coalesce(max(i), 0) + 1 FROM \"t\"), 999999999 FROM {latest} WHERE \"__latest\" = 1"#
+    );
+    assert_eq!(asked(&upsert(r#"["k"]"#, "null", "null")), format!(r#"["{insert}"]"#));
+    let delete = r#"{"field":"f","values":["D","it's"]}"#;
+    assert_eq!(
+        asked(&upsert(r#"["k"]"#, delete, "null")),
+        format!(
+            r#"["{insert} AND NOT coalesce(CAST(\"f\" AS VARCHAR) IN ('D', 'it''s'), false)","DELETE FROM \"t\" WHERE EXISTS (SELECT 1 FROM {latest} AS \"l\" WHERE \"l\".\"__latest\" = 1 AND CAST(\"l\".\"f\" AS VARCHAR) IN ('D', 'it''s') AND \"t\".k = \"l\".\"k\")"]"#
+        )
+    );
+    assert_eq!(
+        asked(&upsert(r#"["k"]"#, "null", r#"{"partitions":[]}"#)),
+        format!(
+            r#"["{insert}","DELETE FROM \"t\" WHERE NOT EXISTS (SELECT 1 FROM {latest} AS \"l\" WHERE \"l\".\"__latest\" = 1 AND \"t\".k = \"l\".\"k\")"]"#
+        )
+    );
+    assert_eq!(
+        asked(&upsert(r#"["k"]"#, delete, r#"{"partitions":["p"]}"#)),
+        format!(
+            r#"["{insert} AND NOT coalesce(CAST(\"f\" AS VARCHAR) IN ('D', 'it''s'), false)","DELETE FROM \"t\" WHERE EXISTS (SELECT 1 FROM \"l\" AS \"p\" WHERE \"t\".p IS NOT DISTINCT FROM \"p\".\"p\") AND NOT EXISTS (SELECT 1 FROM {latest} AS \"l\" WHERE \"l\".\"__latest\" = 1 AND NOT coalesce(CAST(\"l\".\"f\" AS VARCHAR) IN ('D', 'it''s'), false) AND \"t\".k = \"l\".\"k\")"]"#
+        )
+    );
+    assert_eq!(
+        asked(&format!(r#"{{"op":"bound","target":{t},"rows":10}}"#)),
+        r#"["DELETE FROM \"t\" WHERE rowid < (SELECT rowid FROM \"t\" ORDER BY rowid DESC LIMIT 1 OFFSET 9)"]"#
+    );
+    for (step, statement) in [
+        ("open", r#"["ATTACH ':memory:' AS \"h\""]"#),
+        ("use", r#"["USE \"h\""]"#),
+        ("close", r#"["DETACH DATABASE IF EXISTS \"h\""]"#),
+    ] {
+        assert_eq!(asked(&format!(r#"{{"op":"ownDatabase","step":"{step}","name":"h"}}"#)), statement);
+    }
+    assert_eq!(
+        asked(r#"{"op":"databaseSetup"}"#),
+        r#"["SET disabled_optimizers = 'projection_pullup'"]"#
+    );
+    assert_eq!(
+        asked(r#"{"op":"databaseSetupHeld"}"#),
+        r#"["SELECT count(*) AS n FROM duckdb_settings() WHERE name = 'disabled_optimizers' AND list_contains(string_split(value, ','), 'projection_pullup')"]"#
+    );
+    assert_eq!(
+        asked(r#"{"op":"attachedDatabases"}"#),
+        r#"["SELECT database_name AS name, type, path, options['endpoint'] AS endpoint FROM duckdb_databases()"]"#
+    );
+    // the records' constructors, and each operation's own keys
+    assert_eq!(refused_as(&upsert("[]", "null", "null")), "an upsert names its table's key");
+    assert_eq!(
+        refused_as(&upsert(r#"["k","z"]"#, "null", "null")),
+        "an upsert puts in its key's column z"
+    );
+    assert_eq!(
+        refused_as(&upsert(r#"["k"]"#, r#"{"field":"f","values":[]}"#, "null")),
+        "a delete indicator names at least one value"
+    );
+    assert_eq!(
+        refused_as(&format!(r#"{{"op":"bound","target":{t},"rows":0}}"#)),
+        "a table keeps at least one row, not 0"
+    );
+    assert_eq!(
+        refused_as(r#"{"op":"ownDatabase","step":"drop","name":"h"}"#),
+        "a database's step is open, use or close, not drop"
+    );
+    assert_eq!(
+        refused_as(r#"{"op":"databaseSetup","name":"h"}"#),
+        "a host's databaseSetup operation has no key name (names and fields only, never a value)"
+    );
+    assert_eq!(
+        refused_as(&format!(
+            r#"{{"op":"clear","target":{t},"whole":{{"partitions":[]}},"from":{{"hostFile":{{"format":"csv"}}}}}}"#
+        )),
+        "an operation's from is a relation of the database (a table the batch is attached as)"
+    );
+    // a database with no host operations: each refused by its record's name (main's `HostOperations.Refused`)
+    for (op, record) in [
+        (format!(r#"{{"op":"bound","target":{t},"rows":1}}"#), "Bound"),
+        (r#"{"op":"attachedDatabases"}"#.to_owned(), "AttachedDatabases"),
+        (upsert(r#"["k"]"#, "null", "null"), "Upsert"),
+    ] {
+        let r = dispatch(
+            r#"{"dialect":"Postgres","server":null}"#,
+            "host.statements",
+            &format!(r#"{{"operation":{op}}}"#),
+        )
+        .unwrap_err();
+        assert_eq!(
+            r.message,
+            format!("a host's {record} on Postgres is not built (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md D5)")
+        );
+    }
+}
+
 #[test]
 fn the_seam_refuses_what_it_cannot_read() {
     let r = dispatch(r#"{"dialect":"Oracle"}"#, "facts", "{}").unwrap_err();
