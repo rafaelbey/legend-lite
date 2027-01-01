@@ -2873,6 +2873,86 @@ mod tests {
         assert_eq!(cm.property_mappings.len(), 2);
     }
 
+    /// Main at e1ec68ff6f (stage R, item M5): a mapping's `~filter [db]` takes a whole join sequence.
+    #[test]
+    fn a_mappings_filter_takes_a_whole_join_sequence() {
+        let text = u(
+            "Mapping m::M ( m::P: Relational { ~filter [db::D] (INNER) @j > [db::E] @k | [db::D] f ~mainTable [db::D] T \
+             name: [db::D] T.NAME } )",
+        );
+        let ts = tokenize(&text);
+        let (m, _) = parse_mapping(&ts, 0, 1, Dialect::LegendLite).expect("parses");
+        let PClassMapping::PClassMappingRel(cm) = &m.class_mappings[0] else {
+            panic!("relational")
+        };
+        let filter = cm.filter.as_ref().expect("a filter");
+        assert_eq!(filter.joins.len(), 2);
+        assert_eq!(
+            filter.joins[0].join_type.as_ref().map(|t| t.lossy()).as_deref(),
+            Some("INNER")
+        );
+        assert_eq!(filter.joins[1].db.as_ref().map(|d| d.lossy()).as_deref(), Some("db::E"));
+        assert_eq!(filter.joins[1].join_type, None);
+    }
+
+    /// Main at e1ec68ff6f (stage R, item M2): a Relation mapping's lines are separated by `,` strictly; `prop ( lines
+    /// )` nests to any depth and names no class; `prop ()` is an empty embedded, `prop () Inline [set]` an inlined one.
+    #[test]
+    fn a_relation_mappings_lines_nest_and_are_separated_by_commas() {
+        let head = "Mapping m::M ( *m::P[p]: Relation { ~func m::f():Relation<Any>[1] ";
+        let text = u(&format!(
+            "{head} name: NAME, address ( city: CITY, geo ( lat: LAT ) ), spare ( ), other () Inline [o] }} )"
+        ));
+        let ts = tokenize(&text);
+        let (m, _) = parse_mapping(&ts, 0, 1, Dialect::LegendLite).expect("parses");
+        let PClassMapping::PClassMappingRelation(cm) = &m.class_mappings[0] else {
+            panic!("a Relation mapping")
+        };
+        let lines = &cm.property_mappings;
+        assert_eq!(lines.len(), 4);
+        assert!(lines[0].nested.is_none() && lines[0].column.is_some());
+        let address = lines[1].nested.as_ref().expect("embedded");
+        assert_eq!(address.len(), 2);
+        assert!(address[0].owner_class.is_none(), "a nested line names no class");
+        let geo = address[1].nested.as_ref().expect("embedded in an embedded");
+        assert_eq!(geo[0].property.lossy(), "lat");
+        assert_eq!(
+            lines[2].nested.as_ref().map(Vec::len),
+            Some(0),
+            "`spare ( )` is an empty embedded"
+        );
+        assert!(lines[3].nested.is_none());
+        assert_eq!(lines[3].inline_set_id.as_ref().map(|s| s.lossy()).as_deref(), Some("o"));
+        // no comma between two lines: refused at the second
+        let text = u(&format!("{head} name: NAME address ( city: CITY ) }} )"));
+        assert!(parse_mapping(&tokenize(&text), 0, 1, Dialect::LegendLite).is_err());
+        // `+local (` is no embedded: a local property's `:` is expected
+        let text = u(&format!("{head} +local ( city: CITY ) }} )"));
+        let e = parse_mapping(&tokenize(&text), 0, 1, Dialect::LegendLite).unwrap_err();
+        let m = e.message.unwrap().to_string();
+        assert!(m.contains("expected COLON"), "{m}");
+    }
+
+    /// Main at e1ec68ff6f (stage R, item M3): at the platform's dialect alone a Pure mapping's property line ends at
+    /// `;` or at the next `name:`, and the rest of the block is skipped.
+    #[test]
+    fn the_platforms_dialect_ends_a_pure_property_line_at_a_semicolon_or_the_next_name() {
+        let text = u("Mapping m::M ( m::P: Pure { ~src m::S a: $src.a b: $src.b } )");
+        let ts = tokenize(&text);
+        let (m, end) = parse_mapping(&ts, 0, 1, Dialect::LegendPlatform).expect("parses at the platform's dialect");
+        assert_eq!(end, ts.count());
+        let PClassMapping::PClassMappingPure(cm) = &m.class_mappings[0] else {
+            panic!("a Pure mapping")
+        };
+        assert_eq!(
+            cm.property_mappings.len(),
+            1,
+            "the first line; the rest of the block is skipped"
+        );
+        assert!(parse_mapping(&ts, 0, 1, Dialect::LegendLite).is_err());
+        assert!(parse_mapping(&ts, 0, 1, Dialect::LegendEngine).is_err());
+    }
+
     #[test]
     fn a_clause_after_a_property_is_refused() {
         let text = u("Mapping m::M ( m::P: Relational { name: [db::D] T.NAME ~distinct } )");

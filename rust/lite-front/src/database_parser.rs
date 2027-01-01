@@ -1519,6 +1519,77 @@ mod tests {
         assert_eq!((left.end_line, left.end_column), (node.end_line, node.end_column));
     }
 
+    const TWO_TABLES: &str = "Table T (ID INT PRIMARY KEY, F INT) Table U (ID INT PRIMARY KEY) Join j(T.F = U.ID) Join \
+                              k(U.ID = T.ID) Filter f(T.ID = 1)";
+
+    /// Main at e1ec68ff6f (stage R, items C2, D1, D2): the one join sequence, in a view's `~filter`, as an atom and
+    /// after a `[db]`.
+    #[test]
+    fn a_join_sequence_types_its_joins_and_re_anchors_their_database() {
+        let text = u(&format!(
+            "Database d ( {TWO_TABLES} View V ( ~filter [d] (INNER) @j > (OUTER) [e] @k | [d] f id: T.ID PRIMARY KEY, \
+             x: (INNER) @j | U.ID, y: [d] (OUTER) @j > @k | T.ID ) )"
+        ));
+        let ts = tokenize(&text);
+        let (db, end) = parse_database(&ts, 0, Dialect::LegendLite).expect("parses");
+        assert_eq!(end, ts.count());
+        let view = &db.schemas[0].views[0];
+        let filter = view.filter.as_ref().expect("a filter");
+        let seen: Vec<(Option<String>, Option<String>, String)> = filter
+            .joins
+            .iter()
+            .map(|j| {
+                (
+                    j.db.as_ref().map(|d| d.lossy()),
+                    j.join_type.as_ref().map(|t| t.lossy()),
+                    j.name.lossy(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                (Some("d".to_owned()), Some("INNER".to_owned()), "j".to_owned()),
+                (Some("e".to_owned()), Some("OUTER".to_owned()), "k".to_owned()),
+            ]
+        );
+        let PRelOp::PElemtWithJoins(x) = &view.column_mappings[1].operation else {
+            panic!("a join navigation: `(INNER) @j` starts one as an atom")
+        };
+        assert_eq!(
+            x.joins[0].join_type.as_ref().map(|t| t.lossy()).as_deref(),
+            Some("INNER")
+        );
+        let PRelOp::PElemtWithJoins(y) = &view.column_mappings[2].operation else {
+            panic!("a join navigation after a [db]")
+        };
+        assert_eq!(y.joins.len(), 2);
+        assert_eq!(
+            y.joins[0].join_type.as_ref().map(|t| t.lossy()).as_deref(),
+            Some("OUTER")
+        );
+        assert_eq!(y.joins[1].db.as_ref().map(|d| d.lossy()).as_deref(), Some("d"));
+    }
+
+    #[test]
+    fn joins_with_no_arrow_between_them_and_an_unknown_join_type_are_refused() {
+        let text = u(&format!(
+            "Database d ( {TWO_TABLES} View V ( ~filter [d] @j @k | [d] f id: T.ID PRIMARY KEY ) )"
+        ));
+        let e = parse_database(&tokenize(&text), 0, Dialect::LegendLite).unwrap_err();
+        assert!(
+            e.message
+                .unwrap()
+                .to_string()
+                .ends_with("expected PIPE but found AT ('@')")
+        );
+        let text = u(&format!(
+            "Database d ( {TWO_TABLES} View V ( id: T.ID PRIMARY KEY, x: (LEFT) @j | U.ID ) )"
+        ));
+        let e = parse_database(&tokenize(&text), 0, Dialect::LegendLite).unwrap_err();
+        assert!(e.message.unwrap().to_string().ends_with("Unsupported join type 'LEFT'"));
+    }
+
     #[test]
     fn an_unknown_type_is_refused_at_its_token() {
         let text = u("Database d ( Table T (ID WIBBLE) )");
