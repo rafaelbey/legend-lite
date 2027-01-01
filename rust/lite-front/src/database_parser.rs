@@ -23,10 +23,9 @@ use crate::lexer::{TokenStream, TokenType};
 use crate::nodes::boxed;
 use crate::records::{
     PBusinessMilestoning, PBusinessSnapshotMilestoning, PColumnRef, PDatabase, PDateTimeLit, PDbColumn, PDbFilter,
-    PDbJoin, PDbSchema, PDbTable, PDbType, PDbView, PDynaFunc, PElemtWithJoins, PIncludedStoreSpec, PJoinPtr,
-    PLambdaParam, PMilestoning, PPointer, PProcessingMilestoning, PProcessingSnapshotMilestoning, PRelLambda,
-    PRelLiteral, PRelLiteralList, PRelOp, PStereotype, PTablePtr, PTaggedValue, PViewColumnMapping, PViewFilter,
-    SourceInfo,
+    PDbJoin, PDbSchema, PDbTable, PDbType, PDbView, PDynaFunc, PElemtWithJoins, PIncludedStoreSpec, PLambdaParam,
+    PMilestoning, PPointer, PProcessingMilestoning, PProcessingSnapshotMilestoning, PRelLambda, PRelLiteral,
+    PRelLiteralList, PRelOp, PStereotype, PTablePtr, PTaggedValue, PViewColumnMapping, PViewFilter, SourceInfo,
 };
 use crate::ustr::{eq, index_of_units, last_index_of_str, u};
 
@@ -854,21 +853,11 @@ impl<'t, 's> DbCursor<'t, 's> {
                     self.advance()?;
                     let first_db = unquote_path_iae(&self.parse_qualified_name()?)?;
                     self.expect(T::BRACKET_CLOSE)?;
-                    if self.peek() == T::AT {
-                        while self.peek() == T::AT {
-                            let j_s = self.pos;
-                            self.advance()?;
-                            let jn = self.parse_identifier()?;
-                            fjoins.push(Box::new(PJoinPtr {
-                                db: Some(JStr(first_db.clone())),
-                                join_type: None,
-                                name: JStr(jn),
-                                source_information: self.span(j_s, self.pos - 1),
-                            }));
-                            if self.peek() == T::GREATER_THAN {
-                                self.advance()?;
-                            }
-                        }
+                    if self.peek() == T::AT || self.peek() == T::PAREN_OPEN {
+                        // join-mediated: the joins start in the FIRST db (its first join may be typed; the joins
+                        // through the one join sequence, so `@J @K` with no `>` is refused: main at e1ec68ff6f,
+                        // `DatabaseProtocolParser.java:611-628`; item D1 of stage R)
+                        fjoins = self.parse_join_sequence(Some(first_db))?;
                         self.expect(T::PIPE)?;
                         if self.peek() != T::BRACKET_OPEN {
                             return Err(self.error_str(
@@ -1112,52 +1101,29 @@ impl<'t, 's> DbCursor<'t, 's> {
             }
             i += 1;
         }
-        if i + 3 < ts.count() && ts.ty(i) == T::PAREN_OPEN && ts.ty(i + 2) == T::PAREN_CLOSE && ts.ty(i + 3) == T::AT {
-            return true;
-        }
-        i < ts.count() && ts.ty(i) == T::AT
+        self.joins_at(i)
     }
 
-    /// `parseJoinNav(db, schemaCtx, s, firstType)`: `@J [> (TYPE)? [db2]? @K]* [| operation]` -- each pointer spanning
-    /// its `@` through its name, a type riding the next pointer, the terminal a whole operation under the last
-    /// pointer's database.
-    fn parse_join_nav(&mut self, db: &[u16], schema_ctx: &[u16], s: usize, first_type: Option<Vec<u16>>) -> R<PRelOp> {
+    /// `joinsAt(i)`: whether a join sequence starts at token `i` -- `@J`, or its first join typed, `(INNER) @J`.
+    fn joins_at(&self, i: usize) -> bool {
+        let ts = self.tokens;
+        i < ts.count() && ts.ty(i) == T::AT
+            || i + 3 < ts.count()
+                && ts.ty(i) == T::PAREN_OPEN
+                && ts.ty(i + 2) == T::PAREN_CLOSE
+                && ts.ty(i + 3) == T::AT
+    }
+
+    /// `parseJoinNav(db, schemaCtx, s)`: `[(TYPE)] @J [> [(TYPE)] [[db2]] @K]* [| operation]` (the one join sequence:
+    /// main at e1ec68ff6f, `DatabaseProtocolParser.java:819-840`; item D2 of stage R) -- a join-only navigation has
+    /// no element; the terminal is a whole operation under the last pointer's database.
+    fn parse_join_nav(&mut self, db: &[u16], schema_ctx: &[u16], s: usize) -> R<PRelOp> {
         crate::stack::check();
-        let mut join_ptrs = Vec::new();
-        let mut cur_db = db.to_vec();
-        let mut pending_type = first_type;
-        while self.peek() == T::AT {
-            let j_s = self.pos;
-            self.advance()?;
-            let jn = self.parse_identifier()?;
-            join_ptrs.push(Box::new(PJoinPtr {
-                db: if cur_db.is_empty() {
-                    None
-                } else {
-                    Some(JStr(cur_db.clone()))
-                },
-                join_type: pending_type.take().map(JStr),
-                name: JStr(jn),
-                source_information: self.span(j_s, self.pos - 1),
-            }));
-            if self.peek() == T::GREATER_THAN {
-                self.advance()?;
-                if self.peek() == T::PAREN_OPEN {
-                    self.advance()?;
-                    let t = self.parse_identifier()?;
-                    self.validate_join_type(&t)?;
-                    pending_type = Some(t);
-                    self.expect(T::PAREN_CLOSE)?;
-                }
-                if self.peek() == T::BRACKET_OPEN {
-                    self.advance()?;
-                    cur_db = unquote_path_iae(&self.parse_qualified_name()?)?;
-                    self.expect(T::BRACKET_CLOSE)?;
-                }
-            } else {
-                break;
-            }
-        }
+        let join_ptrs = self.parse_join_sequence(if db.is_empty() { None } else { Some(db.to_vec()) })?;
+        let cur_db: Vec<u16> = join_ptrs
+            .last()
+            .and_then(|j| j.db.as_ref())
+            .map_or_else(Vec::new, |d| d.0.clone());
         let mut elem = None;
         if self.peek() == T::PIPE {
             self.advance()?;
@@ -1250,7 +1216,7 @@ impl<'t, 's> DbCursor<'t, 's> {
     fn parse_atom(&mut self, schema_ctx: &[u16]) -> R<PRelOp> {
         let _level = self.descend();
         let s = self.pos;
-        if self.peek() == T::PAREN_OPEN {
+        if self.peek() == T::PAREN_OPEN && !self.joins_at(self.pos) {
             let g_s = self.pos;
             self.advance()?;
             let inner = self.parse_operation(schema_ctx)?;
@@ -1334,15 +1300,7 @@ impl<'t, 's> DbCursor<'t, 's> {
             self.advance()?;
             let db = unquote_path_iae(&self.parse_qualified_name()?)?;
             self.expect(T::BRACKET_CLOSE)?;
-            let mut first_type = None;
-            if self.peek() == T::PAREN_OPEN {
-                self.advance()?;
-                let t = self.parse_identifier()?;
-                self.validate_join_type(&t)?;
-                first_type = Some(t);
-                self.expect(T::PAREN_CLOSE)?;
-            }
-            return self.parse_join_nav(&db, schema_ctx, b_s, first_type);
+            return self.parse_join_nav(&db, schema_ctx, b_s);
         }
         if self.peek() == T::BRACKET_OPEN && self.looks_like_db_pointer() {
             self.advance()?;
@@ -1426,9 +1384,9 @@ impl<'t, 's> DbCursor<'t, 's> {
                 source_information: self.span(l_s, self.pos - 1),
             })));
         }
-        if self.peek() == T::AT {
+        if self.joins_at(self.pos) {
             let db = self.db_fqn.clone();
-            return self.parse_join_nav(&db, schema_ctx, self.pos, None);
+            return self.parse_join_nav(&db, schema_ctx, self.pos);
         }
         let first = self.parse_identifier()?;
         if let Some(scope) = self.scope.clone()

@@ -30,7 +30,7 @@ use crate::records::{
     PClassMapping, PClassMappingAggregationAware, PClassMappingFunction, PClassMappingMergeOperation,
     PClassMappingMongoDb, PClassMappingOperation, PClassMappingPure, PClassMappingRel, PClassMappingRelation,
     PEmbeddedPropertyMapping, PEnumSourceValue, PEnumValueMapping, PEnumerationMapping, PFilterMapping,
-    PFunctionAssociationMapping, PInlineEmbeddedPropertyMapping, PJoinPtr, PLocalProp, PMapping, PMappingInclude,
+    PFunctionAssociationMapping, PInlineEmbeddedPropertyMapping, PLocalProp, PMapping, PMappingInclude,
     PModelJoinAssociationMapping, POtherwiseEmbeddedPropertyMapping, PParameterBuildInfo, PParametersBuildInfo,
     PPathOffset, PPointer, PPropertyMapping, PPurePropertyMapping, PRelAssocPropertyMapping, PRelAssociationMapping,
     PRelOp, PRelPropertyMapping, PRelationFnPropertyMapping, PRelationSrcLambda, PRequestBuildInfo, PServiceMapping,
@@ -1439,9 +1439,21 @@ impl MappingCursor<'_, '_> {
             }
             let expr_start = self.pos;
             let mut depth = 0i64;
+            // legend-pure's rule is `mappingLine (COMMA mappingLine)*` with no end of text after it: what follows a
+            // line with no comma between, a ';' or a line, is read by nothing there -- the platform's dialect alone
+            // (main at e1ec68ff6f, `MappingProtocolParser.java:1335-1347, 1385-1390`; item M3 of stage R)
+            let mut ended = false;
             while !self.at_end() {
                 let t = self.peek();
                 if depth == 0 && (t == T::COMMA || t == T::BRACE_CLOSE) {
+                    break;
+                }
+                if depth == 0
+                    && !self.dialect.refuses_platform_dialect()
+                    && self.pos > expr_start
+                    && (t == T::SEMI_COLON || is_identifier_token(t) && self.peek_at(1) == T::COLON)
+                {
+                    ended = true;
                     break;
                 }
                 if depth == 0 && t == T::SEMI_COLON {
@@ -1477,6 +1489,19 @@ impl MappingCursor<'_, '_> {
                 target: tgt_id,
                 source_information: self.span(p_s, self.pos - 1),
             }));
+            if ended {
+                // the rest of the block, its braces balanced, is skipped
+                let mut open = 0i64;
+                while !self.at_end() && (open > 0 || self.peek() != T::BRACE_CLOSE) {
+                    open += match self.peek() {
+                        T::BRACE_OPEN => 1,
+                        T::BRACE_CLOSE => -1,
+                        _ => 0,
+                    };
+                    self.advance()?;
+                }
+                break;
+            }
             self.entry_comma(&[T::BRACE_CLOSE])?;
         }
         let close = self.pos;
@@ -1797,54 +1822,18 @@ impl MappingCursor<'_, '_> {
         self.expect(T::BRACKET_OPEN)?;
         let db = unquote_path_iae(&self.parse_qualified_name()?)?;
         self.expect(T::BRACKET_CLOSE)?;
+        // a whole join sequence: typed joins, `[db2]` re-anchoring a later one (main at e1ec68ff6f,
+        // `MappingProtocolParser.java:1703-1713`; item M5 of stage R)
         let mut joins = Vec::new();
         let mut fdb = db.clone();
-        let mut first_type = None;
-        if self.peek() == T::PAREN_OPEN {
-            self.advance()?;
-            let t = self.parse_identifier()?;
-            self.validate_join_type(&t)?;
-            first_type = Some(t);
-            self.expect(T::PAREN_CLOSE)?;
-        }
-        let name = if self.peek() == T::AT {
-            let mut cur_db = db;
-            let mut pending_type = first_type;
-            while self.peek() == T::AT {
-                let j_s = self.pos;
-                self.advance()?;
-                let jn = self.parse_identifier()?;
-                joins.push(Box::new(PJoinPtr {
-                    db: Some(JStr(cur_db.clone())),
-                    join_type: pending_type.take().map(JStr),
-                    name: JStr(jn),
-                    source_information: self.span(j_s, self.pos - 1),
-                }));
-                if self.peek() != T::GREATER_THAN {
-                    break;
-                }
-                self.advance()?;
-                if self.peek() == T::PAREN_OPEN {
-                    self.advance()?;
-                    let t = self.parse_identifier()?;
-                    self.validate_join_type(&t)?;
-                    pending_type = Some(t);
-                    self.expect(T::PAREN_CLOSE)?;
-                }
-                if self.peek() == T::BRACKET_OPEN {
-                    self.advance()?;
-                    cur_db = unquote_path_iae(&self.parse_qualified_name()?)?;
-                    self.expect(T::BRACKET_CLOSE)?;
-                }
-            }
+        if self.peek() == T::AT || self.peek() == T::PAREN_OPEN {
+            joins = self.parse_join_sequence(Some(db))?;
             self.expect(T::PIPE)?;
             self.expect(T::BRACKET_OPEN)?;
             fdb = unquote_path_iae(&self.parse_qualified_name()?)?;
             self.expect(T::BRACKET_CLOSE)?;
-            self.parse_identifier()?
-        } else {
-            self.parse_identifier()?
-        };
+        }
+        let name = self.parse_identifier()?;
         Ok(PFilterMapping {
             db: JStr(fdb),
             name: JStr(name),
@@ -2260,127 +2249,7 @@ impl MappingCursor<'_, '_> {
                 pk.push(JStr(self.parse_identifier()?));
             }
         }
-        let owner = || Some(JStr(target.to_vec()));
-        let mut props = Vec::new();
-        while !self.at_end() && self.peek() != T::BRACE_CLOSE {
-            let p_s = self.pos;
-            let local = self.match_tok(T::PLUS)?;
-            let ident_tok = self.pos;
-            let prop = self.parse_identifier()?;
-            let prop_span = self.span_of(ident_tok, self.pos - 1);
-            if self.peek() == T::PAREN_OPEN && self.peek_at(1) != T::PAREN_CLOSE {
-                self.advance()?;
-                let mut nested = Vec::new();
-                while !self.at_end() && self.peek() != T::PAREN_CLOSE {
-                    let n_s = self.pos;
-                    let n_prop = self.parse_identifier()?;
-                    let n_span = self.span_of(n_s, self.pos - 1);
-                    self.expect(T::COLON)?;
-                    let n_enum = self.enumeration_mapping_id()?;
-                    let n_binding = self.binding_transformer_id()?;
-                    let nb = self.relation_binding(T::PAREN_CLOSE)?;
-                    let wrapper = expr_wrapper(&nb, brace_line);
-                    nested.push(Box::new(PRelationFnPropertyMapping {
-                        owner_class: None,
-                        binding_transformer: n_binding,
-                        property: JStr(n_prop),
-                        property_source_information: boxed(n_span),
-                        column: nb.column,
-                        inline_set_id: None,
-                        nested: None,
-                        local_mapping_property: None,
-                        source: None,
-                        enum_mapping_id: n_enum,
-                        expr: nb.expr,
-                        expr_lambda_source_information: wrapper,
-                        source_information: self.span(n_s, self.pos - 1),
-                    }));
-                    self.list_comma()?;
-                }
-                let p_close = self.pos;
-                self.expect(T::PAREN_CLOSE)?;
-                props.push(Box::new(PRelationFnPropertyMapping {
-                    owner_class: owner(),
-                    binding_transformer: None,
-                    property: JStr(prop),
-                    property_source_information: boxed(prop_span),
-                    column: None,
-                    inline_set_id: None,
-                    nested: Some(nested),
-                    local_mapping_property: None,
-                    source: id.clone(),
-                    enum_mapping_id: None,
-                    expr: None,
-                    expr_lambda_source_information: None,
-                    source_information: self.span(p_s, p_close),
-                }));
-                self.list_comma()?;
-                continue;
-            }
-            if self.peek() == T::PAREN_OPEN {
-                self.advance()?;
-                self.expect(T::PAREN_CLOSE)?;
-                if self.peek() != T::INLINE {
-                    return Err(self.error_str("expected Inline after ()"));
-                }
-                self.advance()?;
-                self.expect(T::BRACKET_OPEN)?;
-                let set_id = self.parse_set_id()?;
-                let b_close = self.pos;
-                self.expect(T::BRACKET_CLOSE)?;
-                props.push(Box::new(PRelationFnPropertyMapping {
-                    owner_class: owner(),
-                    binding_transformer: None,
-                    property: JStr(prop),
-                    property_source_information: boxed(prop_span),
-                    column: None,
-                    inline_set_id: Some(JStr(set_id)),
-                    nested: None,
-                    local_mapping_property: None,
-                    source: id.clone(),
-                    enum_mapping_id: None,
-                    expr: None,
-                    expr_lambda_source_information: None,
-                    source_information: self.span(p_s, b_close),
-                }));
-                self.list_comma()?;
-                continue;
-            }
-            self.expect(T::COLON)?;
-            let mut lp = None;
-            if local {
-                let ty = unquote_path_iae(&self.parse_qualified_name()?)?;
-                let (lower, upper) = self.parse_long_mult_bounds()?;
-                self.expect(T::BRACKET_CLOSE)?;
-                lp = Some(Box::new(PLocalProp {
-                    r#type: JStr(ty),
-                    lower_bound: lower,
-                    upper_bound: upper,
-                    source_information: boxed(prop_span.clone()),
-                }));
-                self.expect(T::COLON)?;
-            }
-            let enum_id = self.enumeration_mapping_id()?;
-            let binding_id = self.binding_transformer_id()?;
-            let rb = self.relation_binding(T::BRACE_CLOSE)?;
-            let wrapper = expr_wrapper(&rb, brace_line);
-            props.push(Box::new(PRelationFnPropertyMapping {
-                owner_class: owner(),
-                binding_transformer: binding_id,
-                property: JStr(prop),
-                property_source_information: boxed(prop_span),
-                column: rb.column,
-                inline_set_id: None,
-                nested: None,
-                local_mapping_property: lp,
-                source: id.clone(),
-                enum_mapping_id: enum_id,
-                expr: rb.expr,
-                expr_lambda_source_information: wrapper,
-                source_information: self.span(p_s, self.pos - 1),
-            }));
-            self.list_comma()?;
-        }
+        let props = self.relation_properties(Some(target), id.as_ref(), brace_line, T::BRACE_CLOSE)?;
         let close = self.pos;
         self.expect(T::BRACE_CLOSE)?;
         Ok(PClassMappingRelation {
@@ -2395,6 +2264,98 @@ impl MappingCursor<'_, '_> {
             root,
             source_information: self.span(member_start, close),
         })
+    }
+
+    /// `relationProperties(target, id, braceLine, close)`: a relation class mapping's property lines, up to `close`,
+    /// separated by `,` strictly (main at e1ec68ff6f, `MappingProtocolParser.java:2090-2148`; item M2 of stage R):
+    /// each bound to a column or a row expression (where `+` may declare a local property), embedded
+    /// (`prop ( lines )`, which nest to any depth and name no class or set of their own; `prop ()` an empty one) or
+    /// inlined (`prop () Inline [set]`).
+    fn relation_properties(
+        &mut self,
+        target: Option<&[u16]>,
+        id: Option<&JStr>,
+        brace_line: i64,
+        close: TokenType,
+    ) -> R<Vec<Box<PRelationFnPropertyMapping>>> {
+        let _level = self.descend();
+        let mut props = Vec::new();
+        if self.peek() == close {
+            return Ok(props);
+        }
+        let owner = || target.map(|t| JStr(t.to_vec()));
+        loop {
+            let p_s = self.pos;
+            let local = self.match_tok(T::PLUS)?;
+            let ident_tok = self.pos;
+            let prop = self.parse_identifier()?;
+            let prop_span = self.span_of(ident_tok, self.pos - 1);
+            if !local && self.match_tok(T::PAREN_OPEN)? {
+                let nested = self.relation_properties(None, None, brace_line, T::PAREN_CLOSE)?;
+                self.expect(T::PAREN_CLOSE)?;
+                let mut inlined = None;
+                if nested.is_empty() && self.match_tok(T::INLINE)? {
+                    self.expect(T::BRACKET_OPEN)?;
+                    inlined = Some(JStr(self.parse_set_id()?));
+                    self.expect(T::BRACKET_CLOSE)?;
+                }
+                let nested = if inlined.is_none() { Some(nested) } else { None };
+                props.push(Box::new(PRelationFnPropertyMapping {
+                    owner_class: owner(),
+                    binding_transformer: None,
+                    property: JStr(prop),
+                    property_source_information: boxed(prop_span),
+                    column: None,
+                    inline_set_id: inlined,
+                    nested,
+                    local_mapping_property: None,
+                    source: id.cloned(),
+                    enum_mapping_id: None,
+                    expr: None,
+                    expr_lambda_source_information: None,
+                    source_information: self.span(p_s, self.pos - 1),
+                }));
+            } else {
+                self.expect(T::COLON)?;
+                let mut lp = None;
+                if local {
+                    // +prop: Type[m]: COL -- the local property's span the identifier, the mapping's the `+` too
+                    let ty = unquote_path_iae(&self.parse_qualified_name()?)?;
+                    let (lower, upper) = self.parse_long_mult_bounds()?;
+                    self.expect(T::BRACKET_CLOSE)?;
+                    lp = Some(Box::new(PLocalProp {
+                        r#type: JStr(ty),
+                        lower_bound: lower,
+                        upper_bound: upper,
+                        source_information: boxed(prop_span.clone()),
+                    }));
+                    self.expect(T::COLON)?;
+                }
+                let enum_id = self.enumeration_mapping_id()?;
+                let binding_id = self.binding_transformer_id()?;
+                let rb = self.relation_binding(close)?;
+                let wrapper = expr_wrapper(&rb, brace_line);
+                props.push(Box::new(PRelationFnPropertyMapping {
+                    owner_class: owner(),
+                    binding_transformer: binding_id,
+                    property: JStr(prop),
+                    property_source_information: boxed(prop_span),
+                    column: rb.column,
+                    inline_set_id: None,
+                    nested: None,
+                    local_mapping_property: lp,
+                    source: id.cloned(),
+                    enum_mapping_id: enum_id,
+                    expr: rb.expr,
+                    expr_lambda_source_information: wrapper,
+                    source_information: self.span(p_s, self.pos - 1),
+                }));
+            }
+            if !self.match_tok(T::COMMA)? {
+                break;
+            }
+        }
+        Ok(props)
     }
 
     /// `parseAggregationAware`: `{ Views: [ ( ~modelOperation: {...}, ~aggregateMapping: Relational|Pure {...} ) ],
@@ -2649,8 +2610,9 @@ impl MappingCursor<'_, '_> {
         })))
     }
 
-    /// `parseAggLambda`: one aggregate lambda up to a top-level `,` or `)`, re-lexed padded to its line less the
-    /// current `~modelOperation` shift and to its column.
+    /// `parseAggLambda`: one aggregate lambda up to a top-level `,` or `)`, lexed where it stands, its lines the
+    /// current `~modelOperation` shift above their place (main at e1ec68ff6f, `MappingProtocolParser.java:3111-3135`;
+    /// item M1 of stage R: upstream reads it from the line of its `~modelOperation`).
     fn parse_agg_lambda(&mut self) -> R<ValueSpecification> {
         crate::stack::check();
         let e_s = self.pos;
@@ -2671,23 +2633,17 @@ impl MappingCursor<'_, '_> {
         if e_s >= ts.count() {
             return Err(end_of_embedded_lambda(ts, "aggregate lambda must be ONE expression"));
         }
-        let start_line = ts.start_line(e_s) as i64;
-        let mut padded: Vec<u16> = Vec::new();
-        let mut i = 1;
-        while i < start_line - self.agg_lambda_shift {
-            padded.push(u16::from(b'\n'));
-            i += 1;
-        }
-        for _ in 1..ts.start_column(e_s) {
-            padded.push(u16::from(b' '));
-        }
         let (from, to) = (ts.start(e_s), if self.pos == 0 { 0 } else { ts.end(self.pos - 1) });
         if from > to {
             // an empty lambda with blanks before its `,` or `)`: refused at that token, as the engine does (PARITY row 32)
             return Err(self.error_str("aggregate lambda must be ONE expression").as_refusal());
         }
-        padded.extend_from_slice(&ts.source()[from..to]);
-        let mut body = parse_code_block(&padded, self.dialect)?;
+        // the shift is the `{`'s line less the `~`'s: never negative, and the lambda stands on the brace's line or below
+        let shift = usize::try_from(self.agg_lambda_shift).expect("a brace is not above its ~modelOperation");
+        let range = ts
+            .lex_range_up(from, to, shift)
+            .expect("a token's offsets are within its source");
+        let mut body = parse_code_block_tokens(&range, JStr::default(), self.dialect)?;
         if body.len() != 1 {
             return Err(self.error_str("aggregate lambda must be ONE expression"));
         }

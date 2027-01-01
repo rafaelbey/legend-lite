@@ -767,8 +767,8 @@ fn raw_island<'s>(c: &mut impl Cursor<'s>) -> R<Vec<u16>> {
 }
 
 /// `RelationIslands.parseStandaloneRelationAt(host)`: `Relation #{ ... }#` as one relation element with no path line,
-/// read by the Data grammar's relation reader at the host's position; its span from just past the `#{` to the rows'
-/// terminating `;` one line earlier than it stands (the engine's inner walker).
+/// read by the Data grammar's relation reader at the host's position; its span the engine's reparse span
+/// ([`crate::mapping_parser::assertion_span`]).
 pub fn parse_standalone_relation_at<'s>(host: &mut impl Cursor<'s>) -> R<PRelationElement> {
     crate::stack::check();
     let (re, brace_tok, end) = {
@@ -796,18 +796,12 @@ pub fn parse_standalone_relation_at<'s>(host: &mut impl Cursor<'s>) -> R<PRelati
         (rels.remove(0), brace_tok, p.pos)
     };
     host.set_pos(end);
-    let es = re
-        .source_information
-        .as_deref()
-        .expect("a parsed node always carries its span");
-    let ts = host.tokens();
-    let source_information = Some(Box::new(SourceInfo {
-        source_id: JStr::default(),
-        start_line: ts.start_line(brace_tok) as i32,
-        start_column: ts.start_column(brace_tok) as i32 + 2,
-        end_line: es.end_line - 1,
-        end_column: es.end_column,
-    }));
+    // the same span as a test assertion's expected relation
+    let source_information = Some(Box::new(crate::mapping_parser::assertion_span(
+        host.tokens(),
+        &re,
+        brace_tok,
+    )));
     Ok(PRelationElement {
         columns: re.columns,
         paths: re.paths,

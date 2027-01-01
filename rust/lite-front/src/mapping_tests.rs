@@ -543,22 +543,14 @@ impl MappingCursor<'_, '_> {
                 return Err(self.error_str("Relation assertion must be ONE element"));
             }
             self.match_tok(T::SEMI_COLON)?;
+            // DATA elements keep path..semi; an assertion's expected one takes the engine's reparse span
             let re = rels.remove(0);
-            let es = re
-                .source_information
-                .as_deref()
-                .expect("a parsed node always carries its span")
-                .clone();
+            let span = crate::mapping_parser::assertion_span(ts, &re, brace_tok);
             let shifted = PRelationElement {
                 columns: re.columns,
                 paths: re.paths,
                 rows: re.rows,
-                source_information: boxed(si(
-                    ts.start_line(brace_tok) as i32,
-                    ts.start_column(brace_tok) as i32 + 2,
-                    es.end_line - 1,
-                    es.end_column,
-                )),
+                source_information: boxed(span),
             };
             return Ok(PTestAssertion {
                 id: JStr(assert_id),

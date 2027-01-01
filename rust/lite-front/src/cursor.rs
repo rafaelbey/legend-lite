@@ -20,8 +20,8 @@ use crate::jtypes::JValue;
 use crate::lexer::{TokenStream, TokenType};
 use crate::nodes::{Span, boxed, concrete, cstring, name_ref};
 use crate::records::{
-    CInteger, Multiplicity, MultiplicityParameter, PStereotype, PTag, PTaggedValue, SourceInfo, TypeExpression,
-    TypeExpressionColumn, TypeExpressionFunctionType, TypeExpressionGeneric, TypeExpressionOp,
+    CInteger, Multiplicity, MultiplicityParameter, PJoinPtr, PStereotype, PTag, PTaggedValue, SourceInfo,
+    TypeExpression, TypeExpressionColumn, TypeExpressionFunctionType, TypeExpressionGeneric, TypeExpressionOp,
     TypeExpressionRelationType, TypeExpressionSchemaAlgebra, TypeExpressionTypedParameter, ValueSpecification,
 };
 use crate::ustr::{ends_with, starts_with};
@@ -1382,6 +1382,44 @@ pub trait Cursor<'s> {
     }
 
     /// `validateJoinType`: a join pointer's `(X)` admits exactly `INNER` or `OUTER`, case-sensitive.
+    /// `parseJoinSequence(db)`: the joins at the cursor, `[(TYPE)] @J [> [(TYPE)] [[db]] @K]*` (the grammar's
+    /// `joinSequence`; main at e1ec68ff6f, `TokenStreamCursor.java:1227-1250`; item C2 of stage R), each in the
+    /// database written last before it, `db` at first (`None`: none written); at least one. A pointer's span is its
+    /// `@` and its name.
+    fn parse_join_sequence(&mut self, db: Option<Vec<u16>>) -> R<Vec<Box<PJoinPtr>>> {
+        crate::stack::check();
+        let mut joins: Vec<Box<PJoinPtr>> = Vec::new();
+        let mut cur_db = db;
+        loop {
+            let mut join_type = None;
+            if self.peek() == T::PAREN_OPEN {
+                self.advance()?;
+                let t = self.parse_identifier()?;
+                self.validate_join_type(&t)?;
+                join_type = Some(JStr(t));
+                self.expect(T::PAREN_CLOSE)?;
+            }
+            if !joins.is_empty() && self.peek() == T::BRACKET_OPEN {
+                self.advance()?;
+                cur_db = Some(unquote_path_iae(&self.parse_qualified_name()?)?);
+                self.expect(T::BRACKET_CLOSE)?;
+            }
+            let at = self.pos();
+            self.expect(T::AT)?;
+            let name = JStr(self.parse_identifier()?);
+            joins.push(Box::new(PJoinPtr {
+                db: cur_db.clone().map(JStr),
+                join_type,
+                name,
+                source_information: self.span(at, self.pos() - 1),
+            }));
+            if !self.match_tok(T::GREATER_THAN)? {
+                break;
+            }
+        }
+        Ok(joins)
+    }
+
     fn validate_join_type(&self, join_type: &[u16]) -> R<()> {
         if !crate::ustr::eq(join_type, "INNER") && !crate::ustr::eq(join_type, "OUTER") {
             return Err(self.error(jcat!("Unsupported join type '", join_type, "'")));

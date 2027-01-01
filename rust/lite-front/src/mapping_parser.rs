@@ -549,11 +549,9 @@ impl<'t, 's> MappingCursor<'t, 's> {
             p = eol + 1;
             while semi_pos.is_none() && p < end {
                 let r_eol = line_end(src, p, end);
+                // a blank line is a row of one empty cell, as legend-engine's grammar has it (main at e1ec68ff6f,
+                // `MappingProtocolParser.java:3195-3198`; item E4 of stage R)
                 let mut line = strip(&src[p..r_eol]);
-                if line.is_empty() {
-                    p = r_eol + 1;
-                    continue;
-                }
                 let last = ends_with(line, ";");
                 if last {
                     semi_pos = Some(p + last_index_of(&src[p..r_eol], u16::from(b';')).expect("the line ends ';'"));
@@ -806,7 +804,15 @@ impl<'t, 's> MappingCursor<'t, 's> {
         }
         inner.advance()?;
         inner.expect(T::COLON)?;
-        let expected = inner.consume_string_literal("'expected'")?;
+        // the engine's walker takes the quotes off a JSON body and leaves its escapes, which JSON reads itself (main at
+        // e1ec68ff6f, `ServiceStubDataParser.java:213-216`; item U1 of stage R)
+        let raw = inner.safe_text();
+        let text = inner.consume_string_literal("'expected'")?;
+        let expected = if r#type == "equalToJson" {
+            raw[1..raw.len() - 1].to_vec()
+        } else {
+            text
+        };
         inner.match_tok(T::SEMI_COLON)?;
         Ok(PStringValuePattern {
             r#type: JStr::from(r#type),
@@ -861,6 +867,32 @@ pub(crate) fn embedded_span(v: &PEmbeddedDataValue) -> SourceInfo {
         }
     };
     s.as_deref().expect("a parsed node always carries its span").clone()
+}
+
+/// `assertionSpan(relation, braceTok)` (main at e1ec68ff6f, `MappingProtocolParser.java:2841-2852`; item M4 of stage
+/// R): the span legend-engine gives the one relation it reads out of an assertion's island -- where the island's
+/// trimmed content, which is the relation from its first character to its `;`, lands when read again from the `#{`.
+/// It starts two columns past the brace; it ends on the brace's line plus the relation's line breaks, at the `;`
+/// (past the brace's own columns where the relation is one line).
+pub(crate) fn assertion_span(tokens: &TokenStream<'_>, relation: &PRelationElement, brace_tok: usize) -> SourceInfo {
+    let read = relation
+        .source_information
+        .as_deref()
+        .expect("a parsed node always carries its span");
+    let line = tokens.start_line(brace_tok) as i32;
+    let column = tokens.start_column(brace_tok) as i32;
+    let breaks = read.end_line - read.start_line;
+    SourceInfo {
+        source_id: JStr::default(),
+        start_line: line,
+        start_column: column + 2,
+        end_line: line + breaks,
+        end_column: if breaks == 0 {
+            read.end_column - read.start_column + 1 + column + 3
+        } else {
+            read.end_column
+        },
+    }
 }
 
 fn line_end(src: &[u16], from: usize, end: usize) -> usize {
