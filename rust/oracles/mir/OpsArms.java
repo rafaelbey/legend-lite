@@ -187,8 +187,15 @@ public final class OpsArms {
             unmapped.removeAll(METHODS.keySet());
             Set<String> gone = new TreeSet<>(METHODS.keySet());
             gone.removeAll(mains);
-            throw new IllegalStateException("main's SqlDialect is not the table's: unmapped " + unmapped + ", gone "
-                    + gone);
+            String text = "main's SqlDialect is not the table's: unmapped " + unmapped + ", gone " + gone;
+            // STAGE R (the resync with main at e1ec68ff6f, R3): before the re-freeze maps main's new members, the
+            // frozen lines are answered again with -Dopsarms.unmapped=report, which prints the list and goes on. Never
+            // for `make`: the table is what `make` writes lines for.
+            if ("report".equals(System.getProperty("opsarms.unmapped"))) {
+                System.err.println("REPORT (not an error, -Dopsarms.unmapped=report): " + text);
+                return;
+            }
+            throw new IllegalStateException(text);
         }
     }
 
@@ -197,6 +204,9 @@ public final class OpsArms {
     // ==================================================================
 
     public static void main(String[] args) throws Exception {
+        if (args[0].equals("make") && System.getProperty("opsarms.unmapped") != null) {
+            throw new IllegalArgumentException("make writes the table's lines: it takes no -Dopsarms.unmapped");
+        }
         checkMethods();
         switch (args[0]) {
             case "make" -> make(Path.of(args[1]));
