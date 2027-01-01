@@ -1558,6 +1558,12 @@ Each with my recommendation first.
     2027-01-01, five answers). For the swapped product this replaces ruling 68's bullet on what the resync leaves in
     Java: main's Java for these areas is still merged unchanged and is what runs with the flag unset, but under the
     swap it is not run, it is refused.
+    - **The owner's reason, in their words (2027-01-01).** "We need to remember the swap under java is temporary. We
+      want fully native rust and refusing will give us the cheapest path there while accepting some noise with the
+      current swap approach." The swap will never be a production state. So where something of main's is not yet in
+      Rust and would not link, or would answer wrongly, under the swap, the default is a placed refusal and a listed
+      row; no Java machinery is built to keep it running on the swapped path, and the effort goes to the Rust port and
+      its native evidence.
     - **The Deephaven dialect: "Refuse under the swap".** Today a class compiled against main's `AnsiSqlRenderer` dies
       at `new` under the SQL swap (`NoSuchMethodError AnsiSqlRenderer.<init>(Lexicon)`). Ruled: the shadow gains that
       constructor and throws a placed error that names the swap; Deephaven's suites are listed as failing under the
