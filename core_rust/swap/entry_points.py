@@ -43,6 +43,7 @@ DOORS = {} if SQL else {
     ('PmcdParser', 'parse'): 'RustParsers.model -> lite-ffi `model` -> lite_front::doors::pmcd',
     ('PmcdParser', 'parseModel'): 'RustParsers.model -> lite-ffi `model` -> lite_front::doors::pmcd (engine level)',
     ('PmcdParser', 'parseDocument'): 'RustParsers.document -> lite-ffi `document` -> lite_front::doors::document_with_overlays',
+    ('PmcdParser', 'parseElements'): "RustParsers.model -> lite-ffi `model` -> lite_front::doors::pmcd; the records emitted by main's ProtocolEmitter.emitElements (not shadowed)",
     ('PmcdParser', 'parseSections'): 'RustParsers.sections -> lite-ffi `sections` -> lite_front::probes::sections',
     ('PmcdParser', 'requireCleanHeader'): "the overlay's own check over TokenStream.SectionHeader (no parsing; main's words)",
     ('SpecParser', 'parse(Ljava/lang/String;'): 'RustParsers.spec -> lite-ffi `spec` -> lite_front::doors::spec',

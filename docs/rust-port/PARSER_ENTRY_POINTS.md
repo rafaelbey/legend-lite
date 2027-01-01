@@ -132,6 +132,30 @@ and the guard's own JVM measured the same 12 `enter` rows.
   `ElementParser.looksLikeTaggedValueBlock`: the table's test names the unlisted `link` row, the guard the caller
   ("reached by a caller PARSER_IDE_REACH.tsv does not list").
 
+## Stage R: main at `e1ec68ff6f` (2027-01-01) -- the tables above are the PIN's until the reach run
+
+The three tables and every count above were measured at main `5947f98e7b`. Main's layer moved (stage R's resync);
+the tables are generated from a parser-swapped reach run over `//...` (step 3 below), which is stage R's step R5, so
+they are NOT regenerated yet and `//core_rust:parser_entry_points_test` is red on exactly the rows below (unset, at
+`8298b17ef2`: its three cases `theTableNamesEveryPublicMemberOfMainsLayerAndNoOther`, `everyTwinIsAMemberOfTheOverlay`,
+`theReachTableNamesEveryClassOfMainsLayer`; `//core_rust:parser_reach_guard_test` under the swap on `Lexer$Keyword`).
+What the regenerated tables must say of each, and how far that is measured today:
+
+| main's new member (`LayerMembers`, the test's own list) | disposition expected | measured today |
+|---|---|---|
+| `SpecParser.parseTestValue(TokenStream, GrammarLevel)` | `twin`: `RustParsers.tokenEntry` -> lite-ffi `tokenTestValue` -> `lite_front::probes::token_entry` (the fifth token entry) | the overlay's member and its answers: `//core_rust:parser_resync_shadow_test` (unset and swapped); the probe's row (`src/probe/.../SpecParser.java`) compares it with main's Java call by call |
+| `PmcdParser.parseElements(String, GrammarLevel, Set)` | `twin`: `RustParsers.model` -> lite-ffi `model` -> `lite_front::doors::pmcd`, the records emitted by main's `ProtocolEmitter.emitElements` (not shadowed); product caller `door.Parse` | the overlay's member: `ParserResyncShadowTest.parseElementsEmitsTheChosenKinds` |
+| `PmcdParser.Parsed(model, unclaimed, lineStart)` and `Parsed.lineStart()` (the two-argument constructor is gone: the table's old `twin` row names a member the overlay no longer has) | `twin`: the overlay's record has main's three components, `lineStart` derived on the Java side; product caller `door.ModelFromText` | `ParserResyncShadowTest.theDerivedLineStartIsMainsTokenStreamLineStart`, `aParsedModelAnswersLineStartAsMainsLexDoes` |
+| `TokenStream.lexRange(int, int, int)`, `TokenStream.lineStart(int)`, `TokenStream.name(int, int)` | `shared`: members of a hand-off type (main's class, main's jar). `lexRange`'s body enters main's lexer, as the two-argument one's does (`test-direct` today): who links it is the census's to say | read in main's source: the only callers are in the layer (`MappingProtocolParser.parseAggLambda`; `TokenStreamCursor`) and `door.ModelFromText` through `Parsed.lineStart()`. Not measured |
+| `TokenStreamCursor.parseJoinSequence(String)` | `out-of-scope`, `no-outside-caller` (a default method of the layer's cursor; Rust's `Cursor::parse_join_sequence` is its twin inside the library) | read: no caller outside `com.legend.parser`. Not measured |
+| `section.LakehouseSectionGrammar`, `section.DataProductSectionGrammar` (classes, `INSTANCE`, `name`, `parseOne`, `qualifiedNameOf`, `DEFAULT_GROUP`, `DEFAULT_GROUP_DESCRIPTION`) | REFUSED AREA (ruling 71): no twin; `###Lakehouse` / `###DataProduct` are refused under the swap with the placed wording (`lite_front::swap_refusal`: `lakehouse-section`, `dataproduct-section`). A disposition of its own in the regenerated table | read: linked by main's `SectionGrammarRegistry` alone (shadowed); the two `String` constants are compile-time constants. The refusals: `ParserResyncShadowTest.theFourRefusalsArriveAsPlacedParseExceptions` |
+
+Classes of the layer the reach table does not name yet: `Lexer$Keyword`, `Names` (main's lexer's own, both internal),
+`LakehouseSectionGrammar`, `LakehouseSectionGrammar$1`, `DataProductSectionGrammar`, `DataProductSectionGrammar$1`;
+classes it names that left the layer: `IslandScan`, `IslandScan$Scalar`, `IslandScan$ScalarKind` (moved to
+`com.legend.protocol`). Measured (the test's own message). `Lexer$Keyword` is loaded under the swap from
+`com.legend.ide.DocumentParse` (`ParserReachGuardTest`, measured): an `ide-server-stage` row once re-measured.
+
 ## Re-measuring (at each merge of main)
 
 1. `bazel build //core:parser //core:lexer //core_rust:parser_doors //core_rust:reach_agent_deploy.jar`, then
