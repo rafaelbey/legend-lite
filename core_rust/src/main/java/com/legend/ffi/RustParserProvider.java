@@ -261,6 +261,8 @@ public final class RustParserProvider implements RustParsers {
     static RuntimeException raised(Json.Obj e) {
         String cls = ((Json.Str) e.get("class")).value();
         String message = e.get("message") instanceof Json.Str s ? s.value() : null;
+        // the tap on the placed refusals (ruling 73): a parser refusal crosses here, as the class the library names
+        LiteSwapTrace.seen(cls, message);
         if (e.has("code")) {
             return recorded(cls, e, message);
         }
